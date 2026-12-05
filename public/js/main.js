@@ -38,7 +38,7 @@ import * as recsPage from "./ui/pages/recs.js";
 import "./ui/pages/authors.js";
 import * as timelinePage from "./ui/pages/timeline.js";
 
-export const VERSION = "4.0.5";
+export const VERSION = "4.0.6";
 
 // Errors nobody else catches end up in the log (npm run log)
 window.addEventListener("error", (event) => log.error(`${event.message} (${event.filename}:${event.lineno})`));

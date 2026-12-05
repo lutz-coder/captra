@@ -15,5 +15,8 @@
   "dependencies": {
     "@better-auth/passkey": "1.7.29",
     "better-auth": "1.7.29"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

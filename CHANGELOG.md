@@ -9,6 +9,7 @@ each version is one commit with a matching tag.
 - Password-protected demo with its own database, reset nightly.
 - Deployment and nightly engine through GitHub Actions; reports and errors go to Discord.
 - Code, comments and documentation in English.
+- 4.0.1–4.0.6: workflow fixes, Discord error details, invites for new profiles, tests on Node 22.13+.
 
 ## 3.x (November–December 2026)
 - **3.21** The Python engine computes everything on the Suggestions page; the app only displays. Works link all

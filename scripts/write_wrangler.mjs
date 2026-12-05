@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const template = readFileSync(new URL("../wrangler.template.toml", import.meta.url), "utf8");
 const missing = [];
-const text = template.replace(/\$\{([A-Z_]+)\}/g, (_, name) => {
+const text = template.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name) => {
   const value = process.env[name] || "";
   if (!value) missing.push(name);
   if (!/^[\w.:/-]*$/.test(value)) throw new Error(`${name} has characters that do not belong in it`);

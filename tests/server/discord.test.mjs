@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { firstLines, notify, runLink } from "../../engine/discord.mjs";
+import { errorLines, failedSteps, firstLines, notify, runLink } from "../../engine/discord.mjs";
 import { publicLine, writeReport } from "../../engine/report.mjs";
 
 function fakeFetch() {
@@ -60,4 +60,24 @@ test("writeReport appends to the report file", async () => {
 test("helpers", () => {
   assert.equal(runLink({}), "");
   assert.equal(firstLines("a\n\nb\nc", 4), "a\nb…");
+});
+
+test("the error note names the failed step and shows its last lines without secrets", async () => {
+  const lines = errorLines("\x1b[31m✘ [ERROR]\x1b[0m token abcdefgh1234 refused\n\nexit 1", { CLOUDFLARE_API_TOKEN: "abcdefgh1234", PATH: "/usr/bin" });
+  assert.equal(lines, "✘ [ERROR] token *** refused\nexit 1");
+  const sent = [];
+  const fetchFn = async (url, options) => {
+    if (String(url).includes("/jobs")) {
+      return new Response(JSON.stringify({ jobs: [{ steps: [{ name: "Tests", conclusion: "success" }, { name: "Database", conclusion: "failure" }] }] }));
+    }
+    sent.push(JSON.parse(options.body).content);
+    return new Response(null, { status: 204 });
+  };
+  const env = { DISCORD_WEBHOOK_ERRORS: "https://discord.example/hook", GITHUB_WORKFLOW: "Deploy", GITHUB_TOKEN: "t",
+    GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "1", GITHUB_SERVER_URL: "https://github.com" };
+  assert.deepEqual(await failedSteps(env, fetchFn), ["Database"]);
+  await notify({ status: "failure", env, fetchFn, now: new Date("2026-12-05T12:00:00Z") });
+  assert.match(sent[0], /Deploy 2026-12-05: failure/);
+  assert.match(sent[0], /Step: Database/);
+  assert.match(sent[0], /https:\/\/github.com\/o\/r\/actions\/runs\/1/);
 });

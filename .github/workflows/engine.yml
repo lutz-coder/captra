@@ -24,6 +24,15 @@ on:
 concurrency:
   group: engine   # never two runs at once
 
+permissions:
+  contents: read
+  actions: read   # the error note to Discord names the failed step (engine/discord.mjs)
+
+defaults:
+  run:
+    # like GitHub's bash, but keeps the end of a failed step's output for the error note (scripts/step.sh)
+    shell: bash --noprofile --norc scripts/step.sh {0}
+
 jobs:
   compute:
     # after a failed deploy there is nothing new to compute with
@@ -88,5 +97,7 @@ jobs:
       # Always last, also after an error: report to Discord, and a short note with the run link if something failed
       - name: Send to Discord
         if: ${{ always() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         # steps that may fail without stopping the run still count as an error for the error channel
         run: node engine/discord.mjs ${{ job.status }} ${{ steps.lookup.outcome == 'failure' && 'lookup' || '' }} ${{ steps.python.outcome == 'failure' && 'python' || '' }}

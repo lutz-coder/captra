@@ -5,7 +5,8 @@
 //   node engine/discord.mjs <job status> [failed optional steps …]
 //
 // - The detailed check report (ENGINE_REPORT_FILE) goes to the report channel as a Markdown file.
-// - If the run failed, a short message with a link to the run goes to the error channel.
+// - If the run failed, a short message goes to the error channel: the failed step, the last lines of its output
+//   (secrets replaced by ***) and a link to the run.
 // The webhook URLs are GitHub secrets (DISCORD_WEBHOOK_REPORT, DISCORD_WEBHOOK_ERRORS), never in the code.
 // Without them nothing is sent and the log only says so (the report is not printed: the log may be public).
 import { readFile } from "node:fs/promises";
@@ -30,8 +31,41 @@ export async function sendReport(webhook, text, { date, title = "Engine", fetchF
   if (!response.ok) throw new Error(`Discord report: HTTP ${response.status}`);
 }
 
-export async function sendError(webhook, { status, link, date, title = "Engine", fetchFn = fetch }) {
-  const content = `⚠️ **${title} ${date}: ${status}**${link ? `\n${link}` : ""}`;
+// The end of the failed steps' output (scripts/step.sh writes it to $RUNNER_TEMP/failed.log), without
+// colour codes and with every secret of the environment replaced by ***. → "" when there is none.
+export function errorLines(text, env = process.env, max = 1200) {
+  let out = String(text || "").replace(/\x1b\[[0-9;]*m/g, "");
+  const secrets = Object.entries(env)
+    .filter(([name, value]) => /TOKEN|SECRET|KEY|PASSWORD|WEBHOOK/.test(name) && typeof value === "string" && value.length >= 8)
+    .map(([, value]) => value);
+  for (const value of secrets) out = out.split(value).join("***");
+  const lines = out.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim());
+  let tail = lines.slice(-15).join("\n");
+  if (tail.length > max) tail = `…${tail.slice(-max)}`;
+  return tail.replace(/```/g, "` ` `");
+}
+
+// Names of the failed steps of this job, from the GitHub API (needs GITHUB_TOKEN with actions: read). → []
+export async function failedSteps(env = process.env, fetchFn = fetch) {
+  if (!env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY || !env.GITHUB_RUN_ID) return [];
+  const api = env.GITHUB_API_URL || "https://api.github.com";
+  const url = `${api}/repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT || 1}/jobs`;
+  try {
+    const response = await fetchFn(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" } });
+    if (!response.ok) return [];
+    const { jobs = [] } = await response.json();
+    return jobs.flatMap((job) => (job.steps || []).filter((step) => step.conclusion === "failure").map((step) => step.name));
+  } catch {
+    return [];
+  }
+}
+
+export async function sendError(webhook, { status, link, date, title = "Engine", steps = [], lines = "", fetchFn = fetch }) {
+  const parts = [`⚠️ **${title} ${date}: ${status}**`];
+  if (steps.length) parts.push(`Step: ${steps.join(", ")}`);
+  if (lines) parts.push("```\n" + lines + "\n```");
+  if (link) parts.push(link);
+  const content = parts.join("\n");
   const response = await fetchFn(webhook, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -51,7 +85,11 @@ export async function notify({ status = "success", env = process.env, fetchFn = 
     result.report = true;
   }
   if (status !== "success" && env.DISCORD_WEBHOOK_ERRORS) {
-    await sendError(env.DISCORD_WEBHOOK_ERRORS, { status, link: runLink(env), date, title, fetchFn });
+    let lines = "";
+    const failedLog = env.FAILED_LOG || (env.RUNNER_TEMP ? `${env.RUNNER_TEMP}/failed.log` : "");
+    try { lines = errorLines(await readFile(failedLog, "utf8"), env); } catch { lines = ""; }
+    const steps = await failedSteps(env, fetchFn);
+    await sendError(env.DISCORD_WEBHOOK_ERRORS, { status, link: runLink(env), date, title, steps, lines, fetchFn });
     result.error = true;
   }
   return result;

@@ -13,6 +13,15 @@ concurrency:
   group: deploy   # one deploy at a time, the newest wins
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: read   # the error note to Discord names the failed step (engine/discord.mjs)
+
+defaults:
+  run:
+    # like GitHub's bash, but keeps the end of a failed step's output for the error note (scripts/step.sh)
+    shell: bash --noprofile --norc scripts/step.sh {0}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -80,4 +89,14 @@ jobs:
         run: echo "Online at $APP_URL"
       - name: Error note to Discord
         if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # only so that they are replaced by *** if an error message contains them
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          HARDCOVER_TOKEN: ${{ secrets.HARDCOVER_TOKEN }}
+          GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+          GITHUB_ENGINE_TOKEN: ${{ secrets.ENGINE_TOKEN }}
         run: node engine/discord.mjs failure

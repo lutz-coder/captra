@@ -20,6 +20,15 @@ on:
         type: choice
         options: [admin, member]
 
+permissions:
+  contents: read
+  actions: read   # the error note to Discord names the failed step (engine/discord.mjs)
+
+defaults:
+  run:
+    # like GitHub's bash, but keeps the end of a failed step's output for the error note (scripts/step.sh)
+    shell: bash --noprofile --norc scripts/step.sh {0}
+
 jobs:
   invite:
     runs-on: ubuntu-latest
@@ -47,3 +56,9 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           ROLE: ${{ inputs.role }}
         run: node scripts/invite.mjs "$NAME" "$PROFILE" "$ROLE"
+      - name: Error note to Discord
+        if: ${{ failure() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK_ERRORS: ${{ secrets.DISCORD_WEBHOOK_FEHLER }}
+        run: node engine/discord.mjs failure

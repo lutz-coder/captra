@@ -9,15 +9,11 @@ on:
     - cron: "17 1 * * *"   # every night at 1:17 UTC. GitHub sometimes starts a little later.
     # Safety net in case GitHub skips the first run: only computes when no run succeeded in the last 6 hours.
     - cron: "7 4 * * *"
-  # after every push that changes the computation
-  push:
+  # after every push, once the Deploy workflow has put the new version (and the migrated database) online
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
     branches: [main]
-    paths:
-      - "engine/**"
-      - "server/**"
-      - "public/js/stats/**"
-      - "public/js/data/**"
-      - ".github/workflows/engine.yml"
   workflow_dispatch:
     inputs:
       compute_only:
@@ -30,6 +26,8 @@ concurrency:
 
 jobs:
   compute:
+    # after a failed deploy there is nothing new to compute with
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

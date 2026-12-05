@@ -1,0 +1,114 @@
+// Recognising books and genres.
+//
+// The suggestions themselves are computed only by the engine in Python (engine/python/wege.py); the app displays.
+// What stays here is what app, server and engine still need:
+//   - candidateKey: key of a book (simplified title | last name), the same everywhere
+//   - knownWork / findWork / sameWorkByDna / readByAuthor: is a book one you already know?
+//   - GENRES: the classic genres from the book DNA tags (filter on the page Vorschläge)
+
+import { DNF, READ, READING, titleKey } from "../data/books.js";
+import { hasTag } from "./dna.js";
+import { originalOf, seriesOf } from "./series.js";
+
+// Key of a suggestion (the same for wish list and pool): simplified title | last name
+export const candidateKey = (title, author) => `${titleKey(title)}|${lastNameKey(author)}`;
+const lastNameKey = (author) => String(author || "").trim().split(/\s+/).pop().toLowerCase();
+
+// Core of the title: without subtitle and additions like "oder Der Wal", "; or, The Whale", "(Roman)"
+export function coreTitle(title) {
+  const main = String(title || "").split(/\s*[:;(]\s*|\s+[-–—]\s+|,?\s+(?:oder|or)[\s,]/i)[0];
+  return titleKey(main);
+}
+
+// Is a suggestion a book you already know? Same author (last name) and
+//   - same title core ("Moby-Dick oder Der Wal" = "Moby Dick; or, The Whale"), or
+//   - one title starts with the other (at least 5 characters), or
+//   - same publication year (catches translations: "Die Glasglocke" = "The Bell Jar", both 1963)
+export const knownWork = (candidate, byAuthor) => Boolean(findWork(candidate, byAuthor));
+
+// like knownWork, but returns the matching own book (for the hit record)
+export function findWork(candidate, byAuthor) {
+  const mine = byAuthor.get(lastNameKey(candidate.author));
+  if (!mine) return null;
+  const core = coreTitle(candidate.title);
+  const original = coreTitle(originalOf(candidate));   // original title according to the AI
+  return mine.find((b) => {
+    const other = coreTitle(b.title);
+    if (core && core === other) return true;
+    const otherOriginal = coreTitle(originalOf(b));
+    if (original && (original === other || original === otherOriginal)) return true;
+    if (otherOriginal && otherOriginal === core) return true;
+    if (core.length >= 5 && other.length >= 5 && (core.startsWith(other) || other.startsWith(core))) return true;
+    return Boolean(candidate.year && b.year && candidate.year === b.year);
+  }) || null;
+}
+
+// Translation of a book you know? ("A Little Life" from the pool = "Ein wenig Leben" that you
+// are reading; the pool book often lacks the year of first publication.) Same author, and:
+//   - the years are at most 1 apart (or one is missing): different years = different books
+//   - similar thickness (translations are often thicker, hence generous)
+//   - not two different volumes of a series
+//   - the book DNA is similar. Generously: the AI does not judge the same book in German and English
+//     quite the same (requiring every axis to differ by at most half a point was too strict).
+export const SAME_WORK = { meanAxis: 0.6, maxAxis: 1.25, tags: 0.35 };
+export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
+  const mine = byAuthor.get(lastNameKey(candidate.author));
+  if (!mine || !candidateDna || !candidateDna.known || !candidateDna.axes) return null;
+  const a = candidateDna;
+  const sa = seriesOf(candidate, a);
+  return mine.find((book) => {
+    // only for wish list books: the pool often has the year of a later edition
+    if (candidate.source === "tbr" && candidate.year && book.year && Math.abs(candidate.year - book.year) > 1) return false;
+    if (candidate.pages && book.pages && (candidate.pages / book.pages < 0.6 || candidate.pages / book.pages > 1.7)) return false;
+    const b = dnaById[book.id];
+    if (!b || !b.known || !b.axes) return false;
+    const sb = seriesOf(book, b);
+    if (sa && sb && sa.n !== sb.n) return false;
+    const n = Math.min(a.axes.length, b.axes.length);
+    if (n < 7) return false;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const diff = Math.abs(a.axes[i] - b.axes[i]);
+      if (diff > SAME_WORK.maxAxis) return false;
+      sum += diff;
+    }
+    if (sum / n > SAME_WORK.meanAxis) return false;
+    const ta = new Set(a.tags || []);
+    const tb = new Set(b.tags || []);
+    const union = new Set([...ta, ...tb]).size;
+    const both = [...ta].filter((t) => tb.has(t)).length;
+    return !union || both / union >= SAME_WORK.tags;
+  }) || null;
+}
+
+// Your read, dropped and currently read books by last name, for knownWork
+export function readByAuthor(books) {
+  const map = new Map();
+  for (const b of books) {
+    if (b.shelf !== READ && b.shelf !== DNF && b.shelf !== READING) continue;
+    const key = lastNameKey(b.author);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(b);
+  }
+  return map;
+}
+
+// Classic genres (like the shelves in Apple Books), from the book DNA tags.
+// Tags that are a classic genre (everything without them counts as "Fiktion")
+const GENRE_TAGS = ["krimi", "fantasy", "klassiker", "science-fiction", "liebe", "dystopie", "jugendbuch", "mythen", "satire"];
+export const GENRES = [
+  ["krimi", "Krimi & Thriller", (d) => hasTag(d, "krimi")],
+  ["fantasy", "Fantasy", (d) => hasTag(d, "fantasy")],
+  ["klassiker", "Klassiker", (d) => hasTag(d, "klassiker")],
+  ["science-fiction", "Science-Fiction", (d) => hasTag(d, "science-fiction")],
+  ["liebe", "Liebe", (d) => hasTag(d, "liebe")],
+  ["historisch", "Historisch", (d) => hasTag(d, "historisch")],
+  ["dystopie", "Dystopie", (d) => hasTag(d, "dystopie")],
+  ["sachbuch", "Sachbuch", (d) => hasTag(d, "sachbuch")],
+  ["jugendbuch", "Jugendbuch", (d) => hasTag(d, "jugendbuch")],
+  ["humor", "Humor", (d) => hasTag(d, "humor") || hasTag(d, "satire")],
+  ["mythen", "Mythen & Neuerzählungen", (d) => hasTag(d, "mythen")],
+  // general prose: novels without a classic genre and no non-fiction
+  ["fiktion", "Fiktion", (d) => !hasTag(d, "sachbuch") && !GENRE_TAGS.some((t) => hasTag(d, t))],
+];
+export const GENRE_NAMES = Object.fromEntries(GENRES.map(([id, label]) => [id, label]));

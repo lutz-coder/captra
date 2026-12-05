@@ -1,0 +1,352 @@
+// Page "Einstellungen": read the export and data copy, sync, backup, live shelf,
+// covers, your own profile and access.
+//
+// Like the iPhone settings: at the top a list (#data-menu) with one row per area
+// and a short state. Tapping shows only this area (.data-section), "‹ Einstellungen" goes
+// back. All areas stay in the HTML; they are only shown and hidden.
+
+import * as backup from "../../data/backup.js";
+import { summary as gdprSummary } from "../../data/gdpr.js";
+import { titleKey } from "../../data/books.js";
+import { formatDate, today } from "../../data/dates.js";
+import { userId } from "../../stats/live_shelf.js";
+import { forGoodreads, goodreadsCsv } from "../../stats/app_books.js";
+import * as bookData from "../book_data.js";
+import { download, el, esc, num, on, setHtml, setText } from "../dom.js";
+import * as live from "../live.js";
+import * as log from "../log.js";
+import { allProfiles, renderProfileCard } from "../profiles.js";
+import { register, renderCurrentPage } from "../router.js";
+import { allItems, saveGlobal } from "../storage.js";
+import { saveSettings, settings, state } from "../state.js";
+import * as storeView from "../store_view.js";
+import * as sync from "../sync.js";
+
+// main.js registers here how the app is rebuilt after new data
+export const hooks = { reload: async () => {}, restart: async () => {}, pullAndReload: async () => {} };
+
+function setStatus(id, message, isError = false) {
+  const status = el(id);
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+}
+
+const titles = (list, max = 5) => list.slice(0, max).map((t) => `„${t}“`).join(", ") + (list.length > max ? ` und ${list.length - max} weitere` : "");
+
+// What the server reported on import, in one sentence
+function importText(result) {
+  const parts = [`${num(result.count)} Bücher übernommen.`];
+  if (result.added.length) parts.push(`Neu: ${titles(result.added)}.`);
+  if (result.changed.length) parts.push(`Geändert: ${num(result.changed.length)} (z. B. Sterne, Regal oder Lesedatum).`);
+  if (result.removed.length) parts.push(`Nicht mehr im Export, deshalb entfernt: ${titles(result.removed)}.`);
+  if (!result.added.length && !result.changed.length && !result.removed.length) parts.push("Nichts hat sich geändert.");
+  return parts.join(" ");
+}
+
+// Which area is open ("" = the list)
+let section = "";
+
+export function openSection(name) {
+  section = name;
+  el("data-menu").hidden = Boolean(name);
+  document.querySelector("#page-data > .lead").hidden = Boolean(name);
+  for (const box of document.querySelectorAll("#page-data .data-section")) box.hidden = box.dataset.section !== name;
+  if (name === "store") storeView.open();
+  window.scrollTo({ top: 0 });
+}
+
+export function setup() {
+  on("click", "#data-menu [data-section]", (event, button) => openSection(button.dataset.section));
+  on("click", "#page-data [data-section-back]", () => openSection(""));
+  storeView.setup();
+  on("change", "#csv-input", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";   // so the same file can be chosen again later
+    if (!file) return;
+    setStatus("import-status", "Gleiche den Export mit deinen Büchern ab …");
+    let result;
+    try {
+      result = await bookData.importCsv(await file.text(), file.name);
+    } catch (error) {
+      setStatus("import-status", error.message, true);
+      log.warning(`Export nicht übernommen: ${error.message}`);
+      return;
+    }
+    await hooks.reload();
+    setStatus("import-status", importText(result));
+    renderCurrentPage();
+  });
+
+  on("click", "#clear-data", async () => {
+    if (!confirm("Alle Bücher dieses Profils aus der Datenbank löschen? Buch/Hörbuch und deine Einstellungen bleiben. Die letzten beiden Exporte liegen weiter auf dem Server und lassen sich unten herunterladen.")) return;
+    try {
+      await bookData.clear("books");
+    } catch (error) {
+      setStatus("import-status", error.message, true);
+      return;
+    }
+    await hooks.reload();
+    setStatus("import-status", "Bücher gelöscht.");
+  });
+
+  on("click", "#open-export", () => {
+    setText("downloads-status", "Klick auf Goodreads auf „Export Library“, lade die Datei herunter und wähl sie dann oben mit „CSV-Datei auswählen“ aus.");
+  });
+
+  on("click", "#retry-covers", async () => {
+    try {
+      const response = await fetch("api/covers/retry", { method: "POST" });
+      const { count } = await response.json();
+      setText("covers-status", count ? `${count} fehlende Cover werden neu gesucht. Schau gleich in die Übersicht.` : "Es fehlen gerade keine Cover, die schon gesucht wurden.");
+    } catch {
+      setText("covers-status", "Der Server ist gerade nicht erreichbar. Probier es gleich nochmal.");
+    }
+  });
+
+  on("change", "#gdpr-input", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    setText("gdpr-status", "Lese den ZIP …");
+    try {
+      await bookData.importGdprZip(new Uint8Array(await file.arrayBuffer()));
+    } catch (error) {
+      setText("gdpr-status", error.message);
+      log.warning(`Datenkopie nicht gelesen: ${error.message}`);
+      return;
+    }
+    await hooks.reload();
+    renderCurrentPage();
+  });
+
+  on("click", "#gdpr-clear", async () => {
+    if (!confirm("Datenkopie entfernen? Startdaten und Fortschritt verschwinden dann wieder aus der App.")) return;
+    try {
+      await bookData.clear("gdpr");
+    } catch (error) {
+      setText("gdpr-status", error.message);
+      return;
+    }
+    await hooks.reload();
+    renderCurrentPage();
+  });
+
+  on("click", "#sync-now", async () => {
+    setText("sync-status", "Gleiche ab …");
+    await sync.push();
+    await hooks.pullAndReload();
+    renderSync();
+  });
+
+  on("click", "#backup-download", downloadBackup);
+  on("click", "#goodreads-file-btn", downloadGoodreadsFile);
+  on("change", "#backup-input", restoreBackup);
+
+  on("change", "#goodreads-id", async (event) => {
+    const raw = event.target.value.trim();
+    const user = userId(raw);
+    if (raw && !user) {
+      setText("live-status", "Das ist keine Goodreads-Nummer. Kopier am besten den Link zu deinem Profil hier rein.");
+      return;
+    }
+    if (user !== settings.goodreads_id) live.clear();
+    settings.goodreads_id = user;
+    saveSettings();
+    bookData.rebuild();
+    await refreshLive();
+  });
+  on("click", "#live-refresh", refreshLive);
+
+  on("click", "#exports-list [data-export]", (event, button) => {
+    const link = document.createElement("a");
+    link.href = bookData.exportUrl(button.dataset.export);
+    link.download = "";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  });
+}
+
+async function refreshLive() {
+  if (settings.goodreads_id) {
+    setText("live-status", "Frage Goodreads …");
+    await live.refresh(true, () => bookData.rebuild());
+    bookData.rebuild();
+  }
+  renderLive();
+}
+
+// ============================================================
+// Sicherung
+// ============================================================
+
+async function downloadBackup() {
+  setText("backup-status", "Sammle deine Daten …");
+  const books = {};
+  try {
+    for (const profile of allProfiles()) {
+      const data = await bookData.everything(profile.id);
+      if (data.updated) books[profile.id] = data;
+    }
+  } catch (error) {
+    setText("backup-status", `Die Bücher konnten nicht vom Server geholt werden (${error.message}). Probier es gleich nochmal.`);
+    return;
+  }
+  const data = backup.collect(allItems(), books, new Date().toISOString());
+  download(backup.fileName(today()), JSON.stringify(data));
+  setText("backup-status", `Sicherung heruntergeladen: ${backup.describe(data)}.`);
+}
+
+async function restoreBackup(event) {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  let data;
+  try {
+    data = backup.read(await file.text());
+  } catch (error) {
+    setText("backup-status", error.message);
+    return;
+  }
+  if (!confirm(`Sicherung mit ${backup.describe(data)} einspielen? Was hier schon gespeichert ist, wird dabei überschrieben.`)) return;
+  for (const [key, value] of Object.entries(data.items)) saveGlobal(key, value);
+  setText("backup-status", "Spiele die Bücher zurück in die Datenbank …");
+  try {
+    for (const [profile, saved] of Object.entries(data.books)) await bookData.restore(profile, saved);
+  } catch (error) {
+    setText("backup-status", `Einstellungen sind zurück, die Bücher aber nicht (${error.message}).`);
+    return;
+  }
+  log.info(`Sicherung eingespielt: ${backup.describe(data)}`);
+  setText("backup-status", "Sicherung eingespielt.");
+  await sync.push();
+  await hooks.restart();
+}
+
+// ============================================================
+// Anzeigen
+// ============================================================
+
+// File for the import on goodreads.com (only what is missing there or differs from the app)
+function goodreadsRows() {
+  return forGoodreads(settings.app_books, state.exportBooks);
+}
+
+function renderGoodreadsFile() {
+  const rows = goodreadsRows();
+  const box = el("goodreads-file");
+  if (!box) return;
+  const added = rows.filter((r) => r.isNew).length;
+  el("goodreads-file-btn").disabled = !rows.length;
+  setText("goodreads-file-info", rows.length
+    ? `${num(rows.length)} ${rows.length === 1 ? "Buch" : "Bücher"} aus der App ${rows.length === 1 ? "fehlt" : "fehlen"} bei Goodreads oder ${rows.length === 1 ? "ist" : "sind"} dort anders`
+      + (added ? ` (${num(added)} neu)` : "") + "."
+    : "Alles, was du in der App eingetragen hast, steht schon genauso in deinem letzten Goodreads-Export.");
+}
+
+function downloadGoodreadsFile() {
+  const rows = goodreadsRows();
+  if (!rows.length) return;
+  download(`fuer_goodreads_${today()}.csv`, goodreadsCsv(rows), "text/csv");
+  setText("goodreads-file-info", `Datei mit ${num(rows.length)} ${rows.length === 1 ? "Buch" : "Büchern"} erstellt. Jetzt auf goodreads.com unter „Import“ hochladen.`);
+}
+
+function renderSaved() {
+  if (!state.exportBooks.length) {
+    setText("saved-info", state.booksError || "");
+    return;
+  }
+  const when = state.exportAt ? new Date(state.exportAt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "";
+  setText("saved-info", `In der Datenbank: ${num(state.exportBooks.length)} Bücher aus ${state.exportFile || "deinem Export"}${when ? `, eingelesen am ${when}` : ""}.`);
+}
+
+async function renderExports() {
+  let list = [];
+  try {
+    list = state.updated ? await bookData.exportsList() : [];
+  } catch {
+    list = [];
+  }
+  setHtml("exports-list", list.map((x) => `<li><span>${new Date(x.imported).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} · ${num(Math.round(x.size / 1024))} KB</span>`
+    + `<button class="link-button" data-export="${x.imported}">herunterladen</button></li>`).join(""));
+  el("exports-box").hidden = !list.length;
+}
+
+const SESSION_STATE = { COMPLETED: "beendet", ABANDONED: "abgebrochen", IN_PROGRESS: "gerade dran", READING: "gerade dran" };
+
+function renderGdpr() {
+  const data = state.gdpr;
+  el("gdpr-clear").hidden = !data;
+  if (!data) {
+    setText("gdpr-status", "Noch keine Datenkopie eingelesen.");
+    setHtml("gdpr-view", "");
+    return;
+  }
+  const info = gdprSummary(data, titleKey);
+  const started = state.books.filter((b) => b.dateStarted).length;
+  setText("gdpr-status", `Eingelesen: ${num(info.finished)} beendete Lesedurchgänge und ${num(info.progress)} Fortschritts-Updates zu ${num(info.progressBooks)} Büchern, Stand ${info.until ? formatDate(info.until) : "?"}. ${num(started)} deiner Bücher haben damit ein Startdatum.`);
+  // to look up what is in it (newest first). The progress no longer counts for the forecast.
+  const sessions = [...(data.sessions || [])].sort((x, y) => ((y.end || y.start) > (x.end || x.start) ? 1 : -1));
+  const progress = [...(data.progress || [])].reverse();
+  const when = (d) => (d ? formatDate(d) : "?");
+  const sessionRows = sessions.map((x) => `<li><b>${esc(x.title)}</b><span>${when(x.start)} bis ${when(x.end)} · ${SESSION_STATE[x.state] || esc(x.state.toLowerCase() || "?")}</span></li>`).join("");
+  const progressRows = progress.map((x) => `<li><b>${esc(x.title)}</b><span>${formatDate(x.at.slice(0, 10))} · ${x.percent !== undefined ? `${x.percent} %` : `Seite ${x.page}`}</span></li>`).join("");
+  setHtml("gdpr-view", `<details><summary>Lesedurchgänge <span>${num(sessions.length)}</span></summary><ul class="gdpr-list">${sessionRows}</ul></details>`
+    + `<details><summary>Fortschritts-Updates <span>${num(progress.length)}</span></summary><p class="note">Nur zum Nachschauen: Seit 3.5 ändern sie die Prognose nicht mehr.</p><ul class="gdpr-list">${progressRows}</ul></details>`);
+}
+
+// Short state in the rows of the list
+function renderMenu() {
+  const short = (text, max = 70) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+  const when = state.exportAt ? formatDate(new Date(state.exportAt).toISOString().slice(0, 10)) : "";
+  setText("dm-import", state.exportBooks.length ? `${num(state.exportBooks.length)} Bücher${when ? `, Export vom ${when}` : ""}` : "Noch kein Export");
+  const liveData = live.saved();
+  setText("dm-live", !settings.goodreads_id ? "Aus" : liveData ? `An, zuletzt ${live.fetchedText(liveData.fetched)}` : "An");
+  setText("dm-gdpr", state.gdpr ? `Bis ${state.gdpr.until ? formatDate(state.gdpr.until) : "?"}` : "Noch nicht eingelesen");
+  setText("dm-profile", el("profile-name").value || "");
+  setText("dm-sync", short(syncText()));
+  setText("dm-backup", "Alles als eine Datei");
+  setText("dm-covers", "Fehlende Cover neu suchen");
+  setText("dm-store", "Buch-DNA, Pool, Orte … nur ansehen");
+}
+
+export function syncText() {
+  const status = sync.status();
+  const pending = sync.pending();
+  const last = sync.lastSync();
+  const when = last ? new Date(last).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
+  const changes = `${pending} ${pending === 1 ? "Änderung geht" : "Änderungen gehen"}`;
+  if (status === "login") return "Anmeldung abgelaufen. Lade die Seite neu, dann geht der Abgleich weiter.";
+  if (status === "offline" || status === "error") {
+    const prefix = status === "offline" ? "Offline" : "Server gerade nicht erreichbar";
+    return pending ? `${prefix}: ${changes} raus, sobald es wieder geht.` : `${prefix}.`;
+  }
+  if (pending) return `${changes} gerade raus …`;
+  return when ? `Mit deinen anderen Geräten abgeglichen um ${when} Uhr.` : "Noch nicht abgeglichen.";
+}
+
+const renderSync = () => setText("sync-status", syncText());
+
+function renderLive() {
+  el("goodreads-id").value = settings.goodreads_id;
+  const data = live.saved();
+  let text;
+  if (!settings.goodreads_id) text = "Aus. Trag dein Profil ein, dann holt die App, was du gerade liest.";
+  else if (data) text = `Zuletzt abgerufen ${live.fetchedText(data.fetched)}: ${data.items.length} ${data.items.length === 1 ? "Buch" : "Bücher"} gerade dran.`;
+  else text = "Noch nicht abgerufen.";
+  if (state.liveError) text += ` ${state.liveError}`;
+  setText("live-status", text);
+}
+
+register("data", () => {
+  renderSaved();
+  renderGoodreadsFile();
+  renderExports();
+  renderGdpr();
+  renderSync();
+  renderLive();
+  renderProfileCard();
+  renderMenu();
+  openSection(section);
+});
+

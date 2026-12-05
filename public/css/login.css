@@ -1,0 +1,10 @@
+/* Login and invite page (login.html, invite.html). Uses the gate styles from setup.css. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+.login-page .gate { position: static; min-height: 100vh; }
+.login-logo { width: 64px; height: 64px; border-radius: 16px; margin-bottom: 1.5rem; }
+.login-error { color: var(--red, #d70015); margin: 1rem 0 0; line-height: 1.4; }
+.login-demo { margin-top: 2.5rem; border-top: 1px solid var(--line, rgba(127, 127, 127, .25)); padding-top: 1rem; }
+.login-demo summary { cursor: pointer; color: var(--accent, #0a84ff); font-weight: 600; }
+.login-demo form { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; }

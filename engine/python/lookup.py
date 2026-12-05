@@ -1,0 +1,487 @@
+"""Lookups in Python: databases first, AI only for the rest.
+
+At night (.github/workflows/engine.yml):
+  1. JavaScript writes the list of books (node engine/compute.mjs --list engine/list.json):
+     which need a brief and which books Hardcover should know.
+  2. This program:
+     a. Hardcover search for all books without (fresh) Hardcover data → table hardcover_books
+     b. Hardcover details for the books without a brief → description, series, year, author's birth year
+     c. AI (ai.py) only for book DNA, original title, titles in other languages, whether a series builds on
+        itself, countries. What Hardcover knows comes first.
+     d. Save like server/briefs.js: tables book_briefs, works, book_facts, book_dna, book_places.
+        The Hardcover description goes into the brief as text; content.py makes the embedding from it.
+  3. JavaScript computes as usual (only reads what was saved here), then compute.py the lanes.
+
+Usage:  python engine/python/lookup.py engine/list.json
+Time budget: ENGINE_LOOKUP_MINUTES (default 25), the rest comes up the next night.
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import ai  # noqa: E402
+from sources import DETAILS_PER_REQUEST, Hardcover, normal_title, pending as hardcover_pending, work_key  # noqa: E402
+from connection import d1 as d1_real  # noqa: E402
+from report import public_log, write_report  # noqa: E402
+
+MINUTES = 25
+MIN_WORDS = 25         # shorter descriptions are no good for the content embedding
+
+TABLES = [
+    "CREATE TABLE IF NOT EXISTS book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL, checked INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS works (work TEXT PRIMARY KEY, original TEXT NOT NULL, title_en TEXT NOT NULL, title_de TEXT NOT NULL, "
+    "author TEXT NOT NULL, year INTEGER NOT NULL, created INTEGER NOT NULL)",
+]
+
+
+# ------------------------------------------------------------ D1 in batches (at most 100 values per request)
+
+def read(d1, table, column, key_list, fields="*"):
+    rows = {}
+    key_list = list(dict.fromkeys(key_list))
+    for i in range(0, len(key_list), 90):
+        part = key_list[i:i + 90]
+        for z in d1(f"SELECT {fields} FROM {table} WHERE {column} IN ({','.join('?' * len(part))})", part) or []:
+            rows[z[column]] = z
+    return rows
+
+
+def write(d1, command, columns, rows):
+    """Several rows in one request: command = 'INSERT OR REPLACE INTO table'"""
+    per = max(1, 100 // len(columns))
+    rank = "(" + ",".join("?" * len(columns)) + ")"
+    for i in range(0, len(rows), per):
+        part = rows[i:i + per]
+        d1(f"{command} ({', '.join(columns)}) VALUES {','.join([rank] * len(part))}", [w for z in part for w in z])
+
+
+# ------------------------------------------------------------ Merge
+
+def book_brief(answer, hc, details):
+    """AI answer + Hardcover → brief in the format of server/briefs.js (the app and compute.mjs read it like that)."""
+    if not answer.get("known"):
+        return {"known": False}
+    details = details or {}
+    # Year: the earliest plausible one (Hardcover and AI err towards a new edition rather than earlier)
+    born = details.get("born") or answer.get("born") or 0
+    years = [j for j in (details.get("year"), (hc or {}).get("year"), answer.get("year")) if j and (not born or j >= born + ai.MIN_AGE)]
+    year = min(years) if years else 0
+    # Series: only if the AI says it builds on itself. Volume number from Hardcover if it is the same series.
+    series = answer.get("series_ki")
+    if series and details.get("series") and details.get("volume", 0) > 0 and _similar(series["name"], details["series"]):
+        series = {"name": series["name"], "n": details["volume"]}
+    text = details.get("description") or ""
+    return {
+        "known": True, "original": answer.get("original", ""), "en": answer.get("en", ""), "de": answer.get("de", ""),
+        "year": year, "born": born, "series": series, "dna": answer["dna"],
+        "authorCountry": answer.get("authorCountry", ""), "setting": answer.get("setting", []),
+        "summary": text if len(text.split()) >= MIN_WORDS else "",
+        "sources": {"hardcover": bool(hc), "description": bool(text)},
+    }
+
+
+def _similar(a, b):
+    a, b = ai._plain(a), ai._plain(b)
+    return bool(a and b) and (a in b or b in a)
+
+
+def save(d1, books, briefs, now, axes_count=8):
+    """Like save() in server/briefs.js. books: [{key, title, author, dnaKey, tries}], briefs: [brief] (same order)"""
+    keys = [b["key"] for b in books]
+    facts = read(d1, "book_facts", "key", keys, "key")
+    old_dna = read(d1, "book_dna", "key", [b["dnaKey"] for b in books], "key, dna")
+    old_briefs = read(d1, "book_briefs", "key", keys, "key, data")
+    rows = {"book_brief": [], "works": [], "facts": [], "dna": [], "orte": []}
+    for b, s in zip(books, briefs):
+        # known briefs without valid book DNA are asked again. If the AI then says "I do not know it",
+        # the old brief stays (only the try counts)
+        old_brief = old_briefs.get(b["key"])
+        if not s.get("known") and old_brief:
+            try:
+                old_data = json.loads(old_brief["data"])
+            except (TypeError, ValueError):
+                old_data = {}
+            if old_data.get("known"):
+                s = old_data
+        work = work_key(s["original"] if s.get("known") and s.get("original") else b["title"], b["author"])
+        rows["book_brief"].append([b["key"], work, json.dumps(s, ensure_ascii=False), (b.get("tries") or 0) + 1, now])
+        if not s.get("known"):
+            continue
+        rows["works"].append([work, s.get("original") or b["title"], s.get("en") or "", s.get("de") or "", b["author"], s.get("year") or 0, now])
+        if b["key"] not in facts:
+            r = s.get("series")
+            rows["facts"].append([b["key"], r["name"] if r else "", r["n"] if r else 0, s.get("original") or "", s.get("year") or 0, s.get("born") or 0, now])
+        old = old_dna.get(b["dnaKey"])
+        old = json.loads(old["dna"]) if old else None
+        old_ok = bool(old and old.get("known") and len(old.get("axes") or []) == axes_count)
+        if not old_ok and (s.get("dna") or {}).get("known"):
+            value = {**s["dna"], **({"series": s["series"]} if s.get("series") else {})}
+            rows["dna"].append([b["dnaKey"], json.dumps(value, ensure_ascii=False), now])
+        rows["orte"].append([b["dnaKey"], s.get("authorCountry") or "", ",".join(s.get("setting") or []), now])
+    write(d1, "INSERT OR REPLACE INTO book_briefs", ["key", "work", "data", "tries", "checked"], rows["book_brief"])
+    write(d1, "INSERT OR IGNORE INTO works", ["work", "original", "title_en", "title_de", "author", "year", "created"], rows["works"])
+    for z in rows["works"]:   # fehlende Sprachen nachtragen
+        d1("UPDATE works SET title_en = CASE WHEN title_en IS NULL OR title_en = '' THEN ? ELSE title_en END, "
+           "title_de = CASE WHEN title_de IS NULL OR title_de = '' THEN ? ELSE title_de END WHERE work = ?", [z[2], z[3], z[0]])
+    write(d1, "INSERT OR REPLACE INTO book_facts", ["key", "series", "n", "original", "year", "born", "checked"], rows["facts"])
+    write(d1, "INSERT OR REPLACE INTO book_dna", ["key", "dna", "checked"], rows["dna"])
+    write(d1, "INSERT OR IGNORE INTO book_places", ["key", "author_country", "setting", "checked"], rows["orte"])
+    return sum(1 for s in briefs if s.get("known"))
+
+
+# ------------------------------------------------------------ Fetch missing descriptions
+
+DESCRIPTIONS_PER_RUN = 250   # this many books per run (10 Hardcover requests)
+
+
+def fetch_descriptions(d1, hc, now, clock, end, at_most=DESCRIPTIONS_PER_RUN):
+    """Known briefs without a short description: get the description from Hardcover (for the content embeddings).
+
+    Books for which Hardcover has nothing (long enough) get a note and are not asked again every night.
+    → {"gefragt", "neu", "ohne"}
+    """
+    result = {"asked": 0, "new": 0, "without": 0}
+    without = {}
+    for z in d1("SELECT key, data FROM book_briefs") or []:
+        try:
+            payload = json.loads(z["data"])
+        except (TypeError, ValueError):
+            continue
+        if payload.get("known") and not payload.get("summary") and not payload.get("no_description"):
+            without[z["key"]] = payload
+    if not without:
+        return result
+    ids = {}
+    for key, z in read(d1, "hardcover_books", "key", list(without), "key, data").items():
+        try:
+            payload = json.loads(z["data"])
+        except (TypeError, ValueError):
+            continue
+        if payload.get("id") and not payload.get("none"):
+            ids.setdefault(payload["id"], []).append(key)
+    series = sorted(ids)[:at_most]
+    details = {}
+    for i in range(0, len(series), DETAILS_PER_REQUEST):
+        if clock() > end:
+            break
+        part = series[i:i + DETAILS_PER_REQUEST]
+        try:
+            details.update(hc.details(part))
+        except Exception as error:
+            result["error"] = str(error)[:200]
+            break
+        result["asked"] += len(part)
+        for hc_id in part:
+            text = (details.get(hc_id) or {}).get("description") or ""
+            for key in ids[hc_id]:
+                payload = without[key]
+                if len(text.split()) >= MIN_WORDS:
+                    payload["summary"] = text
+                    result["new"] += 1
+                else:
+                    payload["no_description"] = now
+                    result["without"] += 1
+                d1("UPDATE book_briefs SET data = ? WHERE key = ?", [json.dumps(payload, ensure_ascii=False), key])
+    return result
+
+
+# ------------------------------------------------------------ Series from Hardcover
+
+SERIES_PER_RUN = 1000   # 25 books per request
+
+
+def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
+    """Books without a series in book_facts: series and volume from Hardcover (the AI named no series for
+    "Eine Woche voller Samstage", volume 1 of the Sams series). A series is only taken when Hardcover names it for
+    at least two books by the same author (otherwise it could be a publisher's series). The table hc_series
+    remembers which books were asked.
+    → {"gefragt", "neu", "offen", "zugeordnet", "einzeln"}
+    """
+    result = {"asked": 0, "new": 0}
+    d1("CREATE TABLE IF NOT EXISTS hc_series (key TEXT PRIMARY KEY, name TEXT NOT NULL, n REAL NOT NULL, checked INTEGER NOT NULL)")
+    saved = {z["key"]: z for z in d1("SELECT key, name, n FROM hc_series") or []}
+    without = [z["key"] for z in d1("SELECT key FROM book_facts WHERE series = ''") or [] if z["key"] not in saved]
+    ids = {}
+    for key, z in read(d1, "hardcover_books", "key", without, "key, data").items():
+        try:
+            payload = json.loads(z["data"])
+        except (TypeError, ValueError):
+            continue
+        if payload.get("id") and not payload.get("none"):
+            ids.setdefault(payload["id"], []).append(key)
+    series = sorted(ids)[:at_most]
+    result["pending"] = max(0, len(ids) - len(series))
+    for i in range(0, len(series), DETAILS_PER_REQUEST):
+        if clock() > end:
+            result["pending"] += len(series) - i
+            break
+        part = series[i:i + DETAILS_PER_REQUEST]
+        try:
+            details = hc.details(part)
+        except Exception as error:
+            result["error"] = str(error)[:200]
+            result["pending"] += len(series) - i
+            break
+        result["asked"] += len(part)
+        rows = []
+        for hc_id in part:
+            d = details.get(hc_id) or {}
+            volume = d.get("volume") or 0
+            good = bool(d.get("series")) and volume >= 1 and float(volume).is_integer()
+            for key in ids[hc_id]:
+                rows.append([key, d.get("series") if good else "", volume if good else 0, now])
+                saved[key] = {"key": key, "name": rows[-1][1], "n": rows[-1][2]}
+        write(d1, "INSERT OR REPLACE INTO hc_series", ["key", "name", "n", "checked"], rows)
+    # at least two books by the same author in the same series → take it into book_facts (only where there is none).
+    # Books that already have this series in book_facts count too (the AI knew volumes 2–5, but not volume 1).
+    # Then the name is taken from there, so the app puts all volumes in one series.
+    def same(a, b):
+        a, b = normal_title(a), normal_title(b)
+        return bool(a and b) and (a == b or f" {a} " in f" {b} " or f" {b} " in f" {a} ")
+
+    def name_of(key):
+        return str(key).split("|")[-1]
+    known_ids = {}
+    for z in d1("SELECT key, series FROM book_facts WHERE series != ''") or []:
+        known_ids.setdefault(name_of(z["key"]), []).append(z["series"])
+    new_ones = [z for z in saved.values() if z["name"]]
+    for z in new_ones:
+        author = name_of(z["key"])
+        same_new = sum(1 for y in new_ones if name_of(y["key"]) == author and same(y["name"], z["name"]))
+        old = [s for s in known_ids.get(author, []) if same(s, z["name"])]
+        show = f"{str(z['key']).split('|')[0]} ({z['name']} {int(z['n'])})"
+        if same_new + len(old) < 2:
+            result.setdefault("single", []).append(show)
+            continue
+        before_books = d1("SELECT series FROM book_facts WHERE key = ?", [z["key"]]) or []
+        if before_books and not before_books[0]["series"]:
+            d1("UPDATE book_facts SET series = ?, n = ? WHERE key = ?", [old[0] if old else z["name"], z["n"], z["key"]])
+            result["new"] += 1
+            result.setdefault("zugeordnet", []).append(show)
+    return result
+
+
+def answer_short(text):
+    """what the AI returned for a rejected single answer (for the report, so the reason is visible)"""
+    e = (ai.entries(text) or [{}])[0]
+    if not e:
+        return " (KI: leere Antwort)"
+    title = " / ".join(dict.fromkeys(str(e.get(f) or "").strip() for f in ("t", "o", "en", "de") if str(e.get(f) or "").strip()))
+    return f" (KI: „{title[:80]}“{', kennt es nicht' if str(e.get('k')) in ('0', 'False', 'false') else ''})"
+
+
+# ------------------------------------------------------------ A run
+
+def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=time.sleep, log=print, clock=time.time, hardcover_an=None):
+    """→ Bericht (dict)"""
+    end = clock() + minutes * 60
+    now = int(items.get("now") or clock() * 1000)
+    report = {"hardcover": {"pending": 0, "asked": 0, "found": 0}, "details": 0,
+               "book_brief": {"pending": len(items["book_brief"]), "asked": 0, "stored": 0, "unbekannt": 0, "provider": {}, "probleme": []},
+               "catalog": items.get("catalog"), "catalogTotal": items.get("catalogTotal")}
+    if d1("SELECT 1") is None:
+        report["error"] = "keine Zugangsdaten für D1"
+        return report
+    for sql in TABLES:
+        d1(sql)
+    hc = hc or Hardcover(sleep=sleep, log=log)
+    has_hc = bool(os.environ.get("HARDCOVER_TOKEN")) if hardcover_an is None else hardcover_an
+
+    # a. Hardcover search (your books first, as the list is sorted); at most half the time
+    saved = read(d1, "hardcover_books", "key", [b["key"] for b in items["hardcover"]], "key, data, checked")
+    todo = hardcover_pending(items["hardcover"], saved, now) if has_hc else []
+    report["hardcover"]["pending"] = len(todo)
+    halftime = clock() + minutes * 30
+    new = []
+    for b in todo:
+        if clock() > halftime:
+            break
+        try:
+            payload = hc.book(b)
+        except Exception as error:
+            report["hardcover"]["error"] = str(error)[:200]
+            break
+        report["hardcover"]["asked"] += 1
+        report["hardcover"]["found"] += 0 if payload.get("none") else 1
+        new.append([b["key"], json.dumps(payload, ensure_ascii=False), now])
+        saved[b["key"]] = {"key": b["key"], "data": new[-1][1], "checked": now}
+        if len(new) >= 20:
+            write(d1, "INSERT OR REPLACE INTO hardcover_books", ["key", "data", "checked"], new)
+            new = []
+    write(d1, "INSERT OR REPLACE INTO hardcover_books", ["key", "data", "checked"], new)
+    report["hardcover"]["pending"] -= report["hardcover"]["asked"]
+
+    # b. Hardcover details for the books without a brief
+    books = items["book_brief"]
+    hc_of = {}
+    lacks = [b["key"] for b in books if b["key"] not in saved]
+    if lacks:
+        saved.update(read(d1, "hardcover_books", "key", lacks, "key, data, checked"))
+    for b in books:
+        z = saved.get(b["key"])
+        payload = json.loads(z["data"]) if z else None
+        if payload and not payload.get("none") and payload.get("id"):
+            hc_of[b["key"]] = payload
+    details = {}
+    ids = sorted({d["id"] for d in hc_of.values()})
+    if has_hc:
+        for i in range(0, len(ids), DETAILS_PER_REQUEST):
+            if clock() > end:
+                break
+            try:
+                details.update(hc.details(ids[i:i + DETAILS_PER_REQUEST]))
+            except Exception as error:
+                report["detailfehler"] = str(error)[:200]
+                break
+    report["details"] = len(details)
+
+    # e. descriptions for older briefs (content embeddings)
+    # f. series and volume from Hardcover where the AI named none
+    # Both before the AI, otherwise they were skipped whenever the AI needed all the time
+    if has_hc:
+        for name, step in (("beschreibungen", fetch_descriptions), ("series_list", fetch_series)):
+            if clock() < end:
+                report[name] = step(d1, hc, now, clock, end)
+            else:
+                report[name] = {"asked": 0, "uebersprungen": True}
+
+    # c. + d. KI in Paketen, jedes Paket gleich speichern
+    s = report["book_brief"]
+    ki_an = ai.ready() if ask_ai is ai.ask_all else True   # in tests the AI is a stand-in
+    if not ki_an:
+        s["probleme"].append("kein KI-Schlüssel")
+    provider = "gemini"
+    pos = 0
+    failures = 0
+    size = 999   # after a cut-off answer smaller batches
+    retry_keys = set()
+    single = []
+    s["verworfen"] = []
+    while ki_an and clock() < end:
+        if pos >= len(books):
+            if not single:
+                break
+            books = books + single   # only for this round (the list from outside stays as it is)
+            single = []
+            size = 1
+        batch = books[pos:pos + min(ai.BATCH.get(provider, 5), size)]
+        ask_all = [{**b, "hc": details.get((hc_of.get(b["key"]) or {}).get("id"), {})} for b in batch]
+        prompt = ai.ask(ask_all, items["axes"], items["tags"], items.get("maxTags", 8))
+        try:
+            text, provider, model = ask_ai(prompt, ai.schema(items["tags"], len(items["axes"]), items.get("maxTags", 8)))
+        except Exception as error:
+            failures += 1
+            s["probleme"].append(str(error)[:200])
+            if failures >= 4:   # Gemini often reports 503 (overloaded) briefly
+                break
+            sleep(60 * failures)   # wait out the per-minute limit or overload, longer each time
+            continue
+        s["provider"][provider] = s["provider"].get(provider, 0) + 1
+        answers = ai.read(text, [b["title"] for b in batch], time.gmtime(now / 1000).tm_year, len(items["axes"]), items["tags"], items.get("maxTags", 8))
+        if not answers and "abgeschnitten" in model and len(batch) > 1:
+            # Answer too long and cut off: ask the same batch again in halves instead of throwing it away;
+            # the rest of the run keeps the smaller size
+            size = max(1, len(batch) // 2)
+            s["halbiert"] = s.get("halbiert", 0) + 1
+            ai.wait(provider, sleep)
+            continue
+        s["asked"] += len(batch)
+        pos += len(batch)
+        if not answers and not ai.entries(text):   # readable, but no title matches → handled below like a shifted answer
+            s["verworfen"] += [b["title"] + (" (KI: nicht lesbar)" if len(batch) == 1 else "") for b in batch if b["key"] in retry_keys]
+            s["probleme"].append(f"Antwort nicht verstanden ({model}: {ai.sample(text)})")
+            failures += 1
+            if failures >= 3:
+                break
+            ai.wait(provider, sleep)
+            continue
+        failures = 0
+        done = [(b, book_brief(answers[i + 1], hc_of.get(b["key"]), details.get((hc_of.get(b["key"]) or {}).get("id"))))
+                  for i, b in enumerate(batch) if (i + 1) in answers]
+        # books without a matching answer are asked once more one by one at the end of the run, then named in the report
+        for i, b in enumerate(batch):
+            if (i + 1) in answers:
+                continue
+            if b["key"] in retry_keys:
+                s["verworfen"].append(b["title"] + (answer_short(text) if len(batch) == 1 else ""))
+            else:
+                retry_keys.add(b["key"])
+                single.append(b)
+        if done:
+            s["stored"] += save(d1, [b for b, _ in done], [x for _, x in done], now, len(items["axes"]))
+            s["unbekannt"] += sum(1 for _, x in done if not x.get("known"))
+        ai.wait(provider, sleep)
+    s["pending"] = len(items["book_brief"]) - s["stored"] - s["unbekannt"]
+    s["verworfen"] += [b["title"] for b in single]
+    s["probleme"] = s["probleme"][:5]
+    return report
+
+
+PROVIDERS = {"gemini": "Gemini", "groq": "Groq"}
+
+
+def report_text(b):
+    z = ["## Nachschlagen (Python)", "",
+         "Datenbanken zuerst (Hardcover), die KI nur noch für Buch-DNA, Titel in anderen Sprachen, Reihen und Länder.", ""]
+    if b.get("error"):
+        return "\n".join(z + [f"**Fehler:** {b['error']}", ""]) + "\n"
+    h = b["hardcover"]
+    z.append(f"**Hardcover:** {h['asked']} gesucht, {h['found']} gefunden, noch offen {max(0, h['pending'])}"
+             + (f" · Fehler: {h['error']}" if h.get("error") else "") + f" · Details (Beschreibung, Reihe, Jahr) für {b['details']} Bücher"
+             + (f" · Fehler: {b['detailfehler']}" if b.get("detailfehler") else ""))
+    z.append("")
+    s = b["book_brief"]
+    who = ", ".join(f"{PROVIDERS.get(k, k)} {n}" for k, n in s["provider"].items())
+    z.append(f"**Buch-Steckbriefe:** {s['stored']} neu, {s['unbekannt']} kennt die KI nicht, {s['asked']} gefragt"
+             + (f" ({who} Anfragen)" if who else "") + f", noch offen {max(0, s['pending'])}"
+             + (f" · {s['halbiert']}× zu lange Antwort, Paket halbiert" if s.get("halbiert") else ""))
+    for name, text in (("beschreibungen", "Beschreibungen für ältere Steckbriefe"), ("series_list", "Reihen von Hardcover")):
+        if (b.get(name) or {}).get("uebersprungen"):
+            z.append(f"- {text}: diesmal übersprungen (keine Zeit mehr übrig)")
+    be = b.get("beschreibungen")
+    if be and be.get("asked"):
+        z.append(f"- Beschreibungen für ältere Steckbriefe (für die Inhalts-Fingerabdrücke): {be['asked']} bei Hardcover gefragt, "
+                 f"{be['new']} neu, {be['without']} ohne brauchbare Beschreibung" + (f" · Fehler: {be['error']}" if be.get("error") else ""))
+    re_ = b.get("series_list")
+    if re_ and re_.get("asked"):
+        z.append(f"- Reihen von Hardcover (wo die KI keine nannte): {re_['asked']} gefragt, {re_['new']} Bücher einer Reihe zugeordnet"
+                 + (f", noch offen {re_['pending']}" if re_.get("pending") else "")
+                 + (f" · Fehler: {re_['error']}" if re_.get("error") else ""))
+        if re_.get("zugeordnet"):
+            z.append(f"  - zugeordnet: {', '.join(re_['zugeordnet'][:15])}" + (f" und {len(re_['zugeordnet']) - 15} weitere" if len(re_["zugeordnet"]) > 15 else ""))
+        if re_.get("single"):
+            z.append(f"  - nicht übernommen (nur ein Buch dieser Reihe bei derselben Autor:in): {', '.join(re_['single'][:15])}"
+                     + (f" und {len(re_['single']) - 15} weitere" if len(re_["single"]) > 15 else ""))
+    if s.get("verworfen"):
+        z.append(f"- Ohne passende Antwort (auch einzeln nicht): {', '.join(s['verworfen'][:12])}"
+                 + (f" und {len(s['verworfen']) - 12} weitere" if len(s["verworfen"]) > 12 else ""))
+    for p in s["probleme"]:
+        z.append(f"- Problem: {p}")
+    z.append("")
+    v = b.get("catalog")
+    if v or b.get("catalogTotal") is not None:
+        parts = [f"{t['name']}: {t.get('named', 0)} genannt, {t['added']} neu" + (f" (Fehler: {t['error']})" if t.get("error") else "") for t in (v or {}).get("themes") or []]
+        if (v or {}).get("hardcover"):
+            parts.append(f"Hardcover viel gelesen: {v['hardcover'].get('added', 0)} neu")
+        z.append(f"**Bücher-Vorrat:** {b.get('catalogTotal', '?')} Bücher" + (f" · heute: {' · '.join(parts)}" if parts else ""))
+        z.append("")
+    return "\n".join(z) + "\n"
+
+
+def main(path):
+    if not Path(path).exists():
+        public_log("No list, nothing to look up.")
+        return None
+    items = json.loads(Path(path).read_text())
+    b = run(items, minutes=float(os.environ.get("ENGINE_LOOKUP_MINUTES") or MINUTES))
+    write_report(report_text(b))   # only in the Discord report: it names books
+    public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, Steckbriefe {b.get('book_brief', {}).get('stored', 0)} saved.")
+    return b
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "engine/list.json")

@@ -1,0 +1,478 @@
+// Page "Vorschläge". Nothing is computed here.
+//
+// Everything comes ready from the engine (at night on GitHub, Python: engine/python/wege.py, table wege), loaded
+// once per session via /api/engine_state (ui/engine_state.js):
+//   - wege:   the lanes to new books, one cover row each with a reason
+//   - stapel: your wish list and Gemerkt, sorted ("Jetzt lesen", "eher nicht mehr", all)
+//   - passt:  "Passt das zu dir?" – what you are reading and finished last, estimate vs. your stars
+//   - profil: your reading profile (tags and publication periods above/below your average, stars per year)
+// Plus the search at the top (ui/book_search.js). What you tap opens the book window; at its top are the reason and
+// the buttons Merken / Später / Nicht für mich / Schon gelesen. The buttons go into the settings
+// (rec_feedback, all devices) and count at the engine's next run.
+//
+// The app used to learn and estimate here itself (percent suggestions, reading kinds, hit record).
+// That is gone: the time travel test showed that the lanes hit better.
+
+import { READ, TO_READ } from "../../data/books.js";
+import { formatDate, today } from "../../data/dates.js";
+import { appId, appKey, setAppBook } from "../../stats/app_books.js";
+import { TAG_NAMES, hasTag } from "../../stats/dna.js";
+import { GENRES } from "../../stats/recommend.js";
+import { addOtherBooks, closeBook, openBook, setPopupExtra } from "../book_popup.js";
+import { rebuild } from "../book_data.js";
+import { cover } from "../covers.js";
+import { el, esc, on, setHtml, setText } from "../dom.js";
+import * as engineState from "../engine_state.js";
+import * as toneStore from "../review_tone.js";
+import { register, renderCurrentPage, safely } from "../router.js";
+import { openSheet } from "../sheet.js";
+import { saveSettings, settings, state } from "../state.js";
+import { request } from "../sync.js";
+import { drawTaste } from "./recap.js";
+import { openList } from "./lists.js";
+
+const FOLD_KEY = "lesestatistik_recs_folds";
+const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
+let lanesShown = [];   // which cards are collapsed (only on this device)
+
+register("recs", () => {
+  safely("Vorschläge", draw, el("page-recs"));
+  if (!loaded) {
+    loaded = true;
+    engineState.load().then(redraw);
+  }
+});
+let loaded = false;
+
+const redraw = () => { if (document.body.dataset.page === "recs") safely("Vorschläge", draw, el("page-recs")); };
+
+// ============================================================
+// Zeichnen
+// ============================================================
+
+// What stands at the top of the book window: book id → { art: "weg" | "stapel" | "passt", … }
+const shown = new Map();
+
+function draw() {
+  shown.clear();
+  const data = engineState.lanes();
+  drawGenreChips();
+  drawStack(data);
+  const hasLanes = drawLanes(data);
+  const empty = el("recs-empty");
+  empty.hidden = hasLanes;
+  empty.textContent = data ? "Gerade keine Wege (alle Bücher ausgeblendet oder schon bekannt)."
+    : "Noch nichts vom Rechenwerk da. Es rechnet jede Nacht, oder unten auf „Jetzt neu berechnen“ tippen.";
+  drawCheck(data);
+  drawProfile(data);
+  safely("Geschmack über die Zeit", drawTaste, el("taste-card"));   // in the reading profile
+  drawSource();
+  restoreFolds();
+}
+
+// ------------------------------------------------------------ register books for the book window
+
+const laneId = (key) => `weg:${key}`;
+
+// Own book (export or app) for an entry from the engine, otherwise null
+const ownBook = (b) => state.books.find((own) => appKey(own.title, own.author) === appKey(b.title, b.author)) || null;
+
+function otherBook(b) {
+  return { id: laneId(b.key), title: b.title, author: b.author, year: b.year || null, pages: b.pages || null, isbn: b.isbn || "",
+    image: b.image || "", shelf: "", series_name: b.series_name || "", series_number: b.series_number || null };
+}
+
+// ------------------------------------------------------------ lanes
+
+function inGenres(b, genres) {
+  if (!genres.length) return true;
+  const dna = { tags: b.tags || [] };
+  return GENRES.some(([id, , test]) => genres.includes(id) && test(dna)) || genres.some((g) => hasTag(dna, g));
+}
+
+// what you have read, started or dropped in the meantime drops out right away, not only at night
+function stillOpen(b) {
+  const own = (settings.app_books || {})[b.key] || (settings.app_books || {})[appKey(b.title, b.author)];
+  if (own && own.shelf !== TO_READ) return false;
+  const mine = ownBook(b);
+  return !mine || mine.shelf === TO_READ;
+}
+
+// what is on your saved list (wish list or Gemerkt) stands at the top, not again in the lanes
+function onSavedList(b) {
+  const fb = (settings.rec_feedback || {})[b.key];
+  if (fb && fb[0] === "saved") return true;
+  const own = (settings.app_books || {})[b.key] || (settings.app_books || {})[appKey(b.title, b.author)];
+  if (own) return own.shelf === TO_READ;
+  const mine = ownBook(b);
+  return Boolean(mine && mine.shelf === TO_READ);
+}
+
+// Tile with a cover (reason and buttons are in the book window)
+function tile(book, extra = "") {
+  return `<li class="recs-tile" title="${esc(`${book.title} von ${book.author}`)}" data-book-info="${esc(book.id)}">${cover(book)}${extra}</li>`;
+}
+
+const spotifyBadge = (b) => (b.spotify && b.spotify.link ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
+
+// "Mehr" opens a page of its own (like "alle anzeigen" on the start page), always loading more at the bottom
+function openMore(title, books) {
+  openList("books", { title, sub: "", books, back: "Vorschläge" });
+}
+
+const laneBooks = (w, genres, hidden) => [...w.books, ...(w.more || [])]
+  .filter((b) => !hidden[b.key] && stillOpen(b) && !onSavedList(b) && inGenres(b, genres));
+
+function drawLanes(data) {
+  const box = el("recs-lanes");
+  if (!data || !Array.isArray(data.lanes) || !data.lanes.length) { box.hidden = true; box.innerHTML = ""; return false; }
+  const genres = settings.rec_genres || [];
+  const hidden = settings.rec_feedback || {};
+  const lanes = data.lanes.map((w) => ({ ...w, all_items: laneBooks(w, genres, hidden) })).filter((w) => w.all_items.length);
+  addOtherBooks(data.lanes.flatMap((w) => [...w.books, ...(w.more || [])].map(otherBook)));
+  lanesShown = lanes;
+  const filter = genres.length ? `<p class="note">Nur ${esc(genres.map((g) => GENRES.find(([id]) => id === g)?.[1] || g).join(", "))} (Filter).</p>` : "";
+  const head = '<div class="recs-filter-bar lanes-bar">'
+    + '<button type="button" class="recs-filter-btn" data-wege-filter><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>'
+    + `<span class="note">Stand ${esc(time(data.computed || Date.now()))}</span></div>`;
+  // Less text: only the name of the lane, no number, no explanation (that is at the bottom under
+  // "So entstehen die Vorschläge", the reason per book in the book window). "Mehr" at the end of every row.
+  box.innerHTML = head + filter + (lanes.length ? lanes.map((w, i) => {
+    const first = w.all_items.slice(0, LANE_SIZE);
+    const tiles = first.map((b) => {
+      const book = otherBook(b);
+      shown.set(book.id, { match_kind: "lane", lane: w, b });
+      return tile(book, spotifyBadge(b));
+    }).join("");
+    const more = w.all_items.length > first.length
+      ? `<li class="recs-tile recs-more"><button type="button" data-lane-more="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : "";
+    return `<section class="genre-row lane"><h2 class="section-title"><button type="button" class="section-link" data-lane-more="${i}">${esc(w.name)}<span class="chev"></span></button></h2>`
+      + `<ol class="recs-row">${tiles}${more}</ol></section>`;
+  }).join("") : '<p class="note">Mit diesem Filter ist in keinem Weg ein Buch. Ändere die Genres unter „Filter“.</p>');
+  box.hidden = false;
+  return true;
+}
+
+// ------------------------------------------------------------ wish list and Gemerkt (from the engine)
+
+function stackBook(b) {
+  const own = ownBook(b);
+  if (own) return own;
+  const other = otherBook(b);
+  addOtherBooks([other]);
+  return other;
+}
+
+function stackTile(b) {
+  const book = stackBook(b);
+  shown.set(book.id, { match_kind: "stack", b });
+  return tile(book, spotifyBadge(b));
+}
+
+// Saved list at the very top (sorted, what you will probably like most first; later volumes whose
+// predecessor is long ago at the back), "Lies lieber nicht mehr" as the last section above the grey part
+let stackShown = [];
+function drawStack(data) {
+  const card = el("recs-stack-card");
+  const st = data && data.stack;
+  const all = st && Array.isArray(st.all_items) ? st.all_items.filter((b) => stillOpen(b) && !(b.saved && !(settings.rec_feedback || {})[b.key])) : [];
+  const notKeys = new Set(st && Array.isArray(st.rather_not) ? st.rather_not : []);
+  const top = [...all.filter((b) => !notKeys.has(b.key) && !b.sequel), ...all.filter((b) => !notKeys.has(b.key) && b.sequel)];
+  const notAnymore = all.filter((b) => notKeys.has(b.key));
+  stackShown = top;
+  card.hidden = !top.length;
+  setText("recs-stack-count", top.length ? String(top.length) : "");
+  setHtml("recs-stack", top.length ? top.slice(0, LANE_SIZE).map(stackTile).join("")
+    + (top.length > LANE_SIZE ? '<li class="recs-tile recs-more"><button type="button" data-recs-list="saved"><span>Mehr</span><span class="chev"></span></button></li>' : "") : "");
+  el("recs-notmore-card").hidden = !notAnymore.length;
+  setHtml("recs-notmore", notAnymore.map(stackTile).join(""));
+}
+
+// ------------------------------------------------------------ Passt das zu dir? (from the engine)
+
+const comma = (v, digits = 1) => Number(v).toFixed(digits).replace(".", ",").replace(/,0+$/, "");
+const starText = (v) => `${comma(Math.round(v * 4) / 4, 2)} ★`;
+
+// one row per book, on the right only the estimate and (for finished ones) your stars
+function checkRow(b) {
+  const book = (b.id && (state.books.find((x) => String(x.id) === String(b.id)))) || stackBook(b);
+  shown.set(book.id, { match_kind: "fits", b });
+  const mark = b.finished ? (b.correct ? "✓" : b.your > b.stars ? "↑" : "↓") : "";
+  const right = b.finished
+    ? `<span class="check-stars ${b.correct ? "ok" : "off"}">${starText(b.your)} <i>${mark}</i></span><small>geschätzt ${starText(b.stars)}</small>`
+    : `<span class="check-stars">ca. ${starText(b.stars)}</span>`;
+  return `<li data-book-info="${esc(book.id)}">${cover(book, "small")}<div><strong>${esc(b.title)}</strong>`
+    + `<span>${esc(b.author)}</span></div><div class="check-right">${right}</div></li>`;
+}
+
+function drawCheck(data) {
+  const items = data && Array.isArray(data.fits) ? data.fits : [];
+  el("recs-check-card").hidden = !items.length;
+  if (!items.length) return;
+  const reading = items.filter((b) => !b.finished);
+  const finished = items.filter((b) => b.finished);
+  setHtml("recs-check-reading", reading.map(checkRow).join(""));
+  setHtml("recs-check-finished", finished.map(checkRow).join(""));
+  el("recs-check-reading-head").hidden = !reading.length;
+  el("recs-check-finished-head").hidden = !finished.length;
+  setText("recs-check-count", `${items.length} Bücher`);
+  const right = finished.filter((b) => b.correct).length;
+  setText("recs-check-sum", finished.length ? `Bei ${right} von ${finished.length} zuletzt beendeten lag die Schätzung höchstens einen halben Stern daneben.` : "");
+}
+
+// ------------------------------------------------------------ reading profile (from the engine)
+
+const signed = (v) => `${v > 0.005 ? "+" : v < -0.005 ? "−" : "±"}${comma(Math.abs(v), 2)} ★`;
+const tagName = (t) => TAG_NAMES[t] || t;
+
+function bars(list, cls) {
+  if (!list.length) return '<li class="muted">noch nichts Deutliches</li>';
+  const max = Math.max(0.05, ...list.map((x) => Math.abs(x.plus)));
+  return list.map((x) => `<li><span>${esc(x.label)} <small class="muted">${x.books} Bücher, ${signed(x.plus)}</small></span>`
+    + `<span class="recs-bar ${cls}"><i style="width:${Math.round((100 * Math.abs(x.plus)) / max)}%"></i></span></li>`).join("");
+}
+
+function themeList(counts, cls) {
+  const list = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (!list.length) return '<p class="muted">noch nichts</p>';
+  const max = list[0][1];
+  return `<ul class="recs-bars ${cls}">${list.map(([key, n]) => `<li><span>${esc(toneStore.THEME_NAMES[key] || key)} <small class="muted">${n}×</small></span>`
+    + `<span class="recs-bar"><i style="width:${Math.round((100 * n) / max)}%"></i></span></li>`).join("")}</ul>`;
+}
+
+function drawProfile(data) {
+  const p = data && data.profile;
+  if (!p) {
+    setText("recs-profile-sub", "Kommt vom Rechenwerk, sobald es mindestens 15 deiner Bücher mit Sternen und Buch-DNA kennt.");
+    setHtml("recs-profile", "");
+    setHtml("recs-insights", "");
+    return;
+  }
+  setText("recs-profile-sub", `Bei welchen Büchern deine Sterne über oder unter deinem Schnitt von ${comma(p.mean_value, 2)} ★ liegen (${p.books} Bücher).`);
+  const label = (x) => ({ ...x, label: tagName(x.word) });
+  setHtml("recs-profile", '<div class="recs-profile-col"><h3>Gefällt dir eher</h3>'
+    + `<ul class="recs-bars like">${bars(p.likes.map(label), "like")}</ul></div>`
+    + '<div class="recs-profile-col"><h3>Gefällt dir eher weniger</h3>'
+    + `<ul class="recs-bars dislike">${bars(p.fewer.map(label), "dislike")}</ul></div>`);
+  const parts = [];
+  if (p.eras && p.eras.length > 1) {
+    parts.push(`<section class="recs-insight"><h3>Wann deine Bücher erschienen sind</h3><ul class="recs-bars">${bars(p.eras.map((x) => ({ ...x, label: x.time_value })), "")}</ul></section>`);
+  }
+  if (p.years && p.years.length > 1) {
+    parts.push(`<section class="recs-insight"><h3>Dein Bewerten über die Zeit</h3><p class="note">${p.years.map((j) => `${esc(j.year)}: ${comma(j.mean_value, 2)} ★ (${j.books})`).join(" · ")}</p></section>`);
+  }
+  // Praise and criticism from your reviews (counted here, the AI did the sorting at night)
+  const themes = toneStore.themes(state.books);
+  if (themes.read && (Object.keys(themes.praise).length || Object.keys(themes.critique).length)) {
+    parts.push(`<section class="recs-insight"><h3>Was du in Rezensionen lobst</h3>${themeList(themes.praise, "like")}</section>`
+      + `<section class="recs-insight"><h3>Was du kritisierst</h3>${themeList(themes.critique, "dislike")}</section>`);
+  }
+  setHtml("recs-insights", parts.join(""));
+}
+
+// ------------------------------------------------------------ state and "Jetzt neu berechnen"
+
+let rerun = { state: "", note: "" };   // "", "starting", "running", "failed"
+const time = (ms) => new Date(ms).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+function drawSource() {
+  const updated = engineState.current();
+  const data = engineState.lanes();
+  const when = data && data.computed ? data.computed : updated && updated.computed;
+  const text = when ? `Berechnet vom Rechenwerk, ${time(when)}. Was du seitdem änderst, kommt beim nächsten Lauf dazu.` : "Das Rechenwerk hat noch nichts gespeichert.";
+  if (rerun.state === "starting" || rerun.state === "running") {
+    setHtml("recs-source", `${esc(text)} <span class="recs-rerun">${esc(rerun.note || "Das Rechenwerk rechnet gerade neu …")}</span>`);
+    return;
+  }
+  const note = rerun.note ? ` <span class="recs-rerun">${esc(rerun.note)}</span>` : "";
+  setHtml("recs-source", `${esc(text)} <button type="button" class="link-button" id="recs-relearn">Jetzt neu berechnen</button>${note}`);
+}
+
+const POLL_MS = 20_000;
+const POLL_MAX = 60;   // wait at most 20 minutes (the run with lookups takes a while)
+async function relearn() {
+  rerun = { state: "starting", note: "Starte das Rechenwerk …" };
+  drawSource();
+  let result;
+  try {
+    result = await request("POST", "api/engine");
+  } catch (error) {
+    result = { ok: false, error: error.message };
+  }
+  if (!result.ok) {
+    rerun = { state: "failed", note: result.ready === false ? "Das Rechenwerk ist noch nicht eingerichtet (engine/README.md)."
+      : `Ließ sich nicht starten (${result.error || "unbekannter Fehler"}).` };
+    drawSource();
+    return;
+  }
+  const startedAt = Date.now();
+  rerun = { state: "running", note: "Das Rechenwerk rechnet gerade neu, das dauert eine Weile. Die Seite aktualisiert sich dann von selbst." };
+  drawSource();
+  for (let i = 0; i < POLL_MAX; i++) {
+    await new Promise((resolve) => { setTimeout(resolve, POLL_MS); });
+    let status;
+    try { status = await request("GET", "api/engine"); } catch { continue; }
+    if (status.status !== "completed" || !(status.started >= startedAt - 60_000)) continue;
+    if (status.conclusion !== "success") {
+      rerun = { state: "failed", note: "Der Lauf ist fehlgeschlagen. Bei GitHub unter Actions steht, warum." };
+      drawSource();
+      return;
+    }
+    await engineState.load({ again: true });
+    rerun = { state: "", note: "" };
+    redraw();
+    return;
+  }
+  rerun = { state: "", note: "Das Rechenwerk braucht länger als sonst. Schau später nochmal rein." };
+  drawSource();
+}
+
+// ------------------------------------------------------------ filter (genres only)
+
+function drawGenreChips() {
+  const chosen = settings.rec_genres || [];
+  setHtml("recs-genres", GENRES.map(([id, label]) => `<button type="button" class="pill${chosen.includes(id) ? " active" : ""}" data-rec-genre="${id}">${esc(label)}</button>`).join(""));
+}
+
+function openFilter() {
+  const panel = el("recs-filter-panel");
+  const sheet = openSheet("Worauf hast du Lust?", () => { el("recs-filter-holder").appendChild(panel); });
+  sheet.chart.remove();   // there is no chart here
+  sheet.list.appendChild(panel);
+}
+
+// ------------------------------------------------------------ remember folds
+
+function folds() {
+  try { return JSON.parse(localStorage.getItem(FOLD_KEY) || "{}") || {}; } catch { return {}; }
+}
+
+// data-fold-now remembers expanding and collapsing only for this visit
+const foldsNow = {};
+function restoreFolds() {
+  const saved = folds();
+  for (const card of document.querySelectorAll("#page-recs [data-fold]")) {
+    const name = card.dataset.fold;
+    if (name in saved) card.open = saved[name];
+  }
+  for (const card of document.querySelectorAll("#page-recs [data-fold-now]")) card.open = Boolean(foldsNow[card.dataset.foldNow]);
+}
+
+function rememberFold(card) {
+  if (card.dataset.foldNow) { foldsNow[card.dataset.foldNow] = card.open; return; }
+  const saved = folds();
+  saved[card.dataset.fold] = card.open;
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch { /* egal */ }
+}
+
+// ============================================================
+// Book window: reason and buttons at the top
+// ============================================================
+
+const ICONS = {
+  saved: '<svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>',
+  later: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  never: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  read: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+};
+
+const button = (action, label, icon = action) => `<button type="button" class="recs-action" data-rec-action="${action}">${ICONS[icon]}<span>${label}</span></button>`;
+
+function actionsHtml(b, { saved = false, mine = false } = {}) {
+  const buttons = saved ? button("forget", "Nicht mehr merken", "never")
+    : button("saved", "Merken") + button("later", "Später") + button("never", "Nicht für mich");
+  // "Schon früher gelesen" adds the book without a date to your books
+  const read = mine ? "" : button("read", "Schon gelesen");
+  return `<div class="recs-actions" data-rec-key="${esc(b.key)}" data-rec-title="${esc(b.title)}" data-rec-author="${esc(b.author)}">${buttons}${read}</div>`;
+}
+
+const tagsHtml = (b) => (b.tags || []).map((t) => TAG_NAMES[t]).filter(Boolean).slice(0, 4).map((w) => `<span class="recs-tag">${esc(w)}</span>`).join("");
+const reasonHtml = (text) => (text ? `<ul class="recs-reasons"><li>${esc(text[0].toUpperCase() + text.slice(1))}</li></ul>` : "");
+const onlineText = (b) => (b.online ? `online ★ ${comma(b.online, 1)}` : "");
+
+function detailHtml(entry) {
+  const { match_kind, b } = entry;
+  if (match_kind === "lane") {
+    const facts = [entry.lane.name, b.source === "tbr" ? "von deiner Wunschliste" : b.source && !["catalog", "pool"].includes(b.source) ? b.source : "", onlineText(b)].filter(Boolean).join(" · ");
+    const sp = b.spotify && b.spotify.link
+      ? `<p class="note"><a href="${esc(b.spotify.link)}" target="_blank" rel="noopener">Gratis auf Spotify${b.spotify.name ? `: ${esc(b.spotify.name)}` : ""}</a></p>` : "";
+    const tags = tagsHtml(b);
+    return '<div class="bp-rec">'
+      + `<div class="recs-head"><p class="recs-facts">${esc(facts)}</p></div>`
+      + (tags ? `<div class="recs-tags">${tags}</div>` : "") + reasonHtml(b.reason) + sp + actionsHtml(b) + "</div>";
+  }
+  if (match_kind === "stack") {
+    const facts = [b.wishlist ? "auf deiner Wunschliste" : "", b.saved ? "gemerkt" : "", onlineText(b)].filter(Boolean).join(" · ");
+    return '<div class="bp-rec">'
+      + `<div class="recs-head"><p class="recs-facts">${esc(facts)}</p></div>` + reasonHtml(b.reason)
+      + (b.saved ? actionsHtml(b, { saved: true, mine: Boolean(ownBook(b)) }) : "") + "</div>";
+  }
+  // passt
+  const line = b.finished
+    ? `Geschätzt mit den Büchern davor: ca. ${starText(b.stars)}, du hast ${starText(b.your)} gegeben${b.correct ? " – passt" : ""}.`
+    : `Geschätzt: ca. ${starText(b.stars)} (Online-Bewertung plus wie weit du im Schnitt davon abweichst).`;
+  return `<div class="bp-rec"><p class="recs-facts">${esc(line)}</p>${reasonHtml(b.reason)}</div>`;
+}
+
+// ============================================================
+// Bedienung
+// ============================================================
+
+function feedback(key, value) {
+  const next = { ...(settings.rec_feedback || {}) };
+  if (value) next[key] = value;
+  else delete next[key];
+  settings.rec_feedback = next;
+  saveSettings();
+  redraw();
+}
+
+// "Schon gelesen" → into the app as read without a date, then open your own book (give stars)
+function markRead(box) {
+  const entry = [...shown.values()].find((e) => e.b && e.b.key === box.dataset.recKey);
+  const b = entry ? entry.b : { title: box.dataset.recTitle, author: box.dataset.recAuthor };
+  settings.app_books = setAppBook(settings.app_books, { title: b.title, author: b.author, pages: b.pages, year: b.year, isbn: b.isbn, image: b.image },
+    { shelf: READ, undated: true }, today());
+  saveSettings();
+  rebuild();
+  renderCurrentPage();
+  const mine = state.books.find((x) => appKey(x.title, x.author) === appKey(b.title, b.author));
+  openBook(mine ? mine.id : appId(appKey(b.title, b.author)));
+}
+
+export function setup() {
+  on("click", "[data-rec-genre]", (event, btn) => {
+    const id = btn.dataset.recGenre;
+    const genres = settings.rec_genres || [];
+    settings.rec_genres = genres.includes(id) ? genres.filter((g) => g !== id) : [...genres, id];
+    saveSettings();
+    drawGenreChips();
+    redraw();
+  });
+  setPopupExtra((book) => (shown.has(book.id) ? detailHtml(shown.get(book.id)) : ""));
+  on("click", "[data-rec-action]", (event, btn) => {
+    const box = btn.closest("[data-rec-key]");
+    const action = btn.dataset.recAction;
+    if (action === "read") { markRead(box); return; }
+    if (btn.closest("#book-popup")) closeBook();
+    feedback(box.dataset.recKey, action === "forget" ? null : [action, today(), box.dataset.recTitle, box.dataset.recAuthor]);
+  });
+  on("click", "#recs-relearn", relearn);
+  on("click", "[data-wege-filter]", openFilter);
+  // "Mehr" on a lane or on the saved list → a page of its own with all books, loading more at the bottom
+  on("click", "[data-lane-more]", (event, btn) => {
+    const w = lanesShown[Number(btn.dataset.laneMore)];
+    if (!w) return;
+    // with the Spotify mark as in the row (lists.js shows book.spotify)
+    const books = w.all_items.map((b) => { const book = otherBook(b); shown.set(book.id, { match_kind: "lane", lane: w, b }); return { ...book, spotify: b.spotify || null }; });
+    openMore(w.name, books);
+  });
+  on("click", "[data-recs-list]", () => {
+    const books = stackShown.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: b.spotify || null }; });
+    openMore("Deine Merkliste", books);
+  });
+  el("page-recs").addEventListener("toggle", (event) => {
+    const card = event.target;
+    if (card.dataset && (card.dataset.fold || card.dataset.foldNow)) rememberFold(card);
+  }, true);
+}

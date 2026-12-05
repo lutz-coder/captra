@@ -1,0 +1,119 @@
+// Book series: which volume of a series is a book, and may it be suggested?
+//
+// Where the volume number comes from, in this order:
+//   1. Goodreads writes it into the title: "Die Novizin (Die Gilde der Schwarzen Magier, #2)"
+//   2. the book DNA (pool books): { series: { name: "Das Reich der sieben Höfe", n: 3 } }
+//      The AI names only series whose volumes build on each other (no loose crime series).
+//   3. additions in the title like "Band 2", "Teil 2", "Vol. 2", "Book 2"
+//   4. asked of the AI (server/series_check.js, in the browser ui/series.js, setSeriesLookup).
+//      Needed for pool books whose DNA has no volume number ("Biss zur Mittagsstunde").
+//
+// Rule for the suggestions: a later volume (number 2 or higher) only comes when you
+// read the volume right before it and rated it with at least OK_STARS stars. From LIKED stars it moves
+// up, with the reason "nächster Band nach …".
+
+import { READ } from "../data/books.js";
+
+export const OK_STARS = 3;   // the volume before needs this many stars so the next may be suggested
+export const LIKED = 4;      // from this many stars the next volume gets a boost
+
+// series asked of the AI (book → { name, n, original } or null; n 0 = no series)
+let seriesLookup = () => null;
+export function setSeriesLookup(fn) { seriesLookup = fn || (() => null); }
+
+// original title according to the AI (for translations), or ""
+export const originalOf = (book) => String(((book && seriesLookup(book)) || {}).original || "");
+
+// series according to the AI (name in the original language), or null
+export function askedSeriesOf(book) {
+  const asked = book && book.author ? seriesLookup(book) : null;
+  return asked && Number(asked.n) > 0 && asked.name ? { name: String(asked.name), n: Number(asked.n) } : null;
+}
+
+// key for the number of volumes of a series (the same on the server, server/series_sizes.js)
+const plainName = (text) => String(text || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+export const seriesSizeKey = (name, author) => `${plainName(name)}|${String(author || "").trim().split(/\s+/).pop().toLowerCase()}`;
+
+// Year of first publication (always the year of the first edition, never one of a newer
+// edition or translation). The year from the AI lookup counts before everything else; Open Library
+// sometimes names too early years ("New Moon" 2001 instead of 2006).
+// If the AI does not know it (0), the year from Goodreads or the pool stays. Years before 1000 or in the future do not count.
+// If the book has a year before 1000 (e.g. the Odyssey, about -800), it always counts. The AI cannot deliver
+// such years (it counts from 1000 on) and named the year of a translation instead.
+export const MIN_AGE = 12;   // nobody can have published a book earlier
+
+export function firstYear(book) {
+  const own = book ? Number(book.year) : 0;
+  if (own && own < 1000) return own;   // 0 = unknown (pool), does not count
+  const thisYear = new Date().getFullYear();
+  const asked = book && book.title && book.author ? seriesLookup(book) : null;
+  const fromAi = Number(asked && asked.year);
+  // Plausibility. A book cannot have come out before its author was about 12 years old
+  // ("Das Lied des Achill" stood at 1979, Madeline Miller was born in 1978, correct is 2011).
+  // The AI names the birth year in the lookup. Impossible years are dropped: better no year than a wrong one.
+  const born = Number(asked && asked.born) || 0;
+  const plausible = (year) => Boolean(year) && year <= thisYear && (!born || year >= born + MIN_AGE);
+  if (fromAi >= 1000 && plausible(fromAi)) return fromAi;
+  return plausible(own) ? own : null;
+}
+
+// The same book with the year of first publication (editionYear: what was there before),
+// also when the old year is impossible (then year null)
+export function withFirstYear(book) {
+  const year = firstYear(book);
+  return year !== (book.year ?? null) && (year || book.year) ? { ...book, year, editionYear: book.year || null } : book;
+}
+
+const GOODREADS = /\(([^()]*?),?\s*#\s*(\d+(?:\.\d+)?)\)\s*$/;
+const VOLUME = /(?:\bBand|\bBd\.|\bTeil|\bVol\.?|\bVolume|\bBook)\s*(\d+)\b/i;
+
+// { name, n } or null. dna may be missing.
+export function seriesOf(book, dna = null) {
+  const title = String((book && book.title) || "");
+  const fromTitle = title.match(GOODREADS);
+  if (fromTitle) return { name: fromTitle[1].trim(), n: Number(fromTitle[2]) };
+  // the targeted lookup (ui/series.js) counts before the book DNA
+  const asked = book && book.author ? seriesLookup(book) : null;
+  if (asked && Number(asked.n) > 0) return { name: String(asked.name || ""), n: Number(asked.n) };
+  const fromDna = dna && dna.series;
+  if (fromDna && Number(fromDna.n) >= 1) return { name: String(fromDna.name || ""), n: Number(fromDna.n) };
+  const volume = title.match(VOLUME);
+  if (volume && Number(volume[1]) >= 1) return { name: "", n: Number(volume[1]) };
+  return null;
+}
+
+// Make series names comparable: lower case, without umlaut dots, without articles and punctuation
+function words(name) {
+  return String(name || "").toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9ß ]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !["die", "der", "das", "the", "von", "und", "chroniken"].includes(w));
+}
+
+// Same series? If a name is missing, the same author is enough. Otherwise a longer word must match
+// (Goodreads writes the same series once "Miss Peregrine", once "Die besonderen Kinder"; the
+// author check does not always catch that, but it is rare).
+export function sameSeries(a, b) {
+  if (!a.name || !b.name) return true;
+  const wa = words(a.name);
+  const wb = new Set(words(b.name));
+  return !wa.length || !wb.size || wa.some((w) => wb.has(w));
+}
+
+const lastName = (author) => String(author || "").trim().split(/\s+/).pop().toLowerCase();
+
+// May the candidate be suggested? books: your books (read, dropped, reading).
+// Returns: { ok: true } (no later volume) | { ok: true, previous: book } | { ok: false, missing: number }
+export function seriesGate(candidate, dna, books, dnaById = {}) {
+  const series = seriesOf(candidate, dna);
+  if (!series || series.n < 2) return { ok: true };
+  const author = lastName(candidate.author);
+  const before = books.filter((b) => b.shelf === READ && lastName(b.author) === author)
+    .map((b) => ({ book: b, series: seriesOf(b, dnaById[b.id]) }))
+    .filter((x) => x.series && sameSeries(series, x.series) && x.series.n < series.n);
+  // the volume right before (for "#2.5" volume 2)
+  const wanted = Math.ceil(series.n) - 1;
+  const previous = before.filter((x) => Math.floor(x.series.n) === wanted && !Number.isNaN(x.series.n))
+    .sort((a, b) => (b.book.rating || 0) - (a.book.rating || 0))[0];
+  if (!previous) return { ok: false, missing: wanted };
+  if (!previous.book.rating || previous.book.rating < OK_STARS) return { ok: false, missing: wanted, disliked: previous.book };
+  return { ok: true, previous: previous.book, liked: previous.book.rating >= LIKED };
+}

@@ -1,0 +1,214 @@
+/* ============================================================
+   Page "Übersicht": metrics, reading goal, Gerade lese ich, Zuletzt gelesen, Tempo,
+   plus the page "alle anzeigen" (lists).
+   Metrics as cards like in the Fitness app: title at the top, number in its colour below.
+   ============================================================ */
+
+/* Leseziel */
+.goal-field { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .9rem; }
+.goal-field input {
+  width: 5.5rem; font: inherit; font-size: 1rem; text-align: right; color: var(--text);
+  background: var(--surface-2); border: 0; border-radius: var(--radius-small); padding: .35rem .6rem;
+}
+.goal-done { font-family: var(--font-num); font-size: 1.2rem; font-weight: 600; margin: 0 0 .6rem; }
+.progress { position: relative; height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.progress-bar, .progress-forecast { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .4s; }
+.progress-bar { background: var(--c-books); }
+.progress-forecast {
+  background: repeating-linear-gradient(-45deg, var(--c-books) 0 3px, transparent 3px 7px);
+  opacity: .35;
+}
+.facts { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .35rem; font-size: .95rem; }
+
+/* Wiederholungen nachtragen */
+.reread { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .9rem; }
+.reread summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
+.reread .card-sub { margin: .6rem 0 .8rem; }
+.reread-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; max-height: 24rem; overflow-y: auto; }
+.reread-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.reread-list li:last-child { border-bottom: 0; }
+.reread-list .book-info { display: flex; flex-direction: column; min-width: 0; }
+.reread-list .book-info span { color: var(--muted); font-size: .82rem; }
+.reread-list select {
+  font: inherit; font-size: .9rem; color: var(--text); background: var(--surface-2);
+  border: 0; border-radius: var(--radius-small); padding: .35rem .5rem; flex-shrink: 0;
+}
+.reread-list select.set { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* pace table */
+.table-wrap { overflow-x: auto; }
+.pace { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.pace th, .pace td { padding: .55rem .5rem; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pace thead th { color: var(--muted); font-weight: 500; font-size: .8rem; }
+.pace tbody th { text-align: left; font-weight: 500; }
+.pace tr:last-child th, .pace tr:last-child td { border-bottom: 0; }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.75rem 2rem; }
+.hero .chips { margin-top: .4rem; }
+.hero-big { display: flex; align-items: baseline; gap: .6rem; margin: .2rem 0 1rem; }
+.hero-big b { font-family: var(--font-num); font-size: 4rem; line-height: 1; font-weight: 700; letter-spacing: -.03em; }
+.hero-big span { font-size: 1.1rem; color: var(--muted); }
+.ring { position: relative; width: 150px; height: 150px; flex-shrink: 0; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+.ring-track { stroke: var(--surface-2); }
+.ring-fill { stroke: var(--c-books); transition: stroke-dasharray .6s ease-out; }
+.ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ring-label b { font-family: var(--font-num); font-size: 1.6rem; font-weight: 700; }
+.ring-label span { color: var(--muted); font-size: .75rem; max-width: 6.5rem; }
+
+/* Zuletzt gelesen: a row of covers to scroll through */
+.shelf { display: flex; gap: 1rem; overflow-x: auto; padding: .25rem .1rem .6rem; scrollbar-width: thin; }
+.shelf-item { margin: 0; width: 92px; flex-shrink: 0; display: flex; flex-direction: column; gap: .45rem; }
+.shelf-item figcaption { display: flex; flex-direction: column; font-size: .78rem; line-height: 1.3; }
+.shelf-item strong { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shelf-item figcaption span { color: var(--muted); font-size: .75rem; }
+
+/* Gerade lese ich */
+.reading-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
+.reading-item { display: flex; gap: .9rem; align-items: center; padding: .5rem 0; }
+.reading-item > div { display: flex; flex-direction: column; min-width: 0; gap: .1rem; }
+.reading-item strong { font-size: .92rem; line-height: 1.3; }
+.reading-item > div > span { color: var(--muted); font-size: .82rem; }
+.reading-item small { color: var(--muted); font-size: .75rem; }
+
+@media (max-width: 760px) {
+  .shelf-item { width: 84px; }
+  .pace { font-size: .85rem; }
+}
+
+/* metrics: four cards, the first twice as wide */
+.kpis { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; margin: 0; }
+.kpi {
+  display: flex; flex-direction: column-reverse; justify-content: space-between; gap: .35rem;   /* number at the bottom: all at the same height, also with a two-line title */
+  background: var(--surface); border-radius: var(--radius); padding: .95rem 1.15rem 1rem;
+}
+.kpi > span { color: var(--text); font-size: 1.05rem; font-weight: 600; }   /* Titel */
+.kpi b { font-family: var(--font-num); font-weight: 600; font-size: 2rem; letter-spacing: -.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi-main b { display: flex; align-items: center; font-size: 3.6rem; line-height: 1; letter-spacing: -.03em; }
+/* every number in its colour (css/colors.css) */
+.kpi-main b { color: var(--c-books); }
+.kpi:nth-child(2) b { color: var(--c-pages); }
+.kpi:nth-child(3) b { color: var(--c-pace); }
+.kpi:nth-child(4) b { color: var(--c-stars); }
+.kpi-main em {
+  font-style: normal; font-size: .95rem; letter-spacing: 0; font-weight: 600; margin-left: .75rem;
+  color: var(--c-books); background: var(--surface-2); padding: .25rem .7rem; border-radius: 999px;
+}
+.kpi-main em.behind { color: var(--muted); }
+.ov-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; }
+
+/* Zuletzt gelesen: Regal */
+.shelf { gap: 1.15rem; padding: .25rem .1rem 1rem; }
+.shelf-item { width: 96px; gap: .55rem; }
+.shelf-item strong { font-weight: 400; font-size: .8rem; }
+
+/* Gerade lese ich */
+.current-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.current { display: flex; gap: 1.1rem; align-items: center; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.current.first { padding: 1rem; }
+.current.first .cover { --w: 74px; }
+.current > div { display: flex; flex-direction: column; min-width: 0; gap: .15rem; }
+.current strong { font-size: .95rem; font-weight: 600; }
+.current.first strong { font-size: 1.05rem; }
+.current span { color: var(--muted); font-size: .85rem; }
+.current small { color: var(--muted); font-size: .78rem; }
+.current > div { flex: 1; }
+/* reading progress as a bar (full = entered, striped = estimate until today) */
+.reading-progress { height: 8px; margin-top: .35rem; max-width: 22rem; }
+.current small.reading-progress-text { font-size: .72rem; }
+.reading-progress .progress-expected { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); opacity: .85; }
+
+/* Mobil: Reiter unten als Tab-Leiste */
+@media (max-width: 760px) {
+  .kpis { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi { padding: .8rem .85rem .85rem; }
+  .kpi-main { grid-column: 1 / -1; padding: .95rem 1.1rem 1rem; }
+  .kpi > span { font-size: .82rem; }
+  .kpi-main > span { font-size: 1rem; }
+  .kpi-main b { font-size: 3.2rem; }
+  .kpi:not(.kpi-main) b { font-size: 1.35rem; }
+  .ov-grid { grid-template-columns: 1fr; gap: 0; }
+  .shelf-item { width: 84px; }
+}
+
+.current-more { color: var(--muted); font-size: .85rem; padding: .2rem .25rem; line-height: 1.5; }
+
+/* "alle anzeigen" next to headings */
+.count-link {
+  border: 0; background: none; padding: 0; cursor: pointer; font: inherit; white-space: nowrap;
+  color: var(--accent-text); font-size: .95rem; text-transform: none; letter-spacing: 0; font-weight: 400;
+}
+.count-link:hover:not(:disabled) { text-decoration: underline; }
+.count-link:disabled { color: var(--muted); cursor: default; }
+
+/* Gerade lese ich: calm, all the same size */
+.current-list { gap: 0; }
+.current, .current.first { padding: .7rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; gap: .9rem; }
+.current:last-child { border-bottom: 0; }
+.current .cover, .current.first .cover { --w: 40px; }
+.current strong, .current.first strong { font-size: 1rem; font-weight: 600; }
+.current span { font-size: .87rem; }
+.current small { font-size: .75rem; }
+
+/* Zuletzt gelesen: aufgeklappt als Raster */
+.shelf.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); overflow: visible; gap: 1.25rem 1rem; }
+.shelf.all .shelf-item { width: auto; }
+.shelf.all .cover { --w: 100%; }
+.current small b { font-weight: 600; color: var(--text); }   /* forecast: calm, no colour */
+.current small b.over { color: var(--muted); }
+#recent-more { margin-top: 1rem; }
+#list-mode[hidden] { display: none !important; }
+
+/* "Gerade lese ich" live von Goodreads */
+.live-note:empty { display: none; }
+.live-note { margin: 0 0 10px; }
+.live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange, #f2953a); margin-right: 6px; vertical-align: 1px; }
+/* big title, the data state as subtitle below, "Aktualisieren" on the right */
+.ov-title { margin-bottom: 0; }
+.ov-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: .1rem 0 1rem; }
+.ov-top .eyebrow { margin-bottom: 0; font-size: .95rem; color: var(--muted); }
+.refresh-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .9rem; font-weight: 500; color: var(--accent-text);
+  background: var(--surface); border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.refresh-btn:hover { filter: brightness(1.08); }
+.refresh-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.refresh-btn.busy svg { animation: spin 1s linear infinite; }
+
+/* data state (overview top left): honest about where the numbers come from and how old they are */
+.data-status summary { cursor: pointer; list-style: none; }
+.data-status summary::-webkit-details-marker { display: none; }
+.data-status summary::after { content: " ⓘ"; color: var(--muted); }
+.data-status ul { margin: .5rem 0 0; padding: .6rem .8rem; list-style: none; font-size: .8rem; color: var(--muted);
+  background: var(--surface); border-radius: var(--radius-small); display: grid; gap: .35rem; max-width: 34rem; }
+.data-status li b { color: var(--text); font-weight: 600; }
+.data-status li.stale b { color: var(--orange); }
+
+/* page "alle anzeigen" */
+.back-button { background: none; border: 0; padding: .25rem 0; margin-bottom: .5rem; color: var(--accent-text);
+  font: inherit; font-size: .95rem; cursor: pointer; }
+#page-list h1 { margin-bottom: .25rem; }
+#page-list .note { margin-top: 0; }
+#list-more { margin-top: 1rem; }
+.month-forecast { margin: 4px 0 6px; font-size: 13px; }
+
+/* forecast sentence below the reading goal and progress per book below "Gerade lese ich" */
+.goal-forecast-line { margin: .4rem 0 .6rem; font-size: .9rem; color: var(--text); }
+.goal-forecast-line:empty { display: none; }
+#reading-card .explain { margin: .6rem 0 0; }
+
+/* phone: refresh as a round button with only a symbol (like in iOS toolbars) */
+@media (max-width: 760px) {
+  .refresh-btn { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+  .refresh-btn span { display: none; }
+  .refresh-btn svg { width: 17px; height: 17px; }
+}
+
+/* "Bücher pro Monat" opens Verlauf (books), like the tile "Seiten".
+   The arrow sits in the top right corner of the card, like on the other tiles. */
+.ov-months { position: relative; }
+.ov-months h2 { padding-right: 28px; }
+.ov-months h2 .section-link {
+  position: static; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; cursor: pointer; text-align: left;
+}
+.ov-months h2 .section-link .chev { top: 12px; right: 12px; width: 20px; height: 20px; transform: none; }
+.ov-months h2 .section-link .chev::after { left: 6px; top: 7px; }

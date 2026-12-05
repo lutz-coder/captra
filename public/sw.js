@@ -1,0 +1,196 @@
+// Service worker: lets the app start fast and run without internet too.
+//
+// It sits between the app and the network:
+//   - vendor/ (Chart.js): load once, then always from the cache.
+//   - The app itself (HTML, CSS, JavaScript): network first, so new things arrive right away.
+//     Without network (or after 4 seconds without an answer) from the cache.
+//   - Book covers (/api/cover): once loaded, they stay cached.
+//   - Everything else under /api/ (books, sync, AI, login): always straight to the server, never from the cache.
+//     The app has a copy of the books on the device anyway (js/ui/book_data.js).
+//
+// New version of the app? Count VERSION up, then the service worker clears the old cache.
+const VERSION = "4.0.0";
+const APP_CACHE = `captra-app-${VERSION}`;
+const VENDOR_CACHE = `captra-vendor-${VERSION}`;
+const COVER_CACHE = "lesestatistik-covers";
+const NETWORK_WAIT_MS = 4000;
+
+// Cached right at install, so the app is there even at the very first offline start.
+// New CSS or JS file? Add it here (a test checks this: tests/app/structure.test.mjs).
+const APP_FILES = [
+  "./",
+  "index.html",
+  "manifest.json",
+  "css/colors.css",
+  "css/layout.css",
+  "css/components.css",
+  "css/charts.css",
+  "css/overview.css",
+  "css/books.css",
+  "css/book_window.css",
+  "css/recap.css",
+  "css/data.css",
+  "css/setup.css",
+  "css/login.css",
+  "css/discover.css",
+  "js/data/backup.js",
+  "js/data/books.js",
+  "js/data/csv.js",
+  "js/data/dates.js",
+  "js/data/gdpr.js",
+  "js/data/profiles.js",
+  "js/data/zip.js",
+  "js/main.js",
+  "js/stats/ai.js",
+  "js/stats/app_books.js",
+  "js/stats/search_mine.js",
+  "js/stats/authors.js",
+  "js/stats/common.js",
+  "js/stats/corrections.js",
+  "js/stats/dna.js",
+  "js/stats/forecast.js",
+  "js/stats/formats.js",
+  "js/stats/languages.js",
+  "js/stats/own_progress.js",
+  "js/stats/gdpr.js",
+  "js/stats/goal.js",
+  "js/stats/highlights.js",
+  "js/stats/live_shelf.js",
+  "js/stats/overview.js",
+  "js/stats/places.js",
+  "js/stats/pace.js",
+  "js/stats/publication.js",
+  "js/stats/reading_forecast.js",
+  "js/stats/hardcover_library.js",
+  "js/stats/community.js",
+  "js/stats/shelf_stats.js",
+  "js/stats/series.js",
+  "js/stats/taste_change.js",
+  "js/stats/recap.js",
+  "js/stats/recommend.js",
+  "js/stats/taste.js",
+  "js/stats/tbr.js",
+  "js/stats/timeline.js",
+  "js/ui/book_data.js",
+  "js/ui/book_popup.js",
+  "js/ui/charts/bars.js",
+  "js/ui/charts/common.js",
+  "js/ui/charts/lines.js",
+  "js/ui/charts/months.js",
+  "js/ui/charts/scatter.js",
+  "js/ui/charts/scroll.js",
+  "js/ui/charts/world_map.js",
+  "js/ui/controls.js",
+  "js/ui/covers.js",
+  "js/ui/background.js",
+  "js/ui/dna.js",
+  "js/ui/review_tone.js",
+  "js/ui/series.js", "js/ui/engine_state.js",
+  "js/ui/book_search.js",
+  "js/ui/dom.js",
+  "js/ui/edge_back.js",
+  "js/ui/forecasts.js",
+  "js/ui/highlights.js",
+  "js/ui/pull_refresh.js",
+  "js/ui/goodreads_widget.js",
+  "js/ui/live.js",
+  "js/ui/places.js",
+  "js/ui/log.js",
+  "js/ui/pages/authors.js",
+  "js/ui/pages/data.js",
+  "js/ui/pages/formats.js",
+  "js/ui/pages/lists.js",
+  "js/ui/pages/overview.js",
+  "js/ui/pages/published.js",
+  "js/ui/pages/recap.js",
+  "js/ui/pages/recs.js",
+  "js/ui/pages/timeline.js",
+  "js/ui/photo_crop.js",
+  "js/ui/profiles.js",
+  "js/ui/router.js",
+  "js/ui/share.js",
+  "js/ui/sheet.js",
+  "js/ui/progress_sheet.js",
+  "js/ui/store_view.js",
+  "js/ui/state.js",
+  "js/ui/storage.js",
+  "js/ui/swipe.js",
+  "js/ui/sync.js",
+  "js/ui/access.js",
+  "js/ui/access_page.js",
+  "js/login/auth_client.js",
+  "js/login/login.js",
+  "js/login/invite.js",
+  "icons/apple-touch-icon.png",
+  "icons/favicon.svg",
+  "icons/icon-192.png",
+  "data/world_map.json",   // country shapes for the map
+];
+const VENDOR_FILES = ["vendor/chart.umd.js"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    Promise.all([
+      caches.open(APP_CACHE).then((cache) => cache.addAll(APP_FILES)),
+      caches.open(VENDOR_CACHE).then((cache) => cache.addAll(VENDOR_FILES)),
+    ])
+      .catch(() => {})   // e.g. login just expired: then next time
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  const keep = [APP_CACHE, VENDOR_CACHE, COVER_CACHE];
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(names.filter((n) => /^(lesestatistik|captra)-/.test(n) && !keep.includes(n)).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+function storable(response) {
+  return response && response.ok && response.type === "basic";   // no redirects to the login, no errors
+}
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (storable(response)) cache.put(request, response.clone());
+  return response;
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(APP_CACHE);
+  const fromNetwork = fetch(request).then((response) => {
+    if (storable(response)) cache.put(request, response.clone());
+    return response;
+  });
+  const slow = new Promise((resolve) => setTimeout(resolve, NETWORK_WAIT_MS));
+  try {
+    const first = await Promise.race([fromNetwork, slow]);
+    if (first) return first;
+  } catch (error) {
+    // offline: from the cache, below
+  }
+  const cached = await cache.match(request, { ignoreSearch: request.mode === "navigate" })
+    || (request.mode === "navigate" ? await cache.match("index.html") : null);
+  return cached || fromNetwork;   // nothing cached: wait for the network after all
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;   // Goodreads & Co.: normal laden
+  if (url.pathname.startsWith("/cdn-cgi/")) return;                               // Anmeldung von Cloudflare
+  if (url.pathname === "/api/cover") {
+    event.respondWith(cacheFirst(request, COVER_CACHE));
+  } else if (url.pathname.startsWith("/api/")) {
+    return;
+  } else if (url.pathname.startsWith("/vendor/")) {
+    event.respondWith(cacheFirst(request, VENDOR_CACHE));
+  } else {
+    event.respondWith(networkFirst(request));
+  }
+});

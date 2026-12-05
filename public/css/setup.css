@@ -1,0 +1,57 @@
+/* ============================================================
+   Profile choice and first setup (the screen before the app).
+   ============================================================ */
+
+.gate { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; display: flex; justify-content: center; }
+body.gated .app { visibility: hidden; }
+.gate-box { width: 100%; max-width: 440px; padding: 4rem 1.5rem 2rem; display: flex; }
+.gate-screen { display: flex; flex-direction: column; width: 100%; min-height: calc(100vh - 6rem); }
+.gate-screen[hidden] { display: none; }
+#gate-choose { text-align: center; }
+#gate-choose h1 { margin-bottom: 1.5rem; }
+.gate-eyebrow { color: var(--muted); font-size: .85rem; margin: 0 0 .75rem; }
+.gate h1 { font-family: var(--font-num); font-size: 2rem; letter-spacing: -.02em; line-height: 1.15; }
+.gate-lead { color: var(--muted); line-height: 1.5; margin: 0 0 1.5rem; }
+.gate-lead strong { color: var(--text); }
+.gate-lead.small { font-size: .85rem; margin-top: 1rem; }
+.gate-actions { margin-top: auto; padding-top: 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.gate-actions .btn { flex: 1; }
+.gate-actions .link-button[hidden] + .btn { flex: 1; }
+.setup-actions { display: flex; flex-direction: column; gap: .6rem; }
+.setup-actions[hidden] { display: none; }
+.steps { display: flex; align-items: center; gap: .4rem; margin-bottom: 2rem; color: var(--muted); font-size: .8rem; }
+.steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); }
+.steps i.done { background: var(--accent); }
+.steps span { margin-left: .6rem; }
+.text-input {
+  width: 100%; font: inherit; font-size: 1.05rem; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem;
+}
+.text-input:focus { outline: none; border-color: var(--accent); }
+.profile-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; text-align: left; }
+.profile-row {
+  width: 100%; display: flex; align-items: center; gap: 1rem; padding: .9rem 1rem; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font: inherit; color: var(--text); text-align: left;
+}
+.profile-row > span:last-child { display: flex; flex-direction: column; }
+.profile-row strong { font-weight: 500; }
+.profile-row small { color: var(--muted); font-size: .8rem; }
+.profile-row.selected { border-color: var(--accent); background: var(--accent-soft); }
+.avatar.big { width: 44px; height: 44px; font-size: 1rem; flex-shrink: 0; }
+.avatar.add { background: none; border: 1.5px dashed var(--muted); color: var(--muted); }
+
+/* choose the export folder */
+.folder-options { display: grid; gap: .7rem; }
+.option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; width: 100%;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text);
+  font: inherit; text-align: left; padding: .9rem 1.1rem; cursor: pointer;
+}
+.option strong { font-weight: 500; }
+.option small { color: var(--muted); font-size: .8rem; }
+.option code { display: none; margin-top: .6rem; width: 100%; background: var(--bg); border-radius: 8px; padding: .5rem .7rem; font-size: .8rem; word-break: break-all; }
+.option.selected { border-color: var(--accent); background: var(--accent-soft); }
+.option.selected code:not([hidden]) { display: block; }
+.page .folder-options { max-width: 520px; }
+
+/* a member without their own profile: set it up */

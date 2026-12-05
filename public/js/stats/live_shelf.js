@@ -1,0 +1,166 @@
+// Live shelf: what you are reading and what you just finished, straight from Goodreads.
+//
+// Goodreads offers an official widget for every shelf ("Grid Widget") to show your
+// books on your own web page. The app embeds this widget in the browser
+// (js/ui/goodreads_widget.js) and gets a piece of HTML with title, cover and the number
+// of your Goodreads entry. Here this HTML is read and matched with the export.
+// The widget knows neither author nor page count. Those still come from the export.
+
+import { READ, READING, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
+
+export const NEW_PREFIX = "gr-review-";   // Book Id for books that exist only in the widget
+
+const ITEM = /<a[^>]*\btitle="([^"]*)"[^>]*href="[^"]*\/review\/show\/(\d+)[^"]*"[^>]*>\s*<img[^>]*\balt="([^"]*)"[^>]*\bsrc="([^"]*)"/gi;
+
+// Turn HTML entities like &amp; back
+function unescape(text) {
+  return text.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|#39);/gi, (_, code) => {
+    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+    if (named[code.toLowerCase()]) return named[code.toLowerCase()];
+    const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+    return Number.isFinite(n) ? String.fromCodePoint(n) : _;
+  });
+}
+
+// Books from the widget's HTML, in Goodreads' order: [{ title, shortTitle, reviewId, cover }]
+export function parseWidget(html) {
+  const items = [];
+  const seen = new Set();
+  for (const m of (html || "").matchAll(ITEM)) {
+    if (seen.has(m[2])) continue;
+    seen.add(m[2]);
+    const title = unescape(m[1]).trim();
+    items.push({ title, shortTitle: unescape(m[3]).trim() || title, reviewId: m[2], cover: unescape(m[4]) });
+  }
+  return items;
+}
+
+// Matches the live shelf with the export.
+//   info: { titleKey: { pages, author } } for books not yet in the export (looked up by the server)
+//   firstSeen: { reviewId: "2026-11-06" }, when the app first saw a book in the widget.
+//     Missing entries are filled in here with today (the object is changed).
+// Result: reading (what you are reading according to Goodreads), new (of those not yet in the export),
+//         gone ("currently-reading" in the export, but no longer in the widget)
+export function merge(books, live, firstSeen, today, info = {}) {
+  const byKey = new Map();
+  for (const b of books) {
+    const key = titleKey(b.title);
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(b);
+  }
+  const reading = [];
+  const added = [];
+  const used = new Set();
+  for (const item of live) {
+    if (!firstSeen[item.reviewId]) firstSeen[item.reviewId] = today;
+    const seen = firstSeen[item.reviewId];
+    const candidates = byKey.get(titleKey(item.shortTitle)) || byKey.get(titleKey(item.title)) || [];
+    // preferably the book that is also on "currently-reading" in the export
+    const match = candidates.find((b) => b.shelf === READING) || candidates[0];
+    if (match && !used.has(match.id)) {
+      used.add(match.id);
+      // if it is elsewhere in the export (e.g. "read" and you are rereading it), the day counts
+      // on which the app first saw it on the shelf
+      reading.push(match.shelf === READING ? match
+        : { ...match, shelf: READING, dateAdded: seen, dateStarted: seen, progress: [] });
+    } else {
+      const extra = info[titleKey(item.title)] || {};
+      const book = makeBook({
+        id: NEW_PREFIX + item.reviewId, title: item.title, author: extra.author || "", pages: extra.pages || null, year: extra.year || null,
+        dateAdded: seen, dateStarted: seen, shelf: READING,
+      });
+      reading.push(book);
+      added.push(book);
+    }
+  }
+  const gone = books.filter((b) => b.shelf === READING && !used.has(b.id));
+  return { reading, new: added, gone };
+}
+
+// Books you finished on Goodreads that are not yet read in the export.
+//   readItems: the shelf "read" from the widget, most recently read first
+//   firstSeen: { reviewId: "2026-11-06" }: this day counts as the read date until the next export arrives
+// Safety rule: we go through the shelf from the top and stop at the first book the
+// export already knows as read. Everything below is older. So nothing is counted twice.
+// Result: { books: the whole list with the additions, finished: only the newly finished ones }
+export function finished(books, readItems, firstSeen, today, info = {}) {
+  const readKeys = new Set(books.filter(isRead).map((b) => titleKey(b.title)));
+  const byKey = new Map();
+  for (const b of books) if (!isRead(b) && !byKey.has(titleKey(b.title))) byKey.set(titleKey(b.title), b);
+  const changed = new Map();
+  const added = [];
+  const done = [];
+  for (const item of readItems) {
+    const keys = [titleKey(item.title), titleKey(item.shortTitle)];
+    if (keys.some((k) => readKeys.has(k))) break;
+    if (!firstSeen[item.reviewId]) firstSeen[item.reviewId] = today;
+    const seen = firstSeen[item.reviewId];
+    const match = keys.map((k) => byKey.get(k)).find(Boolean);
+    let book;
+    if (match && !changed.has(match.id)) {
+      book = { ...match, shelf: READ, dateRead: seen, readCount: Math.max(1, match.readCount) };
+      changed.set(match.id, book);
+    } else {
+      const extra = info[titleKey(item.title)] || {};
+      book = makeBook({
+        id: NEW_PREFIX + item.reviewId, title: item.title, author: extra.author || "", pages: extra.pages || null, year: extra.year || null,
+        dateRead: seen, dateAdded: seen, shelf: READ, readCount: 1, pos: -1,
+      });
+      added.push(book);
+    }
+    done.push(book);
+  }
+  return { books: [...books.map((b) => changed.get(b.id) || b), ...added], finished: done };
+}
+
+// Goodreads cover addresses, by title: { titleKey: url }. The widget delivers small
+// thumbnails ("…/3718514._SY75_.jpg"); without the size suffix you get the big image.
+export function coverMap(items) {
+  const covers = {};
+  for (const item of items) {
+    const url = item.cover || "";
+    if (!url.startsWith("https://") || url.includes("nophoto")) continue;
+    const big = url.replace(/\._S[XY]\d+_(?=\.\w+$)/, "");
+    for (const title of [item.title, item.shortTitle]) {
+      const key = titleKey(title);
+      if (!(key in covers)) covers[key] = big;
+    }
+  }
+  return covers;
+}
+
+export const isNew = (book) => book.id.startsWith(NEW_PREFIX);
+
+// Goodreads user id from what you type: the number itself or the link to your profile
+export function userId(text) {
+  const t = (text || "").trim();
+  const m = /\/user\/show\/(\d+)/.exec(t) || /\/review\/list\/(\d+)/.exec(t) || /^(\d+)(-.*)?$/.exec(t);
+  return m ? m[1] : "";
+}
+
+// What you set for a book while it was only in the widget (id "gr-review-…"), for example
+// "Hörbuch", belongs to the real book from the next export on (otherwise it would be lost because the id changes).
+//   maps:   the settings that hang on the book id, e.g. { formats: settings.formats, languages: … }
+//   titles: { "gr-review-123": title key } (live.js remembers it for every widget book)
+//   books:  the books from the export
+// Changes maps and titles directly. Returns true when something was carried over.
+export function carryOver(maps, titles, books) {
+  const byKey = new Map();
+  for (const b of books) {
+    if (String(b.id).startsWith(NEW_PREFIX)) continue;
+    for (const key of [titleKey(b.title), titleKey(shortTitle(b.title))]) if (!byKey.has(key)) byKey.set(key, b);
+  }
+  let changed = false;
+  for (const [newId, key] of Object.entries(titles)) {
+    const book = byKey.get(key);
+    if (!book) continue;
+    for (const map of Object.values(maps)) {
+      if (!map || !(newId in map)) continue;
+      if (!(book.id in map)) map[book.id] = map[newId];
+      delete map[newId];
+    }
+    delete titles[newId];
+    changed = true;
+  }
+  return changed;
+}

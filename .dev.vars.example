@@ -1,0 +1,12 @@
+# Only for trying things out on your own computer (npm start): save as .dev.vars.
+# The file is never uploaded; the real website gets its secrets from the deploy workflow.
+#
+# Skip the login in the preview (you are admin):
+# DEV_NO_LOGIN=1
+#
+# Optional, to test the AI locally:
+# GEMINI_API_KEY=...   (asked first)
+# GROQ_API_KEY=gsk_...  (steps in when Gemini's limit is reached)
+# Optional: own Google Books key (blurbs, covers) and Hardcover token
+# GOOGLE_BOOKS_KEY=...
+# HARDCOVER_TOKEN=...

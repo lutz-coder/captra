@@ -1,0 +1,94 @@
+/* ============================================================
+   Page "Rückblick": highlight, metrics, cover grid, AI feedback.
+   ============================================================ */
+
+/* Rückblick */
+.wrap-period { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.wrap-head h2 { font-family: var(--font-head); font-size: 1.8rem; margin: .3rem 0 .3rem; }
+.wrap-head p { margin: 0; color: var(--muted); }
+.wrap-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 1.5rem 0; }
+.wrap-num { display: flex; flex-direction: column; }
+.wrap-num b { font-family: var(--font-head); font-size: 2.4rem; line-height: 1.1; color: var(--c-books); }
+.wrap-num span { font-weight: 600; }
+.wrap-num small { color: var(--muted); font-size: .8rem; }
+.wrap-hls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
+.wrap-hl { background: var(--surface-2); border: 0; border-radius: 18px; padding: .8rem 1rem; display: flex; flex-direction: column; }
+.wrap-hl h4, .wrap-favs h4 { margin: 0 0 .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.wrap-hl span { color: var(--muted); font-size: .85rem; }
+.wrap-favs { margin-top: 1.25rem; }
+.wrap-favs ul { margin: .4rem 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .75rem; }
+.wrap-favs .more { color: var(--muted); font-size: .85rem; margin: .5rem 0 0; }
+.wrap-extras { margin: 1.25rem 0 0; color: var(--muted); font-size: .9rem; }
+
+/* KI-Feedback */
+.ai { margin-top: 1rem; }
+.ai-output:empty { display: none; }
+.ai-output { border-top: 1px solid var(--line); padding-top: 1rem; line-height: 1.6; }
+.ai-output p { margin: 0 0 .8rem; }
+.ai-output.loading { color: var(--muted); font-style: italic; }
+.ai-output.error { color: var(--error); }
+
+@media (max-width: 760px) {
+  .wrap-nums { grid-template-columns: repeat(2, 1fr); }
+  .wrap-num b { font-size: 2rem; }
+}
+
+
+/* Rückblick: highlight cover, metrics, cover grid */
+.wrap-head h2 { display: block; font-family: var(--font-num); font-size: 2.6rem; letter-spacing: -.03em; font-weight: 700; text-transform: none; margin: .3rem 0 .4rem; }
+.wrap-head p strong { color: var(--text); font-weight: 600; }
+.recap-top { display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: end; margin: 1.75rem 0 1.5rem; }
+.recap-highlight { display: flex; gap: 1.4rem; align-items: flex-end; }
+.recap-highlight .cover { --w: 150px; }
+.recap-highlight > div { display: flex; flex-direction: column; gap: .2rem; max-width: 16rem; }
+.recap-highlight small { color: var(--muted); font-size: .8rem; }
+.recap-highlight strong { font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+.recap-highlight span { color: var(--muted); font-size: .9rem; }
+.recap-highlight .stars { font-style: normal; font-size: .95rem; font-weight: 600; margin-top: .2rem; }
+.recap-top .wrap-nums { grid-template-columns: repeat(3, 1fr); margin: 0; border-top: 1px solid var(--line); padding-top: 1rem; }
+.recap-top .wrap-num b { color: var(--c-books); font-family: var(--font-num); font-size: 2rem; letter-spacing: -.02em; }
+.recap-top .wrap-num span { font-weight: 400; color: var(--muted); font-size: .85rem; }
+.recap-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 1rem .9rem; }
+.recap-grid li { position: relative; }
+.recap-grid .cover { --w: 100%; }
+.recap-grid .badge {
+  position: absolute; right: 5px; bottom: 5px; padding: 1px 6px; border-radius: 6px;
+  background: rgb(17 19 24 / .72); color: #fff; font-size: .7rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.recap-share { display: flex; align-items: center; gap: 1rem; margin: 1.25rem 0 2rem; }
+
+@media (max-width: 760px) {
+  .recap-top { grid-template-columns: 1fr; gap: 1.25rem; }
+  .recap-highlight .cover { --w: 120px; }
+  .recap-grid { grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+  .recap-share .pill { width: 100%; text-align: center; padding: .75rem; }
+  .recap-share { flex-direction: column; align-items: stretch; }
+  .wrap-head h2 { font-size: 2rem; }
+}
+
+.recap-reviews q { quotes: "„" "“"; font-style: italic; color: var(--text); }
+.recap-reviews { margin-top: 1.75rem; }
+.recap-reviews h4 { margin: 0 0 .5rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.recap-reviews ul { list-style: none; margin: 0; padding: 0; }
+.recap-reviews li { display: flex; gap: .9rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.recap-reviews li > div { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.recap-reviews strong { font-size: .9rem; font-weight: 500; }
+.recap-reviews span { color: var(--muted); font-size: .8rem; }
+.recap-reviews q { font-size: .9rem; margin-top: .2rem; white-space: pre-line; line-height: 1.45; }
+
+/* shorter Rückblick, the rest expandable */
+.recap-fold { border-top: 1px solid var(--line); padding: .8rem 0 .2rem; }
+.recap-fold > summary { cursor: pointer; font-weight: 600; font-size: 1.02rem; list-style: none; display: flex; align-items: center; gap: .4rem; }
+.recap-fold > summary::-webkit-details-marker { display: none; }
+.recap-fold > summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.3rem; transition: transform .2s; }
+.recap-fold[open] > summary::after { transform: rotate(90deg); }
+.recap-fold > summary span { color: var(--muted); font-weight: 400; }
+.recap-fold[open] > summary { margin-bottom: .8rem; }
+.recap-top + .recap-fold { margin-top: 1.25rem; }
+.recap-review-list { list-style: none; margin: 0; padding: 0; }
+.recap-review-list li { display: flex; gap: .9rem; padding: .7rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.recap-review-list li > div { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.recap-review-list span { color: var(--muted); font-size: .85rem; }
+.recap-review-list q { quotes: "„" "“"; font-style: italic; }
+.recap-share { margin: 1rem 0 0; }
+.taste-unit { width: auto; margin: .4rem 0 .6rem; }

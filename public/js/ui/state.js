@@ -1,0 +1,138 @@
+// State of the app: the loaded books and your settings.
+//
+// All pages read from here. Whoever changes something then calls saveSettings() (settings)
+// or book_data.rebuild() (books) and router.renderCurrentPage().
+
+import { isRead } from "../data/books.js";
+import { daysInMonth, makeDate, today } from "../data/dates.js";
+import { readBooks } from "../stats/common.js";
+import { shelfCounts } from "../stats/overview.js";
+import { SETTINGS_KEY, load, save } from "./storage.js";
+
+// State while the app is open
+export const state = {
+  exportBooks: [],     // as in the database (last export)
+  gdpr: null,          // your data copy: { until, sessions, progress } or null
+  books: [],           // with all additions (data copy, added read dates, finished live)
+  updated: 0,            // state of the books in the database (milliseconds), 0 = never imported
+  exportFile: "",      // file name of the last export
+  exportAt: 0,         // wann er importiert wurde
+  booksError: "",      // books could not be loaded from the server
+  page: "overview",
+  view: "main",          // view of the page (ui/router.js VIEWS), e.g. "formats" for Verlauf = Buch & Hörbuch
+  liveFinished: [],    // finished according to Goodreads, not yet in the export (ui/live.js)
+  liveError: "",
+};
+
+// Settings – stored in the browser and synced with your devices.
+// The names with underscores come from early versions and stay so nothing is lost.
+export const DEFAULTS = {   // exported (the engine needs the same defaults)
+  range: "all",          // "all", "last12", a year like "2026" or "custom"
+  range_from: "",        // for "custom": "2025-05"
+  range_to: "",          // for "custom": "2026-10"
+  metric: "books",       // Verlauf: "books" or "pages"
+  time_unit: "month",    // Verlauf: "month", "quarter", "year"
+  by_format: "all",      // Verlauf: "all" (together), "split" (read/listened separately) or "language" (German/English)
+  pub_unit: "decade",    // Erscheinungsjahr: "year", "decade", "century"
+  split_outliers: true,  // show very old books separately
+  goal: 0,               // reading goal for the current year, 0 = not set
+  goal_year: 0,          // for which year the goal applies
+  author_sort: "books",  // Autor:innen: "books", "pages", "rating"
+  series_tab: "open",    // series: "open" (continue) or "done" (finished)
+  recap_period: "",      // e.g. "month-2026-10" or "year-2025"
+  read_dates: {},        // nachgetragene Lesemonate: {Book Id: "2026-05"}
+  reread_done: {},       // reread books you ticked off ("stimmt so"): {Book Id: true}
+  formats: {},           // how read: {Book Id: "book" | "audio"}
+  books_filter: "all",   // Buch oder Hörbuch? – list: "all", "open", a format or "review"
+  books_year: "",        // Buch oder Hörbuch? – "" (all), "reading" or a year
+  books_mode: "game",    // Buch oder Hörbuch? – "game" (sorting) or "list"
+  mode: "auto",          // "auto" (like the system), "light" or "dark"
+  goodreads_id: "",      // Goodreads user id for live "Gerade lese ich", "" = off
+  live_seen: {},         // when a book first appeared on the live shelf: {review number: "2026-11-06"}
+  live_read_seen: {},    // when a book first appeared on "read" (counts as the read date until the export)
+  live_info: {},         // page count/author for books not yet in the export
+  live_since: "",        // first day the app fetched the live shelf
+  started_seen: {},      // real start dates from the live shelf: {titleKey: "2026-11-20"} (kept after finishing)
+  forecast_method: null, // last chosen weighting of the forecast (stats/forecast.js), so it does not jump
+  own_progress: {},      // reading progress you enter in the app: {titleKey: [["2026-11-25", 120, "page"], …]} (stats/own_progress.js)
+  progress_unit: "page", // last used unit when entering: "page", "percent" or "fraction"
+  progress_modes: {},     // per book (titleKey) the last used mode
+  progress_bottoms: {},   // per book (titleKey) the denominator in fraction mode, e.g. 412
+  places: {},            // countries you set yourself: {Book Id: {author: "DE", setting: ["IE"]}} (stats/places.js)
+  map_kind: "author",    // map on "Erschienen": "author" (origin) or "setting"
+  languages: {},         // language when you set it yourself: {Book Id: "de" | "en"} (otherwise automatic, stats/languages.js)
+  // suggestions (ui/pages/recs.js)
+  rec_moods: [],         // chosen moods, e.g. ["leicht", "feministisch"] (no longer used)
+  rec_avoid: [],         // content warnings (from Hardcover) for which a book is not suggested
+  rec_genres: [],        // genre rows on the suggestions (stats/recommend.js GENRES); empty = automatic
+  rec_lang: "any",       // language of the suggestions: "any", "de" or "en"
+  taste_unit: "year",    // Rückblick "Geschmack über die Zeit" per "year" or "month"
+  rec_feedback: {},      // what you said about a suggestion: {key: ["saved" | "later" | "never", day, title, author]}
+  new_titles: {},        // widget book id → title key, so settings move to the export book (ui/live.js)
+  rec_history: {},       // which books were suggested: {key: [day, percent, title, author]} (stats/hit_list.js)
+  search_recent: [],    // your recent searches (ui/book_search.js), the same on all devices
+  app_books: {},         // books you add in the app (stats/app_books.js), win over Goodreads
+  estimate_log: {},      // estimate for books you start: {key: [day, percent, title, author, "v2"]} (stats/hit_list.js)
+};
+
+export const settings = structuredClone(DEFAULTS);
+
+export function saveSettings() {
+  save(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+// Load the settings of the current profile (missing values: default)
+export function loadSettings() {
+  for (const key of Object.keys(settings)) delete settings[key];
+  Object.assign(settings, structuredClone(DEFAULTS));
+  try {
+    const data = JSON.parse(load(SETTINGS_KEY) || "{}");
+    if (data && typeof data === "object") {
+      for (const [key, value] of Object.entries(data)) if (key in DEFAULTS) settings[key] = value;
+    }
+  } catch { /* kaputt gespeichert: Grundeinstellungen */ }
+}
+
+// ============================================================
+// Zeitraum-Filter
+// ============================================================
+
+function monthStart(value) {
+  const m = /^(\d{4})-(\d{2})$/.exec(value || "");
+  return m ? makeDate(Number(m[1]), Number(m[2]), 1) : null;
+}
+
+function monthEndOf(value) {
+  const m = /^(\d{4})-(\d{2})$/.exec(value || "");
+  return m ? makeDate(Number(m[1]), Number(m[2]), daysInMonth(Number(m[1]), Number(m[2]))) : null;
+}
+
+// Turns the period setting into start and end date ([null, null] = everything)
+export function currentRange(now = today()) {
+  const choice = String(settings.range);
+  if (choice === "last12") {
+    const year = Number(now.slice(0, 4));
+    const month = Number(now.slice(5, 7));
+    return [month === 12 ? makeDate(year, 1, 1) : makeDate(year - 1, month + 1, 1), now];
+  }
+  if (choice === "custom") return [monthStart(settings.range_from), monthEndOf(settings.range_to)];
+  if (/^\d{4}$/.test(choice)) return [makeDate(Number(choice), 1, 1), makeDate(Number(choice), 12, 31)];
+  return [null, null];
+}
+
+export function filteredReadBooks() {
+  const [start, end] = currentRange();
+  return readBooks(state.books, start, end);
+}
+
+// Hint below the charts about what is (not) included
+export function rangeNote() {
+  if (settings.range === "all") {
+    const missing = shelfCounts(state.books).readWithoutDate;
+    return missing ? `${missing} gelesene Bücher haben kein Lesedatum und fehlen in den Diagrammen nach Lesedatum.` : "";
+  }
+  return "Nur Bücher mit Lesedatum im gewählten Zeitraum.";
+}
+
+export const hasBooks = () => state.books.length > 0;
+export const readCount = () => state.books.filter(isRead).length;

@@ -1,0 +1,201 @@
+// Entry point of the app: connect everything and start. index.html loads only this file.
+//
+// Steps:
+//   1. Register the controls of all pages (setup()).
+//   2. Start syncing with your other devices (wait at most 6 seconds).
+//   3. Choose the profile (ui/profiles.js), then openApp(): show the books right away from the copy on the
+//      device, ask the server and Goodreads in the background and redraw when something is new.
+//   4. When you come back to the app (other tab, iPhone out of the pocket), it asks again.
+
+import * as bookData from "./ui/book_data.js";
+import * as bookPopup from "./ui/book_popup.js";
+import * as bookSearch from "./ui/book_search.js";
+import * as edgeBack from "./ui/edge_back.js";
+import * as progressSheet from "./ui/progress_sheet.js";
+import * as controls from "./ui/controls.js";
+import { el } from "./ui/dom.js";
+import * as live from "./ui/live.js";
+import * as log from "./ui/log.js";
+import * as profiles from "./ui/profiles.js";
+import * as pullRefresh from "./ui/pull_refresh.js";
+import * as router from "./ui/router.js";
+import * as origins from "./ui/series.js";
+import * as engineState from "./ui/engine_state.js";
+import { currentBooks } from "./ui/forecasts.js";
+import { candidateKey } from "./stats/recommend.js";
+import { BOOKS_UPDATED_KEY, PROFILES_KEY, SETTINGS_KEY, currentProfile } from "./ui/storage.js";
+import { DNF, READ, READING, isRead, shortTitle } from "./data/books.js";
+import { loadSettings, state } from "./ui/state.js";
+import * as sync from "./ui/sync.js";
+import * as accessPage from "./ui/access_page.js";
+import * as dataPage from "./ui/pages/data.js";
+import * as formatsPage from "./ui/pages/formats.js";
+import * as listsPage from "./ui/pages/lists.js";
+import * as overviewPage from "./ui/pages/overview.js";
+import * as publishedPage from "./ui/pages/published.js";
+import * as recapPage from "./ui/pages/recap.js";
+import * as recsPage from "./ui/pages/recs.js";
+import "./ui/pages/authors.js";
+import * as timelinePage from "./ui/pages/timeline.js";
+
+export const VERSION = "4.0.0";
+
+// Errors nobody else catches end up in the log (npm run log)
+window.addEventListener("error", (event) => log.error(`${event.message} (${event.filename}:${event.lineno})`));
+window.addEventListener("unhandledrejection", (event) => log.error(`Unbehandelt: ${event.reason && event.reason.stack ? event.reason.stack : event.reason}`));
+
+// After new books or settings: selects and the visible page anew
+function redraw() {
+  profiles.updateCurrent({ books: state.books.filter(isRead).length });
+  controls.buildRangeOptions();
+  controls.applySettingsToControls();
+  router.renderCurrentPage();
+}
+
+// Ask for series, original title and first publication for all your books (ui/series.js), right when
+// opening and not only on the page Vorschläge. First what you are reading, then what you read, then the rest.
+// When new years arrive, the books are recomputed and the page redrawn.
+function askOrigins() {
+  const rank = (b) => (b.shelf === READING ? 0 : [READ, DNF].includes(b.shelf) ? 1 : 2);
+  const ids = new Set(state.books.map((b) => b.id));
+  const books = [...currentBooks().filter((b) => !ids.has(b.id)), ...[...state.books].sort((a, b) => rank(a) - rank(b))]
+    .filter((b) => b.title && b.author)
+    .map((b) => ({ key: candidateKey(b.title, b.author), title: shortTitle(b), author: b.author }));
+  origins.load(books, newOrigins);
+}
+
+function newOrigins() {
+  const before = state.books.map((b) => b.year).join();
+  bookData.rebuild();
+  if (state.books.map((b) => b.year).join() !== before) redraw();
+}
+
+// Profile is chosen: show the books and refresh in the background
+async function openApp() {
+  bookData.loadCached();
+  controls.buildRangeOptions();
+  controls.applySettingsToControls();
+  profiles.renderAvatar();
+  router.showPage(state.books.length ? "overview" : "data");
+  const fresh = await bookData.fetchBooks();
+  if (fresh) {
+    redraw();
+    if (state.page === "data" && state.books.length) router.showPage("overview");
+  } else if (state.booksError) {
+    router.renderCurrentPage();   // show the hint "Server nicht erreichbar"
+  }
+  // First fetch what the engine computed at night (series, original titles, book DNA …).
+  // If that is fresh, the app does not look anything up itself.
+  await engineState.load();
+  if (engineState.fresh()) {
+    newOrigins();
+    refreshLive(false);
+  } else {
+    askOrigins();
+    refreshLive(false).then(askOrigins);   // then also the books that are only in the Goodreads widget
+  }
+}
+
+async function refreshLive(force) {
+  const changed = await live.refresh(force, () => bookData.rebuild());
+  if (changed) {
+    bookData.rebuild();
+    redraw();
+  }
+  return changed;
+}
+
+// Fetch changes from other devices. true if something changed for this profile.
+let pulling = false;
+async function pullAndReload() {
+  if (pulling || !currentProfile()) return false;
+  pulling = true;
+  try {
+    const changed = await sync.pull();
+    const prefix = `p:${currentProfile()}:`;
+    const mine = changed.filter((key) => key.startsWith(prefix) || key === PROFILES_KEY);
+    if (!mine.length) return false;
+    if (mine.includes(prefix + SETTINGS_KEY)) loadSettings();
+    if (mine.includes(prefix + BOOKS_UPDATED_KEY)) await bookData.fetchBooks(true);
+    else bookData.rebuild();
+    redraw();
+    return true;
+  } finally {
+    pulling = false;
+  }
+}
+
+// Button "Aktualisieren": sync devices, ask the server and Goodreads
+async function refreshNow() {
+  const button = el("refresh-now");
+  if (button.disabled) return;
+  const label = button.querySelector("span");
+  button.disabled = true;
+  button.classList.add("busy");
+  label.textContent = "Aktualisiere …";
+  try {
+    await sync.push();
+    const fromDevice = await pullAndReload();
+    const books = await bookData.fetchBooks();
+    if (books) redraw();
+    await refreshLive(true);
+    label.textContent = fromDevice || books ? "Neues geholt" : "Aktuell";
+    router.renderCurrentPage();
+  } finally {
+    button.disabled = false;
+    button.classList.remove("busy");
+    setTimeout(() => { label.textContent = "Aktualisieren"; }, 3000);
+  }
+}
+
+async function start() {
+  origins.install();
+  router.setup();
+  controls.setup();
+  bookPopup.setup();
+  bookSearch.setup();     // search books (page Vorschläge)
+  edgeBack.setup();       // swipe from the left edge = back
+  progressSheet.setup();
+  profiles.setup();
+  accessPage.setup();     // Settings → Access, sign-out
+  overviewPage.setup();
+  listsPage.setup();
+  formatsPage.setup();
+  recapPage.setup();
+  publishedPage.setup();
+  recsPage.setup();
+  timelinePage.setup();   // button "Eigener" (period)
+  dataPage.setup();
+  profiles.hooks.openApp = openApp;
+  dataPage.hooks.reload = async () => redraw();
+  dataPage.hooks.restart = () => profiles.boot();
+  dataPage.hooks.pullAndReload = pullAndReload;
+  el("refresh-now").addEventListener("click", refreshNow);
+  pullRefresh.setup(refreshNow);   // pull down = refresh
+  el("app-version").textContent = VERSION;
+
+  await sync.start();
+  await profiles.boot();
+
+  // Back to the app: fetch again (focus and visibility often fire together, pullAndReload takes care)
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !currentProfile()) return;
+    await pullAndReload();
+    if (await bookData.fetchBooks()) redraw();
+    refreshLive(false);
+  });
+  window.addEventListener("online", () => pullAndReload());
+
+  // Service worker: the app starts faster and works offline too (see sw.js)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+start().catch((error) => {
+  log.error(`Start fehlgeschlagen: ${error && error.stack ? error.stack : error}`);
+  document.body.classList.add("ready", "start-failed");
+  const box = document.getElementById("start-error");
+  if (box) {
+    box.hidden = false;
+    box.querySelector("code").textContent = String(error && error.message ? error.message : error);
+  }
+});

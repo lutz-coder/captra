@@ -1,0 +1,464 @@
+"""Tests for the Python engine. Run on GitHub before every run:
+python -m unittest discover -s engine/python -p "test_*.py"
+"""
+
+import random
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from features import author_mean, table  # noqa: E402
+from compute import report, compute_profile, percent, suggestions  # noqa: E402
+
+AXES = ["weight", "tempo", "focus", "style", "mood", "humor", "fantasy", "language"]
+
+
+def inp(count=150, signal=True):
+    """Made-up library: the fantastic and humour are liked (if signal), the rest is chance."""
+    rng = random.Random(7)
+    books = []
+    for i in range(count):
+        axes = [round(rng.uniform(1, 5), 1) for _ in AXES]
+        stars = 3.5 + (0.45 * (axes[6] - 3) + 0.3 * (axes[5] - 3) if signal else 0) + rng.gauss(0, 0.3)
+        books.append({"id": str(i), "title": f"Buch {i}", "author": f"Autorin {i % 40}", "shelf": "read",
+                        "stars": max(1, min(5, round(stars))), "date_read": f"20{15 + i // 20:02d}-{i % 12 + 1:02d}-01",
+                        "pages": 300, "year": 2000, "format": "book", "language": "de", "series_number": 0,
+                        "dna": {"axes": axes, "tags": ["fantasy"] if axes[6] > 3.5 else []}, "hc": None})
+    candidates = [{"key": f"k{i}", "title": f"Kandidat {i}", "author": f"Neue {i}", "source": "pool", "pages": 300, "year": 2020,
+                   "languages": ["de"], "series_ok": True, "saved": False,
+                   "dna": {"axes": [3, 3, 3, 3, 3, 1 + i % 5, 1 + i % 5, 3], "tags": []}, "hc": None} for i in range(12)]
+    return {"profile": "test", "today": "2026-12-01", "axes": AXES, "tags": ["fantasy"], "books": books, "candidates": candidates}
+
+
+class Since321(unittest.TestCase):
+    """Python also computes the wish list, "Passt das zu dir?" and the reading profile (wege.py)"""
+
+    def test_wishlist_fit_profile(self):
+        from lanes import lanes
+        e = inp(120)
+        e["books"][-1]["shelf"] = "currently-reading"
+        e["books"][-1]["stars"] = None
+        e["candidates"][0]["source"] = "tbr"
+        e["candidates"][1]["saved"] = True
+        w = lanes(e)
+        st = w["stack"]
+        self.assertEqual({b["key"] for b in st["all_items"]}, {"k0", "k1"})
+        self.assertTrue(st["now"])
+        self.assertTrue(all("%" not in b["reason"] for b in st["all_items"]))
+        reading_now = [b for b in w["fits"] if not b["finished"]]
+        finished = [b for b in w["fits"] if b["finished"]]
+        self.assertEqual(len(reading_now), 1)
+        self.assertEqual(reading_now[0]["id"], e["books"][-1]["id"])
+        self.assertTrue(finished and all("your" in b and "correct" in b for b in finished))
+        p = w["profile"]
+        self.assertTrue(any(x["word"] == "fantasy" for x in p["likes"]))   # in the made-up library the fantastic is liked
+
+
+class Since3216(unittest.TestCase):
+    def test_same_hardcover_id_as_read_book_is_dropped(self):
+        from lanes import shelf
+        e = inp(60)
+        e["books"][0]["hc"] = {"id": 777}
+        e["candidates"][2]["hc"] = {"id": 777}
+        _, candidates = shelf(e)
+        self.assertNotIn("k2", [k["key"] for k in candidates])
+
+    def test_series_name_with_later_volume_is_not_a_book(self):
+        from lanes import shelf
+        e = inp(60)
+        e["books"][0]["title"] = "Der hohe Lord (Die Gilde der Schwarzen Magier, #3)"
+        e["candidates"][4]["title"] = "Die Gilde der Schwarzen Magier"
+        e["candidates"][4]["series_number"] = 3
+        _, candidates = shelf(e)
+        self.assertNotIn("k4", [k["key"] for k in candidates])
+
+
+class Since3215(unittest.TestCase):
+    def test_series_only_is_dropped_and_reported(self):
+        from lanes import shelf
+        e = inp(60)
+        e["series_only"] = ["k3"]
+        _, candidates = shelf(e)
+        self.assertNotIn("k3", [k["key"] for k in candidates])
+        self.assertIn("Kandidat 3", shelf.series_names_titles)
+
+
+class Since3214(unittest.TestCase):
+    def test_spotify_report_counts_saved_list(self):
+        from compute import spotify_report
+        e = {"spotify": True, "lanes": {"lanes": [{"books": [{"spotify": {"match_kind": "album"}}, {"spotify": {}}]}],
+                                         "stack": {"all_items": [{"spotify": {"match_kind": "album"}}, {"spotify": {}}, {"spotify": {}}]}}}
+        row = spotify_report(e)[1]
+        self.assertIn("1 von 2 geprüften Büchern aus den Wegen", row)
+        self.assertIn("von deiner Merkliste 1 von 3", row)
+
+
+class Since3213(unittest.TestCase):
+    def test_wishlist_not_in_lanes_and_more_to_load(self):
+        from lanes import lanes
+        e = inp(120)
+        e["candidates"][0]["source"] = "tbr"
+        w = lanes(e)
+        self.assertTrue(w["lanes"])
+        all_items = [b["key"] for lane in w["lanes"] for b in lane["books"] + lane.get("more", [])]
+        self.assertNotIn("k0", all_items)
+        for lane in w["lanes"]:
+            self.assertIn("more", lane)
+            keys = [b["key"] for b in lane["books"] + lane["more"]]
+            self.assertEqual(len(keys), len(set(keys)), "nichts doppelt in einem Weg")
+            self.assertTrue(all("_entry" not in b for b in lane["books"] + lane["more"]))
+
+
+class Since3212(unittest.TestCase):
+    def test_description_from_same_work(self):
+        import json
+        import sqlite3
+        import content
+        db = sqlite3.connect(":memory:")
+        db.row_factory = sqlite3.Row
+        db.execute("CREATE TABLE book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER, checked INTEGER)")
+        text = "A long description of a novel about friendship and grief in New York. " * 2
+        db.execute("INSERT INTO book_briefs VALUES ('alittlelife|yanagihara', 'alittlelife|yanagihara', ?, 1, 0)", [json.dumps({"known": True, "summary": text})])
+        db.execute("INSERT INTO book_briefs VALUES ('einwenigleben|yanagihara', 'alittlelife|yanagihara', ?, 1, 0)", [json.dumps({"known": True, "summary": ""})])
+        old = content.d1
+        content.d1 = lambda sql, p=(): [dict(z) for z in db.execute(sql, list(p)).fetchall()]
+        try:
+            self.assertEqual(content.brief_texts(["einwenigleben|yanagihara"]), {"einwenigleben|yanagihara": text})
+        finally:
+            content.d1 = old
+
+    def test_report_counts_missing_descriptions(self):
+        from compute import content_report
+        row = content_report({"mit": 3, "pending": 0, "without": 40, "error": ""})[0]
+        self.assertNotIn("kommen beim nächsten Lauf", row)
+        self.assertIn("40 haben noch keine Beschreibung", row)
+
+
+class Since3211(unittest.TestCase):
+    """Series names are not books, next volume only when fresh, read date without 'added on'"""
+
+    def test_series_name_is_not_a_book(self):
+        from lanes import _name, series_names
+        e = {"books": [{"title": "Der hohe Lord (Die Gilde der Schwarzen Magier, #3)", "series_name": ""}], "candidates": []}
+        self.assertIn(_name("Die Gilde der Schwarzen Magier"), series_names(e))
+        self.assertEqual(_name("Die Gilde der Schwarzen Magier"), _name("Gilde der Schwarzen Magier"))
+
+    def test_next_volume_only_fresh_or_new(self):
+        from lanes import series_fresh
+        today = "2026-12-03"
+        self.assertTrue(series_fresh({"year": 2015}, {"read_at": "2026-08-01"}, today))     # previous volume 4 months ago
+        self.assertFalse(series_fresh({"year": 2015}, {"read_at": "2023-07-13"}, today))    # dropped 3 years ago
+        self.assertTrue(series_fresh({"year": 2026}, {"read_at": "2023-07-13"}, today))     # but the new volume is new
+        self.assertFalse(series_fresh({"year": 2015}, {"read_at": ""}, today))              # without a date = read earlier
+
+    def test_date_without_added(self):
+        from features import read_date
+        self.assertEqual(read_date({"date_read": "", "date_added": "2023-07-13"}), "")
+        self.assertEqual(read_date({"date_read": "2026-01-02", "date_added": "2023-07-13"}), "2026-01-02")
+
+
+class Tests(unittest.TestCase):
+    def test_author_mean_only_knows_the_past(self):
+        books = [{"author": "A", "stars": 5}, {"author": "A", "stars": 1}, {"author": "B", "stars": 3}]
+        values, _, total = author_mean(books)
+        self.assertEqual(values[0], (total, 0))   # at the first book nothing is known about A yet
+        self.assertEqual(values[1][1], 1)
+        self.assertGreater(values[1][0], total)   # after a 5-star book a little above the average
+
+    def test_features_without_empty_columns(self):
+        X, y, books, K, _ = table(inp())
+        self.assertNotIn("online_bewertung", X.columns)   # no Hardcover data: column dropped
+        self.assertEqual(list(X.columns), list(K.columns))
+        self.assertEqual(len(X), len(y))
+
+    def test_model_beats_the_mean_when_there_is_signal(self):
+        e = compute_profile(inp())
+        maes = {t["name"]: t["mae"] for t in e["tests"]}
+        self.assertLess(maes[e["model"]], maes["Durchschnitt (zum Vergleich)"])
+        # candidates with lots of humour and the fantastic first
+        self.assertGreaterEqual(e["picks"][0]["fit"], e["picks"][-1]["fit"])
+        self.assertIn("Python", report([e]))
+
+    def test_five_tiers_separate_when_there_is_signal(self):
+        a = compute_profile(inp(200))["analysis"]
+        st = a["model"]["tiers"]
+        self.assertEqual(len(st), 5)
+        self.assertGreater(st[-1]["share"], st[0]["share"])   # in Stufe 5 gefallen mehr als in Stufe 1
+        self.assertGreater(a["model"]["rank"], 0.3)
+        self.assertTrue(any(o["without"] == "Buch-DNA-Achsen" and o["rank"] < a["model"]["rank"] for o in a["without"]),
+                        "ohne die Achsen (da steckt das Signal) wird es schlechter")
+        self.assertIn("Fünf Stufen", report([compute_profile(inp(200))]))
+
+    def test_no_signal_no_false_tiers(self):
+        a = compute_profile(inp(200, signal=False))["analysis"]
+        self.assertLess(abs(a["model"]["rank"]), 0.25)
+
+    def test_suggestions_one_author_and_series(self):
+        candidates = [{"key": "a", "title": "A", "author": "X", "series_ok": True, "saved": False},
+                      {"key": "b", "title": "B", "author": "x", "series_ok": True, "saved": False},
+                      {"key": "c", "title": "C", "author": "Y", "series_ok": False, "saved": False},
+                      {"key": "d", "title": "D", "author": "Z", "series_ok": True, "saved": False}]
+        import numpy as np
+        picks = suggestions(candidates, np.array([4.5, 4.4, 4.9, 3.0]))
+        self.assertEqual([p["key"] for p in picks], ["a", "d"])
+        self.assertEqual(percent(5), 100)
+        self.assertEqual(percent(1), 0)
+
+    def test_online_plus_deviation_learns_own_taste(self):
+        import numpy as np
+        import pandas as pd
+        from models import OnlinePlusDeviation
+        rng = np.random.default_rng(3)
+        online = rng.uniform(3, 4.5, 300)
+        fantasy = rng.uniform(1, 5, 300)
+        y = online + 0.4 * (fantasy - 3)          # crowd + personal taste
+        X = pd.DataFrame({"online_bewertung": online, "fantasy": fantasy})
+        m = OnlinePlusDeviation(alpha=1).fit(X[:250], y[:250])
+        self.assertLess(np.abs(m.predict(X[250:]) - y[250:]).mean(), 0.1)
+        without = OnlinePlusDeviation().fit(X[["fantasy"]][:250], y[:250])   # ohne Online-Spalte: Schnitt als Basis
+        self.assertEqual(len(without.predict(X[["fantasy"]][250:])), 50)
+
+    def test_content_neighbors_only_know_the_past(self):
+        from features import NEIGHBORS, content_neighbors
+        books, content = [], {}
+        for i in range(40):
+            match_kind = i % 2                           # two kinds of books: kind 1 is liked
+            books.append({"key": f"b{i}", "stars": 5 if match_kind else 2})
+            content[f"b{i}"] = [1.0, 0.0] if match_kind else [0.0, 1.0]
+        values, candidate = content_neighbors(books, content)
+        self.assertTrue(all(w != w for w in values[:NEIGHBORS]))   # too few earlier books before: NaN
+        self.assertGreater(values[39], 0)          # kind 1: similar earlier ones were liked better than the average
+        self.assertLess(values[38], 0)
+        content["new"] = [0.9, 0.1]
+        self.assertGreater(candidate({"key": "new"}), 0)
+        self.assertTrue(candidate({"key": "unbekannt"}) != candidate({"key": "unbekannt"}))   # NaN
+
+    def test_content_report_shows_error(self):
+        from compute import content_report, people_report
+        self.assertIn("12 kommen", content_report({"mit": 3, "pending": 12, "error": ""})[0])
+        self.assertIn("Problem:** kaputt", content_report({"mit": 0, "pending": 12, "error": "kaputt"})[0])
+        self.assertEqual(content_report(None), [])
+        self.assertIn("nicht möglich", people_report({"error": "verboten", "abgerufen": 0}, None, None)[0])
+
+    def test_people_like_you_finds_similar_readers_from_the_past(self):
+        from people import similar_readers
+        rng = random.Random(5)
+        # 60 books, the reader likes the even ones. "Same" people rate like them, "other" people the opposite way.
+        books = [{"stars": 5 if i % 2 == 0 else 2, "hc": {"id": i}} for i in range(60)]
+        ratings = {}
+        for i in range(60):
+            items = []
+            for p in range(8):
+                if rng.random() < 0.6:
+                    items.append((f"gleich{p}", 5.0 if i % 2 == 0 else 2.0))
+                if rng.random() < 0.6:
+                    items.append((f"anders{p}", 2.0 if i % 2 == 0 else 5.0))
+            ratings[i] = items
+        values, info = similar_readers(books, ratings)
+        self.assertTrue(all(w != w for w in values[:10]))   # am Anfang zu wenig Vergangenheit
+        even = [w for i, w in enumerate(values) if i % 2 == 0 and w == w]
+        odd = [w for i, w in enumerate(values) if i % 2 == 1 and w == w]
+        self.assertTrue(even and odd)
+        self.assertGreater(min(even), 0)                 # similar people liked their favourites better
+        self.assertLess(max(odd), 0)
+        self.assertGreater(info["people"], 0)
+        empty, _ = similar_readers(books, None)
+        self.assertTrue(all(w != w for w in empty))
+
+    def test_people_like_you_measures_more_than_the_crowd(self):
+        from people import discover, for_candidates
+        books = [{"stars": 5 if i % 2 == 0 else 2, "hc": {"id": i}} for i in range(40)]
+        ratings = {i: [(f"gleich{p}", 5.0 if i % 2 == 0 else 2.0) for p in range(5)]
+                          + [(f"anders{p}", 2.0 if i % 2 == 0 else 5.0) for p in range(5)] for i in range(40)}
+        ratings[100] = [(f"gleich{p}", 5.0) for p in range(5)] + [(f"anders{p}", 2.0) for p in range(5)]   # Geheimtipp
+        ratings[101] = [(f"gleich{p}", 5.0) for p in range(5)] + [(f"anders{p}", 5.0) for p in range(5)]   # everybody loves it
+        values = for_candidates(books, [{"key": "tipp", "hc": {"id": 100}}, {"key": "all_items", "hc": {"id": 101}},
+                                          {"key": "lacks", "hc": None}], ratings)
+        self.assertGreater(values["tipp"], 0.5)          # your people like it much more than the others
+        self.assertLess(abs(values["all_items"]), 0.3)        # everybody likes it: nothing personal
+        self.assertNotIn("lacks", values)
+        self.assertEqual(discover(books, [], None), [])
+
+    def test_period_features(self):
+        from features import reading_year, period
+        self.assertAlmostEqual(reading_year("2025-07-14"), 2025.5)
+        self.assertTrue(reading_year("") != reading_year(""))
+        books = [{"stars": 4, "date_read": f"2024-0{i + 1}-01"} for i in range(6)] + [{"stars": 2, "date_read": "2025-01-01"}]
+        values, now = period(books, "2026-12-01")
+        self.assertTrue(values[0][1] != values[0][1])        # no average yet
+        self.assertEqual(values[6][1], 4.0)                 # only books before
+        self.assertAlmostEqual(now[0], 2026 + 11 / 12)
+        X, *_ = table(inp())
+        self.assertIn("zeit_schnitt_zuletzt", X.columns)
+
+    # gradient boosting crashed on a column that was empty at the start
+    def test_all_models_handle_empty_columns(self):
+        import numpy as np
+        import pandas as pd
+        from sklearn.base import clone
+        from models import MODELS
+        rng = np.random.default_rng(2)
+        X = pd.DataFrame({"online_bewertung": rng.uniform(3, 4.5, 80), "a": rng.uniform(1, 5, 80),
+                          "people_like_you": [np.nan] * 60 + list(rng.normal(0, 0.3, 20))})
+        y = rng.uniform(1, 5, 80)
+        for name, (model, _) in MODELS.items():
+            prediction = clone(model).fit(X[:60], y[:60]).predict(X[60:])
+            self.assertEqual(len(prediction), 20, name)
+
+    def test_time_travel_detects_working_method(self):
+        from time_travel import time_travel
+        rng = random.Random(4)
+        books, candidates = [], []
+        for i in range(300):
+            fantasy = rng.uniform(1, 5)
+            axes = [3, 3, 3, 3, 3, 3, fantasy, 3]
+            # the reader reads mostly fantasy, the online rating is chance
+            if fantasy > 3.2 and i < 200:
+                books.append({"key": f"b{i}", "title": f"B{i}", "shelf": "read", "stars": 5 if fantasy > 4 else 4,
+                                "date_read": f"20{20 + i // 40}-{i % 12 + 1:02d}-{i % 27 + 1:02d}",
+                                "dna": {"axes": axes}, "hc": {"id": i, "rating": rng.uniform(3, 4.5), "ratings": 100}, "pages": 300})
+            else:
+                candidates.append({"key": f"k{i}", "title": f"K{i}", "dna": {"axes": axes},
+                                   "hc": {"id": i, "rating": rng.uniform(3, 4.5), "ratings": 100}, "pages": 300})
+        z = time_travel({"books": books, "candidates": candidates}, {}, None)
+        self.assertTrue(z["cutoffs"])
+        names = {m["name"]: m for m in z["methods"]}
+        self.assertNotIn("Inhalt ähnlich zu deinen Lieblingen", names)   # no fingerprints
+        self.assertGreater(names["Buch-DNA nah an deinen Lieblingen"]["read_at"], names["Zufall (zum Vergleich)"]["read_at"] + 0.1)
+        from compute import time_travel_report
+        self.assertIn("| Zufall (zum Vergleich) |", "\n".join(time_travel_report(z)))
+        self.assertIsNone(time_travel({"books": books[:10], "candidates": candidates}, {}, None))
+
+    def test_spotify_finds_the_right_book(self):
+        from spotify import fits, check, words
+        self.assertEqual(words("Der Name des Windes: Die Königsmörder-Chronik. Erster Tag (Band 1)")[:2], ["name", "des"])
+        self.assertTrue(fits("Der Name des Windes", "Patrick Rothfuss", "Der Name des Windes - Die Königsmörder-Chronik 1", ["Patrick Rothfuss"]))
+        self.assertFalse(fits("Der Name des Windes", "Patrick Rothfuss", "Der Name der Rose", ["Umberto Eco"]))
+        self.assertFalse(fits("Es", "Stephen King", "Es war einmal", ["Irgendwer"]))
+        import os
+        old = os.environ.pop("SPOTIFY_CLIENT_ID", None)
+        self.assertIsNone(check([{"title": "X", "author": "Y"}]))
+        if old:
+            os.environ["SPOTIFY_CLIENT_ID"] = old
+
+    def test_time_travel_new_lanes(self):
+        import numpy as np
+        from time_travel import favorite_authors, newly_published
+        before_books = [{"author": "Ursula K. Le Guin", "stars": 5, "dna_v": np.array([1.0, 1.0])},
+                  {"author": "Jemand", "stars": 2, "dna_v": np.array([5.0, 5.0])}]
+        shelf = [{"author": "Ursula K. Le Guin", "year": 1969, "dna_v": np.array([1.0, 1.0])},
+                 {"author": "Jemand", "year": 2025, "dna_v": np.array([1.0, 1.0])},
+                 {"author": "Neu", "year": 2025, "dna_v": np.array([5.0, 5.0])}]
+        p = favorite_authors(before_books, shelf, None)
+        self.assertGreater(p[0], p[1])
+        self.assertTrue(np.isnan(p[2]))
+        n = newly_published(before_books, shelf, None, day="2026-03-01")
+        self.assertTrue(np.isnan(n[0]))                    # 1969 is not new
+        self.assertGreater(n[1], n[2])                     # new and similar to your favourites first
+
+    def test_patterns_mood_detects_momentum(self):
+        from patterns import mood
+        books = []
+        for i in range(80):   # phases: 8 heavy, then 8 light books
+            heavy = 5 if (i // 8) % 2 == 0 else 1
+            books.append({"shelf": "read", "stars": 4, "date_read": f"20{20 + i // 12}-{i % 12 + 1:02d}-15",
+                            "dna": {"axes": [heavy, 3]}})
+        s = mood({"axes": ["weight", "tempo"], "books": books})
+        axis = next(a for a in s["axis_list"] if a["axis"] == "weight")
+        self.assertEqual(axis["patterns"], "Schwung")   # in einer Phase bleibt es gleich
+        self.assertLess(axis["error"]["schwung"], axis["error"]["mean_value"])
+
+    def test_patterns_tempo_and_buttons(self):
+        from patterns import buttons, tempo
+        books = [{"shelf": "read", "stars": 5 if i % 2 else 2, "pages": 300, "format": "book",
+                    "date_started": "2026-01-01", "date_read": "2026-01-03" if i % 2 else "2026-01-30", "key": f"k{i}"} for i in range(40)]
+        t = tempo({"books": books})
+        self.assertGreater(t["groups"][0]["rang_tempo"], 0.5)   # schnell gelesene haben mehr Sterne
+        k = buttons({"books": books, "feedback": [{"key": "k1", "match_kind": "saved"}, {"key": "x", "match_kind": "never"}]})
+        self.assertEqual(k["total"], 2)
+        self.assertEqual(k["saved_read"], 1)
+        self.assertEqual(buttons({"books": []})["total"], 0)
+
+    def test_friends_and_author_lanes(self):
+        import numpy as np
+        from time_travel import _sequel, friend_profiles, friends_list
+        self.assertTrue(_sequel("Die zwei Türme (Der Herr der Ringe, #2)"))
+        self.assertFalse(_sequel("Die Gefährten (Der Herr der Ringe, #1)"))
+        self.assertTrue(_sequel("Harry Potter Band 3"))
+        friends = [{"profile": "anna-1a2b", "books": [{"key": "a", "title": "A", "author": "X", "stars": 5, "date_read": "2025-01-01"},
+                                                     {"key": "b", "title": "B", "author": "Y", "stars": 5, "date_read": "2026-06-01"},
+                                                     {"key": "c", "title": "C", "author": "Z", "stars": 2, "date_read": "2025-01-01"}]}]
+        shelf = [{"key": "a"}, {"key": "b"}, {"key": "c"}]
+        p = friend_profiles([], shelf, None, friends=friends, day="2025-12-31")
+        self.assertEqual(p[0], 5)
+        self.assertTrue(np.isnan(p[1]))   # read only after the cut-off date
+        self.assertTrue(np.isnan(p[2]))   # was not liked
+        items = friends_list({"books": [{"key": "a"}]}, friends)
+        self.assertEqual([f["title"] for f in items], ["B"])
+        self.assertEqual(items[0]["who"], ["Anna"])
+
+    def test_lanes_3_18(self):
+        """Lanes: works in another language drop out, reasons from YOUR books, buttons count, continue a series."""
+        from lanes import lanes
+        e = inp(120)
+        for b in e["books"]:
+            b["hc"] = {"rating": 3.9, "ratings": 100}
+            b["work"] = f"werk{b['id']}"
+        # favourite author with a new book, and volume 2 of a series whose volume 1 was liked
+        e["books"].append({"id": "r1", "key": "r1", "work": "r1", "title": "Reihe (Saga, #1)", "author": "Autorin 1", "shelf": "read", "stars": 5,
+                           "date_read": "2026-11-01", "series_name": "Saga", "series_number": 1,
+                           "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}})
+        for b in e["books"]:
+            if b["author"] == "Autorin 1":
+                b["stars"] = 5
+        e["candidates"] = [
+            {"key": "r2", "work": "r2", "title": "Reihe 2 (Saga, #2)", "author": "Autorin 1", "source": "pool", "series_name": "Saga",
+             "series_number": 2, "series_ok": True, "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.1, "ratings": 50}},
+            {"key": "new", "work": "neuwerk", "title": "Neues von Autorin 1", "author": "Autorin 1", "source": "pool",
+             "series_ok": True, "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}},
+            {"key": "uebersetzt", "work": "werk3", "title": "Buch 3 auf Englisch", "author": "Autorin 3", "source": "pool",
+             "series_ok": True, "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}},
+            {"key": "never", "work": "never", "title": "Nicht für mich", "author": "Wer", "source": "pool",
+             "series_ok": True, "dna": {"axes": [4] * 8, "tags": []}, "hc": {"rating": 4.5, "ratings": 50}},
+        ] + [{"key": f"k{i}", "work": f"k{i}", "title": f"Kandidat {i}", "author": f"Neue {i}", "source": "catalog", "origin": "Vorrat: Klassiker 19. Jahrhundert",
+              "klassiker": True, "series_ok": True, "year": 1850 + i, "dna": {"axes": [3, 3, 3, 3, 3, 1 + i % 5, 1 + i % 5, 3], "tags": []},
+              "hc": {"rating": 3.5 + i / 20, "ratings": 50}} for i in range(12)]
+        e["feedback"] = [{"key": "never", "match_kind": "never", "dna": [4] * 8}]
+        friend = {"profile": "ben-aprg", "books": [{"key": "f1", "work": "f1", "title": "Bens Liebling", "author": "M", "shelf": "read", "stars": 5,
+                                                     "date_read": "2026-01-01", "dna": {"axes": [2] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}},
+                                                    # read twice → still named only once in the friend reason
+                                                    {"key": "f1", "work": "f1", "title": "Bens Liebling", "author": "M", "shelf": "read", "stars": 4,
+                                                     "date_read": "2025-01-01", "dna": {"axes": [2] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}},
+                                                    {"key": "x", "work": "werk5", "title": "Buch 5", "author": "Autorin 5", "shelf": "read", "stars": 5,
+                                                     "date_read": "2026-01-01", "dna": {"axes": [2] * 8, "tags": []}}]}
+        w = lanes(e, None, [friend], None)
+        all_items = {b["key"]: (lane["id"], b) for lane in w["lanes"] for b in lane["books"]}
+        self.assertNotIn("uebersetzt", all_items, "gleiches Werk, das du schon kennst")
+        self.assertNotIn("x", all_items, "Freund:innen-Buch, das du schon kennst")
+        self.assertNotIn("never", all_items, "Nicht für mich")
+        self.assertEqual(all_items["r2"][0], "series")
+        self.assertIn("Band 2", all_items["r2"][1]["reason"])
+        self.assertEqual(all_items["new"][0], "authors")
+        self.assertEqual(all_items["f1"][0], "friends")
+        self.assertEqual(all_items["f1"][1]["reason"], "Ben: 5 ★")
+        self.assertTrue(any(lane["id"] == "klassiker" for lane in w["lanes"]))
+        self.assertEqual(len(all_items), sum(len(lane["books"]) for lane in w["lanes"]), "jedes Buch nur in einem Weg")
+        from lanes import report as lanes_report
+        self.assertIn("Reihe weiterlesen", "\n".join(lanes_report(w)))
+
+    def test_clean_titles_3_18_1(self):
+        from lanes import clean_title
+        self.assertEqual(clean_title("Der Seewolf. ( Ab 13 J.). (7089 627)."), "Der Seewolf")
+        self.assertEqual(clean_title("Mittagsstunde (German Edition)"), "Mittagsstunde")
+        self.assertEqual(clean_title("Catch-22"), "Catch-22")
+        self.assertEqual(clean_title("1984"), "1984")
+
+    def test_brief_texts_without_database(self):
+        from content import fetch
+        vectors, pending, problem = fetch([{"key": "a", "title": "A", "author": "B"}])
+        self.assertEqual(vectors, {})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,88 @@
+# The engine
+
+The engine runs every night on GitHub Actions and does all the work the app and the API are too small for:
+it looks books up, asks the AI only for what no database knows, computes the suggestions and saves the results
+to D1. The app loads them in one request (`/api/engine_state`) and only displays them.
+
+Why GitHub Actions: Cloudflare's free Workers plan allows ~10 ms of CPU per request, a run takes minutes.
+Actions are free (2,000 minutes a month for private repositories).
+
+## A run, step by step
+
+`.github/workflows/engine.yml`:
+
+1. **Tests** (`npm test`, Python `unittest`). If one fails, nothing is computed or saved.
+2. **List** (`node engine/compute.mjs --list engine/list.json`): which books still need a book brief and which
+   Hardcover should know. Same server code as the website (`server/*.js`), talking to D1 through the Cloudflare API
+   (`engine/d1.mjs`).
+3. **Lookups** (`engine/python/lookup.py`), databases first, AI last:
+   - `sources.py`: Hardcover (rating, number of ratings, readers, moods, description, series and volume, year)
+   - `ai.py`: one **book brief** per work for what no database has: book DNA (eight 1–5 axes and tags), original
+     title, titles in other languages, whether a series builds on itself, countries. Gemini with a fixed JSON
+     schema, then Groq; answers that do not echo the asked title are dropped and asked again
+   - saved in `book_briefs`, `works`, `book_dna`, `book_facts`, `book_places`, `hardcover_books`
+   - time budget `ENGINE_LOOKUP_MINUTES` (default 25); what is left comes the next night
+4. **Prepare** (`node engine/compute.mjs`): per profile, the books exactly as the app sees them, plus book DNA,
+   Hardcover data, reviews and candidates (`engine/python_input.mjs`). Data the app used to look up itself (pool,
+   series, volumes, review notes) goes to `engine_state` and `engine_data`.
+5. **Compute** (`engine/python/compute.py`, scikit-learn): per profile
+   - `lanes.py`: **lanes to new books** (continue a series, friends love, more by favourite authors, fits you,
+     fits your current phase, new releases, classics for you), each book with its reason; the buttons in the app
+     (save, later, not for me, already read) feed back into it. Table `rec_lanes`
+   - the wishlist check, "Passt das zu dir?" and the reading profile
+   - `spotify.py`: is a suggestion a free audiobook album on Spotify (optional, cached 30 days)
+6. **Report** (`engine/discord.mjs`): the detailed check report goes to the Discord report channel, a failed run
+   to the error channel.
+
+What the report contains comes from the analysis modules, which measure on real data whether a method works
+before the app uses it:
+
+| File | What |
+|---|---|
+| `features.py`, `models.py` | features per book and star-estimate models with an honest time-split backtest |
+| `analysis.py` | tiers, order, which features matter, rating strictness over time |
+| `time_travel.py` | which method suggests the books that were actually read and liked afterwards |
+| `patterns.py` | mood and variety, pace against stars, use of the buttons |
+| `content.py` | content embeddings per book (from the brief or Hardcover), table `book_content` |
+| `people.py` | "Leute wie du": ratings of similar readers on Hardcover, held in memory only (`ENGINE_PEOPLE=1`) |
+
+**Privacy of the logs:** the Actions log only gets short, anonymous lines (`engine/report.mjs`,
+`engine/python/report.py`). Titles, profiles and suggestions only go into the report file, which is sent to Discord.
+
+## When it runs
+
+| What | When |
+|---|---|
+| nightly run | 1:17 UTC |
+| safety net | 4:07 UTC, computes only if no run succeeded in the last 6 hours (`ENGINE_ONLY_IF_NEEDED`) |
+| wake-up worker (`wakeup/`, Cloudflare cron) | 2:37 UTC, starts the engine if GitHub skipped the schedule |
+| "Jetzt neu berechnen" in the app | on request (`/api/engine`, needs the GitHub secret `ENGINE_TOKEN`) |
+| a push that changes `engine/`, `server/`, `public/js/stats/` or `public/js/data/` | right away |
+| demo (`.github/workflows/demo.yml`) | 2:47 UTC, against the demo database |
+
+Manually: **Actions → Engine → Run workflow**; tick "Only compute" to skip all lookups.
+
+## Secrets
+
+The engine uses `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `D1_DATABASE_ID`, `GEMINI_API_KEY`,
+`GROQ_API_KEY`, `HARDCOVER_TOKEN`, `GOOGLE_BOOKS_KEY`, `DISCORD_WEBHOOK_BERICHT`, `DISCORD_WEBHOOK_FEHLER` and
+optionally `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`. All of them are GitHub secrets, see [SETUP.md](../SETUP.md).
+A missing key only switches that part off.
+
+## Running it locally
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r engine/python/requirements.txt
+export CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… D1_DATABASE_ID=…
+ENGINE_OUTPUT=engine/output node engine/compute.mjs --compute-only
+.venv/bin/python engine/python/compute.py engine/output
+```
+
+`--compute-only` asks neither the AI nor Hardcover. Without `ENGINE_REPORT_FILE` the report is printed.
+`engine/output/` and `engine/list.json` are not in git.
+
+## Looking at what is stored
+
+```bash
+npx wrangler d1 execute lesestatistik --remote --command "SELECT profile, datetime(computed / 1000, 'unixepoch') FROM engine_state;"
+```

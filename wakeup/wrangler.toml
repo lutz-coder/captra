@@ -1,0 +1,11 @@
+# Wake-up worker for the engine: a small Cloudflare Worker of its own, free.
+# Deployed by the deploy workflow (.github/workflows/deploy.yml), which also sets ENGINE_REPO and the secret
+# GITHUB_ENGINE_TOKEN. By hand: cd wakeup && npx wrangler deploy --var ENGINE_REPO:owner/name
+name = "captra-wakeup"
+main = "index.js"
+compatibility_date = "2026-10-01"
+
+[triggers]
+# every night at 2:37 UTC: an hour after GitHub's schedule (1:17 UTC), in case GitHub skipped it.
+# If GitHub ran on time, the worker does nothing.
+crons = ["37 2 * * *"]

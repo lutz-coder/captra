@@ -1,0 +1,386 @@
+"""Tests for the lookups in Python. Without network: Hardcover, AI and D1 are faked."""
+
+import io
+import json
+import sqlite3
+import sys
+import os
+import unittest
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import ai  # noqa: E402
+import lookup  # noqa: E402
+from sources import Hardcover, same_book, pending, hits, work_key  # noqa: E402
+
+AXES = [{"id": f"x{i}", "left": "links", "right": "rechts"} for i in range(8)]
+TAGS = ["klassiker", "fantasy", "liebe"]
+
+
+def fake_d1():
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    for sql in [
+        "CREATE TABLE book_facts (key TEXT PRIMARY KEY, series TEXT NOT NULL, n REAL NOT NULL, original TEXT NOT NULL, year INTEGER NOT NULL, born INTEGER NOT NULL, checked INTEGER NOT NULL)",
+        "CREATE TABLE book_dna (key TEXT PRIMARY KEY, dna TEXT NOT NULL, checked INTEGER NOT NULL)",
+        "CREATE TABLE book_places (key TEXT PRIMARY KEY, author_country TEXT NOT NULL, setting TEXT NOT NULL, checked INTEGER NOT NULL)",
+        "CREATE TABLE hardcover_books (key TEXT PRIMARY KEY, data TEXT NOT NULL, checked INTEGER NOT NULL)",
+    ]:
+        db.execute(sql)
+
+    def d1(sql, params=()):
+        return [dict(z) for z in db.execute(sql, list(params)).fetchall()]
+    d1.db = db
+    return d1
+
+
+def search_answer(*docs):
+    return {"search": {"results": json.dumps({"hits": [{"document": d} for d in docs]})}}
+
+
+
+class Since3213(unittest.TestCase):
+    def test_title_is_series_name(self):
+        r = hits(search_answer({"title": "Die Gilde der Schwarzen Magier 3: Der hohe Lord", "author_names": ["Trudi Canavan"]}),
+                    "Die Gilde der Schwarzen Magier", "Trudi Canavan")
+        self.assertEqual(r, {"series_only": True})
+        self.assertIsNone(hits(search_answer({"title": "Etwas ganz anderes", "author_names": ["Trudi Canavan"]}),
+                                  "Die Gilde der Schwarzen Magier", "Trudi Canavan"))
+
+    def test_old_hit_with_foreign_address_is_searched_again(self):
+        from sources import _matches_address
+        b = {"title": "Die Gilde der Schwarzen Magier", "original": "The Magicians' Guild"}
+        self.assertFalse(_matches_address("the-high-lord", b))
+        self.assertTrue(_matches_address("the-magicians-guild", b))
+        self.assertTrue(_matches_address("", b))
+
+    def test_series_from_hardcover_with_known_volumes(self):
+        d1 = fake_d1()
+        now = 1_764_633_600_000
+        for key, series, n in [("eine woche voller samstage|maar", "", 0), ("am samstag kam das sams zurueck|maar", "Sams", 2),
+                              ("solo|fremd", "", 0)]:
+            d1("INSERT INTO book_facts VALUES (?, ?, ?, '', 0, 0, ?)", [key, series, n, now])
+        d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", ["eine woche voller samstage|maar", json.dumps({"id": 11}), now])
+        d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", ["solo|fremd", json.dumps({"id": 12}), now])
+
+        class HC:
+            def details(self, ids):
+                return {11: {"series": "Das Sams", "volume": 1}, 12: {"series": "Verlagsreihe", "volume": 7}}
+        r = lookup.fetch_series(d1, HC(), now, lambda: 0, 1)
+        self.assertEqual((r["asked"], r["new"], r["pending"]), (2, 1, 0))
+        self.assertEqual(r["zugeordnet"], ["eine woche voller samstage (Das Sams 1)"])
+        self.assertEqual(r["single"], ["solo (Verlagsreihe 7)"])
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["eine woche voller samstage|maar"], ("Sams", 1))
+        self.assertEqual(rows["solo|fremd"], ("", 0), "nur ein Buch in der Reihe: keine Übernahme")
+        self.assertEqual(lookup.fetch_series(d1, HC(), now, lambda: 0, 1)["asked"], 0, "schon gefragt")
+
+
+class Since3211(unittest.TestCase):
+    def test_hardcover_hit_with_other_volume_is_other_book(self):
+        from sources import same_book
+        self.assertFalse(same_book("Die Gilde der Schwarzen Magier 3: Der hohe Lord", ["Trudi Canavan"], "Die Gilde der Schwarzen Magier", "Trudi Canavan"))
+        self.assertTrue(same_book("Eragon (Eragon, #1)", ["Christopher Paolini"], "Eragon", "Christopher Paolini"))
+        self.assertTrue(same_book("Fahrenheit 451", ["Ray Bradbury"], "Fahrenheit 451", "Ray Bradbury"))
+
+class Since3212(unittest.TestCase):
+    AXES_OK = [2, 3, 4, 2, 3, 2, 5, 3]
+
+    def test_title_answered_in_other_language_counts(self):
+        text = json.dumps([
+            {"n": 1, "t": "The Most Beautiful Version", "k": 1, "o": "Die schönste Version", "en": "The Most Beautiful Version", "de": "Die schönste Version",
+             "a": self.AXES_OK, "s": []},
+            {"n": 2, "t": "Momo", "k": 1, "o": "Momo", "en": "Momo", "de": "Momo", "a": self.AXES_OK, "s": []}])
+        r = ai.read(text, ["Die schönste Version", "Ein wenig Leben"], 2026, 8, TAGS, 8)
+        self.assertIn(1, r, "Titel auf Englisch zurückgenannt, Originaltitel passt")
+        self.assertNotIn(2, r, "verrutschte Antwort (anderes Buch) fällt weiter raus")
+
+    def test_dropped_asked_singly_and_reported(self):
+        d1 = fake_d1()
+        books = [{"key": f"b{i}|x", "title": f"Buch {i}", "author": "A X", "dnaKey": f"b{i}|x"} for i in range(3)]
+        items = {"now": 1_764_633_600_000, "axes": AXES, "tags": TAGS, "book_brief": books, "hardcover": []}
+        batches = []
+
+        def ask_ai(prompt, schema):
+            import re
+            title = sorted(set(re.findall(r"Buch \d", prompt)))
+            batches.append(title)
+            # the AI never answers "Buch 1" correctly in the big packet, alone it does; "Buch 2" never
+            answer = [{"n": i + 1, "t": t if t == "Buch 0" or (t == "Buch 1" and len(title) == 1) else "Quatsch", "k": 0}
+                       for i, t in enumerate(title)]
+            return json.dumps(answer), "gemini", "gemini-test"
+        b = lookup.run(items, d1=d1, ask_ai=ask_ai, sleep=lambda *_: None, hardcover_an=False)
+        self.assertEqual(batches, [["Buch 0", "Buch 1", "Buch 2"], ["Buch 1"], ["Buch 2"]])
+        self.assertEqual(b["book_brief"]["unbekannt"], 2)
+        self.assertEqual(b["book_brief"]["verworfen"], ["Buch 2 (KI: „Quatsch“, kennt es nicht)"], "ab 3.21.5 mit der Antwort der KI")
+        self.assertEqual(b["book_brief"]["pending"], 1)
+        self.assertIn("Ohne passende Antwort (auch einzeln nicht): Buch 2", lookup.report_text(b))
+        self.assertEqual(b["book_brief"]["probleme"], [], "lesbare, aber unpassende Antwort ist kein Fehler")
+
+    def test_old_known_brief_stays_on_unknown(self):
+        d1 = fake_d1()
+        for sql in lookup.TABLES:
+            d1(sql)
+        old = {"known": True, "original": "Momo", "en": "Momo", "de": "Momo", "year": 1973, "born": 1929, "series": None,
+               "dna": {"known": False, "axes": [], "tags": []}, "authorCountry": "DE", "setting": [], "summary": ""}
+        d1("INSERT INTO book_briefs VALUES ('momo|ende', 'momo|ende', ?, 1, 0)", [json.dumps(old)])
+        lookup.save(d1, [{"key": "momo|ende", "title": "Momo", "author": "Michael Ende", "dnaKey": "momo|ende", "tries": 1}],
+                               [{"known": False}], 5)
+        z = d1("SELECT data, tries FROM book_briefs WHERE key = 'momo|ende'")[0]
+        self.assertTrue(json.loads(z["data"])["known"])
+        self.assertEqual(z["tries"], 2)
+
+    def test_descriptions_for_old_briefs(self):
+        d1 = fake_d1()
+        for sql in lookup.TABLES:
+            d1(sql)
+        brief = {"known": True, "original": "", "en": "", "de": "", "dna": {"known": True, "axes": self.AXES_OK, "tags": []}, "summary": ""}
+        for key in ("lang|x", "kurz|x", "ohnehc|x"):
+            d1("INSERT INTO book_briefs VALUES (?, ?, ?, 1, 0)", [key, key, json.dumps(brief)])
+        d1("INSERT INTO hardcover_books VALUES ('lang|x', ?, 0)", [json.dumps({"id": 7})])
+        d1("INSERT INTO hardcover_books VALUES ('kurz|x', ?, 0)", [json.dumps({"id": 8})])
+        text = "Eine lange Beschreibung mit vielen Wörtern über das Buch und seine Figuren. " * 3
+
+        class HC:
+            asked = []
+
+            def details(self, ids):
+                HC.asked.append(list(ids))
+                return {7: {"description": text}, 8: {"description": "kurz"}}
+        r = lookup.fetch_descriptions(d1, HC(), 5, lambda: 0, 1)
+        self.assertEqual(r, {"asked": 2, "new": 1, "without": 1})
+        reading = lambda k: json.loads(d1("SELECT data FROM book_briefs WHERE key = ?", [k])[0]["data"])
+        self.assertEqual(reading("lang|x")["summary"], text)
+        self.assertEqual(reading("kurz|x")["no_description"], 5)
+        r = lookup.fetch_descriptions(d1, HC(), 6, lambda: 0, 1)
+        self.assertEqual(r["asked"], 0, "nicht jede Nacht neu fragen")
+
+
+class Sources(unittest.TestCase):
+    def test_work_key_like_the_app(self):
+        # same values as candidateKey in public/js/stats/recommend.js
+        self.assertEqual(work_key("Eragon (Eragon, #1)", "Christopher Paolini"), "eragon|paolini")
+        self.assertEqual(work_key("Die Unwahrscheinlichkeit von Liebe", "Anna Zoe"), "dieunwahrscheinlichkeitvonliebe|zoe")
+        self.assertEqual(work_key("Ein wenig Leben", "Hanya Yanagihara"), "einwenigleben|yanagihara")
+
+    def test_hit_matching_with_most_ratings(self):
+        payload = search_answer(
+            {"title": "The Three Musketeers", "author_names": ["Alexandre Dumas"], "ratings_count": 3, "rating": 4, "id": 1},
+            {"title": "The Three Musketeers", "author_names": ["Alexandre Dumas"], "ratings_count": 664, "rating": 3.9, "id": 2,
+             "moods": ["adventurous"], "isbns": ["9783000000001", "9780000000002"]},
+            {"title": "The Three Musketeers Study Guide", "author_names": ["Dumas"], "ratings_count": 9999, "id": 3})
+        t = hits(payload, "The Three Musketeers", "Alexandre Dumas")
+        self.assertEqual(t["id"], 2)
+        self.assertEqual(t["isbn"], "9783000000001")
+        self.assertEqual(t["moods"], ["adventurous"])
+        self.assertFalse(same_book("Faust Lektürehilfe", ["Goethe"], "Faust", "Johann Wolfgang von Goethe"))
+
+    def test_pending_like_the_app(self):
+        now = 100 * 86400000
+        saved = {"a": {"data": json.dumps({"rating": 4, "moods": []}), "checked": now - 1000},
+                   "b": {"data": json.dumps({"none": True, "withOriginal": False}), "checked": now - 1000},
+                   "c": {"data": json.dumps({"rating": 4}), "checked": now - 1000}}
+        books = [{"key": "a", "title": "A", "author": "X", "original": ""},
+                   {"key": "b", "title": "B", "author": "X", "original": "Bee"},      # the original came later
+                   {"key": "c", "title": "C", "author": "X", "original": ""},        # Stimmungen fehlen
+                   {"key": "d", "title": "D", "author": "X", "original": ""}]
+        self.assertEqual([b["key"] for b in pending(books, saved, now)], ["b", "c", "d"])
+
+    def test_hardcover_waits_on_429(self):
+        calls, sleep_ = [], []
+
+        def run_query(q, v):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("HTTP Error 429: Too Many Requests")
+            return search_answer({"title": "Momo", "author_names": ["Michael Ende"], "ratings_count": 10, "id": 7})
+        hc = Hardcover(run_query=run_query, sleep=sleep_.append, log=lambda *_: None)
+        self.assertEqual(hc.book({"title": "Momo", "author": "Michael Ende", "original": ""})["id"], 7)
+        self.assertIn(60, sleep_)
+
+    def test_details_without_birth_year_when_hardcover_lacks_it(self):
+        ask_all = []
+
+        def run_query(q, v):
+            ask_all.append(q)
+            if "born_year" in q:
+                raise RuntimeError('field "born_year" not found in type: "authors"')
+            return {"books": [{"id": 5, "release_year": 1997, "description": "<p>Ein Junge &amp; ein Zauberer.</p>",
+                               "book_series": [{"position": None, "series": {"name": "Sammlung"}}, {"position": 1, "series": {"name": "Harry Potter"}}],
+                               "contributions": [{"author": {"name": "J.K. Rowling"}}]}]}
+        d = Hardcover(run_query=run_query, sleep=lambda *_: None).details([5])[5]
+        self.assertEqual(d["series"], "Harry Potter")
+        self.assertEqual(d["volume"], 1)
+        self.assertEqual(d["description"], "Ein Junge & ein Zauberer.")
+        self.assertEqual(len(ask_all), 2)
+
+
+class KI(unittest.TestCase):
+    def answer(self, n, t, **more):
+        return {"n": n, "t": t, "k": 1, "o": f"{t} (orig)", "en": t, "de": t, "r": "", "b": 0, "j": 2001, "g": 1960,
+                "a": [3, 2, 4, 4, 2, 1, 1, 4], "s": ["fantasy", "gibt-es-nicht"], "h": "us", "l": ["US", "XX1"], **more}
+
+    def test_read_and_drop_shifted_answers(self):
+        text = json.dumps([self.answer(1, "Erstes Buch"), self.answer(2, "Ganz anderes"), {"n": 3, "t": "Drittes", "k": 0}])
+        r = ai.read(text, ["Erstes Buch", "Zweites Buch", "Drittes"], 2026, 8, TAGS, 8)
+        self.assertEqual(r[1]["dna"]["tags"], ["fantasy"])
+        self.assertEqual(r[1]["setting"], ["US"])
+        self.assertEqual(r[1]["authorCountry"], "US")
+        self.assertNotIn(2, r)
+        self.assertEqual(r[3], {"known": False})
+
+    def test_truncated_and_wrapped(self):
+        full = json.dumps({"books": [self.answer(1, "Buch A"), self.answer(2, "Buch B")]})
+        self.assertEqual(set(ai.read(full, ["Buch A", "Buch B"], 2026, 8, TAGS, 8)), {1, 2})
+        truncated = full[:len(full) - 30]
+        self.assertEqual(set(ai.read(truncated, ["Buch A", "Buch B"], 2026, 8, TAGS, 8)), {1})
+        self.assertEqual(ai.sample(""), "leere Antwort")
+
+    def test_gemini_404_does_not_count_then_groq(self):
+        ai.forget()
+        asked = []
+        ai._models.__globals__["_list"].update({"text": ["gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+                                                  "embedding": []})
+
+        def post(url, payload, head, time_value=60):
+            model = url.split("/models/")[-1].split(":")[0] if "googleapis" in url else payload["model"]
+            asked.append(model)
+            if model == "gemini-3-flash":
+                raise urllib.error.HTTPError(url, 404, "lane", {}, io.BytesIO())
+            if "gemini" in model:
+                raise urllib.error.HTTPError(url, 429, "Limit", {}, io.BytesIO())
+            return {"choices": [{"message": {"content": "{\"buecher\": []}"}, "finish_reason": "stop"}]}
+        import os
+        old = dict(os.environ)
+        os.environ.update({"GEMINI_API_KEY": "g", "GROQ_API_KEY": "q"})
+        try:
+            text, provider, model = ai.ask_all("ask", {}, post)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
+        self.assertEqual(provider, "groq")
+        self.assertEqual(model, "llama-3.3-70b-versatile")
+        self.assertEqual(asked[:4], ["gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
+                         "404 zählt nicht, danach drei echte Versuche")
+        ai.forget()
+
+
+class Run(unittest.TestCase):
+    def test_full_run(self):
+        d1 = fake_d1()
+        now = 1_764_633_600_000   # 2.12.2025
+        items = {"now": now, "axes": AXES, "tags": TAGS, "maxTags": 8,
+                 "book_brief": [{"key": "momo|ende", "title": "Momo", "author": "Michael Ende", "year": 1973, "dnaKey": "momo|ende", "tries": 0},
+                                {"key": "harry|rowling", "title": "Harry Potter und der Stein der Weisen", "author": "J.K. Rowling", "year": 1998,
+                                 "dnaKey": "harry potter und der stein der weisen|rowling", "tries": 0},
+                                {"key": "unbekannt|x", "title": "Unbekannt", "author": "X Y", "year": 0, "dnaKey": "unbekannt|y", "tries": 0}],
+                 "hardcover": [{"key": "momo|ende", "title": "Momo", "author": "Michael Ende", "original": ""},
+                               {"key": "harry|rowling", "title": "Harry Potter und der Stein der Weisen", "author": "J.K. Rowling",
+                                "original": "Harry Potter and the Philosopher's Stone"}],
+                 "catalog": None, "catalogTotal": 3}
+        description = "A boy discovers he is a wizard and goes to a school of magic. " * 4
+
+        def run_query(q, v):
+            if "search" in q:
+                if "Momo" in v["q"]:
+                    return search_answer({"title": "Momo", "author_names": ["Michael Ende"], "ratings_count": 900, "rating": 4.3, "id": 1, "moods": []})
+                return search_answer({"title": "Harry Potter and the Philosopher's Stone", "author_names": ["J.K. Rowling"],
+                                      "ratings_count": 50000, "rating": 4.5, "id": 2, "release_year": 1997, "moods": ["magical"]})
+            return {"books": [{"id": 2, "release_year": 1997, "description": description,
+                               "book_series": [{"position": 1, "series": {"name": "Harry Potter"}}],
+                               "contributions": [{"author": {"name": "J.K. Rowling", "born_year": 1965}}]},
+                              {"id": 1, "release_year": 1973, "description": "kurz", "book_series": [], "contributions": []}]}
+
+        def ask_ai(prompt, schema):
+            self.assertIn("[Hardcover: Reihe „Harry Potter“ Band 1, erschienen 1997, Inhalt: A boy discovers he is a wizard", prompt)
+            self.assertNotIn("50 bis 80 Wörter", prompt)
+            axis_list = [2, 3, 4, 2, 3, 2, 5, 3]
+            return json.dumps([
+                {"n": 1, "t": "Momo", "k": 1, "o": "Momo", "en": "Momo", "de": "Momo", "r": "", "b": 0, "j": 1973, "g": 1929, "a": axis_list, "s": ["fantasy"], "h": "DE", "l": []},
+                {"n": 2, "t": "Harry Potter und der Stein der Weisen", "k": 1, "o": "Harry Potter and the Philosopher's Stone", "en": "", "de": "",
+                 "r": "Harry Potter", "b": 2, "j": 1999, "g": 0, "a": axis_list, "s": [], "h": "GB", "l": ["GB"]},
+                {"n": 3, "t": "Unbekannt", "k": 0}]), "gemini", "gemini-test"
+
+        hc = Hardcover(run_query=run_query, sleep=lambda *_: None, log=lambda *_: None)
+        b = lookup.run(items, d1=d1, hc=hc, ask_ai=ask_ai, sleep=lambda *_: None, log=lambda *_: None, hardcover_an=True)
+        self.assertEqual(b["hardcover"]["found"], 2)
+        self.assertEqual(b["book_brief"]["stored"], 2)
+        self.assertEqual(b["book_brief"]["unbekannt"], 1)
+        harry = json.loads(d1("SELECT data FROM book_briefs WHERE key = 'harry|rowling'")[0]["data"])
+        self.assertEqual(harry["series"], {"name": "Harry Potter", "n": 1}, "Bandnummer von Hardcover")
+        self.assertEqual(harry["year"], 1997, "das früheste Jahr")
+        self.assertEqual(harry["born"], 1965, "Geburtsjahr von Hardcover")
+        self.assertTrue(harry["summary"].startswith("A boy"))
+        momo = json.loads(d1("SELECT data FROM book_briefs WHERE key = 'momo|ende'")[0]["data"])
+        self.assertEqual(momo["summary"], "", "zu kurze Beschreibung zählt nicht")
+        work = d1("SELECT work FROM book_briefs WHERE key = 'harry|rowling'")[0]["work"]
+        self.assertEqual(work, "harrypotterandthephilosophersstone|rowling")
+        self.assertEqual(len(d1("SELECT * FROM book_dna")), 2)
+        self.assertEqual(d1("SELECT series, n FROM book_facts WHERE key = 'harry|rowling'")[0], {"series": "Harry Potter", "n": 1})
+        self.assertEqual(json.loads(d1("SELECT data FROM hardcover_books WHERE key = 'harry|rowling'")[0]["data"])["orig"], True)
+        text = lookup.report_text(b)
+        self.assertIn("2 neu, 1 kennt die KI nicht", text)
+        self.assertIn("Gemini 1", text)
+
+    def test_not_understood_goes_into_report_with_sample(self):
+        d1 = fake_d1()
+        items = {"now": 1_764_633_600_000, "axes": AXES, "tags": TAGS, "book_brief": [{"key": "a|b", "title": "A Buch", "author": "B", "dnaKey": "a|b"}],
+                 "hardcover": []}
+        b = lookup.run(items, d1=d1, ask_ai=lambda p, s: ("Das weiß ich nicht.", "groq", "llama"), sleep=lambda *_: None,
+                                hardcover_an=False)
+        self.assertIn("Antwort nicht verstanden (llama: „Das weiß ich nicht.“)", b["book_brief"]["probleme"][0])
+
+
+    def test_truncated_batch_is_halved(self):
+        """cut-off answer → ask the same packet again, halved"""
+        d1 = fake_d1()
+        books = [{"key": f"b{i}|x", "title": f"Buch {i}", "author": "A X", "dnaKey": f"b{i}|x"} for i in range(4)]
+        items = {"now": 1_764_633_600_000, "axes": AXES, "tags": TAGS, "book_brief": books, "hardcover": []}
+        sizes = []
+
+        def ask_ai(prompt, schema):
+            import re
+            title = sorted(set(re.findall(r"Buch \d", prompt)))
+            sizes.append(len(title))
+            if len(title) > 2:
+                return '[{"n":1,"t":"Buch 0","k":1,"a":[3,3', "gemini", "gemini-test, abgeschnitten"
+            return json.dumps([{"n": i + 1, "t": t, "k": 0} for i, t in enumerate(title)]), "gemini", "gemini-test"
+        b = lookup.run(items, d1=d1, ask_ai=ask_ai, sleep=lambda *_: None, hardcover_an=False)
+        self.assertEqual(sizes, [4, 2, 2])
+        self.assertEqual(b["book_brief"]["halbiert"], 1)
+        self.assertEqual(b["book_brief"]["asked"], 4)
+        self.assertIn("Paket halbiert", lookup.report_text(b))
+
+
+class AiErrors320(unittest.TestCase):
+    """Python sends its own User-Agent (Groq blocked "Python-urllib" with 403), Gemini 503 is
+    passed on, and the report names all models."""
+
+    def setUp(self):
+        import ai
+        ai.forget()
+        os.environ["GROQ_API_KEY"] = "x"
+
+    def test_user_agent(self):
+        import connection
+        self.assertNotIn("Python-urllib", connection.USER_AGENT)
+
+    def test_groq_all_models_failing(self):
+        import io
+        import urllib.error
+        import ai
+
+        def post(url, payload, head, time_value=60):
+            raise urllib.error.HTTPError(url, 403, "Forbidden: error code: 1010", {}, io.BytesIO(b""))
+        with self.assertRaises(RuntimeError) as f:
+            ai._groq("ask", post)
+        text = str(f.exception)
+        for m in ai.GROQ_MODELS:
+            self.assertIn(m, text)
+        self.assertIn("1010", text)
+        self.assertEqual(ai._blocked, set())   # 1010 is not the model's fault: do not block it
+
+
+if __name__ == "__main__":
+    unittest.main()

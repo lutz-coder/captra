@@ -1,0 +1,83 @@
+# Deploy: every push to main puts the website online (Cloudflare Pages project "captra").
+#   tests → database (migration, then server/schema.sql) → secrets → website → wake-up worker
+# If something fails, a short note with the link to the run goes to Discord (error channel).
+# Everything it needs is in the repository's secrets (Settings → Secrets and variables → Actions), see SETUP.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy   # one deploy at a time, the newest wins
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+      ENGINE_REPO: ${{ github.repository }}
+      DISCORD_WEBHOOK_ERRORS: ${{ secrets.DISCORD_WEBHOOK_FEHLER }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: engine/python/requirements.txt
+      - run: npm ci
+      - run: pip install -r engine/python/requirements.txt
+      - name: Tests
+        run: |
+          npm test
+          python -m unittest discover -s engine/python -p "test_*.py"
+      - name: Pages project and demo database
+        run: |
+          echo "APP_URL=${{ vars.APP_URL }}" >> "$GITHUB_ENV"
+          if [ -z "${{ vars.APP_URL }}" ]; then echo "APP_URL=$(node scripts/pages_project.mjs captra)" >> "$GITHUB_ENV"; else node scripts/pages_project.mjs captra > /dev/null; fi
+          echo "DEMO_DATABASE_ID=$(node scripts/d1_id.mjs captra-demo)" >> "$GITHUB_ENV"
+      - name: wrangler.toml
+        run: node scripts/write_wrangler.mjs
+      # The database first: old table names → new ones (server/migrations.js), then new tables (schema.sql)
+      - name: Database
+        run: |
+          node scripts/migrate_remote.mjs "$D1_DATABASE_ID"
+          npx wrangler d1 execute lesestatistik --remote --file=server/schema.sql --yes > /dev/null
+          node scripts/migrate_remote.mjs "$DEMO_DATABASE_ID"
+          npx wrangler d1 execute captra-demo --remote --file=server/schema.sql --yes > /dev/null
+      - name: Secrets of the website
+        env:
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          HARDCOVER_TOKEN: ${{ secrets.HARDCOVER_TOKEN }}
+          GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+          GITHUB_ENGINE_TOKEN: ${{ secrets.ENGINE_TOKEN }}
+        run: node scripts/sync_secrets.mjs captra
+      - name: Website
+        run: npx wrangler pages deploy public --project-name captra --branch main --commit-hash "$GITHUB_SHA" > /dev/null
+      # Starts the engine at night if GitHub skipped its scheduled run (wakeup/index.js)
+      - name: Wake-up worker
+        env:
+          GITHUB_ENGINE_TOKEN: ${{ secrets.ENGINE_TOKEN }}
+        run: |
+          if [ -z "$GITHUB_ENGINE_TOKEN" ]; then echo "ENGINE_TOKEN not set: wake-up worker skipped."; exit 0; fi
+          cd wakeup
+          npx wrangler deploy --var "ENGINE_REPO:$ENGINE_REPO" > /dev/null
+          echo "$GITHUB_ENGINE_TOKEN" | npx wrangler secret put GITHUB_ENGINE_TOKEN > /dev/null
+      - name: Online
+        run: echo "Online at $APP_URL"
+      - name: Error note to Discord
+        if: ${{ failure() }}
+        run: node engine/discord.mjs failure

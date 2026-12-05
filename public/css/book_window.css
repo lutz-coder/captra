@@ -1,0 +1,121 @@
+/* ============================================================
+   Book window: opens when a cover or a book row is tapped.
+   HTML: <dialog id="book-popup"> in index.html, content from js/ui/book_popup.js.
+   ============================================================ */
+
+[data-book-info] { cursor: pointer; }
+#game-stack [data-book-info] { cursor: inherit; }   /* the sorting game is swiped, not tapped */
+
+.book-popup {
+  width: min(560px, calc(100vw - 2rem)); max-height: min(85vh, 760px); padding: 0;
+  border: 1px solid var(--line); border-radius: 20px;
+  background: var(--surface); color: var(--text);
+  box-shadow: 0 24px 60px rgb(0 0 0 / .25);
+}
+.book-popup::backdrop { background: rgb(10 14 30 / .45); }
+.book-popup[open] { display: flex; flex-direction: column; animation: card-in .2s ease; }
+.bp-body { overflow-y: auto; padding: 1.5rem 1.5rem 1.75rem; -webkit-overflow-scrolling: touch; }
+.bp-close {
+  position: absolute; top: .6rem; right: .7rem; z-index: 1; width: 2.2rem; height: 2.2rem;
+  border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted);
+  font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+
+.bp-head { display: flex; gap: 1.1rem; align-items: flex-start; padding-right: 2rem; }
+.bp-head .cover { --w: 96px; flex: none; cursor: default; }
+.bp-head h2 { margin: .1rem 0 .35rem; font-size: 1.2rem; line-height: 1.3; text-transform: none; letter-spacing: 0; color: var(--text); }
+.bp-author { margin: 0; color: var(--muted); }
+
+.bp-facts { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; margin: 1.25rem 0 0; font-size: .92rem; }
+.bp-facts dt { color: var(--muted); }
+.bp-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.book-popup h3 { margin: 1.5rem 0 .5rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.bp-blurb p, .bp-review p { margin: 0 0 .75rem; line-height: 1.55; font-size: .95rem; }
+.bp-review { border-left: 3px solid var(--accent); padding-left: .8rem; margin-bottom: 1rem; }   /* your review */
+.bp-blurb .muted { color: var(--muted); }
+
+@media (max-width: 760px) {
+  .book-popup { width: 100vw; max-width: 100vw; max-height: 88vh; margin: auto 0 0; border-radius: 20px 20px 0 0; }
+  .bp-body { padding-bottom: calc(1.75rem + env(safe-area-inset-bottom)); }
+}
+.bp-close:focus:not(:focus-visible) { outline: none; }
+
+/* ============================================================
+   Crop the profile picture (js/ui/photo_crop.js)
+   ============================================================ */
+.crop-dialog {
+  width: min(340px, calc(100vw - 2rem)); padding: 1.4rem 1.4rem 1.2rem; text-align: center;
+  border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--text);
+  box-shadow: 0 24px 60px rgb(0 0 0 / .25);
+}
+.crop-dialog::backdrop { background: rgb(10 14 30 / .45); }
+.crop-dialog h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
+.crop-canvas { display: block; margin: .9rem auto; border-radius: 12px; touch-action: none; cursor: grab; background: var(--surface-2); }
+.crop-canvas:active { cursor: grabbing; }
+.crop-zoom { display: flex; align-items: center; gap: .6rem; color: var(--muted); }
+.crop-zoom input { flex: 1; accent-color: var(--accent); }
+.crop-actions { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 1rem; }
+
+/* Choices in the book window (book/audiobook, language) and entering the reading progress */
+.bp-choices { display: grid; gap: .6rem; margin: 1.25rem 0 0; }
+.bp-choice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; font-size: .92rem; }
+.bp-choice > span { color: var(--muted); }
+.bp-choice small { display: block; font-size: .78rem; }
+.bp-choice .segmented { width: auto; }
+.bp-progress-last { margin: 0 0 .6rem; font-size: .92rem; }
+.bp-progress { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.bp-progress input { width: 6.5rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
+.bp-progress .segmented { width: auto; }
+.bp-progress-error { margin: .5rem 0 0; color: var(--error); font-size: .88rem; }
+.bp-progress-history { list-style: none; margin: .7rem 0 0; padding: 0; font-size: .85rem; color: var(--muted); }
+.bp-progress-history li { padding: .15rem 0; }
+.bp-progress-history .link-button { padding: 0 .3rem; font-size: 1rem; line-height: 1; }
+@media (max-width: 760px) {
+  .bp-choice .segmented, .bp-progress .segmented { width: auto; }
+  .bp-choice .segmented button, .bp-progress .segmented button { flex: none; }
+}
+
+/* correct the countries for the world map */
+.bp-places { display: grid; gap: .6rem; font-size: .92rem; }
+.bp-place { display: flex; align-items: center; justify-content: space-between; gap: .5rem .75rem; flex-wrap: wrap; }
+.bp-place > span { color: var(--muted); }
+.bp-place small { display: block; font-size: .78rem; }
+.bp-place select { max-width: 14rem; font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+
+/* small progress sheet (ui/progress_sheet.js) */
+.progress-sheet { width: min(440px, calc(100% - 2rem)); }
+.progress-sheet .ps-author { margin: 0 0 .8rem; color: var(--muted); font-size: .92rem; }
+.progress-sheet .ps-form input { flex: 1; min-width: 5rem; font-size: 1.05rem; }
+/* plain: small switch at the top, one field (two for fractions) and save */
+.progress-sheet .ps-modes { width: auto; margin: 0 0 .8rem; font-size: .85rem; }
+.progress-sheet .ps-modes button { padding: .3rem .8rem; }
+.progress-sheet .ps-form { flex-wrap: nowrap; gap: .6rem; }
+.progress-sheet .ps-fraction { display: flex; align-items: center; gap: .4rem; flex: 1; min-width: 0; }
+.progress-sheet .ps-fraction input { min-width: 0; width: 100%; }
+.progress-sheet .ps-fraction span { color: var(--muted); font-size: 1.2rem; }
+.progress-sheet .ps-more { margin: .8rem 0 0; font-size: .85rem; }
+li.current[data-progress] { cursor: pointer; }
+@media (max-width: 700px) { .progress-sheet { width: 100%; } }
+
+/* blurb to expand when suggestion info is shown above */
+.bp-blurb-fold { margin-top: 1rem; }
+.bp-blurb-fold > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: .4rem; }
+.bp-blurb-fold > summary::-webkit-details-marker { display: none; }
+.bp-blurb-fold > summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.3rem; transition: transform .2s; }
+.bp-blurb-fold[open] > summary::after { transform: rotate(90deg); }
+
+
+/* add in the app (shelf, stars, date) */
+.bp-app .bp-shelves { justify-content: flex-start; }
+.bp-app .bp-shelves .segmented { width: 100%; }
+.bp-app .bp-shelves .segmented button { flex: 1 1 0; font-size: .8rem; padding-left: .2rem; padding-right: .2rem; }
+.bp-app input[type="range"] { flex: 1 1 160px; accent-color: var(--orange); }
+.bp-app output { color: var(--text); font-weight: 600; margin-left: .3rem; }
+.bp-app input[type="date"] { font: inherit; padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
+.bp-app .note { margin: 0; }
+
+/* "Schon früher" = read without a date */
+.bp-date-row { display: flex; gap: .4rem; align-items: center; }
+.bp-date-row button { font: inherit; font-size: .82rem; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
+.bp-date-row button.active { background: var(--orange); border-color: var(--orange); color: #fff; }

@@ -1,0 +1,26 @@
+# Cloudflare settings for the website (Pages project "captra").
+# The deploy workflow (.github/workflows/deploy.yml) turns this template into wrangler.toml: the ${…} values come
+# from the repository's secrets and from GitHub. wrangler.toml itself is not in git (it holds the database ids).
+name = "captra"
+pages_build_output_dir = "public"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]   # Better Auth (server/auth.js) uses AsyncLocalStorage
+
+[vars]
+APP_URL = "${APP_URL}"           # e.g. https://captra.pages.dev: the address passkeys are bound to
+ENGINE_REPO = "${ENGINE_REPO}"   # GitHub repository of the engine, for "Jetzt neu berechnen" (owner/name)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lesestatistik"
+database_id = "${D1_DATABASE_ID}"
+
+# The demo works in its own database, rebuilt every night (.github/workflows/demo.yml)
+[[d1_databases]]
+binding = "DEMO_DB"
+database_name = "captra-demo"
+database_id = "${DEMO_DATABASE_ID}"
+
+# Cloudflare's own AI as the third fallback (after Gemini and Groq). No key needed.
+[ai]
+binding = "AI"

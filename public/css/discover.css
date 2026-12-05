@@ -1,0 +1,305 @@
+/* ============================================================
+   Apple style (Health / Fitness).
+   - At the bottom only three tabs with names (Übersicht, Vorschläge, Entdecken)
+   - Page "Entdecken" with tiles like "Browse" in Health
+   - Views: a page shows only part of its cards (data-views, ui/router.js)
+   - "‹ Zurück" at the top, grey title bar when scrolling down
+   - Reading goal as a ring at the top of the overview
+   This file comes last, it may override earlier rules.
+   ============================================================ */
+
+/* ---------- Ansichten ---------- */
+.view-off { display: none !important; }
+
+/* "‹ Entdecken" at the top left, like the back button in iOS */
+.view-back {
+  display: inline-flex; align-items: center; gap: .2rem; margin: 0 0 .35rem -.15rem; padding: .3rem .15rem;
+  border: 0; background: none; color: var(--accent-text); font: inherit; font-size: 1.0625rem; cursor: pointer;
+}
+.view-back[hidden] { display: none; }
+
+/* ---------- Entdecken: Kacheln ---------- */
+.explore-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.explore-tile {
+  display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: .2rem;
+  min-height: 150px; padding: 16px; border: 0; border-radius: var(--radius); background: var(--surface);
+  color: var(--text); font: inherit; cursor: pointer; transition: transform .12s, filter .12s;
+}
+.explore-tile:active { transform: scale(.97); }
+.explore-tile:hover { filter: brightness(1.06); }
+.et-icon { display: block; width: 32px; height: 32px; margin-bottom: auto; }
+.et-icon svg { width: 100%; height: 100%; fill: currentColor; }
+.explore-tile b { margin-top: .9rem; font-size: 1.1rem; font-weight: 600; line-height: 1.2; }
+.explore-tile small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+
+/* ---------- overview: reading goal ring ---------- */
+.ring-card {
+  display: flex; align-items: center; gap: 1.4rem; width: 100%; margin: 0 0 12px; padding: 18px 20px;
+  border: 0; text-align: left; color: var(--text); font: inherit; cursor: pointer; position: relative;
+}
+.goal-ring { flex: none; width: 132px; height: 132px; }
+.goal-ring circle { fill: none; stroke-width: 20; stroke-linecap: round; }
+.goal-ring .gr-track { stroke: var(--c-books); opacity: .22; stroke-linecap: butt; }
+.goal-ring .gr-arc { stroke: var(--c-books); }
+.goal-ring .gr-over { stroke: var(--accent-strong); }
+.gr-text { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.gr-label { font-size: 1.05rem; font-weight: 600; }
+.gr-count { font-family: var(--font-num); font-size: 2.4rem; font-weight: 600; line-height: 1; color: var(--c-books); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+:root[data-mode="dark"] .gr-count { color: var(--accent-text); }
+.gr-count small { font-size: 1.3rem; font-weight: 600; }
+.gr-sub { display: flex; flex-direction: column; gap: .15rem; color: var(--muted); font-size: .88rem; }
+.chev {
+  position: absolute; right: 16px; top: 16px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2);
+}
+.chev::after {
+  content: ""; position: absolute; left: 7px; top: 7.5px; width: 6px; height: 6px;
+  border-right: 2.2px solid var(--muted); border-top: 2.2px solid var(--muted); transform: rotate(45deg);
+}
+/* the big book count is now in the ring; the other three metrics stay tiles */
+.kpis .kpi-main { display: none; }
+.kpis { grid-template-columns: repeat(3, 1fr); }
+.section-title { margin: 1.4rem .25rem .7rem; font-size: 1.35rem; font-weight: 700; }
+
+/* ---------- refresh: an entry in the profile menu ---------- */
+.dropdown .menu-refresh { display: flex; align-items: center; gap: .55rem; }
+.dropdown .menu-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dropdown .menu-refresh.busy svg { animation: spin 1s linear infinite; }
+body:not(.has-data) .dropdown .menu-refresh { display: none; }
+
+/* ---------- suggestions ---------- */
+.recs-refresh {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem;
+  border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
+}
+.recs-refresh svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.recs-refresh.busy svg { animation: spin 1s linear infinite; }
+.recs-refresh:disabled { opacity: .7; cursor: default; }
+.recs-about .card-sub { margin: 0; }
+
+/* ---------- languages: English in turquoise ---------- */
+#formats-card[data-kind="language"] #fs-split-audio { background: var(--c-en); }
+
+/* ---------- grey title bar when scrolling down (phone only) ---------- */
+.mini-bar { display: none; }
+
+@media (max-width: 760px) {
+  /* tabs: floating glass capsule with three tabs, symbol and name stacked */
+  /* Measured on Apple Health (iPhone, 390 points wide):
+       capsule 274 × 62, fully round, 21 points above the bottom edge (reaches into the area above the home bar),
+       symbols about 21 points. Light grey, but as transparent as before.
+       Light edge only at the top and bottom, no ring all around. */
+  .topbar .nav {
+    left: 50%; right: auto; transform: translateX(-50%); width: min(274px, 70.5%);
+    bottom: max(8px, calc(env(safe-area-inset-bottom) - 13px));
+    grid-template-columns: repeat(3, 1fr); height: 62px; padding: 4px; border-radius: 31px;
+    background: var(--glass-tab);
+    box-shadow: inset 0 1px 0 var(--glass-tab-rim), inset 0 -1px 0 var(--glass-tab-rim), 0 4px 16px rgb(0 0 0 / .14);
+  }
+  .nav button { flex-direction: column; gap: 3px; border-radius: 27px; color: var(--text); }
+  .nav button span {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+    font-size: .68rem; font-weight: 600; letter-spacing: .01em;
+  }
+  .nav svg { width: 28px; height: 28px; }
+  .nav svg.filled { fill: currentColor; stroke: none; }   /* filled symbols like Apple's */
+  /* active pill: dark, without a light edge */
+  .nav button.active { color: var(--accent-text); background: var(--glass-pill); box-shadow: none; }
+  :root[data-mode="dark"] .nav button.active { background: rgb(0 0 0 / .42); }
+
+  /* profile picture as big as in Apple's apps, alone (refresh is in the menu) and always the same size */
+  .avatar { width: 44px; height: 44px; font-size: 1rem; }
+  .topbar-right { gap: .6rem; }
+  h1 { padding-right: 56px; }   /* room for the profile picture */
+
+  /* Glass bar at the top:
+       - reaches all the way up behind the clock,
+       - Liquid Glass like the bar at the bottom, but only in the background (::before): so the title stays sharp,
+       - fades in softly while scrolling (--bar from 0 to 1, ui/router.js),
+       - the profile picture slides up while scrolling and then sits centred next to the title. */
+  .mini-bar {
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+    position: fixed; left: 0; right: 0; top: 0; z-index: 5;
+    height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 70px 0;
+    font-weight: 600; font-size: 1.0625rem; pointer-events: none;
+  }
+  .mini-bar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--bar, 0);
+    background: var(--glass-bar);
+    box-shadow: inset 0 -1px 0 var(--glass-shine), 0 .5px 0 var(--glass-edge);
+    backdrop-filter: saturate(200%) blur(18px) brightness(1.04); -webkit-backdrop-filter: saturate(200%) blur(18px) brightness(1.04);
+  }
+  .mini-bar span { opacity: var(--bar-title, 0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.scrolled .app::before { opacity: 0; }   /* the gradient below the clock is then not needed */
+  .app::before { transition: opacity .15s; }
+  .topbar { transition: padding-top .2s; }
+  body.scrolled .topbar { padding-top: calc(env(safe-area-inset-top) + 6px); }   /* 6 + 22 = 28 = middle of the bar */
+
+  .explore-grid { grid-template-columns: 1fr 1fr; }
+  .explore-tile { min-height: 150px; }
+  .ring-card { gap: 1.1rem; padding: 16px; }
+  .goal-ring { width: 116px; height: 116px; }
+  .gr-count { font-size: 2.1rem; }
+}
+
+/* suggestions: filter on the left, refresh on the right always visible; only the chips in between swipe sideways */
+#page-recs .recs-filter-bar { overflow: visible; }
+#page-recs .recs-filter-chips { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+#page-recs .recs-filter-chips::-webkit-scrollbar { display: none; }
+@media (max-width: 760px) { #page-recs .recs-filter-chips > .muted { display: none; } }
+.duo:has(> .card.view-off) { grid-template-columns: 1fr; }
+
+/* ---------- tick off rereads ("stimmt so") ---------- */
+.reread-list li select { margin-left: auto; }
+.reread-list li { gap: .6rem; }
+.reread-check {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--accent); background: none;
+  color: var(--accent-text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.reread-check:active { background: var(--accent); color: var(--on-accent); }
+#reread-done-note { margin: 0 0 .6rem; font-size: .85rem; color: var(--muted); }
+/* title at the top over the full width, month and tick below */
+.reread-list li { flex-wrap: wrap; }
+.reread-list li .book-info { flex: 1 1 100%; }
+
+/* ---------- Verlauf like a detail page in Health ---------- */
+#page-timeline .controls { flex-wrap: wrap; }
+.tl-range { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tl-hero { display: flex; flex-direction: column; gap: .1rem; margin: .2rem 0 .6rem; }
+.tl-hero small { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.tl-hero small:first-child { text-transform: uppercase; letter-spacing: .03em; font-size: .72rem; }
+.tl-hero b { font-family: var(--font-num); font-size: 2rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tl-hero b span { font-size: 1rem; color: var(--muted); font-weight: 600; }
+
+/* ---------- highlights on grey (like in Health) ---------- */
+.hl-area { margin: 1.2rem -16px 12px; padding: .2rem 16px 1rem; background: var(--hl-ground); }
+.hl-area .section-title { margin-top: 1rem; }
+.hl-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.hl-card { padding: 14px 16px; border-radius: var(--radius); background: var(--hl-card); }
+.hl-card h3 { margin: 0 0 .3rem; font-size: .95rem; color: var(--accent-text); }
+.hl-card p { margin: 0 0 .5rem; font-size: .95rem; line-height: 1.35; }
+.hl-value { font-family: var(--font-num); font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hl-value small { font-size: .9rem; color: var(--muted); }
+.hl-bar { display: grid; grid-template-columns: 7.5rem 1fr auto; align-items: center; gap: .5rem; margin-top: .35rem; font-size: .8rem; color: var(--muted); }
+.hl-bar i { height: 10px; border-radius: 5px; background: var(--muted); opacity: .45; }
+.hl-bar.strong i { background: var(--c-books); opacity: 1; }
+.hl-bar b { font-variant-numeric: tabular-nums; color: var(--text); }
+.hl-area .explain { margin-top: 1rem; }
+:root { --hl-ground: rgb(0 0 0 / .04); --hl-card: var(--surface); }
+:root[data-mode="dark"] { --hl-ground: #1c1c1e; --hl-card: #2c2c2e; }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { --hl-ground: #1c1c1e; --hl-card: #2c2c2e; } }
+
+/* ---------- metric tiles with mini bars and › ---------- */
+.kpi-link { position: relative; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.kpi-link .chev { top: 12px; right: 12px; width: 20px; height: 20px; }
+.kpi-link .chev::after { left: 6px; top: 7px; }
+/* title at the top (room for ›, always two lines high so the numbers line up), number, bars at the bottom */
+#page-overview .kpi-link { flex-direction: column; justify-content: flex-start; }
+#page-overview .kpi-link > span:first-child { padding-right: 20px; min-height: 2.5em; line-height: 1.25; }
+
+/* ---------- genre rows on the suggestions ---------- */
+.genre-row { margin: 0 0 6px; }
+.genre-row .section-title { display: flex; align-items: baseline; gap: .5rem; margin: 1.1rem .25rem .55rem; font-size: 1.2rem; }
+.genre-row .fold-count { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.genre-note { margin: .2rem .25rem 1rem; }
+.panel-title { margin: .9rem 0 .5rem; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.genre-row .recs-row { margin: 0 -16px; padding: .2rem 16px .6rem; }
+.genre-row .recs-tile .cover { --w: 96px; }
+
+/* ---------- Stapel-Check as cover rows ---------- */
+.stack-head { display: flex; align-items: baseline; gap: .5rem; margin: 1rem 0 0; font-size: 1rem; font-weight: 600; }
+.stack-head span { color: var(--muted); font-size: .85rem; }
+.stack-row { align-items: flex-start; }
+.stack-tile { width: 96px; display: flex; flex-direction: column; gap: .15rem; }
+.stack-tile .cover { --w: 96px; }
+.stack-cover { position: relative; margin-bottom: .3rem; }
+.stack-tile strong { font-size: .8rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stack-tile small { color: var(--muted); font-size: .72rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stack-row.dim .cover { opacity: .6; }
+
+/* ---------- pull to refresh (js/ui/pull_refresh.js) ---------- */
+.pull-indicator {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); z-index: 20; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface-2); box-shadow: 0 2px 10px rgb(0 0 0 / .25);
+  opacity: 0; transform: translate(-50%, -40px); pointer-events: none; transition: opacity .15s;
+}
+.pull-indicator svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pull-indicator.ready svg, .pull-indicator.busy svg { stroke: var(--accent-text); }
+.pull-indicator.busy svg { animation: spin 1s linear infinite; }
+
+/* ---------- light/dark only in the menu behind the profile picture, on the Mac too ---------- */
+.dropdown .menu-mode { display: flex; }
+
+/* ---------- Verlauf/Tempo without a second period choice (the buttons 12 M · Jahr · … · Eigener are enough) ---------- */
+#page-timeline .filter-slot .filters > .field { display: none; }
+#page-timeline .filter-slot .custom-range { margin: 0; }
+
+/* ---------- reading goal page: calculation at the very bottom, goal field without arrows (typing only) ---------- */
+#goal-explain { margin: 1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .85rem; }
+#goal-input { -moz-appearance: textfield; appearance: textfield; }
+#goal-input::-webkit-outer-spin-button, #goal-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- partial star (¼, ½, ¾ filled) instead of "½" (js/ui/dom.js starIcons) ---------- */
+.star-part {
+  background: linear-gradient(90deg, currentColor var(--fill), color-mix(in srgb, currentColor 22%, transparent) var(--fill));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+/* search field and lanes on the page Vorschläge */
+.book-search { margin: .25rem 0 .5rem; }
+.book-search input {
+  width: 100%; box-sizing: border-box; padding: .6rem .9rem .6rem 2.2rem; border: 0; border-radius: 12px;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E") no-repeat .7rem center / 1.05rem;
+  color: var(--text); font: inherit; font-size: 1rem;
+}
+.book-search .note { margin: .5rem .25rem 0; }
+.book-search .recs-row { margin: 0 -16px; padding: .5rem 16px .6rem; }
+.book-search .recs-tile { width: 96px; }
+.book-search .recs-tile .cover { --w: 96px; }
+.search-caption { display: block; margin-top: .3rem; font-size: .78rem; font-weight: 600; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.search-caption small { display: block; color: var(--muted); font-weight: 500; }
+.lanes-bar { margin: .25rem 0 0; }
+.lane .lane-note { margin: -.35rem .25rem .2rem; }
+.recs-tile-badge.spotify { left: auto; right: 6px; top: auto; bottom: 6px; background: #1db954; }
+
+/* Suggestions (pages/recs.js): "Mehr" at the end of a row, "Lies lieber nicht mehr" paler,
+   "Passt das zu dir?" as a plain list in the grey part (like the highlights on the start page) */
+.recs-more { display: flex; }
+.recs-more button { width: 96px; aspect-ratio: 2 / 3; display: flex; align-items: center; justify-content: center; gap: .2rem;
+  border: 0; border-radius: 8px; background: var(--surface-2, rgb(127 127 127 / .14)); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+.recs-row.dim .cover { opacity: .55; }
+.recs-grey .card { background: var(--hl-card); }
+.recs-grey .section-title .fold-count { margin-left: .3rem; }
+.recs-check .hl-card { padding: 4px 16px 10px; }
+.recs-check .stack-head { margin: .7rem 0 .2rem; font-size: .8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.check-list { list-style: none; margin: 0; padding: 0; }
+.check-list li { display: flex; align-items: center; gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); cursor: pointer; }
+.check-list li:first-child { border-top: 0; }
+.check-list li > div:first-of-type { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.check-list strong { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.check-list span, .check-list small { color: var(--muted); font-size: .8rem; }
+.check-list .check-stars { font-size: .95rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.shelf-item .muted { display: block; font-size: .75rem; }
+
+/* recent searches (with × to remove) and headings "Bei dir" / "Online" */
+.search-recent { list-style: none; margin: .4rem 0 0; padding: 0; border-radius: 12px; background: var(--surface); overflow: hidden; }
+.search-recent:empty { display: none; }
+.search-recent li { display: flex; align-items: center; border-top: 1px solid var(--line, rgba(127,127,127,.18)); }
+.search-recent li:first-child { border-top: 0; }
+.search-again { flex: 1; min-width: 0; padding: .7rem .9rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.search-forget { width: 44px; height: 44px; border: 0; background: none; color: var(--muted, #8e8e93); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.search-head { margin: .9rem .25rem 0; font-size: .95rem; font-weight: 600; color: var(--muted, #8e8e93); }
+
+/* the heading of a row on Vorschläge opens "Mehr" (list like "alle Bücher"); small arrow right after it */
+.genre-row .section-title .section-link {
+  display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.genre-row .section-title .section-link .chev { position: relative; top: auto; right: auto; flex: none; width: 20px; height: 20px; }
+.genre-row .section-title .section-link .chev::after { left: 6px; top: 7px; }
+.recs-more button .chev { position: relative; top: auto; right: auto; width: 18px; height: 18px; }
+.recs-more button .chev::after { left: 5px; top: 6px; width: 5px; height: 5px; }
+
+/* Spotify mark on the page "Mehr" too (list of suggestions) */
+.shelf-cover { position: relative; }

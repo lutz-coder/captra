@@ -1,0 +1,10 @@
+Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies
+1,"Odyssee",Homer,"Homer, ",,"=""""","=""9783000000001""",5.0,Verlag,Hardcover,400,2010,-800,2026/01/10,2025/12/01,,,read,"großartig<br/>wirklich",,,1,0
+2,"Buch A (Reihe, #1)",Anna Autorin,"Autorin, Anna",,"=""""","=""""",4.0,Verlag,Paperback,300,2020,2020,2026/01/20,2025/06/01,,,read,,,,2,0
+3,"Buch B (Reihe, #2)",Anna Autorin,"Autorin, Anna",,"=""""","=""""",3.5,Verlag,Kindle Edition,200,2021,2021,2026/02/05,2025/06/01,,,read,"ok",,,1,0
+4,"Buch C",Bernd Beispiel,"Beispiel, Bernd",,"=""""","=""""",2.0,Verlag,Paperback,100,1999,1999,2025/12/24,2025/01/01,,,read,,,,1,0
+5,"Ohne Datum",Bernd Beispiel,"Beispiel, Bernd",,"=""""","=""""",0,Verlag,Paperback,150,2001,2001,,2024/01/01,,,read,,,,1,0
+6,"Gerade dran",Clara Neu,"Neu, Clara",,"=""""","=""""",0,Verlag,Hardcover,500,2024,2024,,2026/02/01,currently-reading,,currently-reading,,,,1,0
+7,"Wunsch alt",Anna Autorin,"Autorin, Anna",,"=""""","=""""",0,Verlag,Paperback,250,2022,2022,,2024/02/10,to-read,,to-read,,,,0,0
+8,"Wunsch neu",Dora Fremd,"Fremd, Dora",,"=""""","=""""",0,Verlag,Paperback,180,2023,2023,,2026/02/09,to-read,,to-read,,,,0,0
+9,"Abgebrochen",Erik Egal,"Egal, Erik",,"=""""","=""""",0,Verlag,Paperback,320,2015,2015,,2025/11/01,did-not-finish,,did-not-finish,,,,1,0

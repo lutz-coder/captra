@@ -1,0 +1,168 @@
+/* ============================================================
+   Frame: loading screen, header with tabs, page area, headings.
+   Like iOS 27:
+     - Mac: the tabs float as a glass capsule at the top centre.
+     - Phone (max-width: 760px): the tabs float as a glass bar at the bottom; at the top there is only
+       the big page title with the profile picture to its right.
+   ============================================================ */
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[hidden] { display: none !important; }
+
+/* ---------- Ladebildschirm ---------- */
+#loading {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+  background: var(--bg); color: var(--muted);
+  transition: opacity .3s;
+}
+#loading .start-error { max-width: 22rem; text-align: center; line-height: 1.5; }
+body.start-failed #loading { opacity: 1; pointer-events: auto; }
+body.start-failed #loading .spinner, body.start-failed #loading .loading-text { display: none; }
+body.ready #loading { opacity: 0; pointer-events: none; }
+.spinner {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 3px solid var(--line); border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+/* ---------- glass (Liquid Glass): for the tab bar and round buttons ---------- */
+.glass {
+  background: var(--glass);
+  box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), 0 10px 30px rgb(0 0 0 / .22);
+  backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+
+/* ---------- Kopfleiste (Mac) ---------- */
+.app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.topbar {
+  position: relative; z-index: 5;
+  display: flex; align-items: center; gap: 2rem;
+  height: 72px; padding: 0 2rem;
+}
+.brand { display: flex; align-items: center; gap: .55rem; font-weight: 700; font-size: .95rem; white-space: nowrap; }
+.brand-icon { width: 26px; height: 26px; border-radius: 6px; display: block; }   /* the app icon (icons/favicon.svg) */
+
+/* tabs: glass capsule in the middle, the active tab lies on a pill */
+.nav {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+  display: flex; align-items: stretch; gap: 2px; height: 44px; padding: 4px; border-radius: 999px;
+}
+.nav button {
+  display: flex; align-items: center; padding: 0 1.05rem; border: 0; border-radius: 999px;
+  background: none; font: inherit; font-size: .88rem; color: var(--text); cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.nav button.active { background: var(--glass-pill); color: var(--accent-text); font-weight: 600; }
+.nav svg { display: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 1.25rem; }
+.mode-switch { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+.mode-switch button {
+  border: 0; background: none; border-radius: 999px; padding: .25rem .7rem;
+  font: inherit; font-size: .75rem; color: var(--muted); cursor: pointer;
+}
+.mode-switch button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
+
+/* profile picture and profile menu */
+.profile-menu { position: relative; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: .85rem; font-weight: 700;
+  display: grid; place-items: center;
+  padding: 0; overflow: hidden;   /* without padding: otherwise the button leaves a light edge around the profile picture */
+}
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }   /* profile picture */
+.avatar:has(img) { background: none; }
+.dropdown {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; min-width: 230px;
+  background: var(--surface); border-radius: 18px; padding: .4rem;
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-lift); display: flex; flex-direction: column;
+}
+.dropdown-head { display: flex; flex-direction: column; padding: .5rem .7rem .6rem; border-bottom: 1px solid var(--line); margin-bottom: .3rem; }
+.dropdown-head span { color: var(--muted); font-size: .8rem; }
+.dropdown button {
+  border: 0; background: none; text-align: left; padding: .55rem .7rem; border-radius: 10px;
+  font: inherit; font-size: .9rem; color: var(--text); cursor: pointer;
+}
+.dropdown button:hover { background: var(--surface-2); }
+/* light/dark in the profile menu too (on the phone the switch at the top is hidden) */
+.dropdown .menu-mode { display: none; margin: .3rem .3rem .2rem; }
+.dropdown .menu-mode button { flex: 1; text-align: center; padding: .35rem .5rem; }
+
+/* ---------- Seitenbereich ---------- */
+main { overflow-y: auto; min-width: 0; padding: .5rem 3rem 3rem; }
+.page { display: none; max-width: 1180px; margin: 0 auto; }
+.page.active { display: block; animation: page-in .25s ease-out; }
+
+/* ---------- headings ---------- */
+/* page title: big and bold as in iOS ("Large Title") */
+h1 {
+  font-family: var(--font-num); font-weight: 700; font-size: 2.125rem; line-height: 1.15;
+  letter-spacing: -.02em; margin: .25rem 0 1rem;
+}
+/* card title like "Steps" in the Fitness app; a link or a year may stand to its right */
+h2 {
+  font-size: 1.2rem; font-weight: 600; letter-spacing: -.01em; margin: 0 0 .8rem;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+}
+h2 > span { font-size: .95rem; font-weight: 400; color: var(--muted); }
+h3 { font-size: .95rem; font-weight: 600; margin: 0 0 .75rem; }
+main > #filters { display: none; }   /* only visible when moved into a chart page */
+#fs-content[hidden] { display: none !important; }
+
+/* ---------- Handy ---------- */
+@media (max-width: 760px) {
+  /* top: no bar, only the profile picture to the right of the big title */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: auto; z-index: 6;
+    padding: calc(.9rem + env(safe-area-inset-top)) 1rem 0; pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+  .brand, .topbar-right .mode-switch { display: none; }
+  .dropdown .menu-mode { display: flex; }
+  .avatar { box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), 0 4px 14px rgb(0 0 0 / .25); }
+  .avatar:not(:has(img)) { background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  /* status bar: content fades out below it instead of colliding with the clock */
+  .app::before {
+    content: ""; position: fixed; left: 0; right: 0; top: 0; z-index: 4; pointer-events: none;
+    height: calc(10px + env(safe-area-inset-top));
+    background: linear-gradient(var(--bg) 35%, transparent);
+  }
+
+  /* Bottom: floating glass bar as in iOS 27. Only symbols (the names are the big
+       heading on every page), a little flatter, and more "Liquid Glass": more transparent,
+       light edge at the top, active tab as a light glass pill */
+  .topbar .nav {
+    position: fixed; left: 18px; right: 18px; top: auto; bottom: calc(6px + env(safe-area-inset-bottom)); transform: none;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; height: 54px; padding: 4px;
+    background: var(--glass-bar);
+    box-shadow: 0 0 0 .5px var(--glass-edge), inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 var(--glass-under), 0 8px 28px rgb(0 0 0 / .2);
+    backdrop-filter: saturate(200%) blur(18px) brightness(1.04); -webkit-backdrop-filter: saturate(200%) blur(18px) brightness(1.04);
+  }
+  .nav button { width: 100%; height: 100%; padding: 0; justify-content: center; }
+  .nav button.active { background: var(--glass-pill-bar); box-shadow: none; }
+  .nav button span {   /* only for screen readers (VoiceOver), not visible */
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .nav svg { display: block; width: 25px; height: 25px; }
+
+  main { padding: calc(.9rem + env(safe-area-inset-top)) 1rem calc(5.75rem + env(safe-area-inset-bottom)); }
+  h1 { margin-top: 0; line-height: 36px; padding-right: 48px; }   /* room for the profile picture on the right */
+  h2 { font-size: 1.15rem; }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes card-in { from { transform: translateY(12px) scale(.95); } to { transform: none; } }
+@keyframes cheer { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }

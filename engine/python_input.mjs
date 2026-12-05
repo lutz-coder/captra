@@ -1,0 +1,117 @@
+// Input for the Python engine (engine/python/). The JavaScript engine (compute.mjs) has already prepared a
+// profile's books exactly like the app and knows book DNA, Hardcover, reviews and the pool.
+// Here that is written out as one flat JSON file per profile.
+//
+// Only Python computes. JavaScript learns and estimates nothing, it only prepares the books and the
+// candidates here (wish list, pool, book stock).
+
+import { DNF, READ, READING, TO_READ } from "../public/js/data/books.js";
+import { AXES, TAGS } from "../public/js/stats/dna.js";
+import { formatOf } from "../public/js/stats/formats.js";
+import { languageOf } from "../public/js/stats/languages.js";
+import { candidateKey, knownWork, readByAuthor, sameWorkByDna } from "../public/js/stats/recommend.js";
+import { originalOf, seriesGate, seriesOf, withFirstYear } from "../public/js/stats/series.js";
+import { isClassicSource } from "../server/works.js";
+
+export const DNF_STARS = 1.5;   // dropped counts like 1.5 stars
+export const poolId = (key) => `pool:${key}`;
+
+// books you know, with everything you are reading right now (also only from the Goodreads widget) as "reading now"
+export function knownBooks(books, current = []) {
+  const ids = new Set(books.map((b) => b.id));
+  const currentIds = new Set(current.map((c) => c.id));
+  const live = current.filter((b) => !ids.has(b.id)).map((b) => ({ ...b, shelf: READING }));
+  return [...books.map((b) => (currentIds.has(b.id) ? { ...b, shelf: READING } : b)), ...live];
+}
+
+// wish list and pool as candidates
+export function candidatesOf({ books, settings, pool }) {
+  return [
+    ...books.filter((b) => b.shelf === TO_READ).map((b) => ({
+      key: candidateKey(b.title, b.author), title: b.title, author: b.author, pages: b.pages, year: b.year,
+      isbn: b.isbn, langs: [languageOf(b, settings.languages, books)].filter((l) => l !== "open"),
+      source: "tbr", book: b, dnaId: b.id,
+    })),
+    ...(pool || []).map((b) => ({
+      key: candidateKey(b.title, b.author), title: b.title, author: b.author, pages: b.pages, year: withFirstYear(b).year, isbn: b.isbn,
+      langs: String(b.langs || "").split(",").map((l) => ({ ger: "de", eng: "en" })[l]).filter(Boolean),
+      source: "pool", dnaId: poolId(b.key), origin: b.source || "",
+    })),
+  ];
+}
+
+const hcFields = (hc) => (hc ? { id: hc.id || 0, rating: hc.rating || null, ratings: hc.ratings || 0, readers: hc.readers || 0, moods: hc.moods || [], warnings: hc.warnings || [],
+  image: hc.image || "", isbn: hc.isbn || "" } : null);
+const dnaFields = (d) => (d && d.known && d.axes ? { axes: d.axes, tags: d.tags || [] } : null);
+
+// work of a book (all languages the same): from the brief, otherwise from the original title (book_facts).
+// If there are work groups (server/work_groups.js), the group. It knows all spellings,
+// languages and nearly equal titles ("Der zerbrochne Krug" = "Der zerbrochene Krug").
+export function workOf(b, briefs = {}, groups = null) {
+  const key = candidateKey(b.title, b.author);
+  if (groups) return groups.of(key);
+  if (briefs[key] && briefs[key].work) return briefs[key].work;
+  return candidateKey(originalOf(b) || b.title, b.author);
+}
+
+const seriesFields = (b, dna) => {
+  const s = seriesOf(b, dna);
+  return { series_name: s ? s.name || "" : "", series_number: s ? s.n || 0 : 0 };
+};
+
+// input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
+export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [] } = {}) {
+  const { books, settings, hcByKey, tones, today, dnaById } = input;
+
+  // with everything you are reading right now (for "Passt das zu dir?", which Python computes)
+  const ownBooks = knownBooks(books, input.current).map((b) => {
+    const dna = dnaById[b.id];
+    const series = seriesOf(b, dna);
+    return {
+      id: String(b.id), key: candidateKey(b.title, b.author), title: b.title, author: b.author, shelf: b.shelf, rating: b.rating || 0,
+      stars: b.shelf === DNF ? DNF_STARS : b.shelf === READ && b.rating ? b.rating : null,
+      date_read: b.dateRead || "", date_added: b.undated ? "" : b.dateAdded || "", date_started: b.dateStarted || "",
+      pages: b.pages || 0, year: b.year || 0, format: formatOf(b, settings.formats), language: languageOf(b, settings.languages, books),
+      read_count: b.readCount || 0, review_length: String(b.review || "").length, tone: tones[b.id] || 0,
+      series_number: series ? series.n || 0 : 0, series_name: series ? series.name || "" : "",
+      work: workOf(b, briefs, groups),
+      dna: dnaFields(dna), hc: hcFields(hcByKey[candidateKey(b.title, b.author)]),
+    };
+  });
+
+  // candidates: all that come into question at all (without mood and language)
+  const mine = knownBooks(books, input.current);
+  const byAuthor = readByAuthor(mine);
+  const feedback = settings.rec_feedback || {};
+  const candidates = [];
+  const feedbackDna = {};   // book DNA of the books where you pressed a button (learning signal for the lanes)
+  const seen = new Set();
+  for (const c of [...candidatesOf(input).map((c) => ({ ...c, hc: hcByKey[c.key] || null })), ...extra]) {
+    if (seen.has(c.key) || knownWork(c, byAuthor)) continue;
+    seen.add(c.key);
+    const fb = feedback[c.key];
+    const dna = dnaById[c.dnaId];
+    if (fb && dna && dna.known && dna.axes) feedbackDna[c.key] = dna.axes;
+    if (fb && fb[0] === "never") continue;
+    if (!dna || !dna.known || !dna.axes || dna.axes.length < AXES.length - 1) continue;
+    if (sameWorkByDna(c, dna, byAuthor, dnaById)) continue;
+    const gate = seriesGate(c, dna, mine, dnaById);
+    candidates.push({
+      key: c.key, title: c.title, author: c.author, source: c.source, origin: c.origin || "", work: workOf(c, briefs, groups), ...seriesFields(c, dna),
+      classic: isClassicSource(c.origin || ""),
+      pages: c.pages || 0, year: c.year || 0,
+      languages: c.langs || [], series_ok: Boolean(gate.ok), saved: Boolean(fb && fb[0] === "saved"),
+      dna: dnaFields(dna), hc: hcFields(c.hc || hcByKey[c.key]),
+    });
+  }
+
+  return {
+    profile, today, axes: AXES.map(([name]) => name), tags: TAGS,
+    books: ownBooks.filter((b) => [READ, DNF, TO_READ, READING].includes(b.shelf)),
+    candidates,
+    // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal
+    feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),
+    // keys that according to Hardcover are only the name of a series (also books of friends)
+    series_only: [...seriesOnly],
+  };
+}

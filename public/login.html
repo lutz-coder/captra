@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Captra – Anmelden</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Captra">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="css/colors.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/setup.css">
+  <link rel="stylesheet" href="css/login.css">
+  <script src="vendor/simplewebauthn-browser.umd.min.js" defer></script>
+  <script type="module" src="js/login/login.js"></script>
+</head>
+<body class="login-page">
+  <main class="gate">
+    <div class="gate-box">
+      <section class="gate-screen">
+        <img class="login-logo" src="icons/favicon.svg" alt="">
+        <p class="gate-eyebrow">Captra</p>
+        <h1>Anmelden</h1>
+        <p class="gate-lead">Mit Face ID, Touch ID oder dem Passkey deines Geräts. Ein Konto bekommst du nur über eine Einladung.</p>
+        <button id="login-passkey" class="btn">Mit Passkey anmelden</button>
+        <p id="login-error" class="login-error" role="alert" hidden></p>
+
+        <details class="login-demo">
+          <summary>Demo ansehen</summary>
+          <form id="demo-form">
+            <p class="gate-lead small">Ein Beispielprofil mit ausgedachten Büchern. Alles darf ausprobiert werden, jede Nacht wird es zurückgesetzt.</p>
+            <input id="demo-password" class="text-input" type="password" autocomplete="current-password" placeholder="Demo-Passwort" required>
+            <button class="btn secondary" type="submit">Demo öffnen</button>
+          </form>
+        </details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

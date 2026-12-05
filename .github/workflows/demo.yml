@@ -1,0 +1,61 @@
+# Demo: every night the demo database is rebuilt (scripts/demo_reset.mjs) and the engine computes the
+# demo profile's suggestions. What visitors changed during the day is gone afterwards.
+name: Demo
+
+on:
+  schedule:
+    - cron: "47 2 * * *"   # every night at 2:47 UTC, after the engine
+  workflow_dispatch:
+
+concurrency:
+  group: demo
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Europe/Malta
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      HARDCOVER_TOKEN: ${{ secrets.HARDCOVER_TOKEN }}
+      GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+      ENGINE_OUTPUT: engine/output
+      ENGINE_LOOKUP: python
+      ENGINE_REPORT_FILE: engine/output/report.md   # stays in the run, the demo report is not sent anywhere
+      DISCORD_WEBHOOK_ERRORS: ${{ secrets.DISCORD_WEBHOOK_FEHLER }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: engine/python/requirements.txt
+      - run: npm ci
+      - run: pip install -r engine/python/requirements.txt
+      - name: Demo database
+        run: echo "D1_DATABASE_ID=$(node scripts/d1_id.mjs captra-demo)" >> "$GITHUB_ENV"
+      - name: Rebuild the demo
+        run: node scripts/demo_reset.mjs
+      # The demo's own books are looked up once (then they are in the demo database's caches) and computed
+      - name: List of books to look up
+        run: node engine/compute.mjs --list engine/list.json
+      - name: Look up (Python)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python engine/python/lookup.py engine/list.json
+      - name: Compute (JavaScript)
+        run: node engine/compute.mjs
+      - name: Compute (Python, recommendations)
+        continue-on-error: true
+        run: python engine/python/compute.py engine/output
+      - name: Error note to Discord
+        if: ${{ failure() }}
+        run: node engine/discord.mjs failure

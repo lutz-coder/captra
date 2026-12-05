@@ -1,0 +1,19 @@
+{
+  "name": "captra",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Captra: reading statistics and book suggestions from your Goodreads data (Cloudflare Pages + D1, GitHub Actions)",
+  "scripts": {
+    "start": "node scripts/preview.mjs",
+    "test": "node --test tests/server/*.test.mjs tests/app/*.test.mjs",
+    "log": "wrangler pages deployment tail --project-name captra"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.29",
+    "better-auth": "1.7.29"
+  }
+}

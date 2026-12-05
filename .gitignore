@@ -1,0 +1,12 @@
+# not in the repository
+node_modules
+.preview/
+.vorschau/
+.wrangler/
+.dev.vars
+.DS_Store
+engine/output/
+engine/list.json
+/wrangler.toml
+__pycache__/
+.venv/

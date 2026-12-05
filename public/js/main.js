@@ -7,6 +7,7 @@
 //      device, ask the server and Goodreads in the background and redraw when something is new.
 //   4. When you come back to the app (other tab, iPhone out of the pocket), it asks again.
 
+import "./i18n.js";   // first: language of the interface (translates the page for English)
 import * as bookData from "./ui/book_data.js";
 import * as bookPopup from "./ui/book_popup.js";
 import * as bookSearch from "./ui/book_search.js";
@@ -38,7 +39,7 @@ import * as recsPage from "./ui/pages/recs.js";
 import "./ui/pages/authors.js";
 import * as timelinePage from "./ui/pages/timeline.js";
 
-export const VERSION = "4.0.6";
+export const VERSION = "4.1.0";
 
 // Errors nobody else catches end up in the log (npm run log)
 window.addEventListener("error", (event) => log.error(`${event.message} (${event.filename}:${event.lineno})`));

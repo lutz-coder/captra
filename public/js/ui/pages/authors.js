@@ -13,6 +13,7 @@ import { today } from "../../data/dates.js";
 import * as dnaStore from "../dna.js";
 import { cover } from "../covers.js";
 import * as engineState from "../engine_state.js";
+import { DECIMAL } from "../../i18n.js";
 
 register("authors", () => {
   const books = filteredReadBooks();
@@ -29,7 +30,7 @@ register("authors", () => {
   safely("Reihen", renderSeries, el("series-list"));
 });
 
-const comma = (v, digits = 1) => v.toFixed(digits).replace(".", ",");
+const comma = (v, digits = 1) => v.toFixed(digits).replace(".", DECIMAL);
 const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${comma(Math.abs(v))}`;
 
 function renderVsOthers(books) {
@@ -74,7 +75,7 @@ function renderGenres(books) {
   };
   setHtml("genre-mood-grid", `<thead><tr><th></th>${moods.map((m) => `<th>${esc(m)}</th>`).join("")}</tr></thead><tbody>`
     + genres.map((g, i) => `<tr><th>${esc(g)}</th>${cells[i].map(cell).join("")}</tr>`).join("") + "</tbody>");
-  setText("genre-mood-note", `Dein Schnitt: ${comma(avg, 2)} ★. Blau: gefällt dir besser als sonst, Orange: schlechter. Je kräftiger, desto größer der Unterschied. Leer: weniger als zwei Bücher.`);
+  setText("genre-mood-note", `Dein Ø ${comma(avg, 2)} ★ · blau besser, orange schlechter · leer: unter 2 Bücher`);
 }
 
 const rated = (books) => books.filter((b) => b.rating > 0);
@@ -155,5 +156,5 @@ function renderTop(books) {
   show("author-empty", !rows.length);
   setText("author-sort-note", sort === "rating" ? "Nur Autor:innen mit mindestens zwei bewerteten Büchern." : "");
   const facts = authorFacts(books);
-  setText("author-facts", facts.authors ? `Du hast ${facts.authors} verschiedene Autor:innen gelesen. Von ${facts.oneBookShare} % davon kennst du bisher nur ein einziges Buch.` : "");
+  setText("author-facts", facts.authors ? `${facts.authors} Autor:innen · ${facts.oneBookShare} % mit nur einem Buch` : "");
 }

@@ -15,6 +15,7 @@ import { cover, shareCoverUrl } from "../covers.js";
 import { el, esc, num, on, setHtml, setText, stars } from "../dom.js";
 import { register, renderCurrentPage, safely } from "../router.js";
 import { shareRecap } from "../share.js";
+import { t } from "../../i18n.js";
 import { saveSettings, settings, state } from "../state.js";
 
 const aiCache = new Map();   // period → finished text, so it is not asked anew every time
@@ -81,7 +82,7 @@ async function updateAiCard() {
   const available = await checkAi();
   const button = el("ai-button");
   button.disabled = !available;
-  if (!available) el("ai-hint").textContent = "Für das KI-Feedback fehlt noch ein KI-Schlüssel auf dem Server (Gemini oder Groq) (siehe README: KI-Feedback).";
+  if (!available) el("ai-hint").textContent = "Kein KI-Schlüssel auf dem Server (Gemini oder Groq).";
   const cached = aiCache.get(settings.recap_period);
   showAi(cached ? { html: aiHtml(cached) } : {});
   button.textContent = cached ? "Neu fragen" : "Feedback holen";
@@ -177,7 +178,7 @@ export function drawTaste() {
 
 function bookLine(b, extra = "") {
   if (!b) return "–";
-  return `<strong>${esc(shortTitle(b))}</strong><span>${esc(b.author)}${extra ? ` · ${extra}` : ""}</span>`;
+  return `<strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}${extra ? ` · ${extra}` : ""}</span>`;
 }
 
 function headline(r) {
@@ -199,7 +200,7 @@ function recapHtml(r) {
   const hl = r.highlight;
   const what = r.kind === "month" ? "des Monats" : "des Jahres";
   const highlightHtml = hl ? `<div class="recap-highlight">${cover(hl)}<div><small>Dein Highlight ${what}</small>`
-    + `<strong>${esc(shortTitle(hl))}</strong><span>${esc(hl.author)}</span><em class="stars">${stars(hl.rating)}</em></div></div>` : "";
+    + `<strong translate="no">${esc(shortTitle(hl))}</strong><span>${esc(hl.author)}</span><em class="stars">${stars(hl.rating)}</em></div></div>` : "";
   const grid = r.items.map((b) => `<li title="${esc(b.title)} – ${esc(b.author)}">${cover(b)}${b.rating ? `<span class="badge">${stars(b.rating)}</span>` : ""}</li>`).join("");
   const highlights = [
     ["Dickster Brocken", bookLine(r.longest, r.longest ? `${num(r.longest.pages)} Seiten` : "")],
@@ -217,7 +218,7 @@ function recapHtml(r) {
   if (how) extras.push(how);
   const reviews = r.items.filter((b) => b.review);
   const reviewsHtml = reviews.length ? `<ul class="recap-review-list">${reviews.map((b) =>
-    `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div><strong>${esc(shortTitle(b))}</strong><span>${esc(b.author)}${b.rating ? ` · ${stars(b.rating)}` : ""}</span><q>${esc(b.review)}</q></div></li>`).join("")}</ul>` : "";
+    `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div><strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}${b.rating ? ` · ${stars(b.rating)}` : ""}</span><q>${esc(b.review)}</q></div></li>`).join("")}</ul>` : "";
   // short at the top, everything else expandable
   const fold = (title, count, body, open = false) => (body ? `<details class="recap-fold"${open ? " open" : ""}><summary>${title}${count !== "" ? ` <span>${count}</span>` : ""}</summary>${body}</details>` : "");
   return `<div class="wrap-head"><span class="wrap-period">${esc(r.label)}</span><h2>${headline(r)}</h2><p>${trend}. Du warst: <strong>${esc(name)}</strong>.</p></div>`
@@ -235,12 +236,12 @@ async function share() {
   if (!r) return;
   const hl = r.highlight;
   const data = {
-    eyebrow: `Rückblick · ${r.label}`,
-    title: headline(r),
-    subtitle: `Du warst: ${r.readerType[0]}`,
-    numbers: [[num(r.pages), "Seiten"], [stars(r.ratingAvg) || "–", "im Schnitt"], [num(r.newAuthors), "neue Autor:innen"]],
+    eyebrow: t(`Rückblick · ${r.label}`),
+    title: t(headline(r)),
+    subtitle: t(`Du warst: ${r.readerType[0]}`),
+    numbers: [[num(r.pages), t("Seiten")], [stars(r.ratingAvg) || "–", t("im Schnitt")], [num(r.newAuthors), t("neue Autor:innen")]],
     highlight: hl ? { url: shareCoverUrl(hl), title: shortTitle(hl), author: hl.author, rating: stars(hl.rating),
-      label: `Highlight ${r.kind === "month" ? "des Monats" : "des Jahres"}` } : null,
+      label: t(`Highlight ${r.kind === "month" ? "des Monats" : "des Jahres"}`) } : null,
     covers: r.items.map((b) => ({ url: shareCoverUrl(b), title: shortTitle(b), rating: stars(b.rating) })),
     file: `rueckblick-${settings.recap_period}.png`,
   };

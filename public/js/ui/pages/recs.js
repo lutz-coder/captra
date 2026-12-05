@@ -30,6 +30,7 @@ import { saveSettings, settings, state } from "../state.js";
 import { request } from "../sync.js";
 import { drawTaste } from "./recap.js";
 import { openList } from "./lists.js";
+import { LOCALE, DECIMAL } from "../../i18n.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -190,7 +191,7 @@ function drawStack(data) {
 
 // ------------------------------------------------------------ Passt das zu dir? (from the engine)
 
-const comma = (v, digits = 1) => Number(v).toFixed(digits).replace(".", ",").replace(/,0+$/, "");
+const comma = (v, digits = 1) => Number(v).toFixed(digits).replace(".", DECIMAL).replace(/,0+$/, "");
 const starText = (v) => `${comma(Math.round(v * 4) / 4, 2)} ★`;
 
 // one row per book, on the right only the estimate and (for finished ones) your stars
@@ -201,7 +202,7 @@ function checkRow(b) {
   const right = b.finished
     ? `<span class="check-stars ${b.correct ? "ok" : "off"}">${starText(b.your)} <i>${mark}</i></span><small>geschätzt ${starText(b.stars)}</small>`
     : `<span class="check-stars">ca. ${starText(b.stars)}</span>`;
-  return `<li data-book-info="${esc(book.id)}">${cover(book, "small")}<div><strong>${esc(b.title)}</strong>`
+  return `<li data-book-info="${esc(book.id)}">${cover(book, "small")}<div><strong translate="no">${esc(b.title)}</strong>`
     + `<span>${esc(b.author)}</span></div><div class="check-right">${right}</div></li>`;
 }
 
@@ -217,7 +218,7 @@ function drawCheck(data) {
   el("recs-check-finished-head").hidden = !finished.length;
   setText("recs-check-count", `${items.length} Bücher`);
   const right = finished.filter((b) => b.correct).length;
-  setText("recs-check-sum", finished.length ? `Bei ${right} von ${finished.length} zuletzt beendeten lag die Schätzung höchstens einen halben Stern daneben.` : "");
+  setText("recs-check-sum", finished.length ? `Schätzung ±½ ★: ${right} von ${finished.length}` : "");
 }
 
 // ------------------------------------------------------------ reading profile (from the engine)
@@ -243,12 +244,12 @@ function themeList(counts, cls) {
 function drawProfile(data) {
   const p = data && data.profile;
   if (!p) {
-    setText("recs-profile-sub", "Kommt vom Rechenwerk, sobald es mindestens 15 deiner Bücher mit Sternen und Buch-DNA kennt.");
+    setText("recs-profile-sub", "Ab 15 Büchern mit Sternen und Buch-DNA.");
     setHtml("recs-profile", "");
     setHtml("recs-insights", "");
     return;
   }
-  setText("recs-profile-sub", `Bei welchen Büchern deine Sterne über oder unter deinem Schnitt von ${comma(p.mean_value, 2)} ★ liegen (${p.books} Bücher).`);
+  setText("recs-profile-sub", `Dein Ø ${comma(p.mean_value, 2)} ★ · ${p.books} Bücher`);
   const label = (x) => ({ ...x, label: tagName(x.word) });
   setHtml("recs-profile", '<div class="recs-profile-col"><h3>Gefällt dir eher</h3>'
     + `<ul class="recs-bars like">${bars(p.likes.map(label), "like")}</ul></div>`
@@ -273,13 +274,13 @@ function drawProfile(data) {
 // ------------------------------------------------------------ state and "Jetzt neu berechnen"
 
 let rerun = { state: "", note: "" };   // "", "starting", "running", "failed"
-const time = (ms) => new Date(ms).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const time = (ms) => new Date(ms).toLocaleString(LOCALE, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 function drawSource() {
   const updated = engineState.current();
   const data = engineState.lanes();
   const when = data && data.computed ? data.computed : updated && updated.computed;
-  const text = when ? `Berechnet vom Rechenwerk, ${time(when)}. Was du seitdem änderst, kommt beim nächsten Lauf dazu.` : "Das Rechenwerk hat noch nichts gespeichert.";
+  const text = when ? `Berechnet ${time(when)}` : "Das Rechenwerk hat noch nichts gespeichert.";
   if (rerun.state === "starting" || rerun.state === "running") {
     setHtml("recs-source", `${esc(text)} <span class="recs-rerun">${esc(rerun.note || "Das Rechenwerk rechnet gerade neu …")}</span>`);
     return;
@@ -306,7 +307,7 @@ async function relearn() {
     return;
   }
   const startedAt = Date.now();
-  rerun = { state: "running", note: "Das Rechenwerk rechnet gerade neu, das dauert eine Weile. Die Seite aktualisiert sich dann von selbst." };
+  rerun = { state: "running", note: "Wird neu berechnet …" };
   drawSource();
   for (let i = 0; i < POLL_MAX; i++) {
     await new Promise((resolve) => { setTimeout(resolve, POLL_MS); });
@@ -409,8 +410,8 @@ function detailHtml(entry) {
   }
   // passt
   const line = b.finished
-    ? `Geschätzt mit den Büchern davor: ca. ${starText(b.stars)}, du hast ${starText(b.your)} gegeben${b.correct ? " – passt" : ""}.`
-    : `Geschätzt: ca. ${starText(b.stars)} (Online-Bewertung plus wie weit du im Schnitt davon abweichst).`;
+    ? `Geschätzt ${starText(b.stars)} · deine ${starText(b.your)}${b.correct ? " ✓" : ""}`
+    : `Geschätzt ${starText(b.stars)}`;
   return `<div class="bp-rec"><p class="recs-facts">${esc(line)}</p>${reasonHtml(b.reason)}</div>`;
 }
 

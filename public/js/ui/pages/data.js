@@ -21,6 +21,7 @@ import { allItems, saveGlobal } from "../storage.js";
 import { saveSettings, settings, state } from "../state.js";
 import * as storeView from "../store_view.js";
 import * as sync from "../sync.js";
+import { LOCALE, t } from "../../i18n.js";
 
 // main.js registers here how the app is rebuilt after new data
 export const hooks = { reload: async () => {}, restart: async () => {}, pullAndReload: async () => {} };
@@ -78,7 +79,7 @@ export function setup() {
   });
 
   on("click", "#clear-data", async () => {
-    if (!confirm("Alle Bücher dieses Profils aus der Datenbank löschen? Buch/Hörbuch und deine Einstellungen bleiben. Die letzten beiden Exporte liegen weiter auf dem Server und lassen sich unten herunterladen.")) return;
+    if (!confirm(t("Alle Bücher dieses Profils löschen? Einstellungen und die letzten beiden Exporte bleiben."))) return;
     try {
       await bookData.clear("books");
     } catch (error) {
@@ -90,7 +91,7 @@ export function setup() {
   });
 
   on("click", "#open-export", () => {
-    setText("downloads-status", "Klick auf Goodreads auf „Export Library“, lade die Datei herunter und wähl sie dann oben mit „CSV-Datei auswählen“ aus.");
+    setText("downloads-status", "Auf Goodreads „Export Library“, dann die Datei oben auswählen.");
   });
 
   on("click", "#retry-covers", async () => {
@@ -120,7 +121,7 @@ export function setup() {
   });
 
   on("click", "#gdpr-clear", async () => {
-    if (!confirm("Datenkopie entfernen? Startdaten und Fortschritt verschwinden dann wieder aus der App.")) return;
+    if (!confirm(t("Datenkopie entfernen? Startdaten und Fortschritt verschwinden dann wieder aus der App."))) return;
     try {
       await bookData.clear("gdpr");
     } catch (error) {
@@ -208,7 +209,7 @@ async function restoreBackup(event) {
     setText("backup-status", error.message);
     return;
   }
-  if (!confirm(`Sicherung mit ${backup.describe(data)} einspielen? Was hier schon gespeichert ist, wird dabei überschrieben.`)) return;
+  if (!confirm(t(`Sicherung mit ${backup.describe(data)} einspielen? Was hier schon gespeichert ist, wird dabei überschrieben.`))) return;
   for (const [key, value] of Object.entries(data.items)) saveGlobal(key, value);
   setText("backup-status", "Spiele die Bücher zurück in die Datenbank …");
   try {
@@ -241,7 +242,7 @@ function renderGoodreadsFile() {
   setText("goodreads-file-info", rows.length
     ? `${num(rows.length)} ${rows.length === 1 ? "Buch" : "Bücher"} aus der App ${rows.length === 1 ? "fehlt" : "fehlen"} bei Goodreads oder ${rows.length === 1 ? "ist" : "sind"} dort anders`
       + (added ? ` (${num(added)} neu)` : "") + "."
-    : "Alles, was du in der App eingetragen hast, steht schon genauso in deinem letzten Goodreads-Export.");
+    : "Alles schon bei Goodreads.");
 }
 
 function downloadGoodreadsFile() {
@@ -256,7 +257,7 @@ function renderSaved() {
     setText("saved-info", state.booksError || "");
     return;
   }
-  const when = state.exportAt ? new Date(state.exportAt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "";
+  const when = state.exportAt ? new Date(state.exportAt).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" }) : "";
   setText("saved-info", `In der Datenbank: ${num(state.exportBooks.length)} Bücher aus ${state.exportFile || "deinem Export"}${when ? `, eingelesen am ${when}` : ""}.`);
 }
 
@@ -267,7 +268,7 @@ async function renderExports() {
   } catch {
     list = [];
   }
-  setHtml("exports-list", list.map((x) => `<li><span>${new Date(x.imported).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} · ${num(Math.round(x.size / 1024))} KB</span>`
+  setHtml("exports-list", list.map((x) => `<li><span>${new Date(x.imported).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" })} · ${num(Math.round(x.size / 1024))} KB</span>`
     + `<button class="link-button" data-export="${x.imported}">herunterladen</button></li>`).join(""));
   el("exports-box").hidden = !list.length;
 }
@@ -292,7 +293,7 @@ function renderGdpr() {
   const sessionRows = sessions.map((x) => `<li><b>${esc(x.title)}</b><span>${when(x.start)} bis ${when(x.end)} · ${SESSION_STATE[x.state] || esc(x.state.toLowerCase() || "?")}</span></li>`).join("");
   const progressRows = progress.map((x) => `<li><b>${esc(x.title)}</b><span>${formatDate(x.at.slice(0, 10))} · ${x.percent !== undefined ? `${x.percent} %` : `Seite ${x.page}`}</span></li>`).join("");
   setHtml("gdpr-view", `<details><summary>Lesedurchgänge <span>${num(sessions.length)}</span></summary><ul class="gdpr-list">${sessionRows}</ul></details>`
-    + `<details><summary>Fortschritts-Updates <span>${num(progress.length)}</span></summary><p class="note">Nur zum Nachschauen: Seit 3.5 ändern sie die Prognose nicht mehr.</p><ul class="gdpr-list">${progressRows}</ul></details>`);
+    + `<details><summary>Fortschritts-Updates <span>${num(progress.length)}</span></summary><ul class="gdpr-list">${progressRows}</ul></details>`);
 }
 
 // Short state in the rows of the list
@@ -314,7 +315,7 @@ export function syncText() {
   const status = sync.status();
   const pending = sync.pending();
   const last = sync.lastSync();
-  const when = last ? new Date(last).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "";
+  const when = last ? new Date(last).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : "";
   const changes = `${pending} ${pending === 1 ? "Änderung geht" : "Änderungen gehen"}`;
   if (status === "login") return "Anmeldung abgelaufen. Lade die Seite neu, dann geht der Abgleich weiter.";
   if (status === "offline" || status === "error") {

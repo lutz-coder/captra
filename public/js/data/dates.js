@@ -5,11 +5,17 @@
 // and there are no surprises with time zones and daylight saving time, which JavaScript Date objects
 // like to bring along. Internally we calculate with "day numbers" (days since 1970).
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { LANG } from "../i18n.js";
 
-export const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
-export const MONTHS_LONG = ["Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EN = LANG === "en";
+
+export const MONTHS = EN
+  ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  : ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+export const MONTHS_LONG = EN
+  ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+  : ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
 // Today on this device, e.g. "2026-11-23"
 export function today() {
@@ -65,16 +71,17 @@ export function dayOfYear(date) {
   return daysBetween(makeDate(yearOf(date), 1, 1), date) + 1;
 }
 
-// "2026-11-23" → "23.11.2026"
+// "2026-11-23" → "23.11.2026" (English: "23 Nov 2026")
 export function formatDate(date) {
-  return date ? `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}` : "";
+  if (!date) return "";
+  return EN ? `${dayOf(date)} ${MONTHS[monthOf(date) - 1]} ${yearOf(date)}` : `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
 }
 
 // "2026-11-23" → "23.11." (in the current year) or "23.11.2025"
 export function formatShort(date, now = today()) {
   if (!date) return "";
-  const short = `${dayOf(date)}.${monthOf(date)}.`;
-  return yearOf(date) === yearOf(now) ? short : short + yearOf(date);
+  const short = EN ? `${dayOf(date)} ${MONTHS[monthOf(date) - 1]}` : `${dayOf(date)}.${monthOf(date)}.`;
+  return yearOf(date) === yearOf(now) ? short : short + (EN ? " " : "") + yearOf(date);
 }
 
 // Wochentag 0 = Montag … 6 = Sonntag

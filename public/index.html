@@ -28,6 +28,17 @@
       if (s.mode === "light" || s.mode === "dark") document.documentElement.setAttribute("data-mode", s.mode);
     } catch (e) {}
   </script>
+  <!-- English: hide the page until js/i18n.js has translated it (at most 3 seconds) -->
+  <style>html.i18n-wait body { visibility: hidden; }</style>
+  <script>
+    try {
+      var lang = localStorage.getItem("captra_lang") || (/^de\b/i.test(navigator.language || "") ? "de" : "en");
+      if (lang === "en") {
+        document.documentElement.classList.add("i18n-wait");
+        setTimeout(function () { document.documentElement.classList.remove("i18n-wait"); }, 3000);
+      }
+    } catch (e) {}
+  </script>
 
   <!-- Look, split by topic (order matters: later files may override earlier ones) -->
   <link rel="stylesheet" href="css/colors.css">
@@ -53,7 +64,7 @@
   <div id="loading">
     <div class="spinner"></div>
     <p class="loading-text">Lädt …</p>
-    <p id="start-error" class="start-error" hidden>Die App konnte nicht starten. Lade die Seite neu. Hilft das nicht, steht der Fehler im Protokoll (npm run log):<br><code></code></p>
+    <p id="start-error" class="start-error" hidden>Die App konnte nicht starten. Bitte neu laden.<br><code></code></p>
   </div>
 
   <!-- profile choice and first setup: lie above the app until a profile is active -->
@@ -70,12 +81,12 @@
         <div class="steps"><i></i><i></i><i></i><span id="step-label">Schritt 1 von 3</span></div>
         <div id="setup-1" class="setup-step">
           <h1>Wie heißt du?</h1>
-          <p class="gate-lead">Jede Person bekommt ein eigenes Profil mit eigenen Büchern. Deine Daten liegen geschützt auf deiner Website und sind auf all deinen Geräten gleich.</p>
+          <p class="gate-lead">Jede Person hat ein eigenes Profil.</p>
           <input id="setup-name" class="text-input" type="text" maxlength="30" placeholder="Dein Name" autocomplete="given-name">
         </div>
         <div id="setup-2" class="setup-step" hidden>
           <h1>Dein Goodreads-Profil</h1>
-          <p class="gate-lead">Dann zeigt die App sofort, was du gerade liest und was du beendet hast, auch ohne neuen Export. Kopier einfach den Link zu deinem Profil hier rein. Das geht auch später unter „Einstellungen“.</p>
+          <p class="gate-lead">Optional: zeigt „Gerade lese ich“ ohne neuen Export.</p>
           <input id="setup-goodreads" class="text-input" type="text" inputmode="url" autocomplete="off" placeholder="https://www.goodreads.com/user/show/…">
           <p id="setup-goodreads-status" class="note"></p>
         </div>
@@ -126,6 +137,11 @@
               <button data-setting="mode" data-value="light">Hell</button>
               <button data-setting="mode" data-value="dark">Dunkel</button>
             </div>
+            <!-- language (i18n.js); the names stay as they are -->
+            <div class="segmented menu-mode" translate="no">
+              <button data-lang="de">Deutsch</button>
+              <button data-lang="en">English</button>
+            </div>
             <!-- refresh in the menu instead of a round button. On the iPhone pulling down is enough. -->
             <button id="refresh-now" class="menu-refresh needs-data" title="Mit deinen Geräten abgleichen und Goodreads abfragen">
               <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Aktualisieren</span>
@@ -153,7 +169,7 @@
             <ul id="data-status-list"></ul>
           </details>
         </div>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“ (oben rechts im Profil-Menü).</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
 
         <!-- reading goal as a ring (like the activity ring); tapping opens the view "Leseziel" -->
         <button id="goal-ring-card" class="card ring-card needs-data" data-views="main" data-page="overview" data-view="goal" type="button">
@@ -209,9 +225,11 @@
           <h2 class="section-title">Highlights</h2>
           <div id="ov-highlights-list" class="hl-list"></div>
           <details class="explain"><summary>Wie wird das berechnet?</summary>
-            <p>„Dieser Monat“: dein Schnitt pro Monat (nur abgeschlossene Monate im gewählten Zeitraum), anteilig bis zum heutigen Tag, gegen die Bücher, die du diesen Monat schon beendet hast. Weniger als ein Buch Unterschied gilt als „genau im Schnitt“.</p>
-            <p>„Stärkster Monat“: der Monat mit den meisten beendeten Büchern.</p>
-            <p>„Seiten pro Buch“: Seiten geteilt durch Bücher in den letzten drei abgeschlossenen Monaten gegen alle Monate davor. Unter 10 % Unterschied gilt als „etwa so dick wie sonst“.</p>
+            <ul>
+              <li>Dieser Monat: Ø Bücher pro abgeschlossenem Monat, anteilig bis heute, gegen diesen Monat. Unter 1 Buch Abstand = im Schnitt.</li>
+              <li>Stärkster Monat: meiste beendete Bücher.</li>
+              <li>Seiten pro Buch: letzte 3 Monate gegen alle davor. Unter 10 % = wie sonst.</li>
+            </ul>
           </details>
         </div>
 
@@ -223,7 +241,7 @@
               <span>Bücher</span>
             </label>
           </div>
-          <p id="goal-empty" class="card-sub">Trag oben ein, wie viele Bücher du dieses Jahr lesen willst. Dann siehst du hier, ob du im Plan liegst.</p>
+          <p id="goal-empty" class="card-sub">Trag oben dein Jahresziel ein.</p>
           <p id="goal-forecast-line" class="goal-forecast-line"></p>
           <div id="goal-details">
             <p id="goal-done" class="goal-done"></p>
@@ -233,7 +251,7 @@
           </div>
           <details id="reread-box" class="reread">
             <summary id="reread-summary">Wiedergelesene Bücher ohne Datum</summary>
-            <p class="card-sub">Liest du ein Buch zum zweiten Mal, lässt Goodreads das Lesedatum im Export weg, zählt es in der Challenge aber mit. Die App schätzt das Datum aus den Büchern, die in der CSV daneben stehen. Stimmt eine Schätzung nicht, wähl hier den richtigen Monat. Die App merkt sich das auch für neue Exporte.</p>
+            <p class="card-sub">Goodreads exportiert bei Wiederholungen kein Datum. Die App schätzt es aus den Nachbarzeilen der CSV; hier korrigierst du den Monat.</p>
             <p id="reread-done-note" class="note"></p>
             <ul id="reread-list" class="reread-list"></ul>
           </details>
@@ -265,60 +283,60 @@
            The tiles open the pages or a view of them (ui/router.js VIEWS). -->
       <section id="page-explore" class="page">
         <h1>Entdecken</h1>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
         <div class="explore-grid needs-data">
           <button class="explore-tile" type="button" data-page="timeline" data-view="main">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4.5" height="9" rx="1.5"/><rect x="9.75" y="6" width="4.5" height="15" rx="1.5"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.5"/></svg></span>
-            <b>Verlauf</b><small>Bücher pro Monat · Insgesamt · Highlights</small>
+            <b>Verlauf</b>
           </button>
           <!-- everything purple (pace) on its own page -->
           <button class="explore-tile" type="button" data-page="timeline" data-view="tempo">
             <span class="et-icon" style="color: var(--c-pace)"><svg viewBox="0 0 24 24"><path d="M12 4a9 9 0 0 0-9 9 9 9 0 0 0 2.6 6.4l1.4-1.4A7 7 0 1 1 19 13a7 7 0 0 1-2 4.9l1.4 1.5A9 9 0 0 0 12 4z"/><path d="M11 13.5l5-5.5 1 1-5 5.5a1.4 1.4 0 0 1-1-1z"/></svg></span>
-            <b>Tempo</b><small>Seiten pro Tag · Wie lange du pro Buch brauchst · Lesetempo</small>
+            <b>Tempo</b>
           </button>
           <button class="explore-tile" type="button" data-page="timeline" data-view="formats">
             <span class="et-icon" style="color: var(--c-audio)"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="2.5" y="13.5" width="5.5" height="8" rx="2"/><rect x="16" y="13.5" width="5.5" height="8" rx="2"/></svg></span>
-            <b>Buch &amp; Hörbuch</b><small>Gelesen und gehört · pro Monat · Bücher einordnen</small>
+            <b>Buch &amp; Hörbuch</b>
           </button>
           <button class="explore-tile" type="button" data-page="timeline" data-view="language">
             <span class="et-icon" style="color: var(--c-en)"><svg viewBox="0 0 24 24"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3v-3.2A2.5 2.5 0 0 1 3 10.5z"/><path d="M9 15.5h6.5l3.5 3v-3.1a2.5 2.5 0 0 0 2-2.4V9a2.5 2.5 0 0 0-2-2.4" opacity=".55"/></svg></span>
-            <b>Sprachen</b><small>Deutsch und Englisch · pro Monat</small>
+            <b>Sprachen</b>
           </button>
           <button class="explore-tile" type="button" data-page="published" data-view="main">
             <span class="et-icon" style="color: var(--c-pages)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3.5"/><rect x="7" y="2.5" width="2.4" height="5" rx="1.2"/><rect x="14.6" y="2.5" width="2.4" height="5" rx="1.2"/><rect x="6.5" y="11" width="4" height="3.5" rx="1" fill="var(--surface)"/></svg></span>
-            <b>Erscheinungsjahr</b><small>Erschienen zu Lesedatum · Jahrzehnte</small>
+            <b>Erscheinungsjahr</b>
           </button>
           <button class="explore-tile" type="button" data-page="published" data-view="places">
             <span class="et-icon" style="color: var(--c-map)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M6.5 7.5c2.5.6 3 2.6 1.8 4s.8 3.4 2.8 3.4M15 3.6c-.6 2 .6 3.4 2.8 3.4M14 20c0-2 1.4-3.4 3.4-2.8" fill="none" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-            <b>Herkunft &amp; Orte</b><small>Weltkarte: Herkunft und Handlungsort</small>
+            <b>Herkunft &amp; Orte</b>
           </button>
           <button class="explore-tile" type="button" data-page="authors" data-view="main">
             <span class="et-icon" style="color: var(--c-pace)"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M1.5 21a7.5 7.5 0 0 1 15 0z"/><circle cx="17.5" cy="9" r="3.2" opacity=".6"/><path d="M14.5 15.5a6.5 6.5 0 0 1 8 5.5h-5.5" opacity=".6"/></svg></span>
-            <b>Autor:innen</b><small>Deine Top 10 und wie viele Bücher von wem</small>
+            <b>Autor:innen</b>
           </button>
           <button class="explore-tile" type="button" data-page="authors" data-view="strict">
             <span class="et-icon" style="color: var(--c-stars)"><svg viewBox="0 0 24 24"><path d="M3 18a9 9 0 0 1 18 0" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" opacity=".35"/><path d="M3 18a9 9 0 0 1 12.6-8.25" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M12 18l4.5-6" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="18" r="2" fill="var(--text)"/></svg></span>
-            <b>Strenge-Meter</b><small>Deine Bewertung über die Zeit · So verteilst du deine Sterne · Du und die anderen</small>
+            <b>Strenge-Meter</b>
           </button>
           <button class="explore-tile" type="button" data-page="authors" data-view="genres">
             <span class="et-icon" style="color: var(--c-map)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2" opacity=".55"/><rect x="3" y="13" width="8" height="8" rx="2" opacity=".55"/><rect x="13" y="13" width="8" height="8" rx="2" opacity=".3"/></svg></span>
-            <b>Genres &amp; Stimmungen</b><small>Was du liest · was dir gefällt · Genre × Stimmung</small>
+            <b>Genres &amp; Stimmungen</b>
           </button>
           <button class="explore-tile" type="button" data-page="authors" data-view="series">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="16" rx="1.5" opacity=".7"/><rect x="16.5" y="4" width="5" height="16" rx="1.5" opacity=".35"/></svg></span>
-            <b>Reihen</b><small>Wie weit du bist · was als Nächstes kommt</small>
+            <b>Reihen</b>
           </button>
           <button class="explore-tile" type="button" data-page="recap">
             <span class="et-icon" style="color: var(--c-stars)"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg></span>
-            <b>Rückblick</b><small>Dein Zeitraum in Sätzen · KI-Feedback</small>
+            <b>Rückblick</b>
           </button>
           <button class="explore-tile" type="button" data-page="recs" data-view="profile">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><path d="M7 3c0 6 10 6 10 12s-10 3-10 6M17 3c0 6-10 6-10 12s10 3 10 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.5 7.5h7M8.5 17h7" stroke="var(--c-pages)" stroke-width="2" stroke-linecap="round"/></svg></span>
-            <b>Lese-Profil</b><small>Buch-DNA · Lese-Arten · Geschmack über die Zeit</small>
+            <b>Lese-Profil</b>
           </button>
           <button class="explore-tile" type="button" id="explore-all-books">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="9.5" y="5" width="4.5" height="16" rx="1.5" opacity=".7"/><rect x="15.5" y="4" width="4.5" height="17" rx="1.5" transform="rotate(8 17.7 12.5)" opacity=".45"/></svg></span>
-            <b>Alle Bücher</b><small>Alles, was du gelesen hast, neueste zuerst</small>
+            <b>Alle Bücher</b>
           </button>
         </div>
       </section>
@@ -349,7 +367,7 @@
       <section id="page-timeline" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Verlauf</h1>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
         <div class="filter-slot"></div>
         <div class="controls needs-data">
           <div class="segmented" data-views="main formats language">
@@ -362,7 +380,7 @@
         <!-- on the page "Tempo", drawn by ui/pages/timeline.js -->
         <div id="pace-card" class="card needs-data" data-views="tempo">
           <h2>Lesetempo</h2>
-          <p class="card-sub">Seiten zählen an dem Tag, an dem du ein Buch beendest. Über längere Zeiträume ist das genau, über wenige Tage schwankt es.</p>
+          <p class="card-sub">Seiten zählen am Tag des Beendens.</p>
           <div class="table-wrap"><table id="pace-table" class="pace"></table></div>
         </div>
         <p id="timeline-empty" class="note" hidden>Im gewählten Zeitraum hast du keine Bücher mit Lesedatum.</p>
@@ -379,7 +397,7 @@
         <div id="daily-card" class="card needs-data" data-views="tempo">
           <h2>Seiten pro Tag</h2>
           <details class="explain"><summary>Wie wird das berechnet?</summary>
-            <p>Der Export kennt nur, wann du ein Buch aufs Regal gelegt und wann du es beendet hast. Die Seiten werden gleichmäßig auf diese Tage verteilt, höchstens auf die letzten 90 Tage vor dem Beenden. Parallel gelesene Bücher addieren sich.</p>
+            <p>Seiten gleichmäßig verteilt vom Regal-Datum bis zum Beenden (höchstens 90 Tage). Parallele Bücher addieren sich.</p>
           </details>
           <div class="chart-box"><canvas id="chart-daily"></canvas></div>
           <p id="daily-facts" class="summary"></p>
@@ -388,21 +406,20 @@
         <!-- how thick your books are (ui/pages/timeline.js) -->
         <div id="page-hist-card" class="card needs-data" data-views="tempo">
           <h2>Wie dick deine Bücher sind</h2>
-          <p class="card-sub">Gelesene Bücher nach Seitenzahl, dazu deine Sterne im Schnitt.</p>
           <ul id="page-hist" class="bars"></ul>
         </div>
         <!-- only with the Goodreads data copy (Einstellungen) -->
         <div class="duo">
         <div id="duration-card" class="card needs-data" data-views="tempo" hidden>
           <h2>Wie lange du pro Buch brauchst</h2>
-          <p class="card-sub">Vom Anfangen bis zum Beenden, laut deiner Datenkopie von Goodreads. Tippe auf einen Balken für die Titel.</p>
+          <p class="card-sub">Anfang bis Ende, laut Datenkopie.</p>
           <div class="chart-box"><canvas id="chart-duration"></canvas></div>
           <p id="duration-facts" class="summary"></p>
         </div>
         <!-- only with the switch "Gelesen / gehört" -->
         <div id="formats-card" class="card needs-data" data-views="main formats language" hidden>
           <h2 id="fs-title">Gelesen und gehört</h2>
-          <p id="fs-empty" class="note">Noch nichts sortiert. Unten unter „Deine Bücher einordnen“ oder im Buch-Fenster legst du fest, was du gelesen und was du gehört hast.</p>
+          <p id="fs-empty" class="note">Noch nichts sortiert.</p>
           <div id="fs-content">
             <div class="fs-split"><i id="fs-split-book"></i><i id="fs-split-audio"></i></div>
             <p id="fs-split-text" class="fs-split-text"></p>
@@ -414,9 +431,9 @@
         <!-- here instead of in Einstellungen -->
         <div class="card downloads needs-data" data-views="formats language">
           <h2>Deine Bücher einordnen</h2>
-          <p class="card-sub" data-views="formats">Buch oder Hörbuch? Leg fest, welche Bücher du gelesen und welche du gehört hast. Einzelne Bücher änderst du auch im Buch-Fenster (Cover antippen). <span id="formats-open-count"></span></p>
+          <p class="card-sub" data-views="formats">Gelesen oder gehört? Einzelne Bücher auch im Buch-Fenster. <span id="formats-open-count"></span></p>
           <!-- below "Sprachen" a sorting game of its own for the language (pages/formats.js, view language) -->
-          <p class="card-sub" data-views="language">Deutsch oder Englisch? Die Sprache erkennt die App meist selbst. Die Bücher, bei denen das nicht klappt, sortierst du hier. Einzelne Bücher änderst du auch im Buch-Fenster (Cover antippen). <span id="language-open-count"></span></p>
+          <p class="card-sub" data-views="language">Nur Bücher, deren Sprache die App nicht selbst erkennt. <span id="language-open-count"></span></p>
           <div class="export-actions">
             <button class="pill primary" data-page="formats" data-views="formats">Bücher sortieren</button>
             <button class="pill primary" data-page="formats" data-view="language" data-views="language">Sprachen sortieren</button>
@@ -427,9 +444,11 @@
           <h2 class="section-title">Highlights</h2>
           <div id="tl-highlights-list" class="hl-list"></div>
           <details class="explain"><summary>Wie wird das berechnet?</summary>
-            <p>„Dieser Monat“: dein Schnitt pro Monat (nur abgeschlossene Monate im gewählten Zeitraum), anteilig bis zum heutigen Tag, gegen die Bücher, die du diesen Monat schon beendet hast. Weniger als ein Buch Unterschied gilt als „genau im Schnitt“.</p>
-            <p>„Stärkster Monat“: der Monat mit den meisten beendeten Büchern.</p>
-            <p>„Seiten pro Buch“: Seiten geteilt durch Bücher in den letzten drei abgeschlossenen Monaten gegen alle Monate davor. Unter 10 % Unterschied gilt als „etwa so dick wie sonst“.</p>
+            <ul>
+              <li>Dieser Monat: Ø Bücher pro abgeschlossenem Monat, anteilig bis heute, gegen diesen Monat. Unter 1 Buch Abstand = im Schnitt.</li>
+              <li>Stärkster Monat: meiste beendete Bücher.</li>
+              <li>Seiten pro Buch: letzte 3 Monate gegen alle davor. Unter 10 % = wie sonst.</li>
+            </ul>
           </details>
         </div>
         <p id="timeline-note" class="note needs-data"></p>
@@ -439,9 +458,9 @@
       <section id="page-published" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Erscheinungsjahr</h1>
-        <p class="lead" data-views="main">Wann die Bücher, die du gelesen hast, zuerst erschienen sind.</p>
-        <p class="lead" data-views="places">Woher die Autorinnen und Autoren deiner Bücher kommen und wo die Bücher spielen.</p>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="lead" data-views="main"></p>
+        <p class="lead" data-views="places"></p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
         <div class="filter-slot"></div>
         <p id="published-empty" class="note" hidden>Im gewählten Zeitraum gibt es keine passenden Bücher.</p>
 
@@ -459,14 +478,14 @@
           <div id="map-details" class="map-details"></div>
           <p id="map-note" class="note"></p>
           <details id="map-missing" class="map-missing" hidden><summary id="map-missing-summary"></summary>
-            <p class="note">Tippe auf ein Buch und trag das Land im Buch-Fenster ein.</p>
+            <p class="note">Land im Buch-Fenster eintragen.</p>
             <ul id="map-missing-list" class="map-missing-list"></ul>
           </details>
         </div>
         <!-- the scatter chart first, big over the full width -->
         <div class="card needs-data" data-views="main">
           <h2>Erscheinungsjahr im Verhältnis zum Lesedatum</h2>
-          <p id="pub-scatter-sub" class="card-sub">Jeder Punkt ist ein Buch.</p>
+          <p id="pub-scatter-sub" class="card-sub"></p>
           <div class="chart-box tall"><canvas id="chart-pub-vs-read"></canvas></div>
           <p id="age-summary" class="summary"></p>
         </div>
@@ -495,13 +514,13 @@
       <section id="page-recs" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Vorschläge</h1>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
 
         <!-- Only the engine computes (Python, engine/python/wege.py), the page displays
              (pages/recs.js). Filter: genres only. Until the sheet is opened, the content waits here, hidden. -->
         <div id="recs-filter-holder" hidden>
           <div id="recs-filter-panel" class="recs-filter-panel">
-            <p class="card-sub">Tippe an, was passt, gern auch mehreres. Ohne Auswahl zeigen die Wege alles.</p>
+            <p class="card-sub">Mehrere möglich.</p>
             <h3 class="panel-title">Genres</h3>
             <div id="recs-genres" class="mood-chips"></div>
           </div>
@@ -532,7 +551,7 @@
         <!-- from the saved list, what the estimate puts clearly below your average (last section above the grey part) -->
         <section id="recs-notmore-card" class="genre-row weg needs-data" data-views="main" hidden>
           <h2 class="section-title">Lies lieber nicht mehr</h2>
-          <p class="note lane-note">Von deiner Merkliste. Würde dir heute vermutlich nicht mehr gefallen.</p>
+          <p class="note lane-note">Von deiner Merkliste, passt heute vermutlich nicht mehr.</p>
           <ol id="recs-notmore" class="recs-row dim"></ol>
         </section>
 
@@ -553,17 +572,16 @@
         <!-- from the engine: for which tags and publication periods your stars are higher or lower -->
         <details id="recs-profile-card" class="card card-fold needs-data" data-fold="profile" data-views="main profile" open>
           <summary><h2>Dein Lese-Profil</h2></summary>
-          <p id="recs-profile-sub" class="card-sub">Bei welchen Büchern deine Sterne über oder unter deinem Schnitt liegen.</p>
+          <p id="recs-profile-sub" class="card-sub"></p>
           <div id="recs-profile" class="recs-profile"></div>
           <div id="recs-insights" class="recs-insights"></div>
           <details class="recs-how recap-fold" data-fold-now="profile-how">
             <summary>So entstehen die Vorschläge</summary>
             <ol>
-              <li><strong>Nachts rechnet das Rechenwerk</strong> (GitHub, Python), die App zeigt nur an. „Jetzt neu berechnen“ unten startet es von Hand.</li>
-              <li><strong>Wege:</strong> Jeder Weg sucht anders aus, so wie du selbst Bücher findest: Reihe weiterlesen, Autor:innen, die du magst, was deine Freund:innen lieben, ähnlich wie deine Lieblingsbücher, deine Phase gerade, neu erschienen, Klassiker. Welcher Weg oben steht, entscheidet ein Test mit deinen echten Büchern („Zeitreise“): Das Rechenwerk tut so, als wäre es ein paar Monate früher, und zählt, welcher Weg die Bücher gefunden hätte, die dir danach gefallen haben.</li>
-              <li><strong>Innerhalb eines Weges</strong> sortiert die Sterne-Schätzung: Online-Bewertung (Hardcover) plus wie weit du im Schnitt davon abweichst. Im Test war das genauer als alle aufwendigeren Rechnungen.</li>
-              <li><strong>Deine Knöpfe:</strong> „Nicht für mich“ drückt ähnliche Bücher nach unten, „Gemerkt“ hebt ähnliche an, „Später“ hält ein Buch 30 Tage heraus, „Schon gelesen“ trägt es ohne Datum bei dir ein.</li>
-              <li><strong>Wunschliste und „Passt das zu dir?“:</strong> dieselbe Schätzung. Bei beendeten Büchern nur mit den Büchern davor, damit man sieht, ob sie gestimmt hätte.</li>
+              <li><strong>Rechenwerk:</strong> jede Nacht auf GitHub (Python), die App zeigt nur an.</li>
+              <li><strong>Reihenfolge der Wege:</strong> Zeitreise-Test mit deinen Büchern: welcher Weg hätte die Bücher gefunden, die du danach gelesen und gemocht hast.</li>
+              <li><strong>Sterne-Schätzung:</strong> Hardcover-Bewertung + deine Ø Abweichung davon.</li>
+              <li><strong>Knöpfe:</strong> „Nicht für mich“ senkt ähnliche Bücher, „Gemerkt“ hebt sie, „Später“ = 30 Tage weg.</li>
             </ol>
           </details>
         </details>
@@ -571,7 +589,7 @@
         <!-- taste over the years (pages/recap.js drawTaste, stats/taste_change.js), here in the reading profile -->
         <div id="taste-card" class="card needs-data" data-views="profile" hidden>
           <h2>Dein Geschmack über die Zeit</h2>
-          <p class="card-sub">Schnitt der Buch-DNA deiner Bücher, 1 bis 5.</p>
+          <p class="card-sub">Ø Buch-DNA, Skala 1–5.</p>
           <div id="taste-unit" class="segmented taste-unit">
             <button data-taste-unit="year">Jahre</button>
             <button data-taste-unit="month">Monate</button>
@@ -593,7 +611,7 @@
       <section id="page-authors" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Autor:innen</h1>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
         <div class="filter-slot"></div>
         <div class="controls needs-data" data-views="main">
           <div class="segmented">
@@ -616,7 +634,7 @@
         </div>
         <div class="card needs-data" data-views="strict">
           <h2>Strenge-Meter</h2>
-          <p class="card-sub">Deine durchschnittliche Bewertung pro Monat. Geht die Linie runter, wirst du strenger.</p>
+          <p class="card-sub">Ø Bewertung pro Monat.</p>
           <div class="chart-box small"><canvas id="chart-rating-time"></canvas></div>
         </div>
         <p id="authors-note" class="note needs-data"></p>
@@ -624,29 +642,29 @@
         <!-- your stars against the average on Hardcover (drawn by ui/pages/authors.js) -->
         <div id="vs-others-card" class="card needs-data" data-views="strict">
           <h2>Du und die anderen</h2>
-          <p class="card-sub">Deine Sterne verglichen mit dem Schnitt bei Hardcover (nur Bücher mit mindestens 20 Bewertungen dort).</p>
+          <p class="card-sub">Deine Sterne gegen den Hardcover-Schnitt (ab 20 Bewertungen).</p>
           <div id="vs-others"></div>
         </div>
         <!-- genres & moods -->
         <div class="card needs-data" data-views="genres">
           <h2>Genres</h2>
-          <p class="card-sub">Wie viele deiner gelesenen Bücher zu welchem Genre gehören (aus der Buch-DNA) und wie du sie bewertest.</p>
+          <p class="card-sub">Anzahl und Ø Sterne pro Genre.</p>
           <ul id="genre-bars" class="bars"></ul>
         </div>
         <div class="card needs-data" data-views="genres">
           <h2>Stimmungen</h2>
-          <p class="card-sub">Was Leser:innen bei Hardcover eintragen und was die Buch-DNA sagt, zusammen.</p>
+          <p class="card-sub">Hardcover-Stimmungen und Buch-DNA.</p>
           <ul id="mood-bars" class="bars"></ul>
         </div>
         <div class="card needs-data" data-views="genres">
           <h2>Genre × Stimmung</h2>
-          <p id="genre-mood-note" class="card-sub">Deine Sterne im Schnitt.</p>
+          <p id="genre-mood-note" class="card-sub">Ø Sterne.</p>
           <div class="table-wrap"><table id="genre-mood-grid" class="heat"></table></div>
         </div>
         <!-- series -->
         <div class="card needs-data" data-views="series">
           <h2>Deine Reihen</h2>
-          <p id="series-sub" class="card-sub">Reihen, von denen du mindestens einen Band gelesen hast.</p>
+          <p id="series-sub" class="card-sub"></p>
           <div class="segmented ser-tabs">
             <button id="series-tab-open" data-setting="series_tab" data-value="open">Weiterlesen</button>
             <button id="series-tab-done" data-setting="series_tab" data-value="done">Fertig gelesen</button>
@@ -660,8 +678,8 @@
       <section id="page-formats" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Buch &amp; Hörbuch</span></button>
         <h1>Buch oder Hörbuch?</h1>
-        <p class="lead">Der Export kennt nur die Ausgabe, die du auf Goodreads ausgewählt hast, und die stimmt oft nicht. Hier sortierst du, was du gelesen und was du gehört hast. Die Auswertung steht unter Entdecken bei „Buch &amp; Hörbuch“.</p>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="lead">Gelesen oder gehört? Goodreads kennt nur die gewählte Ausgabe.</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
         <div class="kpis format-kpis needs-data">
           <div class="kpi"><b id="fmt-book">0</b><span>als Buch</span></div>
           <div class="kpi"><b id="fmt-audio">0</b><span>als Hörbuch</span></div>
@@ -718,7 +736,7 @@
       <section id="page-recap" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1>Rückblick</h1>
-        <p class="empty-hint">Noch keine Daten. Importiere zuerst deine CSV unter „Einstellungen“.</p>
+        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
         <div class="controls needs-data">
           <label class="field"><span>Zeitraum</span><select id="recap-select"></select></label>
         </div>
@@ -729,7 +747,7 @@
             <h2>KI-Feedback zu diesem Zeitraum</h2>
             <button id="ai-button" class="pill">Feedback holen</button>
           </div>
-          <p id="ai-hint" class="card-sub">Schickt deine Bücher, Sterne und Kommentare aus diesem Zeitraum an die KI (Gemini, sonst Groq) und holt eine persönliche Einschätzung. Der Schlüssel liegt geschützt bei Cloudflare, nicht in der App.</p>
+          <p id="ai-hint" class="card-sub">Schickt Bücher, Sterne und Rezensionen dieses Zeitraums an die KI (Gemini, sonst Groq).</p>
           <div id="ai-output" class="ai-output"></div>
         </div>
       </section>
@@ -737,7 +755,7 @@
       <!-- ===================== Daten ===================== -->
       <section id="page-data" class="page active">
         <h1>Einstellungen</h1>
-        <p class="lead">Deine Bücher liegen geschützt in der Datenbank deiner Website und sind auf all deinen Geräten gleich.</p>
+        <p class="lead"></p>
 
         <!-- like the iPhone settings. Tapping opens an area, "‹" goes back (pages/data.js) -->
         <div id="data-menu" class="data-menu">
@@ -770,7 +788,7 @@
                 <strong>CSV-Datei auswählen</strong>
                 <span>goodreads_library_export.csv</span>
               </label>
-                <span class="note">Die App gleicht sie mit deinen Büchern ab. Buch/Hörbuch und deine anderen Angaben bleiben.</span></li>
+                <span class="note">Wird abgeglichen; deine Angaben bleiben.</span></li>
             </ol>
             <p id="import-status"></p>
             <p id="downloads-status" class="note"></p>
@@ -787,13 +805,13 @@
           <!-- what you add in the app, as a file for the Goodreads import (pages/data.js) -->
           <div id="goodreads-file" class="card downloads">
             <h2>Zurück zu Goodreads</h2>
-            <p class="card-sub">Goodreads lässt keine Apps hineinschreiben. Darum erstellt die App auf Wunsch eine Datei mit allem, was du hier eingetragen hast und was bei Goodreads fehlt oder anders ist (Regal, Sterne, Datum). Die lädst du auf goodreads.com unter „Import“ hoch.</p>
+            <p class="card-sub">Datei mit allem, was hier anders ist als bei Goodreads (Regal, Sterne, Datum), für den Goodreads-Import.</p>
             <p id="goodreads-file-info" class="note"></p>
             <div class="profile-actions">
               <button id="goodreads-file-btn" type="button" class="pill">Datei für Goodreads erstellen</button>
               <a class="pill" href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Import auf Goodreads öffnen</a>
             </div>
-            <p class="note">Goodreads kennt nur ganze Sterne, 3,75 ★ wird dort 4 ★. Nach dem Import und dem nächsten Export steht alles auf beiden Seiten gleich.</p>
+            <p class="note">Goodreads rundet auf ganze Sterne.</p>
           </div>
         </div>
 
@@ -801,7 +819,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Gerade lese ich: live von Goodreads</h2>
-            <p class="card-sub">Zeigt ein neu angefangenes Buch sofort, ohne neuen Export. Dein Goodreads-Profil muss öffentlich sein.</p>
+            <p class="card-sub">Neue Bücher ohne Export. Profil muss öffentlich sein.</p>
             <div class="profile-actions">
               <label class="field"><span>Goodreads-Profil (Link oder Nummer)</span><input id="goodreads-id" type="text" placeholder="z. B. https://www.goodreads.com/user/show/12345678-anna"></label>
               <button id="live-refresh" class="pill">Jetzt abrufen</button>
@@ -814,7 +832,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Datenkopie von Goodreads (DSGVO)</h2>
-            <p class="card-sub">Kennt mehr als der Export: wann du jedes Buch angefangen hast und das Datum jeder Wiederholung. Wähl den ganzen ZIP aus. Die App liest nur deine Lesedaten heraus.</p>
+            <p class="card-sub">Ergänzt Startdaten und Wiederholungen. Ganzen ZIP wählen.</p>
             <div class="export-actions">
               <label class="pill primary file-btn"><input type="file" id="gdpr-input" accept=".zip,application/zip">ZIP auswählen</label>
               <button id="gdpr-clear" class="link-button" hidden>Datenkopie entfernen</button>
@@ -841,7 +859,7 @@
               <button id="profile-photo-remove" class="link-button" hidden>Bild entfernen</button>
             </div>
             <p id="profile-status" class="note"></p>
-            <p class="card-sub small">Jedes Profil hat eigene Bücher, ein eigenes Leseziel und eigene Einstellungen. Ändern kann es nur, wem es gehört (und der Admin), ansehen können es alle mit Zugang.</p>
+            <p class="card-sub small">Ändern dürfen nur Besitzer:in und Admin.</p>
           </div>
         </div>
 
@@ -850,7 +868,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Jemanden einladen</h2>
-            <p class="card-sub">Die Person bekommt einen Link, der einmal und sieben Tage lang gilt. Damit legt sie ihren Passkey an (Face ID, Touch ID). Ein Konto ohne Einladung gibt es nicht.</p>
+            <p class="card-sub">Link gilt einmal, 7 Tage. Damit legt die Person einen Passkey an.</p>
             <form id="invite-form" class="profile-actions">
               <label class="field"><span>Name</span><input id="invite-name" type="text" maxlength="60" required></label>
               <label class="field"><span>Profil</span><select id="invite-profile"></select></label>
@@ -866,7 +884,7 @@
           </div>
           <div class="card downloads">
             <h2>Konten</h2>
-            <p class="card-sub">„Neues Gerät“ erstellt einen Link, mit dem die Person einen weiteren Passkey anlegt (z. B. wenn ein Gerät nicht über iCloud verbunden ist oder ein Passkey verloren ging).</p>
+            <p class="card-sub">„Neues Gerät“: Link für einen weiteren Passkey.</p>
             <ul id="access-users" class="access-list"></ul>
             <h3 class="sub-head">Offene Einladungen</h3>
             <ul id="access-invites" class="access-list"></ul>
@@ -877,7 +895,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Abgleich mit deinen Geräten</h2>
-            <p class="card-sub">Änderungen gehen nach ein, zwei Sekunden zum Server. Deine anderen Geräte holen sie, sobald du dort die App öffnest. Ohne Internet gleicht die App später ab.</p>
+            <p class="card-sub">Andere Geräte holen Änderungen beim Öffnen.</p>
             <div class="export-actions">
               <button id="sync-now" class="pill">Jetzt abgleichen</button>
             </div>
@@ -889,7 +907,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Sicherung</h2>
-            <p class="card-sub">Alle Profile, Einstellungen, Buch/Hörbuch, Bücher und Datenkopie als eine Datei.</p>
+            <p class="card-sub">Alle Profile, Bücher und Einstellungen als eine Datei.</p>
             <div class="export-actions">
               <button id="backup-download" class="pill">Sicherung herunterladen</button>
               <label class="pill file-btn"><input type="file" id="backup-input" accept=".json,application/json">Sicherung einspielen</label>
@@ -902,7 +920,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Buchcover</h2>
-            <p class="card-sub">Findet keine Quelle ein Cover, versucht die App es nach 30 Tagen wieder. Hier geht das sofort.</p>
+            <p class="card-sub">Fehlende Cover sucht die App alle 30 Tage neu.</p>
             <button id="retry-covers" class="pill">Fehlende Cover neu suchen</button>
             <p id="covers-status" class="note"></p>
           </div>
@@ -912,7 +930,7 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
             <h2>Gespeicherte Buchdaten</h2>
-            <p class="card-sub">Was die App über Bücher in der Datenbank gespeichert hat. Nur zum Anschauen, hier ändert sich nichts.</p>
+            <p class="card-sub">Nur zum Ansehen.</p>
             <div id="store-tables" class="store-tables"></div>
             <input id="store-search" class="store-search" type="search" placeholder="Suchen, z. B. circe" autocomplete="off">
             <p id="store-about" class="note"></p>

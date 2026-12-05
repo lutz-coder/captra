@@ -26,7 +26,7 @@ register("published", () => {
   safely("Weltkarte", () => renderMap(books), el("map-card"));
   setText("published-note", rangeNote());
   setHtml("published-outliers", outliers.length
-    ? `<h3>Ältere Werke außerhalb der Diagramme</h3><ul>${outliers.map((b) => `<li data-book-info="${esc(b.id)}"><strong>${esc(b.title)}</strong> <span>${esc(b.author)} · ${formatYear(b.year)}${b.dateRead ? ` · gelesen ${formatDate(b.dateRead)}` : ""}</span></li>`).join("")}</ul>`
+    ? `<h3>Ältere Werke außerhalb der Diagramme</h3><ul>${outliers.map((b) => `<li data-book-info="${esc(b.id)}"><strong translate="no">${esc(b.title)}</strong> <span>${esc(b.author)} · ${formatYear(b.year)}${b.dateRead ? ` · gelesen ${formatDate(b.dateRead)}` : ""}</span></li>`).join("")}</ul>`
     : "");
 });
 
@@ -35,12 +35,12 @@ function renderScatter(all, inChart) {
   const axes = scatterAxes(points);
   el("published-empty").hidden = points.length > 0;
   setText("pub-scatter-sub", isPhone()
-    ? "Jeder Punkt ist ein Buch: waagerecht, wann es erschienen ist, senkrecht, wann du es gelesen hast. Je weiter rechts, desto neuer das Buch, je weiter unten, desto kürzer ist es her. Tippe auf einen Punkt für den Titel."
-    : "Jeder Punkt ist ein Buch: waagerecht, wann du es gelesen hast, senkrecht, wann es erschienen ist. Je höher, desto neuer das Buch. Fahr über einen Punkt für den Titel.");
+    ? "x: erschienen · y: gelesen"
+    : "x: gelesen · y: erschienen");
   // Tapping a point shows only the title, no book window
   if (axes) publicationScatter("chart-pub-vs-read", points, axes);
   const age = ageWhenRead(all);
-  setText("age-summary", age ? `Im Mittel (Median) waren deine Bücher beim Lesen ${age.median} Jahre alt. ${age.newShare} % hast du höchstens ein Jahr nach Erscheinen gelesen.` : "");
+  setText("age-summary", age ? `Alter beim Lesen (Median): ${age.median} Jahre · ${age.newShare} % im ersten Jahr gelesen` : "");
 }
 
 function renderGroups(books) {
@@ -72,8 +72,8 @@ function drawMap(books) {
   const result = countryCounts(books, places.known(), kind, settings.places);
   setHtml("map-box", worldMapSvg(result.countries));
   setText("map-sub", kind === "author"
-    ? "Wo die Autorinnen und Autoren deiner Bücher geboren sind (laut Wikidata, sonst laut KI). Tippe auf ein Land für die Titel."
-    : "In welchem Land deine Bücher spielen (laut KI, bis zu zwei Länder pro Buch). Bücher in erfundenen Welten fehlen. Tippe auf ein Land für die Titel.");
+    ? "Geburtsland der Autor:innen (Wikidata, sonst KI)."
+    : "Handlungsort (KI, bis zu zwei Länder pro Buch).");
   // List: all countries, also those with only one book (first ten, then "alle anzeigen")
   const list = showAll ? result.countries : result.countries.slice(0, TOP);
   setHtml("map-top", list.map((c) => `<li data-country="${c.code}"${c.code === picked ? ' class="active"' : ""}><span>${esc(countryName(c.code))}</span><b>${c.count}</b></li>`).join(""));
@@ -93,7 +93,7 @@ function drawMap(books) {
   const missing = el("map-missing");
   missing.hidden = !result.missing.length;
   setText("map-missing-summary", `${result.missing.length} ${result.missing.length === 1 ? "Buch" : "Bücher"} ohne Land anzeigen`);
-  setHtml("map-missing-list", result.missing.map((b) => `<li data-book-info="${esc(b.id)}"><strong>${esc(b.title)}</strong> <span>${esc(b.author)}</span></li>`).join(""));
+  setHtml("map-missing-list", result.missing.map((b) => `<li data-book-info="${esc(b.id)}"><strong translate="no">${esc(b.title)}</strong> <span>${esc(b.author)}</span></li>`).join(""));
 }
 
 export function setup() {

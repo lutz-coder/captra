@@ -7,6 +7,7 @@
 import { shortTitle } from "../data/books.js";
 import { decimalYear, formatDate, yearOf } from "../data/dates.js";
 import { formatYear, median } from "./common.js";
+import { LANG } from "../i18n.js";
 
 // Separates very old single books: the oldest book counts as an outlier as long as more than
 // maxGap years lie between it and the next younger one. Returns: [normal books, outliers], sorted by year.
@@ -25,6 +26,11 @@ function groupNumber(year, unit) {
 
 function groupLabel(n, unit) {
   if (unit === "year") return formatYear(n);
+  if (LANG === "en") {
+    const nth = (k) => k + ([, "st", "nd", "rd"][k % 100 >> 3 ^ 1 && k % 10] || "th");   // 1st, 2nd, 11th, 21st
+    if (unit === "decade") return n >= 0 ? `${n * 10}s` : `${-n * 10}s BC`;
+    return n >= 0 ? `${nth(n + 1)} c.` : `${nth(-n)} c. BC`;
+  }
   if (unit === "decade") return n >= 0 ? `${n * 10}er` : `${-n * 10}er v. Chr.`;
   return n >= 0 ? `${n + 1}. Jh.` : `${-n}. Jh. v. Chr.`;
 }

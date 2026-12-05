@@ -19,6 +19,7 @@ import * as log from "./log.js";
 import { cropPhoto } from "./photo_crop.js";
 import { CURRENT_KEY, PROFILES_KEY, PROFILE_KEYS, currentProfile, loadGlobal, removeFor, removeGlobal, saveGlobal, useProfile } from "./storage.js";
 import { loadSettings, saveSettings, settings } from "./state.js";
+import { t } from "../i18n.js";
 
 
 // main.js registers here what happens after login (open the app with the data)
@@ -185,8 +186,7 @@ function showSetupStep() {
   setText("setup-next", step === 3 ? "Fertig" : "Weiter");
   if (step === 3) {
     setText("setup-3-status", "");
-    setText("setup-3-text", "Klick auf „Export auf Goodreads holen“, dort auf Export Library und dann auf den Download-Link. "
-      + "Danach wählst du die heruntergeladene CSV-Datei hier aus (am iPhone in der Dateien-App unter Downloads). Das geht auch später.");
+    setText("setup-3-text", "Auf Goodreads „Export Library“, dann die CSV hier auswählen. Geht auch später.");
   }
 }
 
@@ -272,7 +272,7 @@ export function setup() {
   on("click", "#delete-profile", async () => {
     const profile = current();
     if (!profile) return;
-    if (!confirm(`Profil „${profile.name}“ mit allen Daten löschen, auch die Bücher in der Datenbank? Das lässt sich nicht rückgängig machen. Lade vorher am besten eine Sicherung herunter.`)) return;
+    if (!confirm(t(`Profil „${profile.name}“ mit allen Daten löschen, auch die Bücher in der Datenbank? Das lässt sich nicht rückgängig machen. Lade vorher am besten eine Sicherung herunter.`))) return;
     try {
       await bookData.clear("all", profile.id);
     } catch (error) {
@@ -309,7 +309,7 @@ export function setup() {
       const raw = el("setup-goodreads").value.trim();
       const user = userId(raw);
       if (raw && !user) {
-        setText("setup-goodreads-status", "Das ist kein Link zu einem Goodreads-Profil. Lass das Feld leer, wenn du das später machen willst.");
+        setText("setup-goodreads-status", "Kein Goodreads-Profil-Link.");
         return;
       }
       settings.goodreads_id = user;

@@ -4,19 +4,32 @@
 
 import { shade } from "../../stats/places.js";
 import { esc } from "../dom.js";
+import { LANG } from "../../i18n.js";
 
 let world = null;
 
 // Load the map once (it is in the service worker, so it works offline too)
 export async function loadWorld() {
-  if (!world) world = await (await fetch("data/world_map.json")).json();
+  if (!world) {
+    world = await (await fetch("data/world_map.json")).json();
+    if (LANG === "en") englishNames(world);
+  }
   return world;
+}
+
+// The names in world_map.json are German; for English the browser knows the names (Intl.DisplayNames)
+function englishNames(w) {
+  let names;
+  try { names = new Intl.DisplayNames(["en"], { type: "region" }); } catch { return; }
+  const english = (code, german) => { try { return (code && names.of(code)) || german; } catch { return german; } };
+  for (const code of Object.keys(w.names)) w.names[code] = english(code, w.names[code]);
+  for (const c of w.countries) if (c.code) c.name = english(c.code, c.name);
 }
 
 export const countryName = (code) => (world && world.names[code]) || code;
 
 // All countries for choice lists (book window): [[code, German name]], sorted by name
-export const allCountries = () => (world ? Object.entries(world.names).sort((a, b) => a[1].localeCompare(b[1], "de")) : []);
+export const allCountries = () => (world ? Object.entries(world.names).sort((a, b) => a[1].localeCompare(b[1], LANG)) : []);
 export const worldLoaded = () => Boolean(world);
 
 // counts: [{ code, count }]. Returns the SVG as text. Every country has data-country="DE".

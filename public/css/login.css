@@ -8,3 +8,6 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font-family: 
 .login-demo { margin-top: 2.5rem; border-top: 1px solid var(--line, rgba(127, 127, 127, .25)); padding-top: 1rem; }
 .login-demo summary { cursor: pointer; color: var(--accent, #0a84ff); font-weight: 600; }
 .login-demo form { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; }
+.login-lang { margin-top: 2rem; color: var(--muted); font-size: .9rem; }
+.login-lang .link-button { color: var(--muted); text-decoration: none; }
+.login-lang .link-button.active { color: var(--text); font-weight: 600; }

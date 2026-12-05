@@ -55,6 +55,8 @@ LANES = [
 ]
 
 
+NYT_SOURCE = "Vorrat: NYT-Bestseller"   # like NYT_SOURCE in server/works.js
+
 SPREAD = ["series", "friends", "authors", "new", "klassiker", "phase", "similar"]   # who picks books first
 
 
@@ -112,11 +114,7 @@ def shelf(inp, content=None, friends=None):
         if b.get("stars") is not None:   # also without a date read (read = "", counts as read earlier)
             before_books.append(_entry(b, read_at=read_date(b), stars=b["stars"], content=content))
     candidates, seen = [], set()
-    series_list = series_names(inp, friends)
-    # according to Hardcover only the name of a series (for all sources, friends' books too)
-    series_only = set(inp.get("series_only") or [])
-    for f in friends or []:
-        series_only |= set(f.get("series_only") or [])
+    is_series = series_entry_check(inp, friends)
     shelf.series_names = 0
     shelf.series_names_titles = []
 
@@ -127,7 +125,7 @@ def shelf(inp, content=None, friends=None):
             return
         # The name of a series is not a book ("Die Gilde der Schwarzen Magier").
         # Also with a volume number from 2 on: then Hardcover found a later volume for the series name
-        if e["key"] in series_only or ((not e["series_number"] or e["series_number"] >= 2) and _name(e["title"]) in series_list):
+        if is_series(e):
             shelf.series_names += 1
             shelf.series_names_titles.append(e["title"])
             return
@@ -167,6 +165,28 @@ def _name(text):
 
 
 GOODREADS_SERIES = re.compile(r"\(([^()]*?),?\s*#\s*[\d.]+\)\s*$")
+
+
+def series_entry_check(inp, friends=None):
+    """→ function(entry) → True if the entry is only the name of a series, not a book:
+    - Hardcover says so (series_only, for all sources, friends' books too)
+    - the title is a known series name and the entry has no volume number or one from 2 on
+      (then Hardcover found a later volume for the series name)
+    - the title is the name of a series you have already read a volume of, whatever the number
+      ("Die Gilde der Schwarzen Magier" when you read "Die Rebellin (Die Gilde der Schwarzen Magier, #1)";
+      Hardcover gives the series name volume 1, so the rule above let it through)"""
+    series_list = series_names(inp, friends)
+    read_series = series_names({"books": [b for b in inp["books"] if b.get("shelf") in ("read", "did-not-finish", "currently-reading")]})
+    series_only = set(inp.get("series_only") or [])
+    for f in friends or []:
+        series_only |= set(f.get("series_only") or [])
+
+    def check(e):
+        name = _name(e["title"])
+        if e["key"] in series_only or name in read_series:
+            return True
+        return (not e["series_number"] or e["series_number"] >= 2) and name in series_list
+    return check
 
 
 def series_names(inp, friends=None):
@@ -311,7 +331,8 @@ def reason(lane, e, before_books, authors, last):
         return f"wie {_how([near])}, das du zuletzt gelesen hast"
     near = _next_favorites(before_books, e)
     if lane == "new":
-        return f"erschienen {e['year']}" + (f", ähnlich wie {_how(near[:1])}" if near else "")
+        nyt = "NYT-Bestseller · " if e["source"] == NYT_SOURCE else ""   # from the NYT lists (server/works.js)
+        return nyt + f"erschienen {e['year']}" + (f", ähnlich wie {_how(near[:1])}" if near else "")
     if lane == "klassiker":
         topic = e["source"][len("Vorrat: "):] if e["source"].startswith("Vorrat: ") else ""
         return (f"{topic}, " if topic else "Klassiker, ") + (f"ähnlich wie {_how(near[:1])}" if near else "")
@@ -529,11 +550,14 @@ def stack(inp, content, before_books, estimate, authors, last):
     """Your wish list and "Gemerkt", sorted by the star estimate: "Jetzt lesen" at the top, plus the books clearly
 below your average (you would probably not like them any more today). No percentages, with a reason."""
     never = {f.get("key") for f in inp.get("feedback") or [] if f.get("match_kind") == "never"}
+    is_series = series_entry_check(inp)
     items = []
     for k in inp["candidates"]:
         if k["key"] in never or not (k.get("source") == "tbr" or k.get("saved")):
             continue
         e = _entry(k, content=content, source=k.get("origin") or "")
+        if is_series(e):   # only the name of a series (see series_entry_check), not on the wish list either
+            continue
         items.append(_book_from(e, estimate(e), _stack_reason(e, before_books, authors), saved=bool(k.get("saved")),
                                wishlist=k.get("source") == "tbr", sequel=bool(e["sequel"] and not e["series_ok"])))
     items.sort(key=lambda b: -b["stars"])

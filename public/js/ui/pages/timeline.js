@@ -17,6 +17,7 @@ import { pageHistogram } from "../../stats/shelf_stats.js";
 import { renderHighlights } from "../highlights.js";
 import { register, safely } from "../router.js";
 import { currentRange, filteredReadBooks, rangeNote, settings, state } from "../state.js";
+import { DECIMAL, LANG } from "../../i18n.js";
 
 // The pages "Buch & Hörbuch" and "Sprachen" (tiles on Entdecken) are views of this page.
 // There the split is fixed. Verlauf itself always shows everything together (settings.by_format no longer counts).
@@ -228,7 +229,9 @@ function renderDaily() {
   if (!rows.length) return;
   const values = rows.map((r) => r.pages);
   const average = movingAverage(values);
-  const labels = rows.map((r) => `${r.date.slice(8, 10)}.${r.date.slice(5, 7)}.${r.date.slice(2, 4)}`);
+  const labels = rows.map((r) => (LANG === "en"
+    ? `${Number(r.date.slice(8, 10))} ${MONTHS[Number(r.date.slice(5, 7)) - 1]} ${r.date.slice(2, 4)}`
+    : `${r.date.slice(8, 10)}.${r.date.slice(5, 7)}.${r.date.slice(2, 4)}`));
   dailyChart("chart-daily", labels, values.map(Math.round), average.map(Math.round), rows.map((r) => r.titles));
   const best = rows.reduce((a, b) => (b.pages > a.pages ? b : a));
   const total = values.reduce((a, b) => a + b, 0);
@@ -286,7 +289,7 @@ function renderFormatReport() {
   show("fs-empty", !report);
   show("fs-content", Boolean(report));
   setText("fs-title", "Gelesen und gehört");
-  setText("fs-empty", "Noch nichts sortiert. Unten unter „Deine Bücher einordnen“ oder im Buch-Fenster legst du fest, was du gelesen und was du gehört hast.");
+  setText("fs-empty", "Noch nichts sortiert.");
   if (!report) return;
   const { book: b, audio: a } = report;
   const facts = [];
@@ -297,7 +300,7 @@ function renderFormatReport() {
   }
   const top = report.topAudioAuthors.filter(([, n]) => n >= 2);
   if (top.length) facts.push(`Am meisten gehört: ${top.map(([name, n]) => `${esc(name)} (${n})`).join(", ")}.`);
-  if (report.bestAudio) facts.push(`Dein Lieblingshörbuch: <strong>${esc(shortTitle(report.bestAudio))}</strong> von ${esc(report.bestAudio.author)}.`);
+  if (report.bestAudio) facts.push(`Dein Lieblingshörbuch: <strong translate="no">${esc(shortTitle(report.bestAudio))}</strong> von ${esc(report.bestAudio.author)}.`);
   fillCompare({ title: "Gelesen und gehört", left: "gelesen", right: "gehört", leftShare: 100 - report.audioShare,
     total: report.total, totalWord: "sortierten Büchern", a: b, b: a, facts });
 }
@@ -318,8 +321,7 @@ function renderLanguageReport() {
   }
   const top = report.topEnglishAuthors.filter(([, n]) => n >= 2);
   if (top.length) facts.push(`Am meisten auf Englisch: ${top.map(([name, n]) => `${esc(name)} (${n})`).join(", ")}.`);
-  if (report.bestEnglish) facts.push(`Dein liebstes englisches Buch: <strong>${esc(shortTitle(report.bestEnglish))}</strong> von ${esc(report.bestEnglish.author)}.`);
-  facts.push("Die Sprache erkennt die App an der ISBN und am Titel. Stimmt sie bei einem Buch nicht, änderst du sie im Buch-Fenster.");
+  if (report.bestEnglish) facts.push(`Dein liebstes englisches Buch: <strong translate="no">${esc(shortTitle(report.bestEnglish))}</strong> von ${esc(report.bestEnglish.author)}.`);
   fillCompare({ title: "Deutsch und Englisch", left: "Deutsch", right: "Englisch", leftShare: 100 - report.englishShare,
     total: report.total, totalWord: "Büchern mit erkannter Sprache", a: de, b: en, facts });
 }
@@ -328,5 +330,5 @@ function renderLanguageReport() {
 function renderPageHistogram() {
   const bins = pageHistogram(timelineBooks());
   setHtml("page-hist", barsHtml(bins.map((b) => ({ label: `${b.label} Seiten`, value: b.books, shown: String(b.books),
-    detail: b.stars !== null ? `deine Sterne ⌀ ${b.stars.toFixed(1).replace(".", ",")}` : "" })), "--c-pace"));
+    detail: b.stars !== null ? `deine Sterne ⌀ ${b.stars.toFixed(1).replace(".", DECIMAL)}` : "" })), "--c-pace"));
 }

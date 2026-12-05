@@ -74,6 +74,24 @@ class Since3216(unittest.TestCase):
         self.assertNotIn("k4", [k["key"] for k in candidates])
 
 
+class Since41(unittest.TestCase):
+    def test_series_name_as_volume_one_is_dropped_when_you_read_the_series(self):
+        from lanes import shelf, series_entry_check, _entry
+        e = inp(60)
+        e["books"][0]["title"] = "Die Rebellin (Die Gilde der Schwarzen Magier, #1)"
+        e["candidates"][4]["title"] = "Die Gilde der Schwarzen Magier"
+        e["candidates"][4]["series_number"] = 1   # Hardcover gives the series name volume 1
+        e["candidates"][4]["source"] = "tbr"      # also on the wish list
+        _, candidates = shelf(e)
+        self.assertNotIn("k4", [k["key"] for k in candidates])
+        self.assertTrue(series_entry_check(e)(_entry(e["candidates"][4])))
+        # a series you have not read: volume 1 with the series name stays ("Eragon")
+        e["candidates"][5]["title"] = "Eragon"
+        e["candidates"][5]["series_number"] = 1
+        e["candidates"].append({**e["candidates"][5], "key": "e2", "work": "e2", "title": "Eldest (Eragon, #2)"})
+        self.assertFalse(series_entry_check(e)(_entry(e["candidates"][5])))
+
+
 class Since3215(unittest.TestCase):
     def test_series_only_is_dropped_and_reported(self):
         from lanes import shelf

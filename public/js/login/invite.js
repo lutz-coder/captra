@@ -1,5 +1,6 @@
 // invite.html#<token>: the invite link. Creates the passkey for a new account (or a new device of an existing one).
 // The token is in the part after "#", which the browser never sends to a server or puts into logs.
+import "../i18n.js";   // English or German (translates this page)
 import { call, explain, show, webauthn } from "./auth_client.js";
 
 const token = window.location.hash.slice(1);

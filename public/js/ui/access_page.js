@@ -4,15 +4,16 @@ import { isAdmin } from "./access.js";
 import { el, esc, on, setHtml, setText } from "./dom.js";
 import { allProfiles } from "./profiles.js";
 import { request } from "./sync.js";
+import { LOCALE, t } from "../i18n.js";
 
 const ROLE_NAMES = { admin: "Admin", member: "Mitglied" };
-const date = (ms) => (ms ? new Date(ms).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" }) : "nie");
+const date = (ms) => (ms ? new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" }) : "nie");
 
 function showLink(link) {
   el("invite-result").hidden = false;
   el("invite-link").value = link;
   el("invite-share").hidden = !navigator.share;
-  setText("access-status", "Der Link wird nur jetzt angezeigt. Schick ihn der Person direkt (nicht öffentlich posten).");
+  setText("access-status", "Link wird nur jetzt angezeigt.");
 }
 
 async function render() {
@@ -64,7 +65,7 @@ export function setup() {
     }
   });
   on("click", "[data-access-remove]", async (event, button) => {
-    if (!confirm(`Zugang von ${button.dataset.name} entfernen? Die Bücher des Profils bleiben. Wieder rein kommt die Person nur mit einer neuen Einladung.`)) return;
+    if (!confirm(t(`Zugang von ${button.dataset.name} entfernen? Die Bücher bleiben.`))) return;
     try {
       await request("DELETE", `api/admin/users?id=${encodeURIComponent(button.dataset.accessRemove)}`);
       render();
@@ -84,7 +85,7 @@ export function setup() {
       el("invite-link").select();
     }
   });
-  on("click", "#invite-share", () => navigator.share({ title: "Einladung zu Captra", url: el("invite-link").value }).catch(() => {}));
+  on("click", "#invite-share", () => navigator.share({ title: t("Einladung zu Captra"), url: el("invite-link").value }).catch(() => {}));
   on("click", "#sign-out", async () => {
     await fetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" }).catch(() => {});
     window.location.replace("login.html");

@@ -2,6 +2,7 @@
 
 import { formatNumber } from "../stats/common.js";
 import { shortTitle } from "../data/books.js";
+import { DECIMAL } from "../i18n.js";
 
 export const el = (id) => document.getElementById(id);
 
@@ -37,7 +38,7 @@ export const num = (value, decimals = 0) => formatNumber(value, decimals);
 // 4.5 → "4,5 ★"
 export function stars(rating) {
   if (!rating) return "";
-  return `${String(Math.round(rating * 100) / 100).replace(".", ",")} ★`;
+  return `${String(Math.round(rating * 100) / 100).replace(".", DECIMAL)} ★`;
 }
 
 // Stars as characters, with a real partial star instead of "½" (ratings in quarters):
@@ -48,7 +49,7 @@ export function starIcons(rating) {
   const quarters = Math.round(rating * 4);
   const full = Math.floor(quarters / 4);
   const part = quarters % 4;
-  const label = String(quarters / 4).replace(".", ",");
+  const label = String(quarters / 4).replace(".", DECIMAL);
   return `<span class="star-icons" aria-label="${label} Sterne" title="${label} ★">${"★".repeat(full)}`
     + (part ? `<span class="star-part" style="--fill:${part * 25}%">★</span>` : "") + "</span>";
 }
@@ -67,7 +68,7 @@ export const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 // A book row: title bold, author and extra info below. Tapping opens the book window.
 export function bookHtml(book, extra = "") {
   const meta = [esc(book.author), extra].filter(Boolean).join(" · ");
-  return `<li class="book" data-book-info="${esc(book.id)}"><strong>${esc(shortTitle(book))}</strong><span>${meta}</span></li>`;
+  return `<li class="book" data-book-info="${esc(book.id)}"><strong translate="no">${esc(shortTitle(book))}</strong><span>${meta}</span></li>`;
 }
 
 // Download a file (backup, export)

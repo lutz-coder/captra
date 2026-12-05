@@ -3,6 +3,8 @@
 // from the same server – that is why the canvas may export them as PNG.
 //   await shareRecap(data)  → "shared", "downloaded" or "cancelled"  (data: see pages/recap.js)
 
+import { t } from "../i18n.js";
+
 const W = 1080, H = 1350, PAD = 80;
 const C = { bg: "#ffffff", text: "#111318", muted: "#7a7d87", line: "#ebedf1",
             blue: "#213088", ph: "#eef1f6", badge: "rgba(17,19,24,.72)" };
@@ -162,7 +164,7 @@ async function draw(data) {
   ctx.beginPath(); ctx.arc(PAD + 9, H - PAD + 8, 9, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = C.muted;
   ctx.font = `24px ${FONT}`;
-  const more = data.covers.length > covers.length ? ` · und ${data.covers.length - covers.length} weitere` : "";
+  const more = data.covers.length > covers.length ? t(` · und ${data.covers.length - covers.length} weitere`) : "";
   ctx.fillText("Captra" + more, PAD + 30, H - PAD + 16);
 
   return new Promise(resolve => canvas.toBlob(resolve, "image/png"));

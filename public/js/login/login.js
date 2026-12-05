@@ -1,4 +1,5 @@
 // login.html: log in with a passkey, or open the demo with its password.
+import "../i18n.js";   // English or German (translates this page)
 import { call, explain, hasSession, show, webauthn } from "./auth_client.js";
 
 const goToApp = () => window.location.replace("./");

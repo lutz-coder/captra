@@ -6,6 +6,7 @@
 
 import { isRead, shortTitle } from "../../data/books.js";
 import { MONTHS, addDays, dayNumber, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
+import { LANG } from "../../i18n.js";
 import { NOT_READ_AGAIN, estimateRereadDates, undatedRereads } from "../../stats/corrections.js";
 import { RANGE, monthForecast } from "../../stats/forecast.js";
 import { heardInYear } from "../../stats/formats.js";
@@ -40,6 +41,7 @@ export function currentGoal(day = today()) {
 
 function shortDay(date, now = today()) {
   const [y, m, d] = date.split("-").map(Number);
+  if (LANG === "en") return `${d} ${MONTHS[m - 1]}${y === yearOf(now) ? "" : ` ${y}`}`;
   return `${d}.${m}.${y === yearOf(now) ? "" : y}`;
 }
 
@@ -121,7 +123,7 @@ function renderDataStatus(day) {
   if (live) {
     const when = fetchedText(live.fetched);
     short.push(`live ${when.replace("heute ", "")}`);
-    rows.push(["", `<b>Goodreads live</b>: zuletzt gefragt ${esc(when)}. „Gerade lese ich“ und neu beendete Bücher. Goodreads selbst zeigt Änderungen manchmal erst nach ein paar Stunden.`]);
+    rows.push(["", `<b>Goodreads live</b>: zuletzt gefragt ${esc(when)}.`]);
   } else {
     rows.push(["stale", "<b>Goodreads live</b>: aus. Unter „Einstellungen“ dein Profil eintragen."]);
   }
@@ -220,7 +222,7 @@ function renderRecent() {
   show("recent-card", recent.length > 0);
   setText("recent-count", `alle ${num(read.length)} anzeigen ›`);
   setHtml("recent-shelf", recent.map((b) => `<figure class="shelf-item">${cover(b)}`
-    + `<figcaption><strong>${esc(shortTitle(b))}</strong>`
+    + `<figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
     + `<span class="stars">${starIcons(b.rating) || (b.dateRead ? shortDay(b.dateRead) : "")}</span>`
     + "</figcaption></figure>").join(""));
 }
@@ -311,33 +313,30 @@ function forecastSentence(fc) {
 function rateTable(fc) {
   if (!fc.breakdown || !fc.breakdown.length) return "";
   const rows = fc.breakdown.map((r) => `<tr><th>${esc(r.label)}</th><td>${num(r.books)}</td><td>${num(100 * r.share, 0)} %</td><td>${num(r.contribution, 3)}</td></tr>`).join("");
-  return '<p>So kommt die Zahl zustande: Jeder Tag zählt mit seinem Gewicht. Pro Abschnitt siehst du, wie viele Bücher du dort beendet hast, wie viel Gewicht der Abschnitt zusammen hat und was er beiträgt. Die Beiträge zusammen ergeben die Bücher pro Tag.</p>'
-    + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Zeitraum</th><td>Bücher</td><td>Gewicht</td><td>Beitrag</td></tr></thead><tbody>${rows}`
-    + `<tr class="chosen"><th>zusammen</th><td></td><td>100 %</td><td>${num(fc.rate, 3)}</td></tr></tbody></table></div>`
-    + "<p>Beispiel: Ein Abschnitt mit 40 % Gewicht, in dem du an 7 Tagen 7 Bücher beendet hast (1 pro Tag), trägt ungefähr 0,4 × 1 = 0,4 Bücher pro Tag bei.</p>";
+  return `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Zeitraum</th><td>Bücher</td><td>Gewicht</td><td>Beitrag</td></tr></thead><tbody>${rows}`
+    + `<tr class="chosen"><th>Σ Bücher/Tag</th><td></td><td>100 %</td><td>${num(fc.rate, 3)}</td></tr></tbody></table></div>`;
 }
 
-// "Wie wird das berechnet?" for the year forecast, with your numbers
+// "Wie wird das berechnet?" for the year forecast, with your numbers: formulas and tables, few words
 function explainYearForecast(fc, goal) {
   const parts = [];
   const rate = fc.rate;
   if (fc.fallback) {
-    parts.push(`<p>Für die automatische Wahl der Gewichtung reicht deine Lesegeschichte noch nicht (es braucht mindestens acht Testzeitpunkte). Deshalb rechnet die App wie bis 2.4 mit deinem Schnitt seit 1. Januar: ${num(fc.yearBooks)} Bücher ÷ ${num(fc.yearDays)} Tage = <strong>${num(rate, 3)} Bücher pro Tag</strong> (${num(rate * 7, 2)} pro Woche).</p>`);
+    parts.push(`<p><strong>Tempo</strong> = Bücher seit 1. Januar ÷ Tage = ${num(fc.yearBooks)} ÷ ${num(fc.yearDays)} = <strong>${num(rate, 3)}</strong>/Tag. (Für die Gewichtung fehlen noch Testzeitpunkte, mindestens 8.)</p>`);
   } else {
-    parts.push(`<p><strong>1. Dein Tempo, jüngere Tage zählen mehr.</strong> Gewichtung: ${esc(fc.label)}. Ein Tag von vor ${fc.halfLife || "–"} Tagen zählt halb so viel wie heute, einer von vor ${fc.halfLife ? fc.halfLife * 2 : "–"} Tagen ein Viertel. Daraus: <strong>${num(rate, 3)} Bücher pro Tag</strong>, also ${num(rate * 7, 2)} pro Woche. Zum Vergleich, dein Schnitt seit 1. Januar: ${num(fc.yearRate * 7, 2)} pro Woche.</p>`);
+    parts.push(`<p><strong>1. Tempo</strong>, jüngere Tage zählen mehr (Halbwertszeit ${fc.halfLife || "–"} Tage): <strong>${num(rate, 3)}</strong> Bücher/Tag = ${num(rate * 7, 2)}/Woche · Ø seit 1. Januar ${num(fc.yearRate * 7, 2)}/Woche</p>`);
     parts.push(rateTable(fc));
     const rows = fc.results.map((r) => `<tr${r.method === fc.method ? ' class="chosen"' : ""}><th>${esc(r.label)}</th><td>${num(r.error, 1)}</td></tr>`).join("");
-    parts.push(`<p><strong>2. Warum diese Gewichtung?</strong> Die App hat an ${fc.tests} Zeitpunkten in deiner Vergangenheit (jede Woche einer) so getan, als wäre dort heute, und mit jeder Gewichtung ${fc.horizon} Tage vorausgerechnet, so viele wie jetzt bis Silvester${fc.daysLeft !== fc.horizon ? " (mindestens 14, höchstens 180)" : ""}. Verglichen mit dem, was du danach wirklich gelesen hast, lag sie im Schnitt so weit daneben (Bücher):</p>`
+    parts.push(`<p><strong>2. Gewichtung</strong> per Backtest: ${fc.tests} Zeitpunkte, je ${fc.horizon} Tage vorausgerechnet. Ø Fehler in Büchern:</p>`
       + `<div class="table-wrap"><table class="explain-table"><tbody>${rows}</tbody></table></div>`
-      + "<p>Die bisherige Wahl bleibt, solange sie höchstens 10 % schlechter ist als die beste. So springt die Prognose nicht bei jedem Import.</p>");
+      + "<p>Gewechselt wird erst, wenn eine andere mehr als 10 % besser ist.</p>");
   }
-  parts.push(`<p><strong>3. Bis Silvester.</strong> ${num(fc.done)} Bücher hast du ${fc.year} schon. Noch ${fc.daysLeft} ${word(fc.daysLeft, "Tag", "Tage")} × ${num(rate, 3)} = ${num(fc.remaining, 1)} Bücher. Zusammen: ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ <strong>${fc.total}</strong>.</p>`);
+  parts.push(`<p><strong>3. Bis Silvester:</strong> ${num(fc.done)} + ${fc.daysLeft} × ${num(rate, 3)} = ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ <strong>${fc.total}</strong></p>`);
   if (fc.low !== null) {
     const books = (n) => `${n >= 0 ? "+" : "−"}${num(Math.abs(n), 1)}`;
-    const scaled = fc.horizon !== fc.daysLeft ? ` Umgerechnet von ${num(fc.horizon)} auf ${num(fc.daysLeft)} Tage: ${books(fc.lowOffset)} bis ${books(fc.highOffset)}.` : "";
-    parts.push(`<p><strong>4. Die Spanne.</strong> In denselben Tests hast du in 8 von 10 Fällen zwischen ${books(fc.missLow)} und ${books(fc.missHigh)} Büchern von der Prognose abgewichen (gelesen minus vorausgesagt, ${RANGE[0] * 100}-%- bis ${RANGE[1] * 100}-%-Wert).${scaled} Auf heute übertragen: ${num(fc.done)} + ${num(fc.remaining, 1)} ${books(fc.lowOffset)} ≈ ${fc.low} bis ${num(fc.done)} + ${num(fc.remaining, 1)} ${books(fc.highOffset)} ≈ ${fc.high}.</p>`);
+    parts.push(`<p><strong>4. Spanne:</strong> 80 % der Backtest-Abweichungen (${RANGE[0] * 100}.–${RANGE[1] * 100}. Perzentil) = ${books(fc.lowOffset)} bis ${books(fc.highOffset)} → <strong>${fc.low}–${fc.high}</strong></p>`);
   }
-  if (goal) parts.push(`<p>Im Diagramm: die gestrichelte Linie ist die Prognose, die Fläche drumherum die Spanne, die gepunktete graue Linie dein Plan (${num(goal)} Bücher gleichmäßig aufs Jahr verteilt).</p>`);
+  if (goal) parts.push(`<p>Diagramm: gestrichelt = Prognose, Fläche = Spanne, grau gepunktet = Plan (${num(goal)} gleichmäßig verteilt).</p>`);
   return parts.join("");
 }
 
@@ -360,7 +359,7 @@ function renderRereads(day) {
     : `Wiedergelesene Bücher ohne Datum: alle ${rows.length} geprüft`);
   setHtml("reread-done-note", checked
     ? `${checked} ${word(checked, "Buch", "Bücher")} abgehakt. <button type="button" class="link-button" id="reread-reset">Wieder alle zeigen</button>`
-    : "Passt der Monat, hak das Buch ab. Dann verschwindet es aus der Liste, der Monat zählt weiter.");
+    : "Monat stimmt? Abhaken.");
   // Choice: this and last year, newest months first
   const year = yearOf(day);
   const months = [];
@@ -375,7 +374,7 @@ function renderRereads(day) {
         const value = `${y}-${String(m).padStart(2, "0")}`;
         return `<option value="${value}"${chosen === value ? " selected" : ""}>${MONTHS[m - 1]} ${y}</option>`;
       })];
-    return `<li><div class="book-info"><strong>${esc(shortTitle(b))}</strong><span>${esc(b.author)}</span></div>`
+    return `<li><div class="book-info"><strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}</span></div>`
       + `<select data-book-id="${esc(b.id)}"${chosen ? ' class="set"' : ""}>${options.join("")}</select>`
       + `<button type="button" class="reread-check" data-reread-done="${esc(b.id)}" title="Stimmt so, abhaken" aria-label="Stimmt so, abhaken">✓</button></li>`;
   }).join(""));
@@ -458,7 +457,7 @@ export function readingItem(item) {
   // Tapping the row opens only the small progress sheet (ui/progress_sheet.js),
   // the cover still the whole book window
   return `<li class="current" data-progress="${esc(b.id)}" title="Lesestand eintragen">${cover(b, "small")}<div>`
-    + `<strong>${esc(shortTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
+    + `<strong translate="no">${esc(shortTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
 }
 
 // Expected against actual. Striped = roughly where you are today according to the forecast,
@@ -475,31 +474,30 @@ function progressBar(item) {
 }
 
 const sourceText = {
-  own: (p) => `${num(p.pages)} Seiten deiner letzten ${p.samples} ${p.groupLabel} ÷ ${num(p.effDays, 1)} Lesetage${p.realStarts ? `, ${p.realStarts} davon mit echtem Startdatum` : ""}`,
-  book: () => "zu wenige eigene, deshalb das Tempo deiner Bücher",
-  audio: () => "zu wenige eigene, deshalb das Tempo deiner Hörbücher",
-  year: () => "zu wenige beendete Bücher, deshalb dein Seiten-Schnitt dieses Jahres",
+  own: (p) => `${num(p.pages)} Seiten ÷ ${num(p.effDays, 1)} Lesetage (letzte ${p.samples} ${p.groupLabel})`,
+  book: () => "Tempo deiner Bücher (zu wenige eigene)",
+  audio: () => "Tempo deiner Hörbücher (zu wenige eigene)",
+  year: () => "Seiten-Ø dieses Jahres (zu wenige beendet)",
 };
 
 // "Wie wird das berechnet?" for "Gerade lese ich", with your numbers
 function explainReading(rf) {
   const parts = [];
-  parts.push("<p><strong>1. Bücher und Hörbücher getrennt.</strong> Ein Hörbuch hörst du zu anderen Zeiten als du liest. Jede Art hat ihr eigenes Tempo, Hörbücher nehmen Büchern keine Zeit weg. Was du noch nicht sortiert hast, zählt als Buch.</p>");
   const paceRows = Object.entries(rf.paces).filter(([, p]) => p && (p.open || p.source === "own")).map(([group, p]) => {
     const label = GROUP_LABELS[group];
     const source = (sourceText[p.source] || sourceText.year)({ ...p, groupLabel: label });
-    return `<li><strong>${label}: ${num(p.pace)} Seiten am Tag</strong>, wenn du nur ein einziges liest (${source}). Spanne ${num(p.low)} bis ${num(p.high)}: so schnell war das langsamere bzw. schnellere Viertel deiner Bücher. Gerade offen: ${p.open}, also je ${num(p.perBook, 1)} Seiten am Tag.</li>`;
+    return `<li><strong>${label}: ${num(p.pace)} Seiten/Tag</strong> = ${source} · Spanne ${num(p.low)}–${num(p.high)} (langsames/schnelles Viertel) · ${p.open} offen → je ${num(p.perBook, 1)}/Tag</li>`;
   });
-  parts.push(`<p><strong>2. Dein Allein-Tempo.</strong> Alle Seiten deiner letzten ${SAMPLE_BOOKS} beendeten Bücher dieser Art ÷ alle ihre Lesetage. Waren an einem Tag zwei Bücher derselben Art offen, bekommt jedes einen halben Lesetag, auch wenn das andere mittendrin fertig wurde (das zählt nur bis zu seinem Ende). Bewusst kein Median: Dünne Bücher, die du an zwei Abenden durchliest, würden sonst so viel zählen wie dicke über Wochen, und das Tempo käme zu hoch heraus.</p><ul>${paceRows.join("")}</ul>`);
+  parts.push(`<p><strong>1. Tempo</strong> pro Art (Buch, Hörbuch getrennt): Seiten ÷ Lesetage der letzten ${SAMPLE_BOOKS} Bücher. Zwei offene Bücher = je ½ Lesetag.</p><ul>${paceRows.join("")}</ul>`);
   const rows = sortedItems(rf).filter((i) => i.remaining !== null).map((i) => {
-    const how = !i.started ? "kein Startdatum: ganzes Buch offen"
-      : i.slowEstimate ? `ca. ${num(i.read)} gelesen (geschätzt mit dem langsameren Tempo)` : `ca. ${num(i.read)} gelesen (geschätzt mit deinem Tempo)`;
-    const rest = i.overdue ? `${num(i.remaining)} (länger dran als üblich: mit ${num(NEARLY_DONE * 100)} % Rest gerechnet)` : num(i.remaining);
+    const how = !i.started ? "–" : `${num(i.read)}${i.slowEstimate ? " (langsam)" : ""}`;
+    const rest = i.overdue ? `${num(i.remaining)} *` : num(i.remaining);
     return `<tr><th>${esc(shortTitle(i.book))}</th><td>${i.group === "audio" ? "Hörbuch" : "Buch"}</td><td>${num(i.pages)}</td><td>${how}</td><td>${rest}</td><td>${i.daysLeft === null || i.overdue ? "–" : i.daysLeft}</td></tr>`;
   }).join("");
-  parts.push(`<p><strong>3. Wie weit bist du?</strong> Die App schätzt mit demselben Tempo, wie viel du seit dem Anfangen ungefähr gelesen hast (der Anfangstag zählt halb). Das ist der gestreifte Teil im Balken („erwartet“). Deinen eingetragenen Lesestand (Zeile antippen) und den Fortschritt aus der Datenkopie nimmt sie bewusst nicht in die Rechnung: Dein Eintrag steht nur als voller Balken daneben, damit du siehst, ob du schneller oder langsamer bist als erwartet. Wäre ein Buch nach dieser Schätzung schon durch, rechnet sie noch einmal mit dem Tempo deiner langsameren Bücher. Erst wenn es auch damit durch wäre, steht oben „länger dran als üblich“ statt eines Datums.</p>`
-    + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>bisher</th><th>noch offen</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`);
-  parts.push("<p><strong>4. Tag für Tag vorausrechnen.</strong> Heute teilen sich alle offenen Bücher einer Art dein Allein-Tempo. Wird eins fertig, bekommen die anderen ab dem nächsten Tag mehr ab. Die Spanne in Klammern kommt aus deinen langsameren und schnelleren Büchern.</p>");
+  parts.push(`<p><strong>2. Erwartet gelesen</strong> = Tage seit Start (Starttag ½) × Tempo. Dein eigener Lesestand fließt nicht ein, er steht nur daneben.</p>`
+    + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>erwartet</th><th>offen</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + `<p class="note">* länger dran als üblich: mit ${num(NEARLY_DONE * 100)} % Rest gerechnet</p>`);
+  parts.push("<p><strong>3. Vorausrechnen</strong> Tag für Tag: offene Bücher teilen sich das Tempo; ist eins fertig, bekommen die anderen mehr.</p>");
   return parts.join("");
 }
 
@@ -524,8 +522,8 @@ function renderTiles() {
   };
   for (const [key, value] of Object.entries(values)) setText(`stat-${key}`, value);
   const extremes = [];
-  if (facts.longest) extremes.push(`Dein längstes Buch: <strong>${esc(shortTitle(facts.longest))}</strong> (${num(facts.longest.pages)} Seiten)`);
-  if (facts.shortest) extremes.push(`dein kürzestes: <strong>${esc(shortTitle(facts.shortest))}</strong> (${num(facts.shortest.pages)} Seiten)`);
+  if (facts.longest) extremes.push(`Dein längstes Buch: <strong translate="no">${esc(shortTitle(facts.longest))}</strong> (${num(facts.longest.pages)} Seiten)`);
+  if (facts.shortest) extremes.push(`dein kürzestes: <strong translate="no">${esc(shortTitle(facts.shortest))}</strong> (${num(facts.shortest.pages)} Seiten)`);
   setHtml("extremes", extremes.length ? `${extremes.join(", ")}.` : "");
 }
 

@@ -3,6 +3,10 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1 (December 2026)
+- English interface alongside German, chosen by the browser or in the menu (`public/js/i18n.js`).
+- Shorter texts throughout; series names are no longer suggested as books.
+
 ## 4.0 (December 2026)
 - Renamed to **Captra**, with new icon.
 - Sign-in with passkeys (Better Auth), invite-only accounts, roles checked on the server.

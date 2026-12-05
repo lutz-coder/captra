@@ -3,6 +3,7 @@
 
 import { AXES, TAG_NAMES } from "../stats/dna.js";
 import { el, esc, num, on, setHtml, setText } from "./dom.js";
+import { LOCALE } from "../i18n.js";
 
 // Names for the choice (order = order of the buttons)
 const TABLE_NAMES = {
@@ -31,7 +32,7 @@ let rows = [];
 let total = 0;
 let loading = false;
 
-const dateText = (ms) => (ms ? new Date(Number(ms)).toLocaleDateString("de-DE") : "–");
+const dateText = (ms) => (ms ? new Date(Number(ms)).toLocaleDateString(LOCALE) : "–");
 
 // Make a value readable. DNA becomes "schwer 4 · Tempo 2 …" plus tags.
 function valueHtml(column, value) {

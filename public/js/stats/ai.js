@@ -7,6 +7,7 @@ import { topAuthors } from "./authors.js";
 import { formatYear, readBooks } from "./common.js";
 import { periodBounds, periodLabel } from "./recap.js";
 import { waitingList } from "./tbr.js";
+import { LANG } from "../i18n.js";
 
 const MAX_REVIEW_CHARS = 400;   // shorten long reviews so the request stays small
 const MAX_BOOKS = 60;           // for a whole year send only the last 60 books
@@ -51,5 +52,7 @@ export function feedbackMessages(books, kind, year, month, today, formats = {}) 
     + "**Was neu ist**: Was ist in diesem Zeitraum anders als vorher? Neue Themen, Genres, Epochen, Stimmungen.\n"
     + "**Was deine Kommentare verraten**: Muster in meinen Sternen und Kommentaren, was mir gefällt und was nicht.\n"
     + "**Als Nächstes**: ein oder zwei Bücher von meiner Wunschliste, die jetzt gut passen, mit einem Satz Begründung.";
-  return [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: user }];
+  // English interface: same request, answer in English
+  const english = LANG === "en" ? "\n\nAnswer in English, with the headings **What's new**, **What your comments reveal** and **Up next**." : "";
+  return [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: user + english }];
 }

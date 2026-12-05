@@ -66,7 +66,7 @@ Manually: **Actions → Engine → Run workflow**; tick "Only compute" to skip a
 
 The engine uses `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `D1_DATABASE_ID`, `GEMINI_API_KEY`,
 `GROQ_API_KEY`, `HARDCOVER_TOKEN`, `GOOGLE_BOOKS_KEY`, `DISCORD_WEBHOOK_BERICHT`, `DISCORD_WEBHOOK_FEHLER` and
-optionally `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`. All of them are GitHub secrets, see [SETUP.md](../SETUP.md).
+optionally `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` and `NYT_API_KEY` (NYT bestseller lists for the book stock). All of them are GitHub secrets, see [SETUP.md](../SETUP.md).
 A missing key only switches that part off.
 
 ## Running it locally

@@ -61,7 +61,7 @@ function render() {
     more.textContent = rest > 0 ? "Mehr laden" : "";
     // Spotify mark as in the rows on Vorschläge
     const badge = (b) => (b.spotify && b.spotify.link ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
-    setHtml("list-shelf", shown.map((b) => `<figure class="shelf-item"><div class="shelf-cover">${cover(b)}${badge(b)}</div><figcaption><strong>${esc(shortTitle(b))}</strong>`
+    setHtml("list-shelf", shown.map((b) => `<figure class="shelf-item"><div class="shelf-cover">${cover(b)}${badge(b)}</div><figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
       + `<span class="muted">${esc(b.author || "")}</span></figcaption></figure>`).join(""));
     return;
   }
@@ -81,7 +81,7 @@ function render() {
   const rest = rows.length - shown.length;
   more.hidden = rest <= 0;
   more.textContent = rest > 0 ? `Weitere ${Math.min(PAGE_SIZE, rest)} anzeigen (noch ${num(rest)})` : "";
-  setHtml("list-shelf", shown.map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong>${esc(shortTitle(b))}</strong>`
+  setHtml("list-shelf", shown.map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
     + `<span class="stars">${starIcons(b.rating) || (b.dateRead ? b.dateRead.slice(8, 10) + "." + b.dateRead.slice(5, 7) + "." : "")}</span></figcaption></figure>`).join(""));
 }
 

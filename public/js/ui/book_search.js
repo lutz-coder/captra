@@ -42,7 +42,7 @@ function showMine(books) {
   el("book-search-mine-head").hidden = !books.length;
   list.hidden = !books.length;
   list.innerHTML = books.map((b) => `<li class="recs-tile" title="${esc(`${b.title} von ${b.author}`)}" data-book-info="${esc(b.id)}">${cover(b)}`
-    + `<span class="search-caption">${esc(shortTitle(b))}<small>${esc(b.author || "")}</small></span></li>`).join("");
+    + `<span class="search-caption" translate="no">${esc(shortTitle(b))}<small>${esc(b.author || "")}</small></span></li>`).join("");
 }
 
 function show(note, books) {
@@ -57,7 +57,7 @@ function show(note, books) {
     const book = mine || { ...b, id: searchId(b) };
     const badge = mine ? '<span class="recs-tile-badge">bei dir</span>' : "";
     return `<li class="recs-tile" title="${esc(`${b.title} von ${b.author}`)}" data-book-info="${esc(book.id)}">${cover(book)}${badge}`
-      + `<span class="search-caption">${esc(b.title)}<small>${esc([b.author, b.year].filter(Boolean).join(", "))}</small></span></li>`;
+      + `<span class="search-caption" translate="no">${esc(b.title)}<small>${esc([b.author, b.year].filter(Boolean).join(", "))}</small></span></li>`;
   }).join("");
 }
 

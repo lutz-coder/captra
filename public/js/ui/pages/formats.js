@@ -17,6 +17,7 @@ import { merged } from "../live.js";
 import { register } from "../router.js";
 import { saveSettings, settings, state } from "../state.js";
 import { setupSwipe } from "../swipe.js";
+import { t } from "../../i18n.js";
 
 const PAGE_SIZE = 60;
 // small symbols: open book and headphones
@@ -34,7 +35,7 @@ const KINDS = {
     values: FORMATS, store: () => settings.formats, icons: ICONS,
     valueOf: (b) => formatOf(b, settings.formats),
     title: "Buch oder Hörbuch?",
-    lead: "Der Export kennt nur die Ausgabe, die du auf Goodreads ausgewählt hast, und die stimmt oft nicht. Hier sortierst du, was du gelesen und was du gehört hast. Die Auswertung steht unter Entdecken bei „Buch & Hörbuch“.",
+    lead: "Gelesen oder gehört? Goodreads kennt nur die gewählte Ausgabe.",
     kpi: ["als Buch", "als Hörbuch"], back: "Buch & Hörbuch",
     hintDesk: "← Buch · → Hörbuch · ↓ später · Z rückgängig", hintTouch: "Nach links wischen für Buch, nach rechts für Hörbuch",
     done: (c) => `${num(c.book)} gelesen · ${num(c.audio)} gehört`,
@@ -43,7 +44,7 @@ const KINDS = {
     values: LANGUAGES, store: () => settings.languages, icons: { de: LANG_ICON("DE"), en: LANG_ICON("EN") },
     valueOf: (b) => languageInfo(b, settings.languages, allBooks()).lang,
     title: "Deutsch oder Englisch?",
-    lead: "Die Sprache erkennt die App meist selbst (an der ISBN, am Titel oder an den anderen Büchern der Autor:in). Hier sortierst du die Bücher, bei denen das nicht klappt. Die Auswertung steht unter Entdecken bei „Sprachen“.",
+    lead: "Nur Bücher, deren Sprache die App nicht selbst erkennt (ISBN, Titel, Autor:in).",
     kpi: ["auf Deutsch", "auf Englisch"], back: "Sprachen",
     hintDesk: "← Deutsch · → Englisch · ↓ später · Z rückgängig", hintTouch: "Nach links wischen für Deutsch, nach rechts für Englisch",
     done: (c) => `${num(c.de)} auf Deutsch · ${num(c.en)} auf Englisch`,
@@ -164,7 +165,7 @@ export function setup() {
   on("click", "#books-bulk [data-bulk]", (event, button) => {
     const value = button.dataset.bulk;
     const targets = visible().filter((b) => kind().valueOf(b) === OPEN);
-    if (!confirm(`${targets.length} Bücher ohne Angabe als „${kind().values[value]}“ festlegen?`)) return;
+    if (!confirm(t(`${targets.length} Bücher ohne Angabe als „${kind().values[value]}“ festlegen?`))) return;
     for (const b of targets) kind().store()[b.id] = value;
     saveSettings();
     render();
@@ -196,7 +197,7 @@ function row(b) {
     `<button class="${chosen === key ? "on" : ""}" data-book="${esc(b.id)}" data-format="${key}" title="${label}">${kind().icons[key]}<span>${label}</span></button>`).join("");
   const rating = b.rating ? ` · <em class="stars">${stars(b.rating)}</em>` : "";
   const review = b.review ? `<q class="review" title="Klicken zum Aufklappen">${esc(b.review)}</q>` : "";
-  return `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div class="format-info"><strong>${esc(shortTitle(b))}</strong>`
+  return `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div class="format-info"><strong translate="no">${esc(shortTitle(b))}</strong>`
     + `<span>${esc(b.author)}${rating}</span><small>${whenRead(b)}${binding}</small>${review}</div>`
     + `<div class="format-choice">${buttons}</div></li>`;
 }
@@ -219,7 +220,7 @@ function card(b, top) {
   const facts = [b.dateRead ? `gelesen am ${formatDate(b.dateRead)}` : isRead(b) ? "" : "liest du gerade", b.pages ? `${num(b.pages)} Seiten` : ""];
   return `<div id="swipe-card" class="g-card" data-book="${esc(b.id)}">`
     + `<b class="stamp stamp-book">${esc(Object.values(kind().values)[0])}</b><b class="stamp stamp-audio">${esc(Object.values(kind().values)[1])}</b>`
-    + `${cover(b)}<strong>${esc(shortTitle(b))}</strong><span>${esc(b.author)}</span>`
+    + `${cover(b)}<strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}</span>`
     + `<small>${facts.filter(Boolean).join(" · ")}</small>${b.rating ? `<em class="stars">${stars(b.rating)}</em>` : ""}`
     + `${b.review ? `<q>${esc(b.review)}</q>` : ""}${b.binding ? `<small class="g-binding">Goodreads-Ausgabe: ${esc(b.binding)}</small>` : ""}</div>`;
 }
@@ -237,7 +238,7 @@ function renderGame(cheer = "") {
     const c = counts(allBooks());
     const icons = Object.values(kind().icons).join("");
     setHtml("game-stack", `<div class="g-done"><span class="g-done-icon">${icons}</span><strong>Alles sortiert!</strong>`
-      + `<span>${kind().done(c)}</span><small>Neue Bücher aus dem nächsten Export landen wieder hier.</small></div>`);
+      + `<span>${kind().done(c)}</span></div>`);
     return;
   }
   // back ones first, so the top card comes last in the HTML

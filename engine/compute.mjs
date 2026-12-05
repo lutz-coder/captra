@@ -575,6 +575,7 @@ export function catalogLines(report) {
     const parts = [];
     for (const t of (v && v.themes) || []) parts.push(`${t.name}: ${t.named ?? 0} genannt, ${t.added} neu${t.provider ? ` (${PROVIDER_NAMES[t.provider] || t.provider})` : ""}${t.error ? ` (Fehler: ${t.error})` : ""}`);
     if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.added} neu${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
+    if (v && v.nyt) parts.push(`NYT-Bestseller: ${v.nyt.named} genannt, ${v.nyt.added} neu${v.nyt.error ? ` (Fehler: ${v.nyt.error})` : ""}`);
     if (v && v.error) parts.push(`Fehler: ${v.error}`);
     lines.push(`**Bücher-Vorrat:** ${report.catalogTotal ?? "?"} Bücher${parts.length ? ` · heute: ${parts.join(" · ")}` : ""}`, "");
   }
@@ -619,6 +620,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     GROQ_API_KEY: process.env.GROQ_API_KEY || "",
     HARDCOVER_TOKEN: process.env.HARDCOVER_TOKEN || "",
     GOOGLE_BOOKS_KEY: process.env.GOOGLE_BOOKS_KEY || "",
+    NYT_API_KEY: process.env.NYT_API_KEY || "",
   };
   const lookups = !process.argv.includes("--compute-only");
   // --list <file> only writes the list of books for the Python lookup (engine/python/lookup.py)

@@ -2,6 +2,7 @@
 
 import { isRead } from "../data/books.js";
 import { yearOf, monthOf } from "../data/dates.js";
+import { LANG, LOCALE } from "../i18n.js";
 
 // Read books, optionally only in the period start–end (by read date, both as "2026-01-01").
 // Without a period, books without a read date are included too.
@@ -24,12 +25,13 @@ export function readMonths(books) {
 
 // -800 → "ca. 800 v. Chr."
 export function formatYear(year) {
-  return year < 0 ? `ca. ${-year} v. Chr.` : String(year);
+  if (year >= 0) return String(year);
+  return LANG === "en" ? `c. ${-year} BC` : `ca. ${-year} v. Chr.`;
 }
 
-// Deutsche Schreibweise: 12345.6 → "12.345,6"
+// In the language of the interface: 12345.6 → "12.345,6" (English "12,345.6")
 export function formatNumber(value, decimals = 0) {
-  return new Intl.NumberFormat("de-DE", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+  return new Intl.NumberFormat(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
 }
 
 export function mean(values) {

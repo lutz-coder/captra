@@ -11,6 +11,7 @@
 //   - THEMEN: the AI names books for a topic (classics, prize winners, non-fiction …), two topics per night,
 //     in turn. That way classics outside the Goodreads list come in too.
 //   - Hardcover: what is read a lot there right now (brand-new books too), with rating, without an extra search.
+//   - New York Times: the current bestseller lists (Books API, secret NYT_API_KEY; one request per night).
 // Your friends' books are not needed here: they are already in their profiles.
 // The old pool (rec_pool) stays as it is.
 
@@ -24,6 +25,9 @@ export const lastNameKey = (author) => candidateKey("x", author).split("|")[1];
 export const TOPICS_PER_NIGHT = 2;
 export const PER_TOPIC = 30;
 const HARDCOVER_NEW = 40;   // this many much-read books from Hardcover per night
+export const NYT_SOURCE = "Vorrat: NYT-Bestseller";
+// Lists of the overview that fit (no children's books, no how-to/advice)
+const NYT_LISTS = /^(combined-print-and-e-book-(fiction|nonfiction)|hardcover-(fiction|nonfiction)|trade-fiction-paperback|paperback-nonfiction|young-adult-hardcover|graphic-books-and-manga)$/;
 
 // [name, description for the AI, classic?]
 export const TOPICS = [
@@ -186,6 +190,38 @@ async function seedHardcover(env, { now, fetchFn }) {
   return { added };
 }
 
+// NYT titles come in capitals ("THE WOMEN") → "The Women"
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"]);
+export function titleCase(text) {
+  return String(text || "").toLowerCase().split(/(\s+)/).map((word, i) => {
+    if (/^\s+$/.test(word) || (i > 0 && SMALL_WORDS.has(word))) return word;
+    return word.replace(/^(\W*)(\w)/, (_, before, letter) => before + letter.toUpperCase());
+  }).join("");
+}
+
+// One request: all current lists with their top books → [{title, author, year: 0, source}]
+export function nytBooks(data) {
+  const books = [];
+  for (const list of (data && data.results && data.results.lists) || []) {
+    if (!NYT_LISTS.test(String(list.list_name_encoded || ""))) continue;
+    for (const b of list.books || []) {
+      const title = titleCase(b.title).trim();
+      const author = String(b.author || "").split(/ and | with |, /)[0].trim();
+      if (title && author) books.push({ title, author, year: 0, source: NYT_SOURCE });
+    }
+  }
+  const seen = new Set();
+  return books.filter((b) => { const k = candidateKey(b.title, b.author); return !seen.has(k) && seen.add(k); });
+}
+
+async function seedNyt(env, { now, fetchFn }) {
+  const response = await fetchFn(`https://api.nytimes.com/svc/books/v3/lists/overview.json?api-key=${encodeURIComponent(env.NYT_API_KEY)}`,
+    { headers: { accept: "application/json" } });
+  if (!response.ok) return { named: 0, added: 0, error: `NYT antwortet mit ${response.status}` };
+  const books = nytBooks(await response.json());
+  return { named: books.length, added: await insert(env.DB, books, NYT_SOURCE, now) };
+}
+
 // The nightly stock round. → { themes: [{name, named, added}], hardcover: {added, error?}, total }
 export async function seedCatalog(env, { now = Date.now(), chatFn = ask, fetchFn = fetch, themes = TOPICS_PER_NIGHT } = {}) {
   await ensureTables(env.DB);
@@ -205,6 +241,13 @@ export async function seedCatalog(env, { now = Date.now(), chatFn = ask, fetchFn
       report.hardcover = await seedHardcover(env, { now, fetchFn });
     } catch (error) {
       report.hardcover = { added: 0, error: error.message };
+    }
+  }
+  if (env.NYT_API_KEY) {
+    try {
+      report.nyt = await seedNyt(env, { now, fetchFn });
+    } catch (error) {
+      report.nyt = { named: 0, added: 0, error: error.message };
     }
   }
   report.total = (await env.DB.prepare("SELECT COUNT(*) AS n FROM catalog").first()).n;

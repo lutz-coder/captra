@@ -32,6 +32,7 @@ import { currentBooks } from "./forecasts.js";
 import { openProgress } from "./progress_sheet.js";
 import { renderCurrentPage } from "./router.js";
 import { saveSettings, settings, state } from "./state.js";
+import { LOCALE, DECIMAL } from "../i18n.js";
 
 const details = new Map();   // Book Id → { text, year, pages } vom Server
 const others = new Map();    // books outside your export (id → { id, title, author, year, pages, isbn, origin, hc })
@@ -89,7 +90,7 @@ function content(book) {
   else if (book.shelf === READING) facts.push(["Gelesen", "gerade dabei"]);
   if (book.rating) facts.push(["Deine Sterne", stars(book.rating)]);
   if (!isMine(book)) {   // suggestion from the pool
-    if (book.hc && book.hc.rating && book.hc.ratings >= 5) facts.push(["Hardcover", esc(`★ ${String(book.hc.rating.toFixed(1)).replace(".", ",")} (${book.hc.ratings.toLocaleString("de-DE")} Bewertungen)`)]);
+    if (book.hc && book.hc.rating && book.hc.ratings >= 5) facts.push(["Hardcover", esc(`★ ${String(book.hc.rating.toFixed(1)).replace(".", DECIMAL)} (${book.hc.ratings.toLocaleString(LOCALE)} Bewertungen)`)]);
     if (book.origin) facts.push(["Gefunden über", esc(book.origin.replace(/^KI: /, "KI-Suche: "))]);
   }
   const rows = facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("");
@@ -97,7 +98,7 @@ function content(book) {
   const blurb = details.has(book.id) ? found.text : null;
   const extra = extraFn(book) || "";
   const blurbBox = `<div id="book-popup-blurb" class="bp-blurb">${blurbHtml(blurb)}</div>`;
-  return `<div class="bp-head">${cover(book)}<div><h2 id="book-popup-title">${esc(book.title)}</h2>`
+  return `<div class="bp-head">${cover(book)}<div><h2 id="book-popup-title" translate="no">${esc(book.title)}</h2>`
     + `<p class="bp-author">${esc(book.author)}</p></div></div>`
     + extra
     + `<dl class="bp-facts">${rows}</dl>`
@@ -133,7 +134,7 @@ function appEntryHtml(book) {
   // Books that exist only in the app (not in the Goodreads export) can be deleted completely
   const onlyApp = !(state.exportBooks || []).some((b) => appKey(b.title, b.author) === key);
   const shelfButtons = SHELVES.map(([value, label]) => `<button type="button" data-bp-shelf="${value}"${shelf === value ? ' class="active"' : ""}>${label}</button>`).join("");
-  const starText = rating ? `${String(rating).replace(".", ",")} ★` : "keine";
+  const starText = rating ? `${String(rating).replace(".", DECIMAL)} ★` : "keine";
   const reset = onlyApp ? "Eintrag löschen" : "Wieder wie Goodreads";
   const note = entry ? `In der App eingetragen am ${formatDate(entry.changed)}. <button type="button" class="link-button" data-bp-app-reset>${reset}</button>`
     : isMine(book) ? "Aus Goodreads. Was du hier änderst, gilt in der App vor Goodreads." : "Noch nicht bei dir. Tipp ein Regal an, dann ist es in der App eingetragen.";
@@ -274,7 +275,7 @@ export function setup() {
   on("click", "#book-popup [data-bp-shelf]", (event, button) => saveAppEntry({ shelf: button.dataset.bpShelf }));
   on("input", "#book-popup [data-bp-stars]", (event, input) => {
     const v = Number(input.value);
-    el("bp-stars-out").textContent = v ? `${String(v).replace(".", ",")} ★` : "keine";
+    el("bp-stars-out").textContent = v ? `${String(v).replace(".", DECIMAL)} ★` : "keine";
   });
   on("change", "#book-popup [data-bp-stars]", (event, input) => saveAppEntry({ rating: Number(input.value) || null }));
   on("change", "#book-popup [data-bp-date]", (event, input) => { if (input.value) saveAppEntry({ dateRead: input.value }); });

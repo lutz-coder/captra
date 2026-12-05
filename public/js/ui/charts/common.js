@@ -22,6 +22,7 @@
 import { esc, isPhone } from "../dom.js";
 import { openSheet, sheetList } from "../sheet.js";
 import { prepareScroll, stickyAxis } from "./scroll.js";
+import { LANG, LOCALE, t } from "../../i18n.js";
 
 const Chart = window.Chart;
 if (Chart) Chart.register(stickyAxis);
@@ -40,6 +41,7 @@ export const chartsAvailable = () => Boolean(Chart);
 //   phone: "rows" or "columns" (see above); only matters for bar charts
 export function draw(canvasId, config, { width = 0, phone = "columns" } = {}) {
   if (!Chart) throw new Error("Chart.js fehlt (vendor/chart.umd.js)");
+  if (LANG === "en") translateConfig(config);
   charts.get(canvasId)?.destroy();
   const canvas = document.getElementById(canvasId);
   const box = canvas.closest(".chart-box");
@@ -63,6 +65,21 @@ export function draw(canvasId, config, { width = 0, phone = "columns" } = {}) {
   return chart;
 }
 
+// Charts are drawn on a canvas, outside the page: names, axis titles, labels and the
+// texts of the tooltip go through t() (i18n.js) here
+function translateConfig(config) {
+  const tr = (v) => (Array.isArray(v) ? v.map(tr) : t(v));
+  for (const ds of config.data.datasets || []) ds.label = tr(ds.label);
+  if (config.data.labels) config.data.labels = config.data.labels.map(tr);
+  for (const scale of Object.values(config.options?.scales || {})) if (scale.title) scale.title.text = tr(scale.title.text);
+  const callbacks = config.options?.plugins?.tooltip?.callbacks;
+  if (callbacks) {
+    for (const [name, fn] of Object.entries(callbacks)) {
+      if (typeof fn === "function") callbacks[name] = (...args) => tr(fn(...args));
+    }
+  }
+}
+
 // Above the chosen bar (otherwise the newest) stands its number, like on the monthly bars of the overview
 const valueLabel = {
   id: "valueLabel",
@@ -82,7 +99,7 @@ const valueLabel = {
     ctx.fillStyle = ds.strongColor || (Array.isArray(ds.backgroundColor) ? ds.backgroundColor[index] : ds.backgroundColor);
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(total.toLocaleString("de-DE"), x, y - 4);
+    ctx.fillText(total.toLocaleString(LOCALE), x, y - 4);
     ctx.restore();
   },
 };
@@ -137,7 +154,7 @@ export function baseOptions(yTitle) {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    locale: "de-DE",               // numbers like 1.600 and 12,5
+    locale: LOCALE,               // numbers like 1.600 and 12,5
     animation: { duration: 300 },
     interaction: { mode: "index", intersect: false },
     plugins: {
@@ -201,7 +218,7 @@ export function withBookTooltip(options, details, canvasId, labels = [], facts =
 // the books of the chosen bar below. In the sheet you can tap more bars.
 // Numbers above the book list, as small tiles
 const factsHtml = (list) => (list && list.length ? `<div class="sheet-facts">${list.map(([label, value]) =>
-  `<span><b>${esc(typeof value === "number" ? value.toLocaleString("de-DE") : value)}</b>${esc(label)}</span>`).join("")}</div>` : "");
+  `<span><b>${esc(typeof value === "number" ? value.toLocaleString(LOCALE) : value)}</b>${esc(label)}</span>`).join("")}</div>` : "");
 
 function chartSheet(source, index, labels, details, facts = null) {
   // first the chart's card: the page (section) has several cards, otherwise the first

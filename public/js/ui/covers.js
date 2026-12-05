@@ -56,5 +56,5 @@ export function cover(book, size = "") {
       ? `<img src="${esc(server)}" data-fallback="${esc(extra)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
       : `<img src="${esc(server)}" alt="" loading="lazy">`;
   // data-book-info: tapping opens the book window (book_popup.js)
-  return `<span class="${css}" data-book-info="${esc(book.id)}"><span class="cover-ph">${esc(shortTitle(book))}</span>${img}</span>`;
+  return `<span class="${css}" data-book-info="${esc(book.id)}"><span class="cover-ph" translate="no">${esc(shortTitle(book))}</span>${img}</span>`;
 }

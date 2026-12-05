@@ -40,7 +40,7 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 3. **Goodreads grid widget** (official, public): what is being read right now, covers.
 4. **Books added in the app** (`settings.app_books`): win over Goodreads.
 5. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
-   then Cloudflare Workers AI), Spotify (free audiobooks, optional).
+   then Cloudflare Workers AI), the New York Times bestseller lists (optional), Spotify (free audiobooks, optional).
 
 ### Where the data lives
 
@@ -54,6 +54,16 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 
 All tables: `server/schema.sql`. `server/migrations.js` renames the tables and columns of older versions (which
 had German names) and runs before every deploy, at the start of every engine run and in the preview.
+
+## Languages
+
+The interface is German or English (profile menu, or the links on the sign-in page; the default follows the
+browser). German is the source: the code and the HTML are written in German, and `public/js/i18n.js` translates
+what appears on screen with the word list `public/js/i18n_en.js` (German text → English). A part in between
+(`{n1}`, `{t1}`: numbers, names, dates) is translated too, `{=t1}` keeps it as it is. Text that never reaches
+the page (chart labels, `confirm()`) goes through `t("…")`. Numbers and dates follow the language (`LOCALE`).
+New German text without a line in the word list simply stays German in the English version; elements with
+`translate="no"` (book titles) are never translated.
 
 ## Login and roles
 

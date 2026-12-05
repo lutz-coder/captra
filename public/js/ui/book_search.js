@@ -117,6 +117,6 @@ export function setup() {
     saveSettings();
     showRecent(true);
   });
-  // Treffer angetippt: diese Suche merken
+  // a hit was tapped: remember this search
   on("click", "#book-search [data-book-info]", () => rememberNow(input.value));
 }

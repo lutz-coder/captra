@@ -40,7 +40,7 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 3. **Goodreads grid widget** (official, public): what is being read right now, covers.
 4. **Books added in the app** (`settings.app_books`): win over Goodreads.
 5. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
-   then Cloudflare Workers AI), the New York Times bestseller lists (optional), Spotify (free audiobooks, optional).
+   then Cloudflare Workers AI), Open Library trending (what is in demand right now), Spotify (free audiobooks, optional).
 
 ### Where the data lives
 

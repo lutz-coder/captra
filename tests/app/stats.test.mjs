@@ -46,7 +46,7 @@ test("Seiten pro Tag in den letzten 30 Tagen", () => {
 });
 
 test("Seiten pro Tag: auf die Lesetage verteilt, mit Fortschritt", () => {
-  const b = { ...sampleBooks()[2], dateStarted: "2026-02-01", progress: [["2026-02-02", 0.5]] };   // 200 Seiten, 1.–5.2.
+  const b = { ...sampleBooks()[2], dateStarted: "2026-02-01", progress: [["2026-02-02", 0.5]] };   // 200 pages, 1–5 Feb
   const days = pace.pagesByDay(b);
   assert.equal(Math.round(days["2026-02-01"] + days["2026-02-02"]), 100);   // the first half in two days
   assert.equal(Math.round(days["2026-02-05"]), 33);                           // the rest over three days

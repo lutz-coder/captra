@@ -3,7 +3,7 @@
 
 import { AXES, TAG_NAMES } from "../stats/dna.js";
 import { el, esc, num, on, setHtml, setText } from "./dom.js";
-import { LOCALE } from "../i18n.js";
+import { LOCALE, t } from "../i18n.js";
 
 // Names for the choice (order = order of the buttons)
 const TABLE_NAMES = {
@@ -34,7 +34,8 @@ let loading = false;
 
 const dateText = (ms) => (ms ? new Date(Number(ms)).toLocaleDateString(LOCALE) : "–");
 
-// Make a value readable. DNA becomes "schwer 4 · Tempo 2 …" plus tags.
+// Make a value readable. DNA becomes "schwer 4 · Tempo 2 …" plus tags, themes, when it is set, who tells it
+// and the original language (second round, engine/python/themes.py).
 function valueHtml(column, value) {
   if (column === "checked" || column === "added") return esc(dateText(value));
   if (column === "dna") {
@@ -43,7 +44,14 @@ function valueHtml(column, value) {
     if (!dna || !dna.known) return "<i>KI kannte das Buch nicht sicher</i>";
     const axes = (dna.axes || []).map((v, i) => `${esc(AXES[i] ? AXES[i][3] : i)} ${esc(v)}`).join(" · ");
     const tags = (dna.tags || []).map((t) => esc(TAG_NAMES[t] || t)).join(", ");
-    return `${axes}${tags ? `<br>${tags}` : ""}`;
+    const more = [
+      dna.themes && dna.themes.length ? `Themen: ${dna.themes.map((x) => esc(t(x))).join(", ")}` : "",
+      dna.era ? `spielt: ${esc(dna.era)}` : "",
+      dna.pov ? `erzählt: ${esc(dna.pov)}` : "",
+      dna.lang ? `Originalsprache: ${esc(dna.lang)}` : "",
+    ].filter(Boolean).join(" · ");
+    const note = dna.from_description ? "<br><i>nur aus der Inhaltsangabe</i>" : "";
+    return `${axes}${tags ? `<br>${tags}` : ""}${more ? `<br>${more}` : ""}${note}`;
   }
   if (column === "data") {
     if (value === "null") return "<i>bei Hardcover nicht gefunden</i>";

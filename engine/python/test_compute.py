@@ -234,7 +234,7 @@ class Tests(unittest.TestCase):
         X = pd.DataFrame({"online_bewertung": online, "fantasy": fantasy})
         m = OnlinePlusDeviation(alpha=1).fit(X[:250], y[:250])
         self.assertLess(np.abs(m.predict(X[250:]) - y[250:]).mean(), 0.1)
-        without = OnlinePlusDeviation().fit(X[["fantasy"]][:250], y[:250])   # ohne Online-Spalte: Schnitt als Basis
+        without = OnlinePlusDeviation().fit(X[["fantasy"]][:250], y[:250])   # without the online column: average as the base
         self.assertEqual(len(without.predict(X[["fantasy"]][250:])), 50)
 
     def test_content_neighbors_only_know_the_past(self):
@@ -274,7 +274,7 @@ class Tests(unittest.TestCase):
                     items.append((f"anders{p}", 2.0 if i % 2 == 0 else 5.0))
             ratings[i] = items
         values, info = similar_readers(books, ratings)
-        self.assertTrue(all(w != w for w in values[:10]))   # am Anfang zu wenig Vergangenheit
+        self.assertTrue(all(w != w for w in values[:10]))   # too little history at the start
         even = [w for i, w in enumerate(values) if i % 2 == 0 and w == w]
         odd = [w for i, w in enumerate(values) if i % 2 == 1 and w == w]
         self.assertTrue(even and odd)
@@ -392,7 +392,7 @@ class Tests(unittest.TestCase):
         books = [{"shelf": "read", "stars": 5 if i % 2 else 2, "pages": 300, "format": "book",
                     "date_started": "2026-01-01", "date_read": "2026-01-03" if i % 2 else "2026-01-30", "key": f"k{i}"} for i in range(40)]
         t = tempo({"books": books})
-        self.assertGreater(t["groups"][0]["rang_tempo"], 0.5)   # schnell gelesene haben mehr Sterne
+        self.assertGreater(t["groups"][0]["rang_tempo"], 0.5)   # books read quickly have more stars
         k = buttons({"books": books, "feedback": [{"key": "k1", "match_kind": "saved"}, {"key": "x", "match_kind": "never"}]})
         self.assertEqual(k["total"], 2)
         self.assertEqual(k["saved_read"], 1)
@@ -480,3 +480,29 @@ class Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Since411(unittest.TestCase):
+    """Book DNA second round: themes, time, form, language as features; every feature on its own"""
+
+    def test_themes_become_features_and_count(self):
+        from analysis import single_features
+        e = inp(120)
+        for i, b in enumerate(e["books"]):
+            if i >= 100:
+                continue   # not asked yet: NaN, not "no"
+            colonial = i % 3 == 0
+            b["dna"].update({"themes": ["Kolonialismus"] if colonial else ["Liebe"], "era": "1945–1990" if i % 2 else "seit 1990",
+                             "pov": "ich", "lang": "en"})
+            b["stars"] = 5 if colonial else min(b["stars"], 3)
+        X, y, books, K, _ = table(e)
+        self.assertIn("thema_kolonialismus", X.columns)
+        self.assertIn("era_1945_1990", X.columns)
+        self.assertNotIn("pov_ich", X.columns, "the same for every book: says nothing")
+        self.assertTrue(X["thema_kolonialismus"].isna().sum() == 20)
+        self.assertIn("thema_kolonialismus", K.columns)
+        single = single_features(X, y)
+        self.assertEqual(single["plus"][0][0], "thema_kolonialismus")
+        self.assertIn("thema_liebe", [c for c, _, _ in single["minus"]])
+        text = "\n".join(__import__("compute").single_report(single))
+        self.assertIn("Thema: kolonialismus", text)

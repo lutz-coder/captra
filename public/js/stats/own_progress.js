@@ -114,6 +114,15 @@ export function compareText(c, dateText = (d) => `${Number(d.slice(8, 10))}.${Nu
   return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
 
+// Short for the overview: "4 % · erwartet 55 %" (your entry first, then the forecast)
+export function shortCompareText(c) {
+  const pct = (share) => `${Math.round(share * 100)} %`;
+  const parts = [];
+  if (c.actual !== null) parts.push(pct(c.actual));
+  if (c.expected !== null) parts.push(c.actual !== null && c.diff !== null && Math.abs(c.diff) < 3 ? "wie erwartet" : `erwartet ${pct(c.expected)}`);
+  return parts.join(" · ");
+}
+
 // ============================================================
 // Fraction mode and prefilling in the progress sheet
 // ============================================================

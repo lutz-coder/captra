@@ -67,13 +67,13 @@ body.has-data .saved { display: flex; }
 /* settings as a list like the iPhone settings (pages/data.js openSection) */
 .data-menu[hidden], .data-section[hidden], #page-data > .lead[hidden] { display: none !important; }
 .settings-list { list-style: none; margin: 1.2rem 0 0; padding: 0; background: var(--surface); border-radius: 22px; overflow: hidden; }
-.settings-list li + li button { border-top: 1px solid var(--line); }
-.settings-list button {
+.settings-list li + li > button { border-top: 1px solid var(--line); }
+.settings-list > li > button {
   display: flex; align-items: center; gap: .85rem; width: 100%; padding: .8rem 1rem; border: 0; border-radius: 0;
   background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
-.settings-list button:hover { background: var(--surface-2); }
-.settings-list button::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.4rem; line-height: 1; padding-left: .5rem; }
+.settings-list > li > button:hover { background: var(--surface-2); }
+.settings-list > li > button::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.4rem; line-height: 1; padding-left: .5rem; }
 .si-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #fff; background: var(--c-books); }
 .si-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .si-live { background: #34c759; }
@@ -81,7 +81,26 @@ body.has-data .saved { display: flex; }
 .si-profile { background: #8e8e93; }
 .si-sync { background: var(--c-pace); }
 .si-backup { background: #5ac8fa; }
-.si-covers { background: #ff375f; }
+.si-goodreads { background: #a0784a; }
+.si-import { background: var(--c-books); }
+.si-export { background: #ff9f0a; }
+.si-mode { background: #5e5ce6; }
+.si-lang { background: #30b0c7; }
+.si-about { background: #8e8e93; }
+/* rows with a switch right in the list (Darstellung, Sprache): no "›", no page behind */
+.si-row { display: flex; align-items: center; gap: .85rem; padding: .65rem 1rem; }
+.settings-inline li + li .si-row { border-top: 1px solid var(--line); }
+.si-row .si-text { flex: 1; }
+.si-row .segmented { margin-left: auto; flex: none; width: auto; background: var(--surface-2); }
+.si-row .segmented button { flex: none; padding: .35rem .75rem; font-size: .85rem; }
+.section-title { margin: .8rem 0 0; }
+/* "Über die App" */
+.about-card { text-align: left; }
+.about-icon { width: 72px; height: 72px; border-radius: 16px; display: block; }
+.about-card h2 { margin: .7rem 0 .1rem; }
+.about-version { color: var(--muted); margin: 0 0 .8rem; }
+.about-list { margin: .4rem 0 0; padding-left: 1.1rem; }
+.about-list li { margin: .2rem 0; }
 .si-store { background: #af52de; }
 .si-text { display: flex; flex-direction: column; min-width: 0; }
 .si-text b { font-weight: 500; }

@@ -6,7 +6,7 @@
 
 import { hardcoverQuery } from "./hardcover.js";
 
-const SEARCH = `query Suche($q: String!) {
+const SEARCH = `query Search($q: String!) {
   search(query: $q, query_type: "Book", per_page: 10, page: 1) { results }
 }`;
 const MAX = 8;

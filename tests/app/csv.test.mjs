@@ -10,8 +10,8 @@ test("Bücher mit allen Feldern", () => {
   assert.equal(books.length, 9);
   const odyssee = books[0];
   assert.equal(odyssee.title, "Odyssee");
-  assert.equal(odyssee.year, -800);                 // Original Publication Year hat Vorrang
-  assert.equal(odyssee.isbn, "9783000000001");      // ohne ="…"
+  assert.equal(odyssee.year, -800);                 // Original Publication Year wins
+  assert.equal(odyssee.isbn, "9783000000001");      // without ="…"
   assert.equal(odyssee.dateRead, "2026-01-10");
   assert.equal(odyssee.review, "großartig\nwirklich");
   assert.equal(books[2].rating, 3.5);

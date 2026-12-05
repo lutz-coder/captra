@@ -29,13 +29,35 @@ def rated_books_table(inp):
     return sorted(books, key=read_date)
 
 
-def tags_vocab(books):
-    """Which tags appear often enough to say something about your taste."""
+def tags_vocab(books, field="tags"):
+    """Which tags (or themes) appear often enough to say something about your taste."""
     counter = {}
     for b in books:
-        for tag in b["dna"].get("tags", []):
+        for tag in b["dna"].get(field) or []:
             counter[tag] = counter.get(tag, 0) + 1
     return sorted(tag for tag, n in counter.items() if n >= MIN_TAG)
+
+
+def choices_vocab(books, field):
+    """Values of era / narrator / original language that appear in at least MIN_TAG of your rated books."""
+    counter = {}
+    for b in books:
+        value = b["dna"].get(field) or ""
+        if value:
+            counter[value] = counter.get(value, 0) + 1
+    return sorted(v for v, n in counter.items() if n >= MIN_TAG)
+
+
+def slug(text):
+    """Theme name as part of a column name: "Exil und Migration" becomes exil_und_migration."""
+    t = text.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    return "".join(c if c.isalnum() else "_" for c in t).strip("_")
+
+
+def second_round(books):
+    """The vocabulary of the second DNA round for your books (themes.py): {themes, era, pov, lang}"""
+    return {"themes": tags_vocab(books, "themes"), "era": choices_vocab(books, "era"),
+            "pov": choices_vocab(books, "pov"), "lang": choices_vocab(books, "lang")}
 
 
 def author_mean(books):
@@ -108,8 +130,9 @@ def period(books, today):
     return values, now
 
 
-def row(book, axis_list, tags, author):
-    """A book (own or candidate) as features. author = (average, count) for this author."""
+def row(book, axis_list, tags, author, more=None):
+    """A book (own or candidate) as features. author = (average, count) for this author.
+    more: vocabulary of the second DNA round (second_round); books without it get NaN there."""
     dna = book.get("dna") or {}
     values = {}
     axes = dna.get("axes") or []
@@ -118,6 +141,14 @@ def row(book, axis_list, tags, author):
     own = set(dna.get("tags") or [])
     for tag in tags:
         values[f"tag_{tag}"] = 1.0 if tag in own else 0.0
+    # second round: themes, when it is set, who tells it, original language (NaN = not asked yet)
+    more = more or {}
+    asked = bool(dna.get("themes") or dna.get("era") or dna.get("pov") or dna.get("lang"))
+    for theme in more.get("themes", []):
+        values[f"thema_{slug(theme)}"] = (1.0 if theme in (dna.get("themes") or []) else 0.0) if asked else np.nan
+    for field in ("era", "pov", "lang"):
+        for value in more.get(field, []):
+            values[f"{field}_{slug(value)}"] = (1.0 if dna.get(field) == value else 0.0) if asked else np.nan
     hc = book.get("hc") or {}
     values["online_bewertung"] = hc.get("rating") if hc.get("rating") and hc.get("ratings", 0) >= 10 else np.nan
     values["online_anzahl_log"] = math.log10(1 + (hc.get("ratings") or 0))
@@ -142,8 +173,9 @@ def table(inp, content=None, people=None):
     axis_list = inp["axes"]
     books = rated_books_table(inp)
     tags = tags_vocab(books)
+    more = second_round(books)
     before_books, all_authors, total = author_mean(books)
-    X = pd.DataFrame([row(b, axis_list, tags, before_books[i]) for i, b in enumerate(books)])
+    X = pd.DataFrame([row(b, axis_list, tags, before_books[i], more) for i, b in enumerate(books)])
     neighbors, neighbors_candidate = content_neighbors(books, content)
     X["inhalt_aehnliche"] = neighbors
     time_value, time_now = period(books, inp.get("today", ""))
@@ -162,7 +194,7 @@ def table(inp, content=None, people=None):
 
     candidates = inp["candidates"]
     people_candidates = for_candidates(books, candidates, people)
-    K = pd.DataFrame([{**row(k, axis_list, tags, candidate_author(k["author"])), "inhalt_aehnliche": neighbors_candidate(k),
+    K = pd.DataFrame([{**row(k, axis_list, tags, candidate_author(k["author"]), more), "inhalt_aehnliche": neighbors_candidate(k),
                        "zeit_lesejahr": time_now[0], "zeit_schnitt_zuletzt": time_now[1],
                        "people_like_you": people_candidates.get(k["key"], np.nan)}
                       for k in candidates], columns=X.columns)

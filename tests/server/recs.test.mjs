@@ -75,7 +75,7 @@ test("Prüfen: Originaltitel, freie Suche und Google Books als Ersatz", async ()
   const budget = { left: 40 };
   const chem = await verify({ title: "Eine Frage der Chemie", original: "Lessons in Chemistry", author: "Bonnie Garmus" }, fetchFn, budget);
   assert.equal(chem.year, 2022);
-  assert.equal(urls.length, 1);   // Originaltitel passt gleich
+  assert.equal(urls.length, 1);   // original title matches right away
   const marquez = await verify({ title: "Hundert Jahre Einsamkeit", original: "", author: "Gabriel García Márquez" }, fetchFn, budget);
   assert.equal(marquez.year, 1967);
   const hansen = await verify({ title: "Blasse Helden", original: "", author: "Dörte Hansen" }, fetchFn, budget);

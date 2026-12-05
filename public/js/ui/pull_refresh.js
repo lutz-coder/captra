@@ -2,7 +2,7 @@
 // by itself, so it is built here: pull down at the very top of a page, let go beyond THRESHOLD
 // → the same as the button "Aktualisieren" (main.js refreshNow). Only with a finger, not with a mouse.
 
-const THRESHOLD = 70;   // so weit (px) muss man ziehen
+const THRESHOLD = 70;   // pull this far (px)
 const MAX = 110;        // the circle does not follow further than this
 
 export function setup(onRefresh) {

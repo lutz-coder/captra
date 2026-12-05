@@ -3,6 +3,32 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.1 (December 2026)
+
+### Added
+- Settings: a single **Goodreads** entry (import, export back to Goodreads, live shelf, GDPR data copy),
+  appearance (auto/light/dark) and language switches, and an **About** page with version and last engine run.
+- Book DNA, second round (`engine/python/themes.py`): themes from a fixed list, when the story is set, narrative
+  perspective and original language. Books the AI does not know are described from their Hardcover description,
+  or looked up through Gemini with Google Search.
+- Engine report: "What matters to you" ranks every feature by its correlation with your ratings.
+- Open Library trending as a source for the book stock.
+
+### Changed
+- Overview: plan status as a pill on the goal ring, duplicate goal header and bar removed, shorter rows under
+  "Currently reading" (no estimated page counts, short progress text).
+- Page counts for new books come from Hardcover first, with the author sent along.
+- Demo: reset every night, but computed only when the engine code changed (or weekly); no recompute button.
+
+### Fixed
+- Book DNA axes from Groq are read in every format it answers with (object, text, nested list); the engine report
+  counts books that still come back without usable DNA.
+- Demo: its report goes to Discord, its warnings into the run log, and the run fails when it ends without suggestions.
+
+### Removed
+- New York Times bestsellers (the NYT closed its developer APIs in December 2026).
+- The "Book covers" settings entry (missing covers are searched again every 30 days anyway).
+
 ## 4.1 (December 2026)
 - English interface alongside German, chosen by the browser or in the menu (`public/js/i18n.js`).
 - Shorter texts throughout; series names are no longer suggested as books.

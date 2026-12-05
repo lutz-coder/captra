@@ -133,7 +133,7 @@ export const FEATURES = [
 // A book as a row of numbers (same order as FEATURES). Axes are brought to -1 … 1
 // (3 = middle = 0), tags are 0 or 1.
 export function featureVector(dna, book = {}) {
-  const axes = AXES.map((_, i) => (dna.axes[i] ? (dna.axes[i] - 3) / 2 : 0));   // fehlende Achse = Mitte
+  const axes = AXES.map((_, i) => (dna.axes[i] ? (dna.axes[i] - 3) / 2 : 0));   // missing axis = middle
   const tags = MODEL_TAGS.map((t) => (hasTag(dna, t) && (newTagsInModel || !NEW_TAGS.includes(t)) ? 1 : 0));
   const long = book.pages ? Math.max(-1, Math.min(1, (book.pages - 350) / 250)) : 0;
   const eras = eraWeights(book.year);

@@ -1,9 +1,11 @@
-// Page "Einstellungen": read the export and data copy, sync, backup, live shelf,
-// covers, your own profile and access.
+// Page "Einstellungen": Goodreads (import, file back to Goodreads, live shelf, data copy),
+// look and language, your own profile and access, sync, backup, stored data, about the app.
 //
 // Like the iPhone settings: at the top a list (#data-menu) with one row per area
-// and a short state. Tapping shows only this area (.data-section), "‹ Einstellungen" goes
-// back. All areas stay in the HTML; they are only shown and hidden.
+// and a short state. Tapping shows only this area (.data-section), "‹" goes back one step
+// (data-section-back="goodreads" leads to the Goodreads list, empty to the main list).
+// Light/dark and language are switched right in the list (controls.js, i18n.js).
+// All areas stay in the HTML; they are only shown and hidden.
 
 import * as backup from "../../data/backup.js";
 import { summary as gdprSummary } from "../../data/gdpr.js";
@@ -22,6 +24,8 @@ import { saveSettings, settings, state } from "../state.js";
 import * as storeView from "../store_view.js";
 import * as sync from "../sync.js";
 import { LOCALE, t } from "../../i18n.js";
+import * as engineState from "../engine_state.js";
+import { VERSION } from "../../version.js";
 
 // main.js registers here how the app is rebuilt after new data
 export const hooks = { reload: async () => {}, restart: async () => {}, pullAndReload: async () => {} };
@@ -57,8 +61,8 @@ export function openSection(name) {
 }
 
 export function setup() {
-  on("click", "#data-menu [data-section]", (event, button) => openSection(button.dataset.section));
-  on("click", "#page-data [data-section-back]", () => openSection(""));
+  on("click", "#page-data .settings-list [data-section]", (event, button) => openSection(button.dataset.section));
+  on("click", "#page-data [data-section-back]", (event, button) => openSection(button.dataset.sectionBack || ""));
   storeView.setup();
   on("change", "#csv-input", async (event) => {
     const file = event.target.files[0];
@@ -92,16 +96,6 @@ export function setup() {
 
   on("click", "#open-export", () => {
     setText("downloads-status", "Auf Goodreads „Export Library“, dann die Datei oben auswählen.");
-  });
-
-  on("click", "#retry-covers", async () => {
-    try {
-      const response = await fetch("api/covers/retry", { method: "POST" });
-      const { count } = await response.json();
-      setText("covers-status", count ? `${count} fehlende Cover werden neu gesucht. Schau gleich in die Übersicht.` : "Es fehlen gerade keine Cover, die schon gesucht wurden.");
-    } catch {
-      setText("covers-status", "Der Server ist gerade nicht erreichbar. Probier es gleich nochmal.");
-    }
   });
 
   on("change", "#gdpr-input", async (event) => {
@@ -301,14 +295,26 @@ function renderMenu() {
   const short = (text, max = 70) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
   const when = state.exportAt ? formatDate(new Date(state.exportAt).toISOString().slice(0, 10)) : "";
   setText("dm-import", state.exportBooks.length ? `${num(state.exportBooks.length)} Bücher${when ? `, Export vom ${when}` : ""}` : "Noch kein Export");
+  setText("dm-goodreads", state.exportBooks.length ? `Export vom ${when || "?"}` : "Noch kein Export");
+  const open = goodreadsRows().length;
+  setText("dm-export", open ? `${num(open)} ${open === 1 ? "Buch fehlt" : "Bücher fehlen"} dort` : "Alles schon bei Goodreads");
   const liveData = live.saved();
   setText("dm-live", !settings.goodreads_id ? "Aus" : liveData ? `An, zuletzt ${live.fetchedText(liveData.fetched)}` : "An");
   setText("dm-gdpr", state.gdpr ? `Bis ${state.gdpr.until ? formatDate(state.gdpr.until) : "?"}` : "Noch nicht eingelesen");
   setText("dm-profile", el("profile-name").value || "");
   setText("dm-sync", short(syncText()));
   setText("dm-backup", "Alles als eine Datei");
-  setText("dm-covers", "Fehlende Cover neu suchen");
   setText("dm-store", "Buch-DNA, Pool, Orte … nur ansehen");
+  setText("dm-about", `Version ${VERSION}`);
+}
+
+// "Über die App": version and when the engine last computed
+function renderAbout() {
+  setText("about-version", VERSION);
+  const computed = engineState.current() && engineState.current().computed;
+  setText("about-engine", computed
+    ? `Rechenwerk zuletzt: ${formatDate(new Date(computed).toISOString().slice(0, 10))}, ${new Date(computed).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })} Uhr`
+    : "Das Rechenwerk hat noch nicht gerechnet.");
 }
 
 export function syncText() {
@@ -348,6 +354,7 @@ register("data", () => {
   renderLive();
   renderProfileCard();
   renderMenu();
+  renderAbout();
   openSection(section);
 });
 

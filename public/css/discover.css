@@ -47,6 +47,12 @@
 :root[data-mode="dark"] .gr-count { color: var(--accent-text); }
 .gr-count small { font-size: 1.3rem; font-weight: 600; }
 .gr-sub { display: flex; flex-direction: column; gap: .15rem; color: var(--muted); font-size: .88rem; }
+/* plan status as a small grey pill ("2 hinter Plan"), like the old tile */
+.gr-plan {
+  font-style: normal; font-weight: 600; font-size: .8rem; margin-left: .35rem;
+  color: var(--c-books); background: var(--surface-2); padding: .12rem .55rem; border-radius: 999px;
+}
+.gr-plan.behind { color: var(--muted); }
 .chev {
   position: absolute; right: 16px; top: 16px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2);
 }
@@ -224,9 +230,6 @@ body:not(.has-data) .dropdown .menu-refresh { display: none; }
 .pull-indicator svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .pull-indicator.ready svg, .pull-indicator.busy svg { stroke: var(--accent-text); }
 .pull-indicator.busy svg { animation: spin 1s linear infinite; }
-
-/* ---------- light/dark only in the menu behind the profile picture, on the Mac too ---------- */
-.dropdown .menu-mode { display: flex; }
 
 /* ---------- Verlauf/Tempo without a second period choice (the buttons 12 M · Jahr · … · Eigener are enough) ---------- */
 #page-timeline .filter-slot .filters > .field { display: none; }

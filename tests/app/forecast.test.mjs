@@ -65,7 +65,7 @@ test("Monatsprognose und Ziel", () => {
   assert.equal(g.forecast, fc.total);
   const series = goalChartSeries(books, 150, "2026-11-23", fc);
   assert.equal(series.actual[10], null);         // November is still running
-  assert.equal(series.forecast[9], series.actual[9]);   // Prognose beginnt am Ende Oktober
+  assert.equal(series.forecast[9], series.actual[9]);   // forecast starts at the end of October
   assert.ok(series.low[11] <= series.forecast[11] && series.forecast[11] <= series.high[11]);
 });
 
@@ -101,9 +101,9 @@ test("Aktuelle Bücher: Hörbücher zählen getrennt, parallele Bücher teilen s
   assert.equal(Math.round(rf.paces.audio.pace), 200);
   assert.equal(rf.paces.book.open, 2);
   const item = (id) => rf.items.find((i) => i.book.id === id);
-  assert.equal(item("c2").daysLeft, 3);    // 25 Seiten pro Tag, 100 Seiten
+  assert.equal(item("c2").daysLeft, 3);    // 25 pages a day, 100 pages
   assert.equal(item("c3").daysLeft, 1);    // audiobook alone: 200 per day
-  // Dick: 4 Tage zu 25, danach allein 50 pro Tag: 100 + 50·8 = 500 → Tag 11
+  // thick one: 4 days at 25, then alone 50 a day: 100 + 50·8 = 500 → Tag 11
   assert.equal(item("c1").daysLeft, 11);
 });
 
@@ -156,7 +156,7 @@ test("Gestern angefangen: Anfangstag halb, nicht gleich 'länger dran als üblic
   const history = [];
   for (let i = 0; i < 10; i++) {
     const end = addDays(today, -10 - i * 4);
-    history.push(makeBook({ id: `r${i}`, title: `Gelesen ${i}`, shelf: "read", pages: 300, dateRead: end, dateStarted: addDays(end, -1) }));   // 150 am Tag
+    history.push(makeBook({ id: `r${i}`, title: `Gelesen ${i}`, shelf: "read", pages: 300, dateRead: end, dateStarted: addDays(end, -1) }));   // 150 a day
   }
   const c = makeBook({ id: "c", title: "Kurz", shelf: "currently-reading", pages: 150, dateStarted: addDays(today, -1) });
   const rf = readingForecast([...history, c], [c], {}, today, 300, 50);

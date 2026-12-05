@@ -48,7 +48,6 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       HARDCOVER_TOKEN: ${{ secrets.HARDCOVER_TOKEN }}
       GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
-      NYT_API_KEY: ${{ secrets.NYT_API_KEY }}                       # optional: NYT bestsellers in the book stock
       SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}           # optional
       SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
       ENGINE_OUTPUT: engine/output   # input for the Python engine, only during the run

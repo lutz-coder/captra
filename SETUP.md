@@ -43,7 +43,6 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `DISCORD_WEBHOOK_BERICHT` | Discord webhook for engine reports and invite links | recommended |
 | `DISCORD_WEBHOOK_FEHLER` | Discord webhook for failed runs | recommended |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify developer app, to find free audiobook albums | optional |
-| `NYT_API_KEY` | New York Times developer account (<https://developer.nytimes.com/>), app with the **Books API** enabled. The engine adds the current bestseller lists to the book stock (one request per night) | optional |
 
 The third AI fallback, Cloudflare Workers AI, needs no key (the `[ai]` block in `wrangler.template.toml`).
 

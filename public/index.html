@@ -132,16 +132,6 @@
           <button id="avatar" class="avatar" title="Profil und Daten">?</button>
           <div id="profile-dropdown" class="dropdown" hidden>
             <div class="dropdown-head"><strong id="menu-name"></strong><span id="menu-books"></span></div>
-            <!-- light/dark: only here -->
-            <div class="segmented menu-mode">
-              <button data-setting="mode" data-value="light">Hell</button>
-              <button data-setting="mode" data-value="dark">Dunkel</button>
-            </div>
-            <!-- language (i18n.js); the names stay as they are -->
-            <div class="segmented menu-mode" translate="no">
-              <button data-lang="de">Deutsch</button>
-              <button data-lang="en">English</button>
-            </div>
             <!-- refresh in the menu instead of a round button. On the iPhone pulling down is enough. -->
             <button id="refresh-now" class="menu-refresh needs-data" title="Mit deinen Geräten abgleichen und Goodreads abfragen">
               <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Aktualisieren</span>
@@ -198,10 +188,8 @@
           <section class="ov-months">
             <!-- Tapping the heading opens Verlauf with books, like the tile "Seiten" with pages.
                  A month bar still opens the month with its books. -->
-            <h2><button type="button" class="section-link" data-page="timeline" data-metric="books">Bücher pro Monat<span class="chev"></span></button> <span id="ov-goal-text"></span></h2>
+            <h2><button type="button" class="section-link" data-page="timeline" data-metric="books">Bücher pro Monat<span class="chev"></span></button></h2>
             <div id="chart-overview-months-box" class="month-chart"></div>
-            <div id="ov-goal" class="goalbar" hidden><s id="ov-goal-forecast"></s><i id="ov-goal-done"></i></div>
-            <p id="ov-goal-legend" class="legend" hidden><span class="lg-done">gelesen</span><span class="lg-forecast">Prognose bis Dezember</span></p>
             <div id="ov-month-books" class="month-note"></div>
           </section>
           <section id="reading-card" class="ov-reading">
@@ -760,9 +748,14 @@
         <!-- like the iPhone settings. Tapping opens an area, "‹" goes back (pages/data.js) -->
         <div id="data-menu" class="data-menu">
           <ul class="settings-list">
-            <li><button data-section="import"><span class="si-icon si-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="si-text"><b>Neue Daten von Goodreads</b><small id="dm-import"></small></span></button></li>
-            <li><button data-section="live"><span class="si-icon si-live"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></span><span class="si-text"><b>Gerade lese ich: live</b><small id="dm-live"></small></span></button></li>
-            <li><button data-section="gdpr"><span class="si-icon si-gdpr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg></span><span class="si-text"><b>Datenkopie (DSGVO)</b><small id="dm-gdpr"></small></span></button></li>
+            <li><button data-section="goodreads"><span class="si-icon si-goodreads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg></span><span class="si-text"><b>Goodreads</b><small id="dm-goodreads"></small></span></button></li>
+          </ul>
+          <!-- look and language: switched right here, no own page -->
+          <ul class="settings-list settings-inline">
+            <li><div class="si-row"><span class="si-icon si-mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span><span class="si-text"><b>Darstellung</b></span>
+              <div class="segmented"><button data-setting="mode" data-value="auto">Auto</button><button data-setting="mode" data-value="light">Hell</button><button data-setting="mode" data-value="dark">Dunkel</button></div></div></li>
+            <li><div class="si-row"><span class="si-icon si-lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg></span><span class="si-text"><b>Sprache</b></span>
+              <div class="segmented" translate="no"><button data-lang="de">Deutsch</button><button data-lang="en">English</button></div></div></li>
           </ul>
           <ul class="settings-list">
             <li><button data-section="profile"><span class="si-icon si-profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="si-text"><b>Profil</b><small id="dm-profile"></small></span></button></li>
@@ -771,15 +764,29 @@
           <ul class="settings-list">
             <li><button data-section="sync"><span class="si-icon si-sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></span><span class="si-text"><b>Abgleich mit deinen Geräten</b><small id="dm-sync"></small></span></button></li>
             <li><button data-section="backup"><span class="si-icon si-backup"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9"/><path d="M10 13h4"/></svg></span><span class="si-text"><b>Sicherung</b><small id="dm-backup"></small></span></button></li>
-            <li><button data-section="covers"><span class="si-icon si-covers"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg></span><span class="si-text"><b>Buchcover</b><small id="dm-covers"></small></span></button></li>
             <li><button data-section="store"><span class="si-icon si-store"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="si-text"><b>Gespeicherte Buchdaten</b><small id="dm-store"></small></span></button></li>
+          </ul>
+          <ul class="settings-list">
+            <li><button data-section="about"><span class="si-icon si-about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg></span><span class="si-text"><b>Über die App</b><small id="dm-about"></small></span></button></li>
+          </ul>
+        </div>
+
+        <!-- Goodreads: one row in the list, four areas inside (back goes to this list) -->
+        <div class="data-section" data-section="goodreads" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <h2 class="section-title">Goodreads</h2>
+          <ul class="settings-list">
+            <li><button data-section="import"><span class="si-icon si-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="si-text"><b>Import</b><small id="dm-import"></small></span></button></li>
+            <li><button data-section="export"><span class="si-icon si-export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg></span><span class="si-text"><b>Zurück zu Goodreads</b><small id="dm-export"></small></span></button></li>
+            <li><button data-section="live"><span class="si-icon si-live"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></span><span class="si-text"><b>Gerade lese ich: live</b><small id="dm-live"></small></span></button></li>
+            <li><button data-section="gdpr"><span class="si-icon si-gdpr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg></span><span class="si-text"><b>Datenkopie (DSGVO)</b><small id="dm-gdpr"></small></span></button></li>
           </ul>
         </div>
 
         <div class="data-section" data-section="import" hidden>
-          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <button class="back-link" data-section-back="goodreads">‹ Goodreads</button>
           <div id="downloads-box" class="card downloads">
-            <h2>Neue Daten von Goodreads</h2>
+            <h2>Import</h2>
             <ol class="steps-list">
               <li><a id="open-export" class="pill primary" href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Neuen Export holen</a>
                 <span class="note">Dort auf <em>Export Library</em> und dann auf den Download-Link tippen. Am iPhone liegt die Datei danach in der Dateien-App unter <em>Downloads</em>.</span></li>
@@ -802,6 +809,10 @@
               <ul id="exports-list" class="exports-list"></ul>
             </div>
           </div>
+        </div>
+
+        <div class="data-section" data-section="export" hidden>
+          <button class="back-link" data-section-back="goodreads">‹ Goodreads</button>
           <!-- what you add in the app, as a file for the Goodreads import (pages/data.js) -->
           <div id="goodreads-file" class="card downloads">
             <h2>Zurück zu Goodreads</h2>
@@ -816,7 +827,7 @@
         </div>
 
         <div class="data-section" data-section="live" hidden>
-          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <button class="back-link" data-section-back="goodreads">‹ Goodreads</button>
           <div class="card downloads">
             <h2>Gerade lese ich: live von Goodreads</h2>
             <p class="card-sub">Neue Bücher ohne Export. Profil muss öffentlich sein.</p>
@@ -829,7 +840,7 @@
         </div>
 
         <div class="data-section" data-section="gdpr" hidden>
-          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <button class="back-link" data-section-back="goodreads">‹ Goodreads</button>
           <div class="card downloads">
             <h2>Datenkopie von Goodreads (DSGVO)</h2>
             <p class="card-sub">Ergänzt Startdaten und Wiederholungen. Ganzen ZIP wählen.</p>
@@ -916,13 +927,24 @@
           </div>
         </div>
 
-        <div class="data-section" data-section="covers" hidden>
+        <div class="data-section" data-section="about" hidden>
           <button class="back-link" data-section-back>‹ Einstellungen</button>
-          <div class="card downloads">
-            <h2>Buchcover</h2>
-            <p class="card-sub">Fehlende Cover sucht die App alle 30 Tage neu.</p>
-            <button id="retry-covers" class="pill">Fehlende Cover neu suchen</button>
-            <p id="covers-status" class="note"></p>
+          <div class="card downloads about-card">
+            <img class="about-icon" src="icons/icon-192.png" alt="">
+            <h2>Captra</h2>
+            <p class="about-version">Version <span id="about-version" translate="no"></span></p>
+            <p>Captra macht aus deinen Goodreads-Daten eine Lesestatistik: wie viel du liest, wie schnell, was dir gefällt, und welche Bücher als Nächstes passen könnten.</p>
+            <h3 class="sub-head">Woher die Daten kommen</h3>
+            <ul class="about-list">
+              <li>Deine Bücher: Goodreads-Export, Datenkopie und was du in der App einträgst</li>
+              <li>Buchangaben und Cover: Hardcover, Open Library, Google Books</li>
+              <li>Länder der Autor:innen: Wikidata</li>
+              <li>Buch-DNA und Rückblick: KI (Gemini, sonst Groq)</li>
+            </ul>
+            <h3 class="sub-head">Wie es läuft</h3>
+            <p>Die App zeigt nur an. Gerechnet wird nachts im Rechenwerk; dort entstehen Schätzungen und Vorschläge.</p>
+            <p id="about-engine" class="note"></p>
+            <p class="note">Von A. Author · 2026</p>
           </div>
         </div>
 

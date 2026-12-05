@@ -318,9 +318,36 @@ def analysis_report(a):
     if a.get("nur_online"):
         o = a["nur_online"]
         z.append(f"| nur Online-Bewertung | {comma(o['rank'])} | {comma(o['mae'])} | {percent_text(o['top'])} |")
+    z += single_report(a.get("single"))
     z += ["", "**Dein Bewerten über die Zeit:** " + ", ".join(f"{j['year']}: {comma(j['mean_value'])} ★ ({j['books']})" for j in a["years"]), "",
           f"Schätzung „Schnitt aller Bücher davor“ liegt {comma(a['schnitt_alle']['mae'])} daneben, "
           f"„Schnitt deiner letzten {a['schnitt_letzte']['count']}“ {comma(a['schnitt_letzte']['mae'])}, das Modell {comma(m['mae'])}.", ""]
+    return z
+
+
+def feature_name(column):
+    """Column name → readable ("thema_exil_und_migration" → "Thema: exil und migration")"""
+    prefixes = {"dna_": "Achse: ", "tag_": "Schlagwort: ", "thema_": "Thema: ", "era_": "Zeit: ", "pov_": "Erzählt: ",
+                "lang_": "Originalsprache: ", "online_": "Online: ", "autor_": "Autor:in: ", "inhalt_": "Inhalt: ", "zeit_": "Zeitraum: "}
+    for prefix, label in prefixes.items():
+        if column.startswith(prefix):
+            return label + column[len(prefix):].replace("_", " ")
+    return column.replace("_", " ")
+
+
+def single_report(e, shown=8):
+    """Part "Was bei dir zählt": every feature on its own"""
+    if not e or not e.get("checked"):
+        return []
+    text = lambda rows: ", ".join(f"{feature_name(c)} ({comma(r)})" for c, r, _ in rows[:shown])
+    z = ["", f"**Was bei dir zählt** (jedes Merkmal allein, Rangkorrelation mit deinen Sternen; {e['checked']} Merkmale geprüft):", ""]
+    if e["plus"]:
+        z.append(f"- mehr Sterne: {text(e['plus'])}")
+    if e["minus"]:
+        z.append(f"- weniger Sterne: {text(e['minus'])}")
+    if e["nothing"]:
+        z.append(f"- sagt nichts über dich ({len(e['nothing'])}): {', '.join(feature_name(c) for c in e['nothing'][:20])}"
+                 + (f" und {len(e['nothing']) - 20} weitere" if len(e["nothing"]) > 20 else ""))
     return z
 
 

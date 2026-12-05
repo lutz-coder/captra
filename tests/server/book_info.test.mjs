@@ -55,3 +55,17 @@ test("merkt sich Ergebnisse, auch 'nichts gefunden'", async () => {
   assert.equal(await cachedInfo(db, "Gibt es nicht", "", 5000, none), null);
   assert.equal(none.calls.length, 2);   // once Open Library, once Google, afterwards from the database
 });
+
+test("4.1.1: Hardcover zuerst (kennt auch deutsche Titel), Seiten vom passenden Buch mit den meisten Bewertungen", async () => {
+  const hits = { hits: [
+    { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 640, ratings_count: 120, release_year: 2004 } },
+    { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 12, ratings_count: 1 } },
+  ] };
+  const fetchFn = fakeFetch({ "api.hardcover.app": JSON.stringify({ data: { search: { results: hits } } }) });
+  assert.deepEqual(await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "x" }), { pages: 640, author: "", year: 2004 });
+  assert.equal(fetchFn.calls.length, 1);
+  // without the key: as before, Open Library and Google
+  const other = fakeFetch({ "openlibrary.org": JSON.stringify({ docs: [] }), "googleapis.com": JSON.stringify({ items: [] }) });
+  assert.equal(await findInfo("Kafka am Strand", "", other), null);
+  assert.equal(other.calls.some((u) => u.includes("hardcover")), false);
+});

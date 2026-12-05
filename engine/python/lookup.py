@@ -10,6 +10,8 @@ At night (.github/workflows/engine.yml):
         itself, countries. What Hardcover knows comes first.
      d. Save like server/briefs.js: tables book_briefs, works, book_facts, book_dna, book_places.
         The Hardcover description goes into the brief as text; content.py makes the embedding from it.
+     g. Book DNA, second round (themes.py): themes, setting in time, narrative form, original language;
+        unknown books once more with their description, or through Google Search. A quarter of the time.
   3. JavaScript computes as usual (only reads what was saved here), then compute.py the lanes.
 
 Usage:  python engine/python/lookup.py engine/list.json
@@ -24,12 +26,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ai  # noqa: E402
+import themes  # noqa: E402
 from sources import DETAILS_PER_REQUEST, Hardcover, normal_title, pending as hardcover_pending, work_key  # noqa: E402
 from connection import d1 as d1_real  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 
 MINUTES = 25
 MIN_WORDS = 25         # shorter descriptions are no good for the content embedding
+THEMES_SHARE = 0.25    # this share of the time stays for the second DNA round (themes.py)
 
 TABLES = [
     "CREATE TABLE IF NOT EXISTS book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL, checked INTEGER NOT NULL)",
@@ -124,7 +128,7 @@ def save(d1, books, briefs, now, axes_count=8):
         rows["orte"].append([b["dnaKey"], s.get("authorCountry") or "", ",".join(s.get("setting") or []), now])
     write(d1, "INSERT OR REPLACE INTO book_briefs", ["key", "work", "data", "tries", "checked"], rows["book_brief"])
     write(d1, "INSERT OR IGNORE INTO works", ["work", "original", "title_en", "title_de", "author", "year", "created"], rows["works"])
-    for z in rows["works"]:   # fehlende Sprachen nachtragen
+    for z in rows["works"]:   # add missing languages
         d1("UPDATE works SET title_en = CASE WHEN title_en IS NULL OR title_en = '' THEN ? ELSE title_en END, "
            "title_de = CASE WHEN title_de IS NULL OR title_de = '' THEN ? ELSE title_de END WHERE work = ?", [z[2], z[3], z[0]])
     write(d1, "INSERT OR REPLACE INTO book_facts", ["key", "series", "n", "original", "year", "born", "checked"], rows["facts"])
@@ -276,9 +280,53 @@ def answer_short(text):
 
 # ------------------------------------------------------------ A run
 
-def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=time.sleep, log=print, clock=time.time, hardcover_an=None):
+def descriptions_for(d1, hc, books, has_hc):
+    """Descriptions for the second DNA round → function [dnaKey…] → {dnaKey: text}.
+    From the brief (summary), else from Hardcover details (with the id from hardcover_books)."""
+    by_dna = {}
+    for b in books:
+        by_dna.setdefault(b["dnaKey"], b)
+
+    def get(dna_keys):
+        found = {}
+        keys = {by_dna[k]["key"]: k for k in dna_keys if k in by_dna}
+        for key, z in read(d1, "book_briefs", "key", list(keys), "key, data").items():
+            try:
+                text = json.loads(z["data"]).get("summary") or ""
+            except (TypeError, ValueError):
+                text = ""
+            if text:
+                found[keys[key]] = text
+        if not has_hc:
+            return found
+        ids = {}
+        for key, z in read(d1, "hardcover_books", "key", [k for k in keys if keys[k] not in found], "key, data").items():
+            try:
+                payload = json.loads(z["data"])
+            except (TypeError, ValueError):
+                continue
+            if payload.get("id") and not payload.get("none"):
+                ids.setdefault(int(payload["id"]), []).append(keys[key])
+        id_list = sorted(ids)
+        for i in range(0, len(id_list), DETAILS_PER_REQUEST):
+            try:
+                details = hc.details(id_list[i:i + DETAILS_PER_REQUEST])
+            except Exception:
+                break
+            for hc_id, d in details.items():
+                for k in ids.get(hc_id, []):
+                    if d.get("description"):
+                        found[k] = d["description"]
+        return found
+    return get
+
+
+def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=time.sleep, log=print, clock=time.time, hardcover_an=None,
+        search=themes.grounded):
     """→ Bericht (dict)"""
     end = clock() + minutes * 60
+    # the brief round leaves a quarter of the time for the second DNA round, if there is anything to do for it
+    brief_end = end - (minutes * 60 * THEMES_SHARE if items.get("dna_more") else 0)
     now = int(items.get("now") or clock() * 1000)
     report = {"hardcover": {"pending": 0, "asked": 0, "found": 0}, "details": 0,
                "book_brief": {"pending": len(items["book_brief"]), "asked": 0, "stored": 0, "unbekannt": 0, "provider": {}, "probleme": []},
@@ -349,7 +397,7 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
             else:
                 report[name] = {"asked": 0, "uebersprungen": True}
 
-    # c. + d. KI in Paketen, jedes Paket gleich speichern
+    # c. + d. AI in batches, each batch saved right away
     s = report["book_brief"]
     ki_an = ai.ready() if ask_ai is ai.ask_all else True   # in tests the AI is a stand-in
     if not ki_an:
@@ -361,7 +409,7 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
     retry_keys = set()
     single = []
     s["verworfen"] = []
-    while ki_an and clock() < end:
+    while ki_an and clock() < brief_end:
         if pos >= len(books):
             if not single:
                 break
@@ -414,10 +462,19 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
         if done:
             s["stored"] += save(d1, [b for b, _ in done], [x for _, x in done], now, len(items["axes"]))
             s["unbekannt"] += sum(1 for _, x in done if not x.get("known"))
+            # known, but the axes were unusable (wrong count or format): asked again next night
+            broken = sum(1 for _, x in done if x.get("known") and not (x.get("dna") or {}).get("known"))
+            if broken:
+                s.setdefault("ohne_dna", {})[provider] = s.get("ohne_dna", {}).get(provider, 0) + broken
         ai.wait(provider, sleep)
     s["pending"] = len(items["book_brief"]) - s["stored"] - s["unbekannt"]
     s["verworfen"] += [b["title"] for b in single]
     s["probleme"] = s["probleme"][:5]
+
+    # g. Book DNA, second round: themes, time, form, language (themes.py)
+    if items.get("dna_more") and ki_an and clock() < end:
+        report["themes"] = themes.run(d1, items, descriptions_for(d1, hc, items["dna_more"], has_hc), now, clock, end,
+                                      ask_ai=ask_ai, search=search if ask_ai is ai.ask_all else (lambda prompt: ""), sleep=sleep)
     return report
 
 
@@ -439,6 +496,9 @@ def report_text(b):
     z.append(f"**Buch-Steckbriefe:** {s['stored']} neu, {s['unbekannt']} kennt die KI nicht, {s['asked']} gefragt"
              + (f" ({who} Anfragen)" if who else "") + f", noch offen {max(0, s['pending'])}"
              + (f" · {s['halbiert']}× zu lange Antwort, Paket halbiert" if s.get("halbiert") else ""))
+    if s.get("ohne_dna"):
+        z.append("- Bekannt, aber ohne brauchbare Buch-DNA (Achsen fehlten oder falsch): "
+                 + ", ".join(f"{PROVIDERS.get(k, k)} {n}" for k, n in s["ohne_dna"].items()) + " · wird nächste Nacht neu gefragt")
     for name, text in (("beschreibungen", "Beschreibungen für ältere Steckbriefe"), ("series_list", "Reihen von Hardcover")):
         if (b.get(name) or {}).get("uebersprungen"):
             z.append(f"- {text}: diesmal übersprungen (keine Zeit mehr übrig)")
@@ -462,11 +522,22 @@ def report_text(b):
     for p in s["probleme"]:
         z.append(f"- Problem: {p}")
     z.append("")
+    t = b.get("themes")
+    if t:
+        z.append(f"**Buch-DNA, zweite Runde** (Themen, Zeit, Erzählform, Originalsprache): {t['done']} ergänzt"
+                 + (f", davon {t['from_description']} nur aus der Inhaltsangabe" if t.get("from_description") else "")
+                 + (f", {t['searched']} per Google-Suche gefragt" if t.get("searched") else "")
+                 + f", {t['unknown']} weiter unbekannt, noch offen {max(0, t['pending'] - t['done'] - t['unknown'])}"
+                 + (f" · Fehler: {t['error']}" if t.get("error") else ""))
+        z.append("")
     v = b.get("catalog")
     if v or b.get("catalogTotal") is not None:
         parts = [f"{t['name']}: {t.get('named', 0)} genannt, {t['added']} neu" + (f" (Fehler: {t['error']})" if t.get("error") else "") for t in (v or {}).get("themes") or []]
         if (v or {}).get("hardcover"):
             parts.append(f"Hardcover viel gelesen: {v['hardcover'].get('added', 0)} neu")
+        if (v or {}).get("openlibrary"):
+            o = v["openlibrary"]
+            parts.append(f"Open Library gerade gefragt: {o.get('named', 0)} genannt, {o.get('added', 0)} neu" + (f" (Fehler: {o['error']})" if o.get("error") else ""))
         z.append(f"**Bücher-Vorrat:** {b.get('catalogTotal', '?')} Bücher" + (f" · heute: {' · '.join(parts)}" if parts else ""))
         z.append("")
     return "\n".join(z) + "\n"
@@ -479,7 +550,8 @@ def main(path):
     items = json.loads(Path(path).read_text())
     b = run(items, minutes=float(os.environ.get("ENGINE_LOOKUP_MINUTES") or MINUTES))
     write_report(report_text(b))   # only in the Discord report: it names books
-    public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, Steckbriefe {b.get('book_brief', {}).get('stored', 0)} saved.")
+    public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, Steckbriefe {b.get('book_brief', {}).get('stored', 0)} saved"
+               f", {sum((b.get('book_brief', {}).get('ohne_dna') or {}).values())} of them without usable Buch-DNA.")
     return b
 
 

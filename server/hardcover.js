@@ -19,10 +19,10 @@ const FEW_RATINGS = 50;   // fewer ratings for the original title: also search w
 const KEEP_MS = 60 * 24 * 3600 * 1000;
 const RETRY_MS = 14 * 24 * 3600 * 1000;
 
-const SEARCH = `query Suche($q: String!) {
+const SEARCH = `query Search($q: String!) {
   search(query: $q, query_type: "Book", per_page: 5, page: 1) { results }
 }`;
-const ME = "query Ich { me { id } }";
+const ME = "query Me { me { id } }";
 
 // The key as Hardcover wants it: "Bearer eyJ…" (on the Hardcover page it sometimes already
 // has "Bearer " in front, sometimes not)
@@ -183,7 +183,7 @@ async function save(env, done, now) {
 export const LIBRARY_PAGE = 100;
 const MAX_LIBRARY = 2000;
 const BOOK_FIELDS = "id title slug rating ratings_count users_count release_year pages contributions { author { name } }";
-const LIBRARY = (withTags) => `query Bibliothek($offset: Int!) {
+const LIBRARY = (withTags) => `query Library($offset: Int!) {
   me { user_books(limit: ${LIBRARY_PAGE}, offset: $offset, order_by: {id: asc}) {
     edition { isbn_13 isbn_10 title }
     book { ${BOOK_FIELDS}${withTags ? " cached_tags" : ""} }
@@ -229,7 +229,7 @@ export async function hardcoverLibrary(env, fetchFn = fetch) {
 // ============================================================
 // What is read a lot on Hardcover right now (books_trending)
 // ============================================================
-const TRENDING = `query Beliebt($from: date!, $to: date!) {
+const TRENDING = `query Trending($from: date!, $to: date!) {
   books_trending(from: $from, to: $to, limit: 200, offset: 0) { ids }
 }`;
 

@@ -24,7 +24,7 @@ test("Eintrag in der App gilt vor dem Export: Regal, Sterne, Datum", () => {
   assert.equal(out[0].id, "1");
   assert.equal(out[0].shelf, READ);
   assert.equal(out[0].rating, 3.75);
-  assert.equal(out[0].dateRead, "2026-12-02");   // gelesen ohne Datum: heute
+  assert.equal(out[0].dateRead, "2026-12-02");   // read without a date: today
   assert.equal(out[0].fromApp, true);
 });
 

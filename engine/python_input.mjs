@@ -42,7 +42,10 @@ export function candidatesOf({ books, settings, pool }) {
 
 const hcFields = (hc) => (hc ? { id: hc.id || 0, rating: hc.rating || null, ratings: hc.ratings || 0, readers: hc.readers || 0, moods: hc.moods || [], warnings: hc.warnings || [],
   image: hc.image || "", isbn: hc.isbn || "" } : null);
-const dnaFields = (d) => (d && d.known && d.axes ? { axes: d.axes, tags: d.tags || [] } : null);
+// axes and tags, plus the second round (engine/python/themes.py): themes, when it is set, who tells it, original language
+const dnaFields = (d) => (d && d.known && d.axes
+  ? { axes: d.axes, tags: d.tags || [], themes: d.themes || [], era: d.era || "", pov: d.pov || "", lang: d.lang || "" }
+  : null);
 
 // work of a book (all languages the same): from the brief, otherwise from the original title (book_facts).
 // If there are work groups (server/work_groups.js), the group. It knows all spellings,

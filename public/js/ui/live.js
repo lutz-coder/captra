@@ -27,7 +27,7 @@ const COVER_BOOKS = 200;        // this many books per shelf (newest first)
 const INFO_PER_REFRESH = 5;     // look up at most this many books per fetch
 const RETRY_DAYS = 2;           // nothing found? Ask again after this many days
 const KEEP_STARTS_DAYS = 3 * 365;   // so lange bleiben gesehene Startdaten gespeichert
-const INFO_VERSION = 2;         // lookup results with year and a better chosen author
+const INFO_VERSION = 3;         // 3: Hardcover asked first, author sent along (Kafka am Strand had no pages)
 
 const covers = { profile: null, map: {} };   // in memory, so not every cover reads localStorage
 let busy = false;                            // do not fetch twice at the same time
@@ -178,7 +178,7 @@ function rememberStarts(items) {
 }
 
 // The widget knows no page count. For new books (reading now or just finished) the app asks
-// the server (/api/bookinfo, Open Library and Google Books), so the pace can be estimated.
+// the server (/api/bookinfo: Hardcover, Open Library, Google Books), so the pace can be estimated.
 // Once the book is in the export, its data counts. true if something new arrived.
 async function fillInfo(onChange) {
   const current = merged();
@@ -195,7 +195,7 @@ async function fillInfo(onChange) {
     if (entry && entry.v === INFO_VERSION && (entry.pages || (entry.checked || "") > retryAfter)) continue;
     let data = {};
     try {
-      const response = await fetch(`api/bookinfo?${new URLSearchParams({ title: b.title })}`);
+      const response = await fetch(`api/bookinfo?${new URLSearchParams({ title: b.title, author: b.author || "" })}`);
       data = response.ok ? await response.json() : {};
     } catch (error) {
       log.warning(`Seitenzahl für ${b.title} nicht gefunden: ${error.message}`);

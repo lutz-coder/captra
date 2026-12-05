@@ -38,11 +38,11 @@ PAUSE = 1.05            # Sekunden zwischen zwei Anfragen (Hardcover: 60 pro Min
 DISCOVER_PEOPLE = 40    # this many most similar people for "Das lieben Leute wie du"
 DISCOVER_LIST = 15
 
-ME = "query Ich { me { id } }"
-RATINGS_QUERY = """query Bewertungen($id: Int!, $limit: Int!) {
+ME = "query Me { me { id } }"
+RATINGS_QUERY = """query Ratings($id: Int!, $limit: Int!) {
   user_books(where: {book_id: {_eq: $id}, rating: {_is_null: false}}, limit: $limit, order_by: {id: desc}) { user_id rating }
 }"""
-FAVORITES = """query Lieblinge($user: Int!) {
+FAVORITES = """query Favorites($user: Int!) {
   user_books(where: {user_id: {_eq: $user}, rating: {_gte: 4.5}}, limit: 300, order_by: {id: desc}) {
     book_id
     book { title rating ratings_count contributions(limit: 1) { author { name } } }

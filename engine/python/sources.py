@@ -25,11 +25,11 @@ LIMIT_WAIT = 60           # on error 429 wait this long …
 LIMIT_MAX = 5        # … at most this many times per run
 FEW_RATINGS = 50      # few ratings for the original title: also search with the German title (like server/hardcover.js)
 TAG = 24 * 3600 * 1000
-KEEP = 60 * TAG         # gefunden: 60 Tage
+KEEP = 60 * TAG         # found: 60 days
 RETRY = 14 * TAG    # not found: search again after 14 days
 DETAILS_PER_REQUEST = 25
 
-SEARCH = """query Suche($q: String!) {
+SEARCH = """query Search($q: String!) {
   search(query: $q, query_type: "Book", per_page: 5, page: 1) { results }
 }"""
 

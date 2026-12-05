@@ -34,7 +34,7 @@ import { renderCurrentPage } from "./router.js";
 import { saveSettings, settings, state } from "./state.js";
 import { LOCALE, DECIMAL } from "../i18n.js";
 
-const details = new Map();   // Book Id → { text, year, pages } vom Server
+const details = new Map();   // book id → { text, year, pages } from the server
 const others = new Map();    // books outside your export (id → { id, title, author, year, pages, isbn, origin, hc })
 let openId = null;
 

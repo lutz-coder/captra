@@ -2,7 +2,7 @@
 // This file only does the movement. It passes the decision on to the page:
 //   setupSwipe((choice) => …)   choice: "left" (book) | "right" (audiobook) | "skip" | "undo"
 
-const THRESHOLD = 90;   // so weit (Pixel) muss man wischen
+const THRESHOLD = 90;   // swipe this far (pixels)
 
 export function setupSwipe(onChoice) {
   let drag = null;

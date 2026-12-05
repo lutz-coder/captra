@@ -36,7 +36,7 @@ def ready():
     return gemini_ready() or groq_ready()
 
 
-# ------------------------------------------------------------ Frage
+# ------------------------------------------------------------ Question
 
 DESCRIPTION_CHARS = 400   # this much of the Hardcover description goes into the question
 
@@ -91,7 +91,7 @@ def schema(tags_vocab, axes_count=8, max_tags=8):
         "h": text, "l": {"type": "ARRAY", "items": text, "maxItems": 2}}}}
 
 
-# ------------------------------------------------------------ Antwort lesen
+# ------------------------------------------------------------ Reading the answer
 
 def _plain(text):
     t = str(text or "").lower().strip()
@@ -143,6 +143,21 @@ def _whole(v):
         return 0
 
 
+def axis_values(a):
+    """The axes as numbers. Gemini keeps to the format; Groq (no fixed format) also answers with an object
+    {"Schwere": 4, …}, with "4" as text or with the list one level deeper. All of that counts."""
+    if isinstance(a, dict):
+        a = list(a.values())
+    if isinstance(a, list) and len(a) == 1 and isinstance(a[0], (list, dict)):
+        return axis_values(a[0])
+    if isinstance(a, str):
+        a = re.findall(r"\d+(?:[.,]\d+)?", a)
+    try:
+        return [float(str(v).replace(",", ".")) for v in (a or [])]
+    except (TypeError, ValueError):
+        return []
+
+
 def read(text, title, this_year, axes_count, tags_vocab, max_tags):
     """→ {number: answer} (only matching titles). Answer: {known, original, en, de, year, born, series_ki, dna, authorCountry, setting}"""
     result = {}
@@ -157,10 +172,7 @@ def read(text, title, this_year, axes_count, tags_vocab, max_tags):
         if not _whole(e.get("k")):
             result[n] = {"known": False}
             continue
-        try:
-            axis_list = [float(v) for v in (e.get("a") or [])]
-        except (TypeError, ValueError):
-            axis_list = []
+        axis_list = axis_values(e.get("a"))
         valid = len(axis_list) == axes_count and all(1 <= v <= 5 for v in axis_list)
         tags = []
         for t in e.get("s") or []:
@@ -202,7 +214,7 @@ def sample(text):
     return f"„{t}“" if len(t) <= 160 else f"{len(t)} Zeichen, „{t[:100]} … {t[-50:]}“"
 
 
-# ------------------------------------------------------------ Anbieter
+# ------------------------------------------------------------ Providers
 
 def _gemini(prompt, answer_schema, post=_post):
     """→ (text, model). Error if no model answers."""

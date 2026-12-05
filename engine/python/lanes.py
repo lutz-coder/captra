@@ -55,7 +55,7 @@ LANES = [
 ]
 
 
-NYT_SOURCE = "Vorrat: NYT-Bestseller"   # like NYT_SOURCE in server/works.js
+OPENLIBRARY_SOURCE = "Vorrat: Gerade gefragt (Open Library)"   # like OPENLIBRARY_SOURCE in server/works.js
 
 SPREAD = ["series", "friends", "authors", "new", "klassiker", "phase", "similar"]   # who picks books first
 
@@ -68,7 +68,7 @@ def profile_name(profile):
     return str(profile or "").rsplit("-", 1)[0].capitalize()
 
 
-# ------------------------------------------------------------ Regal: was in Frage kommt
+# ------------------------------------------------------------ Shelf: what can be suggested
 
 AXES = 8   # book DNA with fewer axes (older format) cannot be compared
 
@@ -331,8 +331,8 @@ def reason(lane, e, before_books, authors, last):
         return f"wie {_how([near])}, das du zuletzt gelesen hast"
     near = _next_favorites(before_books, e)
     if lane == "new":
-        nyt = "NYT-Bestseller · " if e["source"] == NYT_SOURCE else ""   # from the NYT lists (server/works.js)
-        return nyt + f"erschienen {e['year']}" + (f", ähnlich wie {_how(near[:1])}" if near else "")
+        asked = "gerade gefragt · " if e["source"] == OPENLIBRARY_SOURCE else ""   # Open Library trending (server/works.js)
+        return asked + f"erschienen {e['year']}" + (f", ähnlich wie {_how(near[:1])}" if near else "")
     if lane == "klassiker":
         topic = e["source"][len("Vorrat: "):] if e["source"].startswith("Vorrat: ") else ""
         return (f"{topic}, " if topic else "Klassiker, ") + (f"ähnlich wie {_how(near[:1])}" if near else "")

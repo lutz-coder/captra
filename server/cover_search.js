@@ -11,7 +11,7 @@ export class CoverSearchIncomplete extends Error {}
 // If Google answers "too many requests", the server does not ask there for a quarter of an hour.
 const GOOGLE_PAUSE_MS = 15 * 60 * 1000;
 const googlePause = { until: 0 };
-// Cloudflare erlaubt im Gratis-Tarif 50 Abrufe pro Anfrage. Etwas Luft lassen.
+// Cloudflare allows 50 subrequests per request on the free plan. Leave some room.
 const MAX_FETCHES = 40;
 const TIMEOUT_MS = 10_000;
 

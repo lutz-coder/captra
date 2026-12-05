@@ -46,10 +46,14 @@ const GONE_3_21 = new Set(`recs-backtest recs-card recs-check-finished-count rec
 // 4.0 removed (login with Better Auth: the account knows its profile, no login emails per profile any more):
 const GONE_4_0 = new Set("email-ask email-ask-text email-remember profile-email profile-email-take profile-emails".split(" "));
 
+// 4.1.1 removed the "Buchcover" area (the app searches missing covers again every 30 days anyway)
+// and the goal bar under "Bücher pro Monat" (the ring at the top shows the same):
+const GONE_4_1_1 = new Set("dm-covers retry-covers covers-status ov-goal ov-goal-done ov-goal-forecast ov-goal-legend ov-goal-text".split(" "));
+
 const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 
 test("3.11: keine Karte, kein Diagramm, keine Einstellung aus 3.10.4 ist verloren gegangen", () => {
-  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id));
+  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id));
   assert.deepEqual(missing, [], `fehlt in index.html: ${missing.join(", ")}`);
 });
 

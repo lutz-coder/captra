@@ -11,9 +11,8 @@ import { NOT_READ_AGAIN, estimateRereadDates, undatedRereads } from "../../stats
 import { RANGE, monthForecast } from "../../stats/forecast.js";
 import { heardInYear } from "../../stats/formats.js";
 import { goalChartSeries, goalProgress } from "../../stats/goal.js";
-import { isNew } from "../../stats/live_shelf.js";
 import { booksPerMonth, libraryFacts, newestEntry, recentlyRead, shelfCounts, yearNumbers } from "../../stats/overview.js";
-import { compareProgress, compareText, entriesFor } from "../../stats/own_progress.js";
+import { compareProgress, entriesFor, shortCompareText } from "../../stats/own_progress.js";
 import { GROUP_LABELS, MAX_DAYS, NEARLY_DONE, SAMPLE_BOOKS } from "../../stats/reading_forecast.js";
 import { apply as applyGdpr } from "../../stats/gdpr.js";
 import { rebuild } from "../book_data.js";
@@ -198,21 +197,10 @@ function renderMonths(day) {
   const picked = [...months[chosen - 1]].sort((a, b) => (a.dateRead < b.dateRead ? 1 : -1));
   let note = "";
   if (chosen === thisMonth && month.daysLeft > 0) {
-    note = `<p class="muted month-forecast">Bis Monatsende voraussichtlich etwa ${month.forecast} (noch ${month.daysLeft} ${word(month.daysLeft, "Tag", "Tage")})</p>`;
+    note = `<p class="muted month-forecast">Bis Monatsende etwa ${month.forecast} · noch ${month.daysLeft} ${word(month.daysLeft, "Tag", "Tage")}</p>`;
   }
   // only the forecast is here; the sheet shows the books (monthSheet)
   setHtml("ov-month-books", note);
-
-  show("ov-goal", Boolean(goal));
-  show("ov-goal-legend", Boolean(goal));
-  if (goal) {
-    const g = goalProgress(state.books, goal, day, fc);
-    el("ov-goal-done").style.width = `${Math.min(100, g.percent)}%`;
-    el("ov-goal-forecast").style.width = `${Math.min(100, g.forecastPercent)}%`;
-    setText("ov-goal-text", `Leseziel ${g.percent} % · voraussichtlich ${g.forecast}`);
-  } else {
-    setText("ov-goal-text", String(year));
-  }
 }
 
 // The last read books as a cover shelf; a click on the number shows all as a grid
@@ -256,12 +244,17 @@ function renderGoalRing(day) {
   setText("gr-label", `Leseziel ${year}`);
   setHtml("gr-count", goal ? `${num(done)}<small>/${num(goal)}</small>` : num(done));
   const parts = [];
-  if (!goal) parts.push("Bücher gelesen · Ziel eintragen");
-  else parts.push(`${Math.round(100 * share)} % · ${planText(goalProgress(state.books, goal, day, fc))}`);
+  if (!goal) parts.push(esc("Bücher gelesen · Ziel eintragen"));
+  else {
+    // the plan status as a small grey pill next to the percent
+    const g = goalProgress(state.books, goal, day, fc);
+    const behind = g.ahead < 0 && !g.reached;
+    parts.push(`${Math.round(100 * share)} % <em class="gr-plan${behind ? " behind" : ""}">${esc(planText(g))}</em>`);
+  }
   const heard = heardInYear(state.books, settings.formats, year);
-  if (heard) parts.push(`davon ${num(heard)} gehört`);
-  if (fc && fc.daysLeft > 0) parts.push(`Prognose etwa ${num(fc.total)}`);
-  setHtml("gr-sub", parts.map((t) => `<span>${esc(t)}</span>`).join(""));
+  if (heard) parts.push(esc(`${num(heard)} gehört`));
+  if (fc && fc.daysLeft > 0) parts.push(esc(`Prognose etwa ${num(fc.total)}`));
+  setHtml("gr-sub", parts.map((t) => `<span>${t}</span>`).join(""));
 }
 
 // ============================================================
@@ -411,23 +404,18 @@ export function sortedItems(rf) {
 }
 
 function readingNote(rf) {
-  const parts = [`Zusammen ${num(rf.stackPages)} Seiten, davon noch etwa ${num(rf.remainingPages)} offen.`];
-  if (rf.allDone !== null && rf.allDone !== undefined) {
-    parts.push(`Alle fertig voraussichtlich um den ${formatDate(addDays(today(), rf.allDone))}.`);
-  }
-  return parts.join(" ");
+  const parts = [`Noch etwa ${num(rf.remainingPages)} Seiten`];
+  if (rf.allDone !== null && rf.allDone !== undefined) parts.push(`alle fertig um den ${formatDate(addDays(today(), rf.allDone))}`);
+  return parts.join(" · ");
 }
 
+// Only what needs you: an error, or a book that left the shelf without a new export.
+// When it was fetched stands at the top ("live 00:00"); finished books are under "Zuletzt gelesen".
 function liveHtml(current) {
   if (!current) return "";
-  const parts = [`<span class="live-dot"></span>live von Goodreads, Stand ${esc(fetchedText(current.fetched))}`];
+  const parts = [];
   if (state.liveError) parts.push(esc(state.liveError));
-  if (state.liveFinished.length) {
-    parts.push(`Neu beendet: ${state.liveFinished.map((b) => `„${esc(shortTitle(b))}“`).join(", ")}. Zählt schon als gelesen, Sterne kommen mit dem nächsten Export.`);
-  }
-  if (current.gone.length) {
-    parts.push(`Nicht mehr auf dem Regal: ${current.gone.map((b) => `„${esc(shortTitle(b))}“`).join(", ")}. Schon fertig? Dann zählt es nach dem nächsten Export mit.`);
-  }
+  if (current.gone.length) parts.push(`Nicht mehr auf dem Regal: ${current.gone.map((b) => `„${esc(shortTitle(b))}“`).join(", ")}.`);
   return parts.join("<br>");
 }
 
@@ -447,11 +435,12 @@ export function finishText(item) {
 // A row under "Gerade lese ich": without percent, only since when and until roughly when
 export function readingItem(item) {
   const b = item.book;
-  const pagesText = item.pagesEstimated ? `ca. ${num(item.pages)} Seiten (geschätzt)` : item.pages ? `${num(item.pages)} Seiten` : "";
+  // no page count rather than a guessed one (the guess only feeds the forecast)
+  const pagesText = item.pages && !item.pagesEstimated ? `${num(item.pages)} Seiten` : "";
   const kind = item.group === "audio" ? "Hörbuch" : "";
-  const meta = [esc(b.author), kind, pagesText, isNew(b) ? "neu, noch nicht im Export" : ""].filter(Boolean).join(" · ");
+  const meta = [esc(b.author), kind, pagesText].filter(Boolean).join(" · ");
   const sinceDays = item.since ? dayNumber(today()) - dayNumber(item.since) : null;
-  const since = sinceDays !== null ? `${item.started ? "dran" : "auf dem Regal"} ${daysText(sinceDays)}` : "";
+  const since = sinceDays !== null ? `${item.started ? "" : "auf dem Regal "}${daysText(sinceDays)}` : "";
   const finish = finishText(item);
   const small = [since, finish ? `<b${item.overdue ? ' class="over"' : ""}>${finish}</b>` : ""].filter(Boolean).join(" · ");
   // Tapping the row opens only the small progress sheet (ui/progress_sheet.js),
@@ -466,7 +455,7 @@ function progressBar(item) {
   const c = compareProgress(item, entriesFor(settings.own_progress, item.book));
   if (c.expected === null && c.actual === null) return "";
   const pct = (share) => Math.round((share || 0) * 100);
-  const text = compareText(c) + (c.actual === null ? " · antippen zum Eintragen" : "");
+  const text = shortCompareText(c) + (c.actual === null ? " · antippen zum Eintragen" : "");
   // expected: striped up to there, plus a fine line (visible also when your entry is further)
   const mark = c.expected !== null ? `<i class="progress-expected" style="left:${pct(c.expected)}%"></i>` : "";
   return `<div class="progress reading-progress" title="${esc(text)}"><div class="progress-forecast" style="width:${pct(c.expected)}%"></div>`

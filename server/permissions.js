@@ -7,7 +7,7 @@
 //           No AI and no engine runs from the demo: those cost money or quota.
 
 // Paths only the admin may use
-const ADMIN_PATHS = [/^\/api\/admin(\/|$)/, /^\/api\/covers\/retry$/];
+const ADMIN_PATHS = [/^\/api\/admin(\/|$)/];
 
 // Paths that ask an AI or start the engine: not in the demo (GET requests to them only read and stay open)
 const NO_DEMO_POSTS = [

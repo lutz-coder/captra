@@ -11,7 +11,8 @@
 //   - THEMEN: the AI names books for a topic (classics, prize winners, non-fiction …), two topics per night,
 //     in turn. That way classics outside the Goodreads list come in too.
 //   - Hardcover: what is read a lot there right now (brand-new books too), with rating, without an extra search.
-//   - New York Times: the current bestseller lists (Books API, secret NYT_API_KEY; one request per night).
+//   - Open Library: what its readers looked up and shelved most this month (trending, no key, one request per
+//     night). The New York Times closed its Books API in December 2026, so there are no bestseller lists.
 // Your friends' books are not needed here: they are already in their profiles.
 // The old pool (rec_pool) stays as it is.
 
@@ -25,9 +26,8 @@ export const lastNameKey = (author) => candidateKey("x", author).split("|")[1];
 export const TOPICS_PER_NIGHT = 2;
 export const PER_TOPIC = 30;
 const HARDCOVER_NEW = 40;   // this many much-read books from Hardcover per night
-export const NYT_SOURCE = "Vorrat: NYT-Bestseller";
-// Lists of the overview that fit (no children's books, no how-to/advice)
-const NYT_LISTS = /^(combined-print-and-e-book-(fiction|nonfiction)|hardcover-(fiction|nonfiction)|trade-fiction-paperback|paperback-nonfiction|young-adult-hardcover|graphic-books-and-manga)$/;
+export const OPENLIBRARY_SOURCE = "Vorrat: Gerade gefragt (Open Library)";
+const OPENLIBRARY_NEW = 40;   // at most this many new books from Open Library per night
 
 // [name, description for the AI, classic?]
 export const TOPICS = [
@@ -153,7 +153,7 @@ async function seedTheme(env, [name, description], { now, chatFn, fetchFn }) {
 }
 
 // What is read a lot on Hardcover right now, with rating (saves the title search later)
-const TRENDING_BOOKS = `query Vorrat($ids: [Int!]) {
+const TRENDING_BOOKS = `query Stock($ids: [Int!]) {
   books(where: {id: {_in: $ids}}) { id title slug rating ratings_count users_count release_year pages contributions { author { name } } }
 }`;
 
@@ -190,36 +190,30 @@ async function seedHardcover(env, { now, fetchFn }) {
   return { added };
 }
 
-// NYT titles come in capitals ("THE WOMEN") → "The Women"
-const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"]);
-export function titleCase(text) {
-  return String(text || "").toLowerCase().split(/(\s+)/).map((word, i) => {
-    if (/^\s+$/.test(word) || (i > 0 && SMALL_WORDS.has(word))) return word;
-    return word.replace(/^(\W*)(\w)/, (_, before, letter) => before + letter.toUpperCase());
-  }).join("");
-}
-
-// One request: all current lists with their top books → [{title, author, year: 0, source}]
-export function nytBooks(data) {
+// Open Library trending (/trending/monthly.json): { works: [{ title, author_name: [...], first_publish_year }] }
+// → [{title, author, year, source}], each work once, without study guides and collections
+export function openlibraryTrending(data, thisYear) {
   const books = [];
-  for (const list of (data && data.results && data.results.lists) || []) {
-    if (!NYT_LISTS.test(String(list.list_name_encoded || ""))) continue;
-    for (const b of list.books || []) {
-      const title = titleCase(b.title).trim();
-      const author = String(b.author || "").split(/ and | with |, /)[0].trim();
-      if (title && author) books.push({ title, author, year: 0, source: NYT_SOURCE });
-    }
+  for (const w of (data && Array.isArray(data.works) ? data.works : [])) {
+    const title = String(w.title || "").trim();
+    const author = String((Array.isArray(w.author_name) ? w.author_name[0] : "") || "").trim();
+    const year = Math.round(Number(w.first_publish_year) || 0);
+    if (!title || !author || /study guide|summary of|sparknotes|collection|anthology/i.test(title)) continue;
+    books.push({ title, author, year: year > 0 && year <= thisYear ? year : 0, source: OPENLIBRARY_SOURCE });
   }
   const seen = new Set();
   return books.filter((b) => { const k = candidateKey(b.title, b.author); return !seen.has(k) && seen.add(k); });
 }
 
-async function seedNyt(env, { now, fetchFn }) {
-  const response = await fetchFn(`https://api.nytimes.com/svc/books/v3/lists/overview.json?api-key=${encodeURIComponent(env.NYT_API_KEY)}`,
-    { headers: { accept: "application/json" } });
-  if (!response.ok) return { named: 0, added: 0, error: `NYT antwortet mit ${response.status}` };
-  const books = nytBooks(await response.json());
-  return { named: books.length, added: await insert(env.DB, books, NYT_SOURCE, now) };
+async function seedOpenlibrary(env, { now, fetchFn }) {
+  const response = await fetchFn("https://openlibrary.org/trending/monthly.json?limit=100",
+    { headers: { accept: "application/json", "User-Agent": "Captra (private reading app)" } });
+  if (!response.ok) return { named: 0, added: 0, error: `Open Library antwortet mit ${response.status}` };
+  const books = openlibraryTrending(await response.json(), new Date(now).getUTCFullYear());
+  const { results } = await env.DB.prepare("SELECT key FROM catalog").all();
+  const have = new Set((results || []).map((r) => r.key));
+  const fresh = books.filter((b) => !have.has(candidateKey(b.title, b.author))).slice(0, OPENLIBRARY_NEW);
+  return { named: books.length, added: await insert(env.DB, fresh, OPENLIBRARY_SOURCE, now) };
 }
 
 // The nightly stock round. → { themes: [{name, named, added}], hardcover: {added, error?}, total }
@@ -243,12 +237,10 @@ export async function seedCatalog(env, { now = Date.now(), chatFn = ask, fetchFn
       report.hardcover = { added: 0, error: error.message };
     }
   }
-  if (env.NYT_API_KEY) {
-    try {
-      report.nyt = await seedNyt(env, { now, fetchFn });
-    } catch (error) {
-      report.nyt = { named: 0, added: 0, error: error.message };
-    }
+  try {
+    report.openlibrary = await seedOpenlibrary(env, { now, fetchFn });
+  } catch (error) {
+    report.openlibrary = { named: 0, added: 0, error: error.message };
   }
   report.total = (await env.DB.prepare("SELECT COUNT(*) AS n FROM catalog").first()).n;
   return report;

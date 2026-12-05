@@ -95,9 +95,6 @@ body.ready #loading { opacity: 0; pointer-events: none; }
   font: inherit; font-size: .9rem; color: var(--text); cursor: pointer;
 }
 .dropdown button:hover { background: var(--surface-2); }
-/* light/dark in the profile menu too (on the phone the switch at the top is hidden) */
-.dropdown .menu-mode { display: none; margin: .3rem .3rem .2rem; }
-.dropdown .menu-mode button { flex: 1; text-align: center; padding: .35rem .5rem; }
 
 /* ---------- Seitenbereich ---------- */
 main { overflow-y: auto; min-width: 0; padding: .5rem 3rem 3rem; }
@@ -129,7 +126,6 @@ main > #filters { display: none; }   /* only visible when moved into a chart pag
   }
   .topbar > * { pointer-events: auto; }
   .brand, .topbar-right .mode-switch { display: none; }
-  .dropdown .menu-mode { display: flex; }
   .avatar { box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-shine), 0 4px 14px rgb(0 0 0 / .25); }
   .avatar:not(:has(img)) { background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
   /* status bar: content fades out below it instead of colliding with the clock */

@@ -43,9 +43,9 @@
   /* metric colours: number and chart */
   --c-books: #0761de;         /* books: strong (number, current bar) */
   --c-books-soft: #6db4f7;    /* books: light (earlier bars) */
-  --c-pages: #f0993c;         /* Seiten */
-  --c-pages-soft: #f7b56d;    /* Seiten: hell */
-  --c-pace: #9e94e0;          /* Seiten am Tag, Tempo, Dauer (dunkel: #7868e3) */
+  --c-pages: #f0993c;         /* pages */
+  --c-pages-soft: #f7b56d;    /* pages: light */
+  --c-pace: #9e94e0;          /* pages per day, pace, duration (dark: #7868e3) */
   --c-stars: #e8c733;         /* Bewertung, Sterne */
   --c-audio: #d93b5c;         /* audiobooks (in "Gelesen / gehört"), red */
   --c-en: #3eb3c2;            /* English (in "Deutsch / Englisch"), turquoise */
@@ -61,7 +61,7 @@
   --glass-under: rgb(0 0 0 / .04);           /* fine edge at the bottom of the bar */
   --glass-pill-bar: rgb(0 0 0 / .06);
   --glass-tab: rgb(250 250 252 / .5); --glass-tab-rim: rgb(255 255 255 / .95);   /* tab bar at the bottom */        /* aktiver Reiter unten */
-  --segment-active: #e3e3e8;        /* aktiver Teil im Umschalter */
+  --segment-active: #e3e3e8;        /* active part of a switch */
 
   --shadow: none;
   --shadow-lift: 0 6px 14px rgb(20 30 60 / .16);

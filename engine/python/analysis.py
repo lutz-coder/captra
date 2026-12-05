@@ -7,7 +7,8 @@ Before the app gets tiers, this measures whether they mean anything:
 2. Five tiers: the books in five equal groups by estimate. Per group: how many got 4 or 5 stars from you.
    If that rises clearly from tier 1 to tier 5, the tiers mean something.
 3. Order: do your favourites come first? (rank correlation, 0 = chance, 1 = perfect)
-4. Which features matter: the same computation without single feature groups.
+4. Which features matter: the same computation without single feature groups, and every single feature on
+   its own ("Was bei dir zählt": rank correlation with your stars; near 0 = says nothing about you).
 5. How you rate over time: average per year and whether "average of your last 50 books" fits better.
 """
 
@@ -34,6 +35,8 @@ GROUPS = {
     "Inhalt (ähnliche Bücher)": lambda c: c.startswith("inhalt_"),
     "Zeitraum (wann gelesen, dein Schnitt zuletzt)": lambda c: c.startswith("zeit_"),
     "Leute wie du": lambda c: c.startswith("leute_"),
+    "Themen": lambda c: c.startswith("thema_"),
+    "Zeit der Handlung, Erzählform, Originalsprache": lambda c: c.startswith(("era_", "pov_", "lang_")),
     "Seiten, Jahr, Hörbuch, Sprache, Reihe": lambda c: c in ("seiten_log", "erschienen", "hoerbuch", "englisch", "spaeterer_band"),
 }
 
@@ -131,6 +134,32 @@ def people_alone(X, y):
     return result
 
 
+SAYS_NOTHING = 0.05   # |rank correlation| below this: the feature says nothing about your stars
+MIN_BOOKS = 15        # a feature needs at least this many of your books with a value
+
+
+def single_features(X, y):
+    """Every feature on its own: how strongly does it go with your stars?
+    → {"plus": [(column, r, books)], "minus": [...], "nothing": [columns], "checked": n}, strongest first"""
+    rows = []
+    for c in X.columns:
+        values = X[c].to_numpy(dtype=float)
+        ok = ~np.isnan(values)
+        if ok.sum() < MIN_BOOKS or np.unique(values[ok]).size < 2:
+            continue
+        # yes/no columns need some books on both sides
+        if np.unique(values[ok]).size == 2 and min((values[ok] == v).sum() for v in np.unique(values[ok])) < 5:
+            continue
+        r = float(spearmanr(values[ok], y[ok]).statistic)
+        if np.isnan(r):
+            continue
+        rows.append((c, r, int(ok.sum())))
+    strong = [z for z in rows if abs(z[1]) >= SAYS_NOTHING]
+    return {"plus": sorted([z for z in strong if z[1] > 0], key=lambda z: -z[1]),
+            "minus": sorted([z for z in strong if z[1] < 0], key=lambda z: z[1]),
+            "nothing": sorted(z[0] for z in rows if abs(z[1]) < SAYS_NOTHING), "checked": len(rows)}
+
+
 def analyze(X, y, books, model_name, params):
     """Everything for the check report. X, y sorted by date (as from features.table)."""
     model = clone(MODELS[model_name][0]).set_params(**params)
@@ -162,6 +191,9 @@ def analyze(X, y, books, model_name, params):
     # "Leute wie du" alone, only on books that have a value
     if "people_like_you" in X.columns:
         result["people_alone"] = people_alone(X, y)
+
+    # every single feature on its own
+    result["single"] = single_features(X, y)
 
     # 3. how you rate over time
     last, all_items = rolling_mean(y, index)

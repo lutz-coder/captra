@@ -33,7 +33,7 @@ export function pace(books, start, end) {
   };
 }
 
-// Tempo in drei Zeitfenstern: letzte 30 Tage, dieses Jahr, seit Beginn deiner Lesedaten
+// pace in three windows: last 30 days, this year, since your reading data begins
 export function paceWindows(books, today) {
   const dated = books.filter((b) => isRead(b) && b.dateRead).map((b) => b.dateRead);
   if (!dated.length) return [];

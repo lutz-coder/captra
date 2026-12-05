@@ -45,7 +45,7 @@ export const isRead = (book) => book.shelf === READ;
 const EDITION = /\s*\((?:German|English|Kindle|Deutsche|deutsche|Englische|englische)\s+(?:Edition|Ausgabe)\)\s*$/;
 export const withoutEdition = (book) => (EDITION.test(book.title || "") ? { ...book, title: book.title.replace(EDITION, "") } : book);
 
-// Titel ohne Reihen-Zusatz: "Eragon (Eragon, #1)" → "Eragon"
+// title without the series part: "Eragon (Eragon, #1)" → "Eragon"
 export function shortTitle(book) {
   const title = typeof book === "string" ? book : book.title;
   if (title.endsWith(")") && title.includes(" (")) return title.slice(0, title.lastIndexOf(" ("));

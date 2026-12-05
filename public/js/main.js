@@ -37,9 +37,10 @@ import * as publishedPage from "./ui/pages/published.js";
 import * as recapPage from "./ui/pages/recap.js";
 import * as recsPage from "./ui/pages/recs.js";
 import "./ui/pages/authors.js";
+import { VERSION } from "./version.js";
 import * as timelinePage from "./ui/pages/timeline.js";
 
-export const VERSION = "4.1.0";
+export { VERSION } from "./version.js";
 
 // Errors nobody else catches end up in the log (npm run log)
 window.addEventListener("error", (event) => log.error(`${event.message} (${event.filename}:${event.lineno})`));

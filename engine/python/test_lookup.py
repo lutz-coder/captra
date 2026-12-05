@@ -384,3 +384,67 @@ class AiErrors320(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Since411(unittest.TestCase):
+    """Book DNA, second round (themes.py)"""
+
+    def setUp(self):
+        import themes
+        self.themes = themes
+        self.d1 = fake_d1()
+        self.d1("CREATE TABLE book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL, checked INTEGER NOT NULL)")
+        self.now = 1_765_000_000_000
+        dna = {"known": True, "axes": [3] * 8, "tags": ["klassiker"]}
+        self.d1("INSERT INTO book_dna VALUES (?, ?, ?)", ["a bend in the river|naipaul", json.dumps(dna), self.now])
+        self.d1("INSERT INTO book_dna VALUES (?, ?, ?)", ["fertig|schon", json.dumps({**dna, "v": 2, "themes": ["Liebe"]}), self.now])
+        self.items = {"axes": AXES, "tags": TAGS, "maxTags": 8, "dna_more": [
+            {"key": "a bend in the river|naipaul", "dnaKey": "a bend in the river|naipaul", "title": "A Bend in the River", "author": "V. S. Naipaul"},
+            {"key": "fertig|schon", "dnaKey": "fertig|schon", "title": "Fertig", "author": "Schon"},
+            {"key": "kleines buch|unbekannt", "dnaKey": "kleines buch|unbekannt", "title": "Kleines Buch", "author": "Unbekannt"},
+            {"key": "geheim|niemand", "dnaKey": "geheim|niemand", "title": "Geheim", "author": "Niemand"},
+        ]}
+        self.d1("INSERT INTO book_briefs VALUES (?, ?, ?, 1, ?)", ["kleines buch|unbekannt", "w", json.dumps({"known": False, "summary": "Ein Mädchen wächst in einem Dorf auf und verliert ihre Mutter."}), self.now])
+
+    def answer(self, prompt, schema):
+        self.prompts.append(prompt)
+        rows = []
+        if "A Bend in the River" in prompt:
+            rows.append({"n": 1, "t": "A Bend in the River", "k": 1, "th": ["Kolonialismus", "Exil und Migration", "Erfunden"], "z": "1945–1990", "p": "ich", "ol": "EN", "a": [4] * 8, "s": ["fantasy"]})
+        if "Kleines Buch" in prompt:
+            n = 2 if "A Bend" in prompt else 1
+            rows.append({"n": n, "t": "Kleines Buch", "k": 2, "th": ["Kindheit", "Trauer und Verlust"], "z": "seit 1990", "p": "er/sie", "ol": "de", "a": [2] * 8, "s": ["liebe"]})
+        if "Geheim" in prompt:
+            rows.append({"n": len(rows) + 1, "t": "Geheim", "k": 0})
+        return json.dumps(rows), "gemini", "test"
+
+    def test_themes_time_form_language_merged_axes_kept(self):
+        self.prompts = []
+        searched = []
+        r = self.themes.run(self.d1, self.items, lambda keys: lookup.descriptions_for(self.d1, None, self.items["dna_more"], False)(keys),
+                            self.now, lambda: 0, 1, ask_ai=self.answer, search=lambda p: searched.append(p) or "")
+        self.assertEqual(r["pending"], 3, "the finished one (v 2) is not asked again")
+        self.assertIn("[Inhalt: Ein Mädchen wächst", self.prompts[0], "the description goes along")
+        rows = {z["key"]: json.loads(z["dna"]) for z in self.d1("SELECT key, dna FROM book_dna")}
+        naipaul = rows["a bend in the river|naipaul"]
+        self.assertEqual(naipaul["themes"], ["Kolonialismus", "Exil und Migration"], "unknown themes dropped")
+        self.assertEqual((naipaul["era"], naipaul["pov"], naipaul["lang"], naipaul["v"]), ("1945–1990", "ich", "en", 2))
+        self.assertEqual(naipaul["axes"], [3] * 8, "existing axes stay")
+        small = rows["kleines buch|unbekannt"]
+        self.assertTrue(small["known"] and small["from_description"])
+        self.assertEqual(small["axes"], [2] * 8, "a book without DNA gets it from the description")
+        self.assertEqual(len(searched), 1, "unknown without description: Google Search")
+        self.assertFalse(rows["geheim|niemand"]["known"])
+        self.assertIn("more_tried", rows["geheim|niemand"])
+        self.assertEqual((r["done"], r["from_description"], r["unknown"], r["searched"]), (2, 1, 1, 1))
+        again = self.themes.run(self.d1, self.items, lambda keys: {}, self.now + 1000, lambda: 0, 1, ask_ai=self.answer, search=lambda p: "")
+        self.assertEqual(again["pending"], 0, "unknown one waits RETRY_DAYS")
+
+
+class AxesFormats(unittest.TestCase):
+    def test_groq_formats_count(self):
+        self.assertEqual(ai.axis_values({"Schwere": 4, "Tempo": "2"}), [4.0, 2.0])
+        self.assertEqual(ai.axis_values([[1, 2, 3]]), [1.0, 2.0, 3.0])
+        self.assertEqual(ai.axis_values("4, 2,5"), [4.0, 2.5])
+        self.assertEqual(ai.axis_values(["x"]), [])
+        self.assertEqual(ai.axis_values(None), [])

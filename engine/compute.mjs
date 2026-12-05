@@ -124,7 +124,7 @@ export function prepareBooks({ exportBooks, gdpr, settings, live, today }) {
   }
   books = applyAppBooks(books, settings.app_books);   // entries made in the app win over Goodreads (as in ui/book_data.js)
   books = books.map(withFirstYear).map(withoutEdition);
-  // was du gerade liest (ui/forecasts.js currentBooks)
+  // what you are reading now (ui/forecasts.js currentBooks)
   let current = books.filter((b) => b.shelf === READING);
   if (settings.goodreads_id && live) {
     const merged = liveShelf.merge(books, live.items, { ...(settings.live_seen || {}) }, today, settings.live_info);
@@ -461,6 +461,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       }
       profileReport.data = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes }) });
       log(`Profile prepared (${profileReport.withDna} books with Buch-DNA), ${profileReport.seconds} s`);   // no profile name: the log is public
+      // the demo has only public sample books: there the check report may go into the public log too
+      if (p.profile === "demo") for (const w of profileReport.warnings || []) log(`Demo: ${w}`);
     } catch (error) {
       profileReport.error = error.stack || error.message;
       log("Profile could not be prepared (details in the Discord report)");
@@ -553,6 +555,8 @@ export function lookupList({ now, briefTodo, hcList }) {
     now, axes: AXES.map(([id, left, right]) => ({ id, left, right })), tags: TAGS, maxTags: MAX_TAGS,
     book_brief: briefTodo.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: b.dnaKey || bookKey(b.title, b.author), tries: b.tries || 0 })),
     hardcover: hcList.map((b) => ({ key: b.key, title: b.title, author: b.author, original: b.original || "" })),
+    // second book DNA round (engine/python/themes.py): same order, your books first
+    dna_more: hcList.map((b) => ({ key: b.key, dnaKey: bookKey(b.title, b.author), title: b.title, author: b.author })),
   };
 }
 
@@ -575,7 +579,7 @@ export function catalogLines(report) {
     const parts = [];
     for (const t of (v && v.themes) || []) parts.push(`${t.name}: ${t.named ?? 0} genannt, ${t.added} neu${t.provider ? ` (${PROVIDER_NAMES[t.provider] || t.provider})` : ""}${t.error ? ` (Fehler: ${t.error})` : ""}`);
     if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.added} neu${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
-    if (v && v.nyt) parts.push(`NYT-Bestseller: ${v.nyt.named} genannt, ${v.nyt.added} neu${v.nyt.error ? ` (Fehler: ${v.nyt.error})` : ""}`);
+    if (v && v.openlibrary) parts.push(`Open Library gerade gefragt: ${v.openlibrary.named} genannt, ${v.openlibrary.added} neu${v.openlibrary.error ? ` (Fehler: ${v.openlibrary.error})` : ""}`);
     if (v && v.error) parts.push(`Fehler: ${v.error}`);
     lines.push(`**Bücher-Vorrat:** ${report.catalogTotal ?? "?"} Bücher${parts.length ? ` · heute: ${parts.join(" · ")}` : ""}`, "");
   }
@@ -620,7 +624,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     GROQ_API_KEY: process.env.GROQ_API_KEY || "",
     HARDCOVER_TOKEN: process.env.HARDCOVER_TOKEN || "",
     GOOGLE_BOOKS_KEY: process.env.GOOGLE_BOOKS_KEY || "",
-    NYT_API_KEY: process.env.NYT_API_KEY || "",
   };
   const lookups = !process.argv.includes("--compute-only");
   // --list <file> only writes the list of books for the Python lookup (engine/python/lookup.py)

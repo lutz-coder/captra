@@ -7,7 +7,7 @@ import { FEATURES, featureVector } from "../../public/js/stats/dna.js";
 import { candidateKey, coreTitle, knownWork, readByAuthor } from "../../public/js/stats/recommend.js";
 import { backtest, enjoyment, fitTaste, predict, readerNorms, solve, spearman, tasteProfile, trainingRows } from "../../public/js/stats/taste.js";
 
-// Zufall, aber jedes Mal gleich
+// random, but the same every time
 function random(seed) {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -87,7 +87,7 @@ test("Schon gelesen erkennen, auch in anderer Ausgabe oder Sprache", () => {
   assert.equal(knownWork({ title: "Moby-Dick", author: "Herman Melville" }, read), true);
   assert.equal(knownWork({ title: "The Bell Jar", author: "Sylvia Plath", year: 1963 }, read), true);
   assert.equal(knownWork({ title: "Bartleby, the Scrivener", author: "Herman Melville", year: 1853 }, read), false);
-  assert.equal(knownWork({ title: "Kairos", author: "Jenny Erpenbeck", year: 2021 }, read), false);   // Wunschliste: darf vorgeschlagen werden
+  assert.equal(knownWork({ title: "Kairos", author: "Jenny Erpenbeck", year: 2021 }, read), false);   // wish list: may be suggested
 });
 
 // ============================================================

@@ -66,7 +66,7 @@ export function monthEnd(date) {
   return makeDate(yearOf(date), monthOf(date), daysInMonth(yearOf(date), monthOf(date)));
 }
 
-// Tag im Jahr: 1. Januar = 1
+// day of the year: 1 January = 1
 export function dayOfYear(date) {
   return daysBetween(makeDate(yearOf(date), 1, 1), date) + 1;
 }

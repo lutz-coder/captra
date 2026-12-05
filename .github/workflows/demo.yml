@@ -1,5 +1,6 @@
-# Demo: every night the demo database is rebuilt (scripts/demo_reset.mjs) and the engine computes the
-# demo profile's suggestions. What visitors changed during the day is gone afterwards.
+# Demo: every night the demo database is rebuilt (scripts/demo_reset.mjs), so what visitors changed during the
+# day is gone. The engine computes the demo profile only when its code changed or once a week
+# (scripts/demo_check.mjs); otherwise the results of the last run stay.
 name: Demo
 
 on:
@@ -33,7 +34,10 @@ jobs:
       GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
       ENGINE_OUTPUT: engine/output
       ENGINE_LOOKUP: python
-      ENGINE_REPORT_FILE: engine/output/report.md   # stays in the run, the demo report is not sent anywhere
+      ENGINE_LOOKUP_MINUTES: "12"   # inside the step's 15 minutes, so the AI part is not cut off
+      # only sample books in it, so the demo report goes to Discord like the engine's
+      ENGINE_REPORT_FILE: engine/output/report.md
+      DISCORD_WEBHOOK_REPORT: ${{ secrets.DISCORD_WEBHOOK_BERICHT }}
       DISCORD_WEBHOOK_ERRORS: ${{ secrets.DISCORD_WEBHOOK_FEHLER }}
       WRANGLER_SEND_METRICS: "false"
     steps:
@@ -53,20 +57,36 @@ jobs:
         run: echo "D1_DATABASE_ID=$(node scripts/d1_id.mjs captra-demo)" >> "$GITHUB_ENV"
       - name: Rebuild the demo
         run: node scripts/demo_reset.mjs
+      - name: Compute tonight?
+        id: check
+        run: node scripts/demo_check.mjs
       # The demo's own books are looked up once (then they are in the demo database's caches) and computed
       - name: List of books to look up
+        if: steps.check.outputs.compute == 'true'
         run: node engine/compute.mjs --list engine/list.json
       - name: Look up (Python)
+        id: lookup
+        if: steps.check.outputs.compute == 'true'
         continue-on-error: true
         timeout-minutes: 15
         run: python engine/python/lookup.py engine/list.json
       - name: Compute (JavaScript)
+        if: steps.check.outputs.compute == 'true'
         run: node engine/compute.mjs
       - name: Compute (Python, recommendations)
+        id: python
+        if: steps.check.outputs.compute == 'true'
         continue-on-error: true
         run: python engine/python/compute.py engine/output
-      - name: Error note to Discord
-        if: ${{ failure() }}
+      # red when the demo has no suggestions at the end (before, a failed Python step stayed invisible)
+      - name: Suggestions there?
+        if: steps.check.outputs.compute == 'true'
+        run: node scripts/demo_check.mjs --verify
+      - name: Remember what was computed
+        if: steps.check.outputs.compute == 'true'
+        run: node scripts/demo_check.mjs --save
+      - name: Send to Discord
+        if: ${{ always() && (steps.check.outputs.compute == 'true' || failure()) }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node engine/discord.mjs failure
+        run: node engine/discord.mjs ${{ job.status }} ${{ steps.lookup.outcome == 'failure' && 'lookup' || '' }} ${{ steps.python.outcome == 'failure' && 'python' || '' }}

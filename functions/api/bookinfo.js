@@ -9,6 +9,6 @@ export async function onRequestGet(context) {
   const params = new URL(request.url).searchParams;
   const title = (params.get("title") || "").slice(0, 300);
   if (!title) return json(400, { error: "title fehlt" });
-  const found = await cachedInfo(env.DB, title, (params.get("author") || "").slice(0, 200));
+  const found = await cachedInfo(env.DB, title, (params.get("author") || "").slice(0, 200), Date.now(), fetch, env);
   return json(200, found || { pages: null });
 }

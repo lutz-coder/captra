@@ -56,6 +56,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci   # the server code needs its packages (Better Auth) since 4.0
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"

@@ -18,8 +18,12 @@ function showLink(link) {
 async function render() {
   if (!isAdmin()) return;
   const profiles = allProfiles();
-  el("invite-profile").innerHTML = profiles.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")
-    + '<option value="">Neues Profil (legt die Person selbst an)</option>';
+  // "Neues Profil" first (the usual case: someone new); a choice made before stays when the list is redrawn
+  const select = el("invite-profile");
+  const chosen = select.value;
+  select.innerHTML = '<option value="">Neues Profil (legt die Person selbst an)</option>'
+    + profiles.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  if ([...select.options].some((o) => o.value === chosen)) select.value = chosen;
   try {
     const [{ users }, { invites }] = await Promise.all([request("GET", "api/admin/users"), request("GET", "api/admin/invites")]);
     const profileName = (id) => (profiles.find((p) => p.id === id) || {}).name || id || "–";

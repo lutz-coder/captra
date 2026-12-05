@@ -128,6 +128,11 @@ test("only the admin sees accounts and creates invites", async () => {
   assert.deepEqual(users.json.users.map((u) => u.profile).sort(), ["anna", "ben"]);
   const invite = await api(env, anna, "POST", "/api/admin/invites", { name: "Clara", profile: "clara" });
   assert.match(invite.json.link, /^https:\/\/captra\.example\/invite\.html#[0-9a-f]{64}$/);
+  // a person without a profile yet gets a new profile id with the invite
+  const fresh = await api(env, anna, "POST", "/api/admin/invites", { name: "Jürgen", profile: "", role: "member" });
+  assert.equal(fresh.status, 200);
+  const open = (await api(env, anna, "GET", "/api/admin/invites")).json.invites;
+  assert.ok(open.some((i) => /^jurgen-[0-9a-f]{6}$/.test(i.profile) && i.role === "member"), JSON.stringify(open));
 });
 
 test("the demo works in its own database and cannot use the AI", async () => {

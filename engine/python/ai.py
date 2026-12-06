@@ -152,10 +152,20 @@ def axis_values(a):
         return axis_values(a[0])
     if isinstance(a, str):
         a = re.findall(r"\d+(?:[.,]\d+)?", a)
-    try:
-        return [float(str(v).replace(",", ".")) for v in (a or [])]
-    except (TypeError, ValueError):
+    if not isinstance(a, list):
         return []
+    values = []
+    for v in a:
+        if isinstance(v, dict):   # [{"Schwere": 4}, …] or [{"axis": 1, "value": 4}, …]: the last number in it
+            v = ([x for x in v.values() if isinstance(x, (int, float)) and not isinstance(x, bool)] or [None])[-1]
+        elif isinstance(v, str):   # "4", "4/5", "4 (eher schwer)"
+            found = re.findall(r"\d+(?:[.,]\d+)?", v)
+            v = found[0] if found else None
+        try:
+            values.append(float(str(v).replace(",", ".")))
+        except (TypeError, ValueError):
+            return []
+    return values
 
 
 def read(text, title, this_year, axes_count, tags_vocab, max_tags):
@@ -260,7 +270,8 @@ def _gemini(prompt, answer_schema, post=_post):
 
 def _groq(prompt, post=_post):
     last_one, all_items = None, []
-    hint = '\n\nAntworte nur mit einem JSON-Objekt {"buecher": [ … ein Eintrag pro Buch … ]}.'
+    hint = ('\n\nAntworte nur mit einem JSON-Objekt {"buecher": [ … ein Eintrag pro Buch … ]}. "a" ist eine Liste aus genau '
+            'so vielen ganzen Zahlen, wie es Achsen gibt, zum Beispiel "a": [3, 2, 4, 1, 5, 3, 2, 4].')
     for model in GROQ_MODELS:
         if model in _blocked:
             continue

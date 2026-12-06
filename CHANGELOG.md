@@ -3,6 +3,10 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.5 (December 2026)
+- Demo: runs at 8:37 UTC, after the free Gemini quota resets; Groq is asked for the book DNA axes with an example,
+  and its answers are read in more formats. The log names which AI answered and shows a sample of unusable axes.
+
 ## 4.1.4 (December 2026)
 - Books on the live shelf that are not in the export yet get a brief from the engine too, so they are stored with
   their original, English and German titles. Page counts for them are looked up with the original or English title

@@ -466,6 +466,9 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
             broken = sum(1 for _, x in done if x.get("known") and not (x.get("dna") or {}).get("known"))
             if broken:
                 s.setdefault("ohne_dna", {})[provider] = s.get("ohne_dna", {}).get(provider, 0) + broken
+                if not s.get("ohne_dna_probe"):   # what the axes looked like (only numbers and keys, for the log)
+                    raw = next((e.get("a") for e in ai.entries(text) if e.get("k")), None)
+                    s["ohne_dna_probe"] = f"{model}: a = {json.dumps(raw, ensure_ascii=False)[:160]}"
         ai.wait(provider, sleep)
     s["pending"] = len(items["book_brief"]) - s["stored"] - s["unbekannt"]
     s["verworfen"] += [b["title"] for b in single]
@@ -499,6 +502,8 @@ def report_text(b):
     if s.get("ohne_dna"):
         z.append("- Bekannt, aber ohne brauchbare Buch-DNA (Achsen fehlten oder falsch): "
                  + ", ".join(f"{PROVIDERS.get(k, k)} {n}" for k, n in s["ohne_dna"].items()) + " · wird nächste Nacht neu gefragt")
+        if s.get("ohne_dna_probe"):
+            z.append(f"  Beispiel: `{s['ohne_dna_probe']}`")
     for name, text in (("beschreibungen", "Beschreibungen für ältere Steckbriefe"), ("series_list", "Reihen von Hardcover")):
         if (b.get(name) or {}).get("uebersprungen"):
             z.append(f"- {text}: diesmal übersprungen (keine Zeit mehr übrig)")
@@ -551,7 +556,10 @@ def main(path):
     b = run(items, minutes=float(os.environ.get("ENGINE_LOOKUP_MINUTES") or MINUTES))
     write_report(report_text(b))   # only in the Discord report: it names books
     public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, briefs {b.get('book_brief', {}).get('stored', 0)} saved"
-               f", {sum((b.get('book_brief', {}).get('ohne_dna') or {}).values())} of them without usable book DNA.")
+               f", {sum((b.get('book_brief', {}).get('ohne_dna') or {}).values())} of them without usable book DNA"
+               f" (answers: {', '.join(f'{k} {n}' for k, n in (b.get('book_brief', {}).get('provider') or {}).items()) or 'none'}).")
+    if b.get("book_brief", {}).get("ohne_dna_probe"):
+        public_log(f"Sample of unusable axes: {b['book_brief']['ohne_dna_probe']}")
     return b
 
 

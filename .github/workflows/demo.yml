@@ -5,7 +5,8 @@ name: Demo
 
 on:
   schedule:
-    - cron: "47 2 * * *"   # every night at 2:47 UTC, after the engine
+    - cron: "37 8 * * *"   # 8:37 UTC: just after the free Gemini quota resets (midnight Pacific), so the demo does not get
+                           # only what the nightly engine left over (then Groq answers, and its book DNA was unusable)
   workflow_dispatch:
 
 concurrency:

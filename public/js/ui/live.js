@@ -27,7 +27,7 @@ const COVER_BOOKS = 200;        // this many books per shelf (newest first)
 const INFO_PER_REFRESH = 5;     // look up at most this many books per fetch
 const RETRY_DAYS = 2;           // nothing found? Ask again after this many days
 const KEEP_STARTS_DAYS = 3 * 365;   // so lange bleiben gesehene Startdaten gespeichert
-const INFO_VERSION = 5;         // 3: Hardcover first, with author; 4: German titles listed under the English one; 5: the hit with the most readers
+const INFO_VERSION = 6;         // 3: Hardcover first, with author; 4: German titles listed under the English one; 5: the hit with the most readers; 6: no summaries
 
 const covers = { profile: null, map: {} };   // in memory, so not every cover reads localStorage
 let busy = false;                            // do not fetch twice at the same time
@@ -201,9 +201,11 @@ async function fillInfo(onChange) {
       log.warning(`Seitenzahl für ${b.title} nicht gefunden: ${error.message}`);
       continue;
     }
-    // a new search that finds nothing does not wipe what an earlier one found
-    known[key] = { pages: data.pages || (entry && entry.pages) || 0, author: data.author || (entry && entry.author) || "",
-      year: data.year || (entry && entry.year) || null, checked: today(), v: INFO_VERSION };
+    // a new search that finds nothing does not wipe what an earlier search of the same version found
+    // (older versions may have taken a summary of the book: their values do not carry over)
+    const keep = entry && entry.v === INFO_VERSION ? entry : {};
+    known[key] = { pages: data.pages || keep.pages || 0, author: data.author || keep.author || "",
+      year: data.year || keep.year || null, checked: today(), v: INFO_VERSION };
     added = true;
   }
   if (added) {

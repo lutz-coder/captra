@@ -23,6 +23,13 @@ export function openlibraryInfoUrl(title, author) {
   return `https://openlibrary.org/search.json?${query}`;
 }
 
+// Summaries and study guides of a book carry its title but are not the book: "Kafka am Strand" by "der Querleser",
+// 56 pages, 2020. Their page count and author must never stand in for the novel.
+const NOT_THE_BOOK = /zusammenfassung|summary|analyse|analysis|interpretation|lektürehilfe|lernhilfe|inhaltsangabe|erläuterung|study ?guide|querleser|sparknotes|cliffs ?notes|conversation starters|workbook|trivia|quiz|study aids/i;
+export function notTheBook(...parts) {
+  return parts.flat().some((p) => NOT_THE_BOOK.test(String(p || "")));
+}
+
 // Titles made comparable (lower case, no punctuation)
 const plain = (text) => String(text || "").toLocaleLowerCase("de").normalize("NFC").replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -32,7 +39,7 @@ const plain = (text) => String(text || "").toLocaleLowerCase("de").normalize("NF
 // Plus the year of first publication: with it the app recognises translations (stats/recommend.js knownWork).
 export function infoFromOpenlibrary(data, title = "") {
   const wanted = plain(searchTitle(title));
-  const docs = (data && data.docs) || [];
+  const docs = ((data && data.docs) || []).filter((d) => !notTheBook(d.title, d.author_name));
   const fits = (d) => { const t = plain(d.title); return Boolean(t) && (t === wanted || t.startsWith(wanted) || wanted.startsWith(t)); };
   const matching = wanted ? docs.filter(fits) : [];
   const ranked = [...(matching.length ? matching : docs)].sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0));
@@ -47,8 +54,9 @@ export function infoFromOpenlibrary(data, title = "") {
 
 export function infoFromGoogle(data, title = "") {
   const wanted = plain(searchTitle(title));
-  const items = ((data && data.items) || []).map((i) => i.volumeInfo || {}).filter((v) => v.pageCount > 0);
-  const best = items.find((v) => wanted && plain(v.title).startsWith(wanted)) || items[0];
+  const items = ((data && data.items) || []).map((i) => i.volumeInfo || {})
+    .filter((v) => v.pageCount > 0 && !notTheBook(v.title, v.subtitle, v.authors, v.categories));
+  const best = items.find((v) => wanted && plain(v.title) === wanted) || items.find((v) => wanted && plain(v.title).startsWith(wanted)) || items[0];
   return best ? { pages: best.pageCount, author: (best.authors || [])[0] || "", year: null } : null;
 }
 
@@ -83,7 +91,7 @@ function hitDocs(data) {
 // "Kafka on the Shore") the German one is among the alternative titles. If neither: the only hit by this author
 // (the search looked for title and author together). → Hardcover documents
 export function sameBookHits(data, title, author) {
-  const docs = hitDocs(data);
+  const docs = hitDocs(data).filter((d) => !notTheBook(d.title, d.author_names));
   const named = docs.filter((d) => sameBook(d.title, d.author_names || [], title, author)
     || (Array.isArray(d.alternative_titles) ? d.alternative_titles : []).some((t) => sameBook(t, d.author_names || [], title, author)));
   if (named.length) return named;
@@ -122,8 +130,8 @@ export async function findInfo(title, author, fetchFn = fetch, env = {}, titles 
 // in the table book_lookup (with year). The older table bookinfo had stored some wrong
 // authors and is no longer used.
 export async function cachedInfo(db, title, author, now = Date.now(), fetchFn = fetch, env = {}) {
-  // "v5": results from before 4.1.6 (first matching Hardcover hit, e.g. 56 pages for Kafka am Strand) count no more
-  const key = `v5|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
+  // "v6": results from before 4.1.7 (a summary by "der Querleser" with 56 pages for Kafka am Strand) count no more
+  const key = `v6|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
   const row = await db.prepare("SELECT pages, author, year, checked FROM book_lookup WHERE key = ?").bind(key).first();
   if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS) && (row.pages || row.checked >= MISSING_SINCE)) {
     return row.pages ? { pages: row.pages, author: row.author, year: row.year || null } : null;

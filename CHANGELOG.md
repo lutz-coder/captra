@@ -3,6 +3,10 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.7 (December 2026)
+- Page counts of new books: summaries and study guides ("Kafka am Strand" by "der Querleser", 56 pages) are no longer
+  taken for the book, neither their pages nor their author. Earlier results are looked up again.
+
 ## 4.1.6 (December 2026)
 - Page counts of new books: among all Hardcover hits for the book (all its titles) the one with the most readers counts;
   "Kafka am Strand" had taken a German entry with 56 pages. Earlier results are looked up again.

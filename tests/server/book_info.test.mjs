@@ -114,3 +114,18 @@ test("4.1.6: among all hits for the book the one with the most readers counts (n
   const fetchFn = fakeFetch({ "api.hardcover.app": JSON.stringify({ data: { search: { results: { hits: [german, other, english].map((document) => ({ document })) } } } }) });
   assert.deepEqual(await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "x" }), { pages: 467, author: "Haruki Murakami", year: 2002 });
 });
+
+test("4.1.7: summaries and study guides are not the book (Kafka am Strand by 'der Querleser', 56 pages)", () => {
+  const google = { items: [
+    { volumeInfo: { title: "Kafka am Strand", subtitle: "Zusammenfassung & Analyse", authors: ["der Querleser"], pageCount: 56 } },
+    { volumeInfo: { title: "Kafka am Strand", authors: ["Haruki Murakami"], pageCount: 640 } },
+  ] };
+  assert.deepEqual(infoFromGoogle(google, "Kafka am Strand"), { pages: 640, author: "Haruki Murakami", year: null });
+  const onlySummary = { items: [{ volumeInfo: { title: "Kafka am Strand", authors: ["der Querleser"], pageCount: 56 } }] };
+  assert.equal(infoFromGoogle(onlySummary, "Kafka am Strand"), null);
+  const ol = { docs: [
+    { title: "Kafka am Strand", author_name: ["der Querleser"], number_of_pages_median: 56, edition_count: 3 },
+    { title: "Kafka am Strand", author_name: ["Haruki Murakami"], number_of_pages_median: 638, edition_count: 2, first_publish_year: 2002 },
+  ] };
+  assert.equal(infoFromOpenlibrary(ol, "Kafka am Strand").author, "Haruki Murakami");
+});

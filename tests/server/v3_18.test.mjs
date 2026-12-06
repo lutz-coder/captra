@@ -175,6 +175,9 @@ test("3.18 Sicherheitsnetz: rechnet nur, wenn der letzte Lauf länger her ist", 
   assert.ok(!normal.skipped, "der normale Lauf rechnet immer");
 });
 
+// No internet in the tests: otherwise Open Library trending (4.1.1) adds real books to the catalog on GitHub
+const offline = async () => new Response("", { status: 503 });
+
 test("3.18 Rechenwerk: Steckbriefe vor den Einzel-Nachfragen, Bericht nennt Steckbriefe und Vorrat", async () => {
   const db = await filledDb();
   const asked = [];
@@ -189,7 +192,7 @@ test("3.18 Rechenwerk: Steckbriefe vor den Einzel-Nachfragen, Bericht nennt Stec
     asked.push("einzeln");
     return { text: "[]" };
   };
-  const report = await run({ DB: db, GEMINI_API_KEY: "x" }, { today: "2026-12-01", log: () => {}, chatFn, minutes: 2 });
+  const report = await run({ DB: db, GEMINI_API_KEY: "x" }, { today: "2026-12-01", log: () => {}, chatFn, minutes: 2, fetchFn: offline });
   assert.equal(report.book_brief.needed, 30);
   assert.equal(report.book_brief.saved, 30);
   assert.equal(report.book_brief.open, 0);
@@ -282,7 +285,7 @@ test("3.19 Liste für das Python-Nachschlagen: alle Bücher, keine KI außer dem
   };
   const { mkdtemp, readFile } = await import("node:fs/promises");
   const dir = await mkdtemp("/tmp/liste-");
-  const report = await run({ DB: db, GEMINI_API_KEY: "x" }, { today: "2026-12-01", log: () => {}, chatFn, minutes: 2,
+  const report = await run({ DB: db, GEMINI_API_KEY: "x" }, { today: "2026-12-01", log: () => {}, chatFn, minutes: 2, fetchFn: offline,
     pythonLookups: true, items: `${dir}/liste.json` });
   assert.ok(report.items);
   assert.ok(asked.every((a) => a === "catalog"), `nur der Vorrat fragt die KI: ${asked}`);

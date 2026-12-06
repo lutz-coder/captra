@@ -61,11 +61,16 @@ test("demo: red when there are no suggestions at the end", async () => {
   assert.equal(lanesCount("kaputt"), 0);
 });
 
-test("reset gives the demo a reading goal for the current year", async () => {
+test("reset gives the demo a reading goal, start dates and a reading state", async () => {
   const db = fakeD1();
   await resetDemo(db, { today: new Date("2026-12-05T10:00:00Z") });
   const entries = await readEntries(db);
   const settings = entries["p:demo:goodreads_settings"];
   assert.ok(settings, "settings entry written");
-  assert.deepEqual(JSON.parse(settings.v), { goal: 52, goal_year: 2026 });
+  const value = JSON.parse(settings.v);
+  assert.equal(value.goal, 52);
+  assert.equal(value.goal_year, 2026);
+  // the books being read have a start date and one of them an entered reading state
+  assert.equal(Object.keys(value.started_seen).length, 3);
+  assert.equal(Object.keys(value.own_progress).length, 1);
 });

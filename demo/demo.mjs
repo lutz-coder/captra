@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 
 import { importBooks } from "../server/books.js";
+import { titleKey } from "../public/js/data/books.js";
 import { writeEntries } from "../server/store.js";
 
 export const DEMO_PROFILE = "demo";
@@ -75,6 +76,20 @@ const DEMO_GOAL = 52;
 
 const VISITOR_TABLES = ["books", "reading_sessions", "reading_progress", "book_updates", "exports", "entries"];
 
+// Settings of the demo: a reading goal (so the goal ring is filled), start dates for the books being read (so
+// "Currently reading" shows since when and where you should be by now) and one entered reading state.
+export function demoSettings(books, today = new Date()) {
+  const reading = books.filter((b) => b.shelf === "currently-reading");
+  const started_seen = Object.fromEntries(reading.map((b) => [titleKey(b.title), b.dateAdded]));
+  const own_progress = {};
+  const first = reading.find((b) => b.pages);
+  if (first) {
+    const yesterday = day(today.getTime() - DAY);
+    own_progress[titleKey(first.title)] = [[yesterday, Math.round(first.pages * 0.4), "page"]];
+  }
+  return { goal: DEMO_GOAL, goal_year: today.getFullYear(), started_seen, own_progress };
+}
+
 export async function resetDemo(db, { today = new Date(), list = readList() } = {}) {
   await db.batch(VISITOR_TABLES.map((table) => db.prepare(`DELETE FROM ${table}`)));
   const books = demoBooks(list, today);
@@ -83,7 +98,7 @@ export async function resetDemo(db, { today = new Date(), list = readList() } = 
   await writeEntries(db, [
     { key: "lesestatistik_profiles", value: JSON.stringify([{ id: DEMO_PROFILE, name: "Demo", last_used: day(t), emails: [] }]), t },
     // a reading goal, so the goal ring on the overview is filled (a book a week)
-    { key: `p:${DEMO_PROFILE}:goodreads_settings`, value: JSON.stringify({ goal: DEMO_GOAL, goal_year: today.getFullYear() }), t },
+    { key: `p:${DEMO_PROFILE}:goodreads_settings`, value: JSON.stringify(demoSettings(books, today)), t },
   ], t);
   return books.length;
 }

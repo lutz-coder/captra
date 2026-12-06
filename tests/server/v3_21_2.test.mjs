@@ -23,7 +23,7 @@ async function book_brief(db, title, author, data, { tries = 1, checked = Date.n
     .bind(candidateKey(title, author), candidateKey(title, author), JSON.stringify(data), tries, checked).run();
 }
 
-test("Steckbrief-Rang: mit gültiger DNA > bekannt > kennt die KI nicht > keiner", () => {
+test("brief rank: with valid DNA > known > unknown to the AI > none", () => {
   assert.equal(briefRank({ known: true, dna: DNA }), 2);
   assert.equal(briefRank({ known: true, dna: { known: false, axes: [] } }), 1);
   assert.equal(briefRank({ known: true }), 1);
@@ -31,7 +31,7 @@ test("Steckbrief-Rang: mit gültiger DNA > bekannt > kennt die KI nicht > keiner
   assert.equal(briefRank(null), -1);
 });
 
-test("Rechenwerk: Buch-DNA kommt aus dem Steckbrief, auch wenn book_dna leer ist (Bens 100 Bücher)", async () => {
+test("engine: book DNA comes from the brief even when book_dna is empty (100 books of a friend profile)", async () => {
   const db = fakeD1();
   const ben = [makeBook({ id: "1", title: "Müdigkeitsgesellschaft", author: "Byung-Chul Han", shelf: "read", rating: 4, pages: 100, dateRead: "2026-06-01" })];
   await importBooks(db, "ben-c3d4", ben, { file: "export.csv", today: "2026-12-01" });
@@ -46,7 +46,7 @@ test("Rechenwerk: Buch-DNA kommt aus dem Steckbrief, auch wenn book_dna leer ist
   assert.ok(saved, "in book_dna gemerkt");
 });
 
-test("Steckbrief: bekannt, aber Buch-DNA kaputt → noch einmal fragen, höchstens zweimal", async () => {
+test("brief: known but book DNA broken → ask again, at most twice", async () => {
   const db = fakeD1();
   const now = Date.now();
   const b = { key: candidateKey("We Do Not Part", "Han Kang"), title: "We Do Not Part", author: "Han Kang", dnaKey: bookKey("We Do Not Part", "Han Kang") };
@@ -65,7 +65,7 @@ test("Steckbrief: bekannt, aber Buch-DNA kaputt → noch einmal fragen, höchste
   assert.equal((await missingBriefs(db, [b], now)).length, 0, "gültige DNA: fertig");
 });
 
-test("3.21.3 Bericht: bei „noch ohne Steckbrief“ Autor:in, Schlüssel und ob es auf der Liste steht", async () => {
+test("3.21.3 report: for \"no brief yet\" author, key and whether it is on the list", async () => {
   const { checkReport } = await import("../../engine/compute.mjs");
   const books = [makeBook({ id: "1", title: "Die schönste Version", author: "Ruth-Maria Thomas", shelf: "read" })];
   const { warnings } = checkReport({ books, dnaById: {}, hcByKey: {} }, { briefOf: () => null, listed: new Set() });

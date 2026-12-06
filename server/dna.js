@@ -144,7 +144,7 @@ export async function cachedDna(env, books, { now = Date.now(), chatFn = ask, fe
       const { text } = await chatFn(env, dnaPrompt(batch), { fetchFn, temperature: 0, maxTokens: 6000 });
       answers = parseDna(text, batch.length);
     } catch (error) {
-      console.log(`Buch-DNA: KI nicht erreichbar (${error.message})`);
+      console.log(`Book DNA: AI not reachable (${error.message})`);
     }
     if (answers) {
       const statements = [];

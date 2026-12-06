@@ -5,20 +5,20 @@ import { test } from "node:test";
 import { checkChange, PART_SIZE, readEntries, writeEntries } from "../../server/store.js";
 import { fakeD1 } from "./fake_d1.mjs";
 
-test("Speichern und wieder abholen", async () => {
+test("saving and reading back", async () => {
   const db = fakeD1();
   await writeEntries(db, [{ key: "p:a:goodreads_settings", value: '{"goal": 150}', t: 100 }], 1000);
   assert.deepEqual(await readEntries(db, 0), { "p:a:goodreads_settings": { v: '{"goal": 150}', t: 100 } });
 });
 
-test("Nur Neues seit dem letzten Abruf", async () => {
+test("only what is new since the last fetch", async () => {
   const db = fakeD1();
   await writeEntries(db, [{ key: "a", value: "1", t: 10 }], 1000);
   await writeEntries(db, [{ key: "b", value: "2", t: 20 }], 2000);
   assert.deepEqual(Object.keys(await readEntries(db, 1500)), ["b"]);
 });
 
-test("Die neuere Änderung gewinnt", async () => {
+test("the newer change wins", async () => {
   const db = fakeD1();
   await writeEntries(db, [{ key: "a", value: "neu", t: 200 }], 1000);
   const result = await writeEntries(db, [{ key: "a", value: "alt", t: 100 }], 2000);
@@ -26,7 +26,7 @@ test("Die neuere Änderung gewinnt", async () => {
   assert.equal((await readEntries(db))["a"].v, "neu");
 });
 
-test("Große Werte (die CSV) werden geteilt und wieder zusammengesetzt", async () => {
+test("large values (the CSV) are split and put back together", async () => {
   const db = fakeD1();
   const csv = "Ä".repeat(PART_SIZE * 2 + 17);
   await writeEntries(db, [{ key: "p:a:goodreads_csv", value: csv, t: 1 }], 1000);
@@ -37,14 +37,14 @@ test("Große Werte (die CSV) werden geteilt und wieder zusammengesetzt", async (
   assert.equal((await readEntries(db))["p:a:goodreads_csv"].v, "kurz");
 });
 
-test("Löschen kommt auf den anderen Geräten an", async () => {
+test("deleting reaches the other devices", async () => {
   const db = fakeD1();
   await writeEntries(db, [{ key: "a", value: "x", t: 1 }], 1000);
   await writeEntries(db, [{ key: "a", value: null, t: 2 }], 2000);
   assert.deepEqual(await readEntries(db, 1500), { a: { v: null, t: 2 } });
 });
 
-test("Ungültige Änderungen werden abgelehnt", () => {
+test("invalid changes are refused", () => {
   assert.equal(checkChange({ key: "a", value: "x", t: 1 }), "");
   assert.ok(checkChange({ key: "", value: "x", t: 1 }));
   assert.ok(checkChange({ key: "a", value: 5, t: 1 }));

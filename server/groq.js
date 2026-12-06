@@ -83,7 +83,7 @@ export async function chat(key, messages, { fixedModel = "", fetchFn = fetch, te
           limited = true;
           if (working.model === model) working.model = "";
         }
-        console.log(`Groq-Modell ${model} nicht nutzbar (${error.status}${error.status === 429 ? ", Limit erreicht" : ""}), probiere das nächste …`);
+        console.log(`Groq model ${model} not usable (${error.status}${error.status === 429 ? ", limit reached" : ""}), trying the next …`);
         lastError = error;
       }
     }

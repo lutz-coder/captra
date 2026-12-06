@@ -14,14 +14,14 @@ const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
 const html = readFileSync(join(PUBLIC, "index.html"), "utf8");
 const read = (name) => readFileSync(join(PUBLIC, name), "utf8");
 
-test("3.12: neue Stellen gibt es in index.html", () => {
+test("3.12: new elements exist in index.html", () => {
   for (const id of ["reread-done-note", "tl-range", "tl-hero", "tl-highlights", "ov-highlights", "ov-highlights-list",
     "recs-genres"]) {
     assert.ok(html.includes(`id="${id}"`), `fehlt: ${id}`);
   }
 });
 
-test("3.12: neue Dateien stehen im Service Worker", () => {
+test("3.12: new files are in the service worker", () => {
   const sw = read("sw.js");
   for (const f of ["js/stats/highlights.js", "js/ui/highlights.js", "js/ui/pull_refresh.js"]) assert.ok(sw.includes(`"${f}"`), f);
   assert.match(sw, /VERSION = "(3\.(1[2-9]|[2-9]\d)|[4-9]\.\d+)(\.\d+)?"/);
@@ -35,7 +35,7 @@ function pagesRangeFn() {
   return new Function("PAGES_ABOVE", `${body}; return pagesRange;`)(0.1);
 }
 
-test("3.12: Seiten-Linie liegt am Anfang UND am Ende genau 10 % über der Bücher-Linie", () => {
+test("3.12: the pages line lies exactly 10 % above the books line at the start AND the end", () => {
   const pagesRange = pagesRangeFn();
   const cases = [[0, 0.86, 0, 102568], [0.15, 0.86, 3000, 102568], [0.02, 0.5, 120, 9000]];
   for (const [bFirst, bLast, pFirst, pLast] of cases) {
@@ -46,7 +46,7 @@ test("3.12: Seiten-Linie liegt am Anfang UND am Ende genau 10 % über der Büche
   }
 });
 
-test("3.12: Highlights: dieser Monat, stärkster Monat, Seiten pro Buch", () => {
+test("3.12: highlights: this month, best month, pages per book", () => {
   const books = [];
   let n = 0;
   for (const [month, count, pages] of [["2026-01", 3, 300], ["2026-02", 5, 300], ["2026-03", 4, 300], ["2026-04", 4, 300],
@@ -62,7 +62,7 @@ test("3.12: Highlights: dieser Monat, stärkster Monat, Seiten pro Buch", () => 
   assert.deepEqual(highlights(books.slice(0, 2), "2026-08-31"), [], "zu wenig Bücher: keine Highlights");
 });
 
-test("3.12: Wiedergelesen abhaken und Verlauf-Filter sind gespeicherte Einstellungen", () => {
+test("3.12: ticking rereads and the history filter are saved settings", () => {
   const state = read("js/ui/state.js");
   // timeline_only existed only briefly and is gone again
   for (const key of ["reread_done: {}", "rec_genres: []"]) assert.ok(state.includes(key), key);

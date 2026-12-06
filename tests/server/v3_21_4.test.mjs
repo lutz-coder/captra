@@ -7,12 +7,12 @@ import { editDistance, linkSimilarTitles, similarTitles, WorkGroups } from "../.
 import { workOf } from "../../engine/python_input.mjs";
 import { candidateKey } from "../../public/js/stats/recommend.js";
 
-test("fast gleiche Titel: ein, zwei Buchstaben Unterschied", () => {
+test("nearly equal titles: one or two letters different", () => {
   assert.equal(editDistance("zerbrochne", "zerbrochene"), 1);
   assert.ok(similarTitles("Der zerbrochne Krug", "Der zerbrochene Krug"));
 });
 
-test("verschiedene Bücher bleiben verschieden", () => {
+test("different books stay different", () => {
   assert.equal(similarTitles("Die Verwandlung", "Die Verwandlung"), false, "gleich ist nicht „fast gleich“");
   assert.equal(similarTitles("Harry Potter 1", "Harry Potter 2"), false);
   assert.equal(similarTitles("Das Sams Teil I", "Das Sams Teil II"), false);
@@ -23,7 +23,7 @@ test("verschiedene Bücher bleiben verschieden", () => {
   assert.equal(similarTitles("Die Brüder Karamasow", "Die Brüder Karamasow Band"), false, "andere Wortzahl");
 });
 
-test("Werk-Gruppe verbindet Kleists Krug, aber nicht über Autor:innen hinweg", () => {
+test("work group links Kleist's Krug, but not across authors", () => {
   const g = new WorkGroups();
   const books = [
     { key: candidateKey("Der zerbrochne Krug", "Heinrich von Kleist"), title: "Der zerbrochne Krug", author: "Heinrich von Kleist" },

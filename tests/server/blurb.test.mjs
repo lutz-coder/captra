@@ -23,14 +23,14 @@ function fakeFetch(answers) {
 const LONG = "Momo lebt in einem alten Amphitheater am Rand der Stadt und kann so gut zuhören wie niemand sonst.";
 const momo = (extra) => ({ volumeInfo: { title: "Momo", authors: ["Michael Ende"], ...extra } });
 
-test("macht aus HTML reinen Text und kürzt lange Texte am Satzende", () => {
+test("turns HTML into plain text and cuts long texts at the end of a sentence", () => {
   assert.equal(cleanText("<p>Erster &amp; Absatz.</p><p>Zweiter<br>Teil</p>"), "Erster & Absatz.\n\nZweiter\nTeil");
   const long = cleanText("Ein Satz. ".repeat(400));
   assert.ok(long.length < 2100);
   assert.ok(long.endsWith(". …"));
 });
 
-test("nur dasselbe Buch zählt: Titel und Autor:in müssen passen", () => {
+test("only the same book counts: title and author must match", () => {
   assert.ok(sameBook("Momo", ["Michael Ende"], "Momo (Kinderbuch)", "Michael Ende"));
   assert.ok(sameBook("Momo oder Die seltsame Geschichte", ["M. Ende"], "Momo", "Michael Ende"));
   assert.ok(sameBook("Die Rebellin", ["Trudi Canavan"], "Die Rebellin (Die Gilde der Schwarzen Magier, #1)", ""));
@@ -39,7 +39,7 @@ test("nur dasselbe Buch zählt: Titel und Autor:in müssen passen", () => {
   assert.ok(!sameBook("Momo - Lektürehilfe", ["Michael Ende"], "Momo", "Michael Ende"));
 });
 
-test("Google: deutscher Text zuerst, fremde Bücher und zu kurze Texte zählen nicht", () => {
+test("Google: German text first, other books and texts that are too short do not count", () => {
   const data = { items: [
     { volumeInfo: { title: "Momo", authors: ["Someone Else"], language: "de", description: "Ganz anderes Buch mit langer Beschreibung hier." } },
     momo({ language: "en", description: "An English description that is long enough to count here.", publishedDate: "2005" }),
@@ -51,7 +51,7 @@ test("Google: deutscher Text zuerst, fremde Bücher und zu kurze Texte zählen n
   assert.equal(blurbFromOpenlibraryWork({ description: { type: "/type/text", value: LONG } }), LONG);
 });
 
-test("ISBN zuerst, dann Titel, dann Open Library (mit Erstausgabe-Jahr)", async () => {
+test("ISBN first, then title, then Open Library (with first edition year)", async () => {
   const fetchFn = fakeFetch({
     "isbn%3A": JSON.stringify({ items: [] }),
     "googleapis.com": JSON.stringify({ items: [] }),
@@ -65,7 +65,7 @@ test("ISBN zuerst, dann Titel, dann Open Library (mit Erstausgabe-Jahr)", async 
   assert.equal(fetchFn.calls.length, 4);
 });
 
-test("merkt sich Ergebnisse, auch 'nichts gefunden'", async () => {
+test("remembers results, also 'nothing found'", async () => {
   const db = fakeD1();
   const fetchFn = fakeFetch({ "googleapis.com": JSON.stringify({ items: [momo({ description: LONG, publishedDate: "1973", pageCount: 304 })] }) });
   const want = { text: LONG, year: 1973, pages: 304 };
@@ -79,7 +79,7 @@ test("merkt sich Ergebnisse, auch 'nichts gefunden'", async () => {
   assert.equal(none.calls.length, 3);   // Google ISBN, Google title, Open Library; afterwards from the database
 });
 
-test("Google-Tageslimit (429): nichts merken, beim nächsten Mal neu suchen", async () => {
+test("Google daily limit (429): remember nothing, search again next time", async () => {
   const db = fakeD1();
   const limited = fakeFetch({ "googleapis.com": 429, "openlibrary.org/search": JSON.stringify({ docs: [] }) });
   const found = await findDetails("", "Momo", "Michael Ende", limited);

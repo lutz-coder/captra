@@ -6,14 +6,14 @@ import { dnaPrompt, parseDna } from "../../server/dna.js";
 import { cachedTone, parseTone, plainText, toneKey } from "../../server/review_tone.js";
 import { fakeD1 } from "./fake_d1.mjs";
 
-test("Buch-DNA: Reihe und Band-Nummer, nur wenn beides genannt ist", () => {
+test("book DNA: series and volume number, only when both are given", () => {
   assert.match(dnaPrompt([{ title: "X", author: "Y" }])[1].content, /"r" und "s"/);
   const dna = parseDna('[{"n":1,"k":1,"a":[3,3,3,3,3,3,3,3],"t":[],"r":"Das Reich der sieben Höfe","s":3},{"n":2,"k":1,"a":[3,3,3,3,3,3,3,3],"r":"","s":0}]', 2);
   assert.deepEqual(dna[1].series, { name: "Das Reich der sieben Höfe", n: 3 });
   assert.equal(dna[2].series, undefined);
 });
 
-test("Rezensionen: Prüfsumme, HTML raus, Antwort lesen", () => {
+test("reviews: checksum, HTML removed, reading the answer", () => {
   assert.equal(toneKey(4, "Toll"), toneKey(4, "Toll"));
   assert.notEqual(toneKey(4, "Toll"), toneKey(5, "Toll"));
   assert.equal(toneKey(4, "Toll").length, 16);
@@ -21,7 +21,7 @@ test("Rezensionen: Prüfsumme, HTML raus, Antwort lesen", () => {
   assert.deepEqual(parseTone('Hier: [{"n":1,"t":2},{"n":2,"t":-5},{"n":9,"t":1}]', 2), { 1: 2, 2: -2 });
 });
 
-test("Rezensionen: einmal fragen, dann aus der Tabelle (ohne Buch und ohne Text)", async () => {
+test("reviews: ask once, then from the table (without book and without text)", async () => {
   const env = { DB: fakeD1(), GROQ_API_KEY: "test" };
   let calls = 0;
   const chatFn = async (e, messages) => { calls++; assert.match(messages[1].content, /4 Sterne: "Eins meiner liebsten Bücher überhaupt"/); return { text: '[{"n":1,"w":"Eins meiner liebsten","t":2,"p":["figuren"],"k":[]}]' }; };   // with "w", "p", "k"
@@ -37,12 +37,12 @@ test("Rezensionen: einmal fragen, dann aus der Tabelle (ohne Buch und ohne Text)
   assert.equal(results[0].key, toneKey(4, "Eins meiner liebsten Bücher überhaupt"));
 });
 
-test("Rezensionen: ohne KI kommt nichts, aber kein Fehler", async () => {
+test("reviews: without AI nothing comes, but no error", async () => {
   const result = await cachedTone({ DB: fakeD1() }, [{ id: "1", rating: 4, text: "Eins meiner liebsten Bücher überhaupt" }]);
   assert.deepEqual(result, { tone: {}, notes: {}, pending: 0, unavailable: true });
 });
 
-test("3.10: Cover-Suche: zweisprachige Titel gekürzt, Pool-Bücher nach 3 Tagen neu", async () => {
+test("3.10: cover search: bilingual titles shortened, pool books again after 3 days", async () => {
   const { searchTitle, openlibraryQueryUrl } = await import("../../server/cover_sources.js");
   assert.equal(searchTitle("Der Hund der Baskervilles / The Hound of the Baskervilles"), "Der Hund der Baskervilles");
   assert.match(openlibraryQueryUrl("Der Medicus", "Noah Gordon"), /q=Der\+Medicus\+Gordon/);

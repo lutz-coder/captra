@@ -114,7 +114,7 @@ def fetch(books, log=print):
                 model, fingerprints = gemini_embeddings([f"{names[k]['title']} by {names[k].get('author', '')}. {texts[k]}" for k in part])
             except Exception as error:
                 problem = f"Fingerabdrücke nicht bekommen: {error}"
-                log(f"Inhalt: {problem}")
+                log(f"Content: {problem}")
                 break
             for k, e in zip(part, fingerprints or []):
                 save(k, texts[k], e, model)

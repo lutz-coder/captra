@@ -7,7 +7,7 @@ import { linkSameHardcover, WorkGroups } from "../../server/work_groups.js";
 import { fillMissingAuthors } from "../../engine/compute.mjs";
 import { candidateKey } from "../../public/js/stats/recommend.js";
 
-test("gleiche Hardcover-Nummer verbindet Übersetzungen derselben Autor:in", () => {
+test("the same Hardcover id links translations by the same author", () => {
   const de = candidateKey("Der Fall Collini", "Ferdinand von Schirach");
   const en = candidateKey("The Collini Case", "Ferdinand von Schirach");
   const foreign = candidateKey("Irgendwas", "Jemand Anders");
@@ -18,14 +18,14 @@ test("gleiche Hardcover-Nummer verbindet Übersetzungen derselben Autor:in", () 
   assert.notEqual(g.of(de), g.of(foreign), "andere Autor:in bleibt getrennt");
 });
 
-test("zu viele Schreibweisen mit derselben Nummer werden nicht verbunden", () => {
+test("too many spellings with the same id are not linked", () => {
   const g = new WorkGroups();
   const hc = {};
   for (let i = 0; i < 7; i++) hc[candidateKey(`Titel ${i}`, "A Muster")] = { id: 7 };
   assert.equal(linkSameHardcover(g, hc), 0);
 });
 
-test("fehlende Autor:in kommt aus einem anderen Eintrag mit demselben Titel", () => {
+test("a missing author comes from another entry with the same title", () => {
   const books = [{ title: "Die schönste Version", author: "" }, { title: "Unklar", author: "" }];
   const sources = [
     { title: "Die schönste Version", author: "Ruth-Maria Thomas" },

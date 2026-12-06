@@ -12,14 +12,14 @@ import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress
 
 const dna = (weight = 3, tags = []) => ({ known: true, axes: [weight, 3, 3, 3, 3, 3, 3, 3], tags });
 
-test("„(German Edition)“ und Ähnliches verschwindet aus dem Titel", () => {
+test("\"(German Edition)\" and the like disappear from the title", () => {
   assert.equal(withoutEdition({ title: "Der Process (German Edition)" }).title, "Der Process");
   assert.equal(withoutEdition({ title: "Circe (Kindle Edition)" }).title, "Circe");
   const same = { title: "Eragon (Eragon, #1)" };
   assert.equal(withoutEdition(same), same, "Reihen-Zusatz bleibt");
 });
 
-test("Hardcover-Bibliothek: Zuordnung über ISBN, Ausgaben-Titel und Originaltitel", () => {
+test("Hardcover library: matching by ISBN, edition title and original title", () => {
   const books = [
     makeBook({ id: "1", title: "Ein wenig Leben", author: "Hanya Yanagihara", isbn: "9783446254718" }),
     makeBook({ id: "2", title: "Die drei Musketiere", author: "Alexandre Dumas" }),
@@ -38,7 +38,7 @@ test("Hardcover-Bibliothek: Zuordnung über ISBN, Ausgaben-Titel und Originaltit
   assert.equal(Object.keys(result).length, 3);
 });
 
-test("Hardcover-Stimmungen: zählen nach Bekanntheit und Zahl der Stimmungen, höchstens halb", () => {
+test("Hardcover moods: weighted by popularity and number of moods, at most half", () => {
   assert.equal(moodKey("Light-hearted"), "lighthearted");
   assert.equal(communityShare(null), 0);
   assert.equal(communityShare({ readers: 5000, moods: [] }), 0);
@@ -58,7 +58,7 @@ test("Hardcover-Stimmungen: zählen nach Bekanntheit und Zahl der Stimmungen, h�
   assert.deepEqual(all.b, dna());
 });
 
-test("Strenge-Meter: du gegen die anderen bei Hardcover", () => {
+test("strictness meter: you against the others on Hardcover", () => {
   const books = [
     makeBook({ id: "1", title: "A", author: "X", shelf: READ, rating: 5 }),
     makeBook({ id: "2", title: "B", author: "Y", shelf: READ, rating: 2 }),
@@ -74,7 +74,7 @@ test("Strenge-Meter: du gegen die anderen bei Hardcover", () => {
   assert.equal(strictVsOthers(books, () => null).count, 0);
 });
 
-test("Genres & Stimmungen: Balken und Genre × Stimmung", () => {
+test("genres & moods: bars and genre × mood", () => {
   const books = [1, 2, 3, 4].map((i) => makeBook({ id: String(i), title: `T${i}`, author: "A", shelf: READ, rating: i <= 2 ? 5 : 3 }));
   const byId = { 1: dna(3, ["krimi", "spannung"]), 2: dna(3, ["krimi"]), 3: dna(3, ["fantasy"]), 4: dna(3, ["krimi"]) };
   const hc = { 1: { moods: ["tense"] }, 2: { moods: ["Tense", "dark"] }, 3: null, 4: { moods: [] } };
@@ -90,7 +90,7 @@ test("Genres & Stimmungen: Balken und Genre × Stimmung", () => {
   assert.deepEqual(stats.grid.cells[row][col], { books: 2, stars: 5 });
 });
 
-test("Reihen: wie weit du bist, was als Nächstes kommt, pausiert nach einem halben Jahr", () => {
+test("series: how far you are, what comes next, paused after half a year", () => {
   const books = [
     makeBook({ id: "1", title: "Eragon (Eragon, #1)", author: "Christopher Paolini", shelf: READ, dateRead: "2026-10-01" }),
     makeBook({ id: "2", title: "Der Auftrag des Ältesten (Eragon, #2)", author: "Christopher Paolini", shelf: TO_READ }),
@@ -108,7 +108,7 @@ test("Reihen: wie weit du bist, was als Nächstes kommt, pausiert nach einem hal
   assert.deepEqual([hp.read, hp.next, hp.status], [[1, 2], null, "pausiert"]);
 });
 
-test("Seitenzahlen und Geheimtipps gegen Bestseller", () => {
+test("page counts and hidden gems against bestsellers", () => {
   const books = [150, 250, 260, 800].map((pages, i) => makeBook({ id: String(i), title: `T${i}`, author: "A", shelf: READ, pages, rating: 4 + (i % 2) }));
   const hist = pageHistogram(books);
   assert.deepEqual(hist.map((b) => b.books), [1, 2, 0, 0, 0, 1]);
@@ -120,21 +120,21 @@ test("Seitenzahlen und Geheimtipps gegen Bestseller", () => {
   assert.equal(pop[2].label, "Bestseller");
 });
 
-test("Verlauf öffnet mit Büchern, nur die Seiten-Kachel mit Seiten", () => {
+test("history opens with books, only the pages tile with pages", () => {
   const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
   const router = readFileSync(new URL("../../public/js/ui/router.js", import.meta.url), "utf8");
   assert.match(html, /data-page="timeline"[^>]*data-metric="pages"/);
   assert.match(router, /settings\.metric = button\.dataset\.metric \|\| "books"/);
 });
 
-test("Neue Dateien stehen im Service Worker", () => {
+test("new files are in the service worker", () => {
   const sw = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
   for (const file of ["js/ui/background.js", "js/stats/hardcover_library.js", "js/stats/community.js", "js/stats/shelf_stats.js"]) {
     assert.ok(sw.includes(`"${file}"`), file);
   }
 });
 
-test("3.14.2: Reihen werden über Namen aus Titel und KI-Nachfrage zusammengelegt, Bandzahl begrenzt", async () => {
+test("3.14.2: series are merged by names from the title and the AI, volume count limited", async () => {
   const { setSeriesLookup, seriesSizeKey } = await import("../../public/js/stats/series.js");
   const asked = {
     "Die Insel der besonderen Kinder": { name: "Miss Peregrine's Peculiar Children", n: 1 },
@@ -166,7 +166,7 @@ test("3.14.2: Reihen werden über Namen aus Titel und KI-Nachfrage zusammengeleg
   assert.equal(atwood.status, "fertig gelesen");
 });
 
-test("3.14.2: Bände ohne Nummer im Titel über die Titelliste, fehlende mit Namen", async () => {
+test("3.14.2: volumes without a number in the title via the title list, missing ones with names", async () => {
   const { seriesSizeKey } = await import("../../public/js/stats/series.js");
   const books = [
     makeBook({ id: "1", title: "Das Wunder von Narnia", author: "C.S. Lewis", shelf: READ, dateRead: "2026-09-26" }),
@@ -183,7 +183,7 @@ test("3.14.2: Bände ohne Nummer im Titel über die Titelliste, fehlende mit Nam
   assert.equal(list[0].titleOf(4), "Prinz Kaspian von Narnia");
 });
 
-test("3.14.4: gleiche Reihe bei Mitautor:in, Titel entscheiden die Nummer, Unklares wird nicht versteckt", async () => {
+test("3.14.4: same series with a co-author, titles decide the number, unclear ones are not hidden", async () => {
   const { seriesSizeKey } = await import("../../public/js/stats/series.js");
   const funke = (id, title, n) => makeBook({ id, title: `${title} (Die Wilden Hühner, #${n})`, author: "Cornelia Funke", shelf: READ, dateRead: "2025-07-01" });
   const books = [
@@ -211,7 +211,7 @@ test("3.14.4: gleiche Reihe bei Mitautor:in, Titel entscheiden die Nummer, Unkla
   assert.equal(sams, undefined, "ab 3.14.6: laut KI keine Reihe → weg (die KI wird einzeln nachgefragt)");
 });
 
-test("3.14.5: Goodreads-Nummer gilt vor verrutschten KI-Titeln, Teil-Titel passen, fertig nur wenn alles gelesen", async () => {
+test("3.14.5: the Goodreads number beats shifted AI titles, partial titles match, finished only when all is read", async () => {
   const { seriesSizeKey } = await import("../../public/js/stats/series.js");
   const books = [
     makeBook({ id: "1", title: "Das Vermächtnis der Drachenreiter", author: "Christopher Paolini", shelf: READ, dateRead: "2026-01-01" }),
@@ -234,7 +234,7 @@ test("3.14.5: Goodreads-Nummer gilt vor verrutschten KI-Titeln, Teil-Titel passe
   assert.notEqual(angelini.status, "fertig gelesen");
 });
 
-test("3.14.5: Vorgeschichten (#0) und Bände, die die KI nicht kennt, zählen extra; fertig, wenn alle Hauptbände gelesen", async () => {
+test("3.14.5: prequels (#0) and volumes the AI does not know count extra; finished when all main volumes are read", async () => {
   const { seriesSizeKey } = await import("../../public/js/stats/series.js");
   const hg = (id, title) => makeBook({ id, title, author: "Suzanne Collins", shelf: READ, dateRead: "2025-05-01" });
   const books = [hg("1", "The Hunger Games (The Hunger Games, #1)"), hg("2", "Catching Fire (The Hunger Games, #2)"),
@@ -245,7 +245,7 @@ test("3.14.5: Vorgeschichten (#0) und Bände, die die KI nicht kennt, zählen ex
   assert.deepEqual([s.status, s.next, s.extras], ["fertig gelesen", null, 1]);
 });
 
-test("3.14.6: Buch mit Goodreads-Nummer behält seinen Platz, das andere zählt als weiterer Band; Grüffelo & Co. weg", async () => {
+test("3.14.6: a book with a Goodreads number keeps its place, the other counts as another volume; Gruffalo & co. gone", async () => {
   const { seriesSizeKey, setSeriesLookup } = await import("../../public/js/stats/series.js");
   setSeriesLookup((b) => (b.title.startsWith("Die Legenden") ? { name: "Miss Peregrine's Peculiar Children", n: 1 } : null));
   const riggs = (id, title) => makeBook({ id, title, author: "Ransom Riggs", shelf: READ, dateRead: "2026-08-01" });

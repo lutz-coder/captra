@@ -30,7 +30,7 @@ function fakeFetch(answers) {
 
 beforeEach(() => resetGooglePause());
 
-test("Hilfen: Suchtitel, Nachname, Google-Adresse", () => {
+test("helpers: search title, last name, Google address", () => {
   assert.equal(src.searchTitle("»Mama, bitte lern Deutsch«: Unser Eingliederungsversuch"), "Mama, bitte lern Deutsch");
   assert.equal(src.searchTitle("Buch B (Reihe, #2)"), "Buch B");
   assert.equal(src.searchTitle("Am Ende ist es ein Anfang"), "Am Ende ist es ein Anfang");
@@ -40,7 +40,7 @@ test("Hilfen: Suchtitel, Nachname, Google-Adresse", () => {
   assert.equal(src.cacheName("../12 34"), "1234");
 });
 
-test("Hilfen: Antworten von Google, Open Library, DNB und Apple lesen", () => {
+test("helpers: reading answers from Google, Open Library, DNB and Apple", () => {
   const google = { items: [{ volumeInfo: { imageLinks: { thumbnail: "http://books.google.com/x?id=1&edge=curl" } } }] };
   assert.equal(src.coverFromGoogle(google), "https://books.google.com/x?id=1");
   assert.equal(src.coverFromGoogle({}), "");
@@ -53,20 +53,20 @@ test("Hilfen: Antworten von Google, Open Library, DNB und Apple lesen", () => {
   assert.equal(src.coverFromItunes(apple, "Etwas anderes"), "");
 });
 
-test("Open Library per ISBN zuerst", async () => {
+test("Open Library by ISBN first", async () => {
   const fetchFn = fakeFetch({ "covers.openlibrary.org/b/isbn": IMAGE });
   const found = await findCover("9780000000001", "T", "A", fetchFn);
   assert.ok(found.url.includes("openlibrary"));
   assert.equal(fetchFn.calls.length, 1);
 });
 
-test("Google, wenn Open Library keins hat", async () => {
+test("Google when Open Library has none", async () => {
   const google = JSON.stringify({ items: [{ volumeInfo: { imageLinks: { thumbnail: "http://books.google.com/x" } } }] });
   const found = await findCover("9780000000001", "T", "A", fakeFetch({ googleapis: google, "books.google.com/x": IMAGE }));
   assert.equal(found.url, "https://books.google.com/x");
 });
 
-test("Vereinfachter Titel bei Google", async () => {
+test("simplified title at Google", async () => {
   const google = JSON.stringify({ items: [{ volumeInfo: { imageLinks: { thumbnail: "http://books.google.com/m" } } }] });
   const fetchFn = fakeFetch({
     "intitle%3AMama%2C%20bitte%20lern%20Deutsch%20inauthor%3ADurgun": google, "books.google.com/m": IMAGE,
@@ -75,7 +75,7 @@ test("Vereinfachter Titel bei Google", async () => {
   assert.ok(await findCover("", title, "Tahsim Durgun", fetchFn));
 });
 
-test("ISBN aus der Titelsuche führt zum Cover der Nationalbibliothek", async () => {
+test("an ISBN from the title search leads to the national library's cover", async () => {
   const google = JSON.stringify({ items: [{ volumeInfo: { industryIdentifiers: [
     { type: "ISBN_10", identifier: "3257072546" }, { type: "ISBN_13", identifier: "9783257072549" }] } }] });
   const fetchFn = fakeFetch({ googleapis: google, "search.json": '{"docs": []}', "mvb/cover?isbn=9783257072549": IMAGE });
@@ -83,7 +83,7 @@ test("ISBN aus der Titelsuche führt zum Cover der Nationalbibliothek", async ()
   assert.ok(found.url.includes("9783257072549"));
 });
 
-test("Katalog der Nationalbibliothek und Apple Books", async () => {
+test("national library catalogue and Apple Books", async () => {
   const xml = '<record><datafield tag="020"><subfield code="a">978-3-423-14789-1</subfield></datafield></record>';
   assert.ok(await findCover("", "Jenseits von Eden", "John Steinbeck",
     fakeFetch({ googleapis: "{}", "services.dnb.de": xml, "mvb/cover?isbn=9783423147891": IMAGE })));
@@ -92,11 +92,11 @@ test("Katalog der Nationalbibliothek und Apple Books", async () => {
     fakeFetch({ googleapis: "{}", "itunes.apple.com": apple, "600x600bb.jpg": IMAGE })));
 });
 
-test("Nichts gefunden heißt null", async () => {
+test("nothing found means null", async () => {
   assert.equal(await findCover("", "Momo", "Michael Ende", fakeFetch({ googleapis: "{}" })), null);
 });
 
-test("Fehler und Zeitüberschreitung einer Quelle: die anderen werden trotzdem gefragt", async () => {
+test("error and timeout of one source: the others are still asked", async () => {
   assert.ok(await findCover("9783000000001", "T", "A", fakeFetch({ "openlibrary.org/b/isbn": 500, "dnb.de": IMAGE })));
   const apple = '{"results": [{"trackName": "Das Rosie-Projekt", "artworkUrl100": "https://is1.mzstatic.com/x/100x100bb.jpg"}]}';
   const fetchFn = fakeFetch({ openlibrary: "timeout", "dnb.de": "timeout", googleapis: "timeout",
@@ -104,7 +104,7 @@ test("Fehler und Zeitüberschreitung einer Quelle: die anderen werden trotzdem g
   assert.ok(await findCover("9783596196548", "Das Rosie-Projekt", "Graeme Simsion", fetchFn));
 });
 
-test("Nach 'zu viele Anfragen' macht Google Pause, und es gilt nicht als 'kein Cover'", async () => {
+test("after 'too many requests' Google pauses, and it does not count as 'no cover'", async () => {
   const fetchFn = fakeFetch({ googleapis: 429 });
   await assert.rejects(findCover("", "Buch A", "Autorin", fetchFn), CoverSearchIncomplete);
   assert.equal(fetchFn.calls.filter((u) => u.includes("googleapis")).length, 1);
@@ -113,7 +113,7 @@ test("Nach 'zu viele Anfragen' macht Google Pause, und es gilt nicht als 'kein C
   assert.equal(fetchFn.calls.filter((u) => u.includes("googleapis")).length, 0);
 });
 
-test("/api/cover merkt sich Treffer und 'kein Cover'", async () => {
+test("/api/cover remembers hits and 'no cover'", async () => {
   const db = fakeD1();
   const params = new URLSearchParams({ id: "123", isbn: "9780000000001", title: "T", author: "A" });
   const fetchFn = fakeFetch({ "covers.openlibrary.org/b/isbn": IMAGE });
@@ -132,14 +132,14 @@ test("/api/cover merkt sich Treffer und 'kein Cover'", async () => {
   assert.ok(empty.calls.length > before);     // afterwards yes
 });
 
-test("/api/cover: unvollständige Suche wird nicht als 'kein Cover' gemerkt", async () => {
+test("/api/cover: an incomplete search is not remembered as 'no cover'", async () => {
   const db = fakeD1();
   const params = new URLSearchParams({ id: "789", title: "Jenseits von Eden", author: "John Steinbeck" });
   assert.equal((await coverResponse(params, db, fakeFetch({ "": "timeout" }))).status, 404);
   assert.equal(await db.prepare("SELECT * FROM covers").first(), null);
 });
 
-test("Goodreads-Cover wird direkt durchgereicht (für „Als Bild teilen“), fremde Adressen nicht", async () => {
+test("the Goodreads cover is passed through (for \"share as image\"), other addresses are not", async () => {
   assert.equal(goodreadsImageUrl("https://i.gr-assets.com/images/S/x/123.jpg"), "https://i.gr-assets.com/images/S/x/123.jpg");
   assert.equal(goodreadsImageUrl("https://m.media-amazon.com/images/I/abc.jpg"), "https://m.media-amazon.com/images/I/abc.jpg");
   assert.equal(goodreadsImageUrl("https://evil.example/gr-assets.com/x.jpg"), null);
@@ -154,7 +154,7 @@ test("Goodreads-Cover wird direkt durchgereicht (für „Als Bild teilen“), fr
 });
 
 // our own Google Books key is appended, without a key not
-test("Google-Books-Schlüssel kommt an die Adresse", async () => {
+test("the Google Books key goes into the address", async () => {
   const { googleQueryUrl, useGoogleKey } = await import("../../server/cover_sources.js");
   useGoogleKey("abc 123");
   assert.ok(googleQueryUrl("9783257071665", "", "").endsWith("&key=abc%20123"));

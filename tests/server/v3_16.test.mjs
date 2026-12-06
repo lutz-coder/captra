@@ -33,7 +33,7 @@ async function filledDb() {
   return { db, books };
 }
 
-test("3.16: Rechenwerk speichert Buch-DNA und Co. für die App, readEngineState liefert sie mit", async () => {
+test("3.16: the engine saves book DNA and more for the app, readEngineState delivers it", async () => {
   const { db, books } = await filledDb();
   const report = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {} });
   assert.equal(report.profiles[PROFILE].error, undefined, report.profiles[PROFILE].error);
@@ -45,7 +45,7 @@ test("3.16: Rechenwerk speichert Buch-DNA und Co. für die App, readEngineState 
   for (const key of ["facts", "notes", "sizes"]) assert.equal(typeof updated.data[key], "object");
 });
 
-test("3.16: Rezensionen unter demselben Schlüssel wie in der App (Id|Sterne|Textlänge)", () => {
+test("3.16: reviews under the same key as in the app (id|stars|text length)", () => {
   const book = makeBook({ id: "7", title: "A", author: "B", shelf: "read", rating: 4, review: "Sehr schön erzählt, gern wieder." });
   assert.equal(reviewStamp(book), `7|4|${book.review.length}`);
   const data = appData({ books: [book], current: [] }, { pool: [], dna: { 7: { known: true }, 8: { known: true } }, facts: {}, tone: { 7: 1 }, notes: { 7: { p: ["sprache"], k: [] } }, sizes: {} });
@@ -53,7 +53,7 @@ test("3.16: Rezensionen unter demselben Schlüssel wie in der App (Id|Sterne|Tex
   assert.deepEqual(Object.keys(data.dna), ["7"], "nur DNA der eigenen Bücher und des Pools");
 });
 
-test("3.16: ohne Rechenwerk-Daten (Lauf von 3.15) liefert readEngineState data: null, zu große Daten werden nicht gespeichert", async () => {
+test("3.16: without engine data (run from 3.15) readEngineState gives data: null, data that is too large is not saved", async () => {
   const db = fakeD1();
   await db.prepare("INSERT INTO engine_state (profile, computed, training, hardcover, report) VALUES (?, ?, ?, ?, ?)").bind(PROFILE, 1, "{}", "{}", "{}").run();
   assert.equal((await readEngineState(db, PROFILE)).data, null);
@@ -62,7 +62,7 @@ test("3.16: ohne Rechenwerk-Daten (Lauf von 3.15) liefert readEngineState data: 
   assert.deepEqual((await readEngineState(db, PROFILE)).data, { pool: [] });
 });
 
-test("3.16: Jetzt neu berechnen startet den Workflow auf GitHub", async () => {
+test("3.16: \"compute now\" starts the workflow on GitHub", async () => {
   assert.equal((await startEngine({})).ready, false, "ohne Token nicht eingerichtet");
   const calls = [];
   const env = { GITHUB_ENGINE_TOKEN: "t", ENGINE_REPO: "name/captra" };

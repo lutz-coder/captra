@@ -7,14 +7,14 @@ import { FEATURES, featureVector, inSeries, popularity, setReadersLookup, usable
 
 const index = (key) => FEATURES.findIndex(([k]) => k === key);
 
-test("Reihe aus dem Goodreads-Titel", () => {
+test("series from the Goodreads title", () => {
   assert.equal(inSeries({ title: "Rubinrot (Edelstein-Trilogie, #1)" }), 1);
   assert.equal(inSeries({ title: "Magie (Die Gilde der Schwarzen Magier, #0.5)" }), 1);
   assert.equal(inSeries({ title: "Circe (Roman)" }), 0);
   assert.equal(inSeries({ title: "Kairos" }), 0);
 });
 
-test("Bekanntheit aus Hardcover-Leserzahlen: Pool-Bücher direkt, eigene über die Nachschlage-Funktion", () => {
+test("popularity from Hardcover reader counts: pool books directly, own books through the lookup", () => {
   assert.ok(popularity({ hc: { readers: 50000 } }) > 0.9);
   assert.ok(popularity({ hc: { readers: 30 } }) < -0.9);
   assert.equal(popularity({}), 0);
@@ -24,7 +24,7 @@ test("Bekanntheit aus Hardcover-Leserzahlen: Pool-Bücher direkt, eigene über d
   setReadersLookup(null);
 });
 
-test("Merkmale: Sprache, Bekanntheit, Reihe; alte DNA mit sieben Achsen zählt (Sprache = Mitte)", () => {
+test("features: language, popularity, series; old DNA with seven axes counts (language = middle)", () => {
   const old = { known: true, axes: [3, 3, 3, 3, 3, 3, 3], tags: ["emotional"] };
   assert.ok(usable(old));
   const x = featureVector(old, { title: "Rubinrot (Edelstein-Trilogie, #1)", hc: { readers: 100000 } });
@@ -39,7 +39,7 @@ test("Merkmale: Sprache, Bekanntheit, Reihe; alte DNA mit sieben Achsen zählt (
   assert.equal(featureVector({ known: true, axes: [3, 3, 3, 3, 3, 3, 3, 5], tags: [] }, {})[index("axis:language")], 1);
 });
 
-test("3.8.1: was du gerade liest, wird nicht mehr vorgeschlagen (auch in anderer Sprache)", async () => {
+test("3.8.1: what you are reading is no longer suggested (also in another language)", async () => {
   const { knownWork, readByAuthor } = await import("../../public/js/stats/recommend.js");
   const reading = makeBook({ id: "r", title: "A Little Life", author: "Hanya Yanagihara", shelf: "currently-reading", year: 2015 });
   const byAuthor = readByAuthor([reading]);
@@ -47,7 +47,7 @@ test("3.8.1: was du gerade liest, wird nicht mehr vorgeschlagen (auch in anderer
   assert.ok(knownWork({ title: "A Little Life", author: "Hanya Yanagihara" }, byAuthor));
 });
 
-test("3.10: erwartet wird um Mitternacht gesetzt: heute angefangen = 0 %, sonst Stand bis gestern Abend", async () => {
+test("3.10: the expectation is set at midnight: started today = 0 %, otherwise the state up to last night", async () => {
   const { compareProgress } = await import("../../public/js/stats/own_progress.js");
   const item = { started: true, pages: 400, book: { dateStarted: "2026-11-27" },
     expectedOn: (d) => (d < "2026-11-27" ? 0 : d === "2026-11-27" ? 0.03 : 0.1) };
@@ -56,7 +56,7 @@ test("3.10: erwartet wird um Mitternacht gesetzt: heute angefangen = 0 %, sonst 
   assert.equal(compareProgress(item, [], "2026-11-29").expected, 0.1);
 });
 
-test("3.8.4: Eintrag von heute wird mit der Erwartung von heute verglichen", async () => {
+test("3.8.4: an entry from today is compared with today's expectation", async () => {
   const { compareProgress, compareText } = await import("../../public/js/stats/own_progress.js");
   const item = { started: true, pages: 400, book: { dateStarted: "2026-11-26" },
     expectedOn: (d) => (d < "2026-11-26" ? 0 : d === "2026-11-26" ? 0.015 : 0.045) };

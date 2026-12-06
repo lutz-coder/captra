@@ -12,7 +12,7 @@ const PUBLIC = new URL("../../public/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, PUBLIC), "utf8");
 const book = (fields) => makeBook({ id: "1", title: "Die Verwandlung", author: "Franz Kafka", shelf: TO_READ, ...fields });
 
-test("Schon früher gelesen: gelesen, aber ohne Datum (auch nicht heute)", () => {
+test("read earlier: read, but without a date (not today either)", () => {
   const found = { title: "Kairos", author: "Jenny Erpenbeck", pages: 416 };
   const own = setAppBook({}, found, { shelf: READ, undated: true }, "2026-12-03");
   const entry = own[appKey("Kairos", "Jenny Erpenbeck")];
@@ -26,7 +26,7 @@ test("Schon früher gelesen: gelesen, aber ohne Datum (auch nicht heute)", () =>
   assert.deepEqual(readYears(out), [], "zählt in keinem Jahr");
 });
 
-test("Schon früher gelesen: Sterne dazu bleibt ohne Datum, ein Datum macht es wieder normal", () => {
+test("read earlier: adding stars keeps it without a date, a date makes it normal again", () => {
   let own = setAppBook({}, book(), { shelf: READ, undated: true }, "2026-12-03");
   own = setAppBook(own, book(), { rating: 4.25 }, "2026-12-03");
   let entry = own[appKey("Die Verwandlung", "Franz Kafka")];
@@ -39,14 +39,14 @@ test("Schon früher gelesen: Sterne dazu bleibt ohne Datum, ein Datum macht es w
   assert.equal(entry.dateRead, "2019-05-01");
 });
 
-test("Schon früher gelesen bei einem Buch aus dem Export: Datum aus Goodreads gilt nicht mehr", () => {
+test("read earlier for a book from the export: the Goodreads date no longer counts", () => {
   const exp = [book({ shelf: READ, dateRead: "2024-01-01", rating: 3 })];
   const out = applyAppBooks(exp, setAppBook({}, exp[0], { shelf: READ, undated: true }, "2026-12-03"));
   assert.equal(out[0].dateRead, null);
   assert.equal(out[0].undated, true);
 });
 
-test("Goodreads-Datei: früher gelesen ohne Datum, kein Unterschied wenn Goodreads auch keins hat", () => {
+test("Goodreads file: read earlier without a date, no difference when Goodreads has none either", () => {
   const exp = [book({ shelf: READ, dateRead: null, rating: 4 })];
   const own = setAppBook({}, exp[0], { shelf: READ, undated: true, rating: 4 }, "2026-12-03");
   assert.equal(forGoodreads(own, exp).length, 0);
@@ -56,14 +56,14 @@ test("Goodreads-Datei: früher gelesen ohne Datum, kein Unterschied wenn Goodrea
   assert.equal(line[5], "", "Date Read leer");
 });
 
-test("Buch-Fenster: „Schon früher“ und „Eintrag löschen“ für Bücher nur aus der App", () => {
+test("book window: \"read earlier\" and \"delete entry\" for books only in the app", () => {
   const popup = read("js/ui/book_popup.js");
   assert.match(popup, /data-bp-undated/);
   assert.match(popup, /Eintrag löschen/);
   assert.match(popup, /Wieder wie Goodreads/);
 });
 
-test("Vorschläge: die Seite rechnet nichts mehr selbst, jede benutzte Stelle gibt es in index.html", () => {
+test("suggestions: the page computes nothing itself, every element it uses exists in index.html", () => {
   const recs = read("js/ui/pages/recs.js");
   const html = read("index.html");
   for (const gone of ["rechenkern", "estimate.js", "stack_check", "fit_check", "hit_list", "choice.js"]) {
@@ -74,7 +74,7 @@ test("Vorschläge: die Seite rechnet nichts mehr selbst, jede benutzte Stelle gi
   assert.match(recs, /button\("read"/);
 });
 
-test("Service Worker 3.21: keine gelöschten Dateien mehr in der Liste", () => {
+test("service worker 3.21: no deleted files left in the list", () => {
   const sw = read("sw.js");
   assert.match(sw, /VERSION = "(3\.21|[4-9]\.\d+)(\.\d+)?"/);
   for (const f of ["rechenkern", "estimate", "stack_check", "fit_check", "hit_list", "choice"]) assert.ok(!sw.includes(`js/stats/${f}.js`), f);

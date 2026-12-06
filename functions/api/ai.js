@@ -22,7 +22,7 @@ export async function onRequestPost(context) {
   try {
     return json(200, await ask(env, messages));
   } catch (error) {
-    console.warn("KI nicht erreichbar:", error.message, error.detail || "");
+    console.warn("AI not reachable:", error.message, error.detail || "");
     return json(502, { error: HINTS[error.status] || `KI nicht erreichbar: ${error.message}` });
   }
 }

@@ -52,7 +52,7 @@ const GONE_4_1_1 = new Set("dm-covers retry-covers covers-status ov-goal ov-goal
 
 const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 
-test("3.11: keine Karte, kein Diagramm, keine Einstellung aus 3.10.4 ist verloren gegangen", () => {
+test("3.11: no card, chart or setting from 3.10.4 got lost", () => {
   const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id));
   assert.deepEqual(missing, [], `fehlt in index.html: ${missing.join(", ")}`);
 });
@@ -65,12 +65,12 @@ function views() {
   return result;
 }
 
-test("3.11: unten genau drei Reiter (Übersicht, Vorschläge, Entdecken)", () => {
+test("3.11: exactly three tabs at the bottom (overview, suggestions, explore)", () => {
   const nav = html.slice(html.indexOf('<nav class="nav'), html.indexOf("</nav>"));
   assert.deepEqual([...nav.matchAll(/data-page="(\w+)"/g)].map((m) => m[1]), ["overview", "recs", "explore"]);
 });
 
-test("3.11: jede Kachel auf Entdecken führt zu einer Seite und Ansicht, die es gibt", () => {
+test("3.11: every tile on Explore leads to an existing page and view", () => {
   const v = views();
   const explore = html.slice(html.indexOf('id="page-explore"'), html.indexOf("</section>", html.indexOf('id="page-explore"')));
   const tiles = [...explore.matchAll(/<button class="explore-tile"([^>]*)>/g)].map((m) => m[1]);
@@ -84,7 +84,7 @@ test("3.11: jede Kachel auf Entdecken führt zu einer Seite und Ansicht, die es 
   }
 });
 
-test("3.11: jede Karte mit data-views nennt nur Ansichten ihrer Seite, jede Ansicht zeigt mindestens eine Karte", () => {
+test("3.11: every card with data-views names only views of its page, every view shows at least one card", () => {
   const v = views();
   for (const [page, names] of Object.entries(v)) {
     const start = html.indexOf(`id="page-${page}"`);
@@ -95,7 +95,7 @@ test("3.11: jede Karte mit data-views nennt nur Ansichten ihrer Seite, jede Ansi
   }
 });
 
-test("3.11: Annas Farben für Hörbuch und Englisch", () => {
+test("3.11: the colours for audiobook and English", () => {
   const colors = readFileSync(join(PUBLIC, "css/colors.css"), "utf8");
   assert.ok((colors.match(/--c-audio: #d93b5c/g) || []).length >= 3, "Hörbuch D93B5C in hell, dunkel und 'wie das Gerät'");
   assert.ok((colors.match(/--c-en: #3eb3c2/g) || []).length >= 3, "Englisch 3EB3C2 in hell, dunkel und 'wie das Gerät'");

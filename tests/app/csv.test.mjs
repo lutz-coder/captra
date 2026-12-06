@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { parseCsv, parseGoodreadsCsv } from "../../public/js/data/csv.js";
 import { sampleBooks } from "./helpers.mjs";
 
-test("Bücher mit allen Feldern", () => {
+test("books with all fields", () => {
   const books = sampleBooks();
   assert.equal(books.length, 9);
   const odyssee = books[0];
@@ -21,15 +21,15 @@ test("Bücher mit allen Feldern", () => {
   assert.deepEqual(books.map((b) => b.pos), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });
 
-test("Anführungszeichen, Kommas und Zeilenumbrüche in Zellen", () => {
+test("quotes, commas and line breaks in cells", () => {
   assert.deepEqual(parseCsv('a,"b, c","d ""e""\nf"\r\n1,2,3'), [["a", "b, c", 'd "e"\nf'], ["1", "2", "3"]]);
 });
 
-test("Keine Goodreads-Datei", () => {
+test("not a Goodreads file", () => {
   assert.throws(() => parseGoodreadsCsv("Name,Alter\nA,1"), /Es fehlen die Spalten/);
 });
 
-test("BOM am Anfang stört nicht", () => {
+test("a BOM at the start does no harm", () => {
   const books = parseGoodreadsCsv("﻿Book Id,Title,Author,My Rating,Exclusive Shelf\n1,T,A,0,read\n");
   assert.equal(books.length, 1);
 });

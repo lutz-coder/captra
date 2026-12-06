@@ -19,8 +19,8 @@ export async function writeReport(text, env = process.env) {
 
 // One short, anonymous line for the public log: only counts, no names or titles.
 export function publicLine(report) {
-  if (report.skipped) return "Rechenwerk: already computed today, nothing to do.";
+  if (report.skipped) return "Engine: already computed today, nothing to do.";
   const profiles = Object.values(report.profiles || {});
   const failed = profiles.filter((p) => p.error).length;
-  return `Rechenwerk: ${profiles.length} profiles, ${failed} with errors, ${report.minutes ?? "?"} min. Details: Discord.`;
+  return `Engine: ${profiles.length} profiles, ${failed} with errors, ${report.minutes ?? "?"} min. Details: Discord.`;
 }

@@ -27,7 +27,7 @@ export async function findCover(isbn, title, author, fetchFn = fetch) {
 
   async function get(url) {
     if (++fetches > MAX_FETCHES) {
-      trouble.push("zu viele Abrufe");
+      trouble.push("too many requests");
       return null;
     }
     try {
@@ -43,7 +43,7 @@ export async function findCover(isbn, title, author, fetchFn = fetch) {
       }
       return response;
     } catch (error) {
-      trouble.push(`${new URL(url).hostname} nicht erreichbar`);
+      trouble.push(`${new URL(url).hostname} not reachable`);
       return null;
     }
   }
@@ -139,6 +139,6 @@ export async function findCover(isbn, title, author, fetchFn = fetch) {
     const found = await step();
     if (found) return found;
   }
-  if (trouble.length) throw new CoverSearchIncomplete(`${title}: Quellen antworteten mit ${[...new Set(trouble)].sort()}`);
+  if (trouble.length) throw new CoverSearchIncomplete(`${title}: sources answered with ${[...new Set(trouble)].sort()}`);
   return null;
 }

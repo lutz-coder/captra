@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { parseSeries, sameTitle, SERIES_PER_CALL } from "../../server/series_check.js";
 import { firstYear, setSeriesLookup, withFirstYear } from "../../public/js/stats/series.js";
 
-test("Verrutschte Antwort: passt der wiederholte Titel nicht, zählt sie nicht", () => {
+test("shifted answer: if the repeated title does not match, it does not count", () => {
   // this is how it happened live: "Das Lied des Achill" got "The Hitchhiker's Guide to the Galaxy" (1979)
   const text = JSON.stringify([
     { n: 1, t: "Per Anhalter durch die Galaxis", o: "The Hitchhiker's Guide to the Galaxy", j: 1979, g: 1952, r: "", b: 0 },
@@ -22,7 +22,7 @@ test("Verrutschte Antwort: passt der wiederholte Titel nicht, zählt sie nicht",
   assert.ok(SERIES_PER_CALL <= 20);
 });
 
-test("Geburtsjahr: Erscheinungsjahr vor dem 12. Geburtstag fällt weg", () => {
+test("birth year: a publication year before the 12th birthday is dropped", () => {
   const text = JSON.stringify([
     { n: 1, t: "Das Lied des Achill", o: "The Song of Achilles", j: 1979, g: 1978, r: "", b: 0 },
     { n: 2, t: "Circe", o: "Circe", j: 2018, g: 1978, r: "", b: 0 },
@@ -33,7 +33,7 @@ test("Geburtsjahr: Erscheinungsjahr vor dem 12. Geburtstag fällt weg", () => {
   assert.equal(result[2].year, 2018);
 });
 
-test("App: unmögliche Jahre aus Goodreads oder dem Pool fallen weg, lieber kein Jahr als ein falsches", () => {
+test("app: impossible years from Goodreads or the pool are dropped, better no year than a wrong one", () => {
   setSeriesLookup((b) => ({
     "Das Lied des Achill": { name: "", n: 0, original: "The Song of Achilles", year: 0, born: 1978 },
     Circe: { name: "", n: 0, original: "Circe", year: 2018, born: 1978 },
@@ -47,7 +47,7 @@ test("App: unmögliche Jahre aus Goodreads oder dem Pool fallen weg, lieber kein
   setSeriesLookup(null);
 });
 
-test("Cover: Hardcover als letzter Versuch, auch mit dem Originaltitel", async () => {
+test("covers: Hardcover as the last attempt, also with the original title", async () => {
   const { hardcoverCover } = await import("../../server/cover_cache.js");
   const asked = [];
   const fetchFn = async (url, options = {}) => {

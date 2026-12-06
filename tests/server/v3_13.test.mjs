@@ -7,7 +7,7 @@ import { cachedHardcover } from "../../server/hardcover.js";
 import { parseNotes } from "../../server/review_tone.js";
 import { fakeD1 } from "./fake_d1.mjs";
 
-test("Rezensionen: Lob und Kritik, verrutschte Antworten fallen raus", () => {
+test("reviews: praise and criticism, shifted answers are dropped", () => {
   const texts = ["Eins meiner liebsten Bücher, die Figuren!", "Hat mich leider nicht gepackt."];
   const text = JSON.stringify([
     { n: 1, w: "Eins meiner liebsten", t: 2, p: ["figuren", "sprache", "quatsch"], k: [] },
@@ -18,7 +18,7 @@ test("Rezensionen: Lob und Kritik, verrutschte Antworten fallen raus", () => {
   assert.equal(result[2], undefined);
 });
 
-test("Hardcover: nicht gefunden, dann mit Originaltitel gesucht, auch nachträglich", async () => {
+test("Hardcover: not found, then searched with the original title, also later", async () => {
   const asked = [];
   const answer = (data) => ({ ok: true, status: 200, json: async () => data });
   const fetchFn = async (url, init) => {
@@ -43,7 +43,7 @@ test("Hardcover: nicht gefunden, dann mit Originaltitel gesucht, auch nachträgl
   assert.equal(third.info.k1.rating, 4.3);
 });
 
-test("3.13.2: Originaltitel zuerst, unter passenden Treffern der mit den meisten Bewertungen", async () => {
+test("3.13.2: original title first, among matching hits the one with the most ratings", async () => {
   const asked = [];
   const answer = (data) => ({ ok: true, status: 200, json: async () => data });
   const doc = (title, rating, ratings) => ({ document: { title, author_names: ["Alexandre Dumas"], rating, ratings_count: ratings } });

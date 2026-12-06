@@ -11,7 +11,7 @@ const book = (id, title, extra = {}) => ({
   review: "", readCount: 1, ...extra,
 });
 
-test("Export einlesen und wieder abholen", async () => {
+test("importing an export and reading it back", async () => {
   const db = fakeD1();
   const result = await importBooks(db, "anna-1", [book("1", "Eins"), book("2", "Zwei", { rating: null, dateRead: null })],
     { file: "export.csv", csv: "Book Id\n1", now: 1000, today: "2026-11-23" });
@@ -27,7 +27,7 @@ test("Export einlesen und wieder abholen", async () => {
   assert.equal(all.gdpr, null);
 });
 
-test("Neuer Export wird abgeglichen: neu, geändert, weg", async () => {
+test("a new export is compared: new, changed, gone", async () => {
   const db = fakeD1();
   await importBooks(db, "p", [book("1", "Eins"), book("2", "Zwei")], { now: 1000 });
   const result = await importBooks(db, "p", [book("1", "Eins", { rating: 5 }), book("3", "Drei")], { now: 2000 });
@@ -39,7 +39,7 @@ test("Neuer Export wird abgeglichen: neu, geändert, weg", async () => {
   assert.equal(await readUpdated(db, "p"), 2000);
 });
 
-test("Profile bleiben getrennt", async () => {
+test("profiles stay separate", async () => {
   const db = fakeD1();
   await importBooks(db, "a", [book("1", "Eins")], { now: 1 });
   await importBooks(db, "b", [book("1", "Anders")], { now: 2 });
@@ -47,7 +47,7 @@ test("Profile bleiben getrennt", async () => {
   assert.equal((await readAll(db, "b")).books[0].title, "Anders");
 });
 
-test("Falsche Werte werden nicht übernommen", async () => {
+test("wrong values are not taken over", async () => {
   const db = fakeD1();
   await importBooks(db, "p", [book("1", "Eins", { pages: "viele", dateRead: "gestern", readCount: "x" })], { now: 1 });
   const [b] = (await readAll(db, "p")).books;
@@ -56,7 +56,7 @@ test("Falsche Werte werden nicht übernommen", async () => {
   assert.equal(b.readCount, 0);
 });
 
-test("Nur die letzten zwei Exporte bleiben als Sicherung", async () => {
+test("only the last two exports stay as a backup", async () => {
   const db = fakeD1();
   for (const now of [1, 2, 3]) await importBooks(db, "p", [book("1", "Eins")], { file: `e${now}.csv`, csv: `csv ${now}`, now });
   const list = await listExports(db, "p");
@@ -64,7 +64,7 @@ test("Nur die letzten zwei Exporte bleiben als Sicherung", async () => {
   assert.equal((await readExport(db, "p", 3)).csv, "csv 3");
 });
 
-test("Datenkopie ersetzen und wieder abholen", async () => {
+test("replacing the data copy and reading it back", async () => {
   const db = fakeD1();
   await importBooks(db, "p", [book("1", "Eins")], { now: 1 });
   await importGdpr(db, "p", {
@@ -82,7 +82,7 @@ test("Datenkopie ersetzen und wieder abholen", async () => {
   assert.deepEqual((await readAll(db, "p")).gdpr.sessions, []);
 });
 
-test("Löschen: nur Datenkopie, dann alles", async () => {
+test("deleting: only the data copy, then everything", async () => {
   const db = fakeD1();
   await importBooks(db, "p", [book("1", "Eins")], { now: 1, csv: "x" });
   await importGdpr(db, "p", { until: "2026-11-06", sessions: [{ title: "Eins", start: "", end: "", state: "READING" }] }, 2);

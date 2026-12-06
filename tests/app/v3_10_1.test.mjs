@@ -9,7 +9,7 @@ import { cachedSeries, parseSeries } from "../../server/series_check.js";
 
 const read = (title, author, rating) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2020-01-01" });
 
-test("Übersetzung aus dem Pool: ähnliche, aber nicht gleiche DNA, Jahr fehlt → dasselbe Buch", () => {
+test("translation from the pool: similar but not equal DNA, year missing → the same book", () => {
   const reading = makeBook({ id: "ewl", title: "Ein wenig Leben", author: "Hanya Yanagihara", pages: 960, year: 2015, shelf: "currently-reading" });
   const dnaById = { ewl: { known: true, axes: [5, 2, 5, 4, 1, 1, 1, 4], tags: ["schwere-themen", "freundschaft", "emotional", "new-york"] } };
   const byAuthor = readByAuthor([reading]);
@@ -24,7 +24,7 @@ test("Übersetzung aus dem Pool: ähnliche, aber nicht gleiche DNA, Jahr fehlt �
   assert.equal(sameWorkByDna({ title: "Das Volk der Bäume", author: "Hanya Yanagihara", pages: 600 }, other, byAuthor, dnaById), null);
 });
 
-test("Reihe von der KI: Biss zur Mittagsstunde ist Band 2, Twilight mit 2 Sternen → bleibt draußen; ab 3 Sternen ja", () => {
+test("series from the AI: New Moon is volume 2, Twilight with 2 stars → stays out; from 3 stars yes", () => {
   setSeriesLookup((b) => (b.title === "Biss zur Mittagsstunde" ? { name: "The Twilight Saga", n: 2 } : null));
   const candidate = { title: "Biss zur Mittagsstunde", author: "Stephenie Meyer" };
   assert.deepEqual(seriesOf(candidate), { name: "The Twilight Saga", n: 2 });
@@ -36,7 +36,7 @@ test("Reihe von der KI: Biss zur Mittagsstunde ist Band 2, Twilight mit 2 Sterne
   setSeriesLookup(null);
 });
 
-test("Reihen-Antwort der KI lesen und merken", async () => {
+test("reading and remembering the AI's series answer", async () => {
   assert.deepEqual(parseSeries('```json\n[{"n": 1, "r": "The Twilight Saga", "b": 2}, {"n": 2, "r": "", "b": 0}, {"n": 9, "r": "x", "b": 1}]\n```', 2),
     { 1: { name: "The Twilight Saga", n: 2, original: "", year: 0, born: 0 }, 2: { name: "", n: 0, original: "", year: 0, born: 0 } });
   const rows = new Map();
@@ -59,7 +59,7 @@ test("Reihen-Antwort der KI lesen und merken", async () => {
   assert.equal(again.series["biss|meyer"].n, 2);
 });
 
-test("3.10.2: Originaltitel von der KI erkennt die Übersetzung, egal welches Jahr", async () => {
+test("3.10.2: the AI's original title recognises the translation, whatever the year", async () => {
   const { findWork } = await import("../../public/js/stats/recommend.js");
   setSeriesLookup((b) => ({ "Ein wenig Leben": { name: "", n: 0, original: "A Little Life" } })[b.title] || null);
   const mine = readByAuthor([makeBook({ id: "ewl", title: "Ein wenig Leben", author: "Hanya Yanagihara", year: 2015, shelf: "currently-reading" })]);

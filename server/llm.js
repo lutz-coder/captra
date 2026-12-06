@@ -129,14 +129,14 @@ export async function geminiChat(env, messages, { fetchFn = fetch, temperature =
       if (error.status === 404) {   // does not exist any more: does not count as a try
         gone.add(model);
         tried.delete(model);
-        console.log(`Gemini-Modell ${model} gibt es nicht (404), probiere das nächste …`);
+        console.log(`Gemini model ${model} does not exist (404), trying the next …`);
         return null;
       }
       if (error.status === 429) limitedUntil.set(model, tomorrow(Date.now()));
       // Overload: with stable models straight to Groq; an overloaded preview model (the newest
       // version, so often first) counts as a try, then the next (usually stable) model follows
-      if (busy(error) && !/preview|exp/.test(model)) { stop = true; console.log(`Gemini-Modell ${model} überlastet (${error.status || error.message}), frage den nächsten Anbieter`); return null; }
-      console.log(`Gemini-Modell ${model} nicht nutzbar (${error.status || error.message}), probiere das nächste …`);
+      if (busy(error) && !/preview|exp/.test(model)) { stop = true; console.log(`Gemini model ${model} overloaded (${error.status || error.message}), asking the next provider`); return null; }
+      console.log(`Gemini model ${model} not usable (${error.status || error.message}), trying the next …`);
       return null;
     }
   };
@@ -178,7 +178,7 @@ export async function cloudflareChat(env, messages, { temperature = 0.7, maxToke
       return { text, model, provider: "cloudflare" };
     } catch (error) {
       lastError = error instanceof LlmError ? error : new LlmError(error.status || 0, String(error.message || error).slice(0, 300), "Cloudflare-KI");
-      console.log(`Cloudflare-KI ${model} nicht nutzbar (${lastError.detail}), probiere das nächste …`);
+      console.log(`Cloudflare AI ${model} not usable (${lastError.detail}), trying the next …`);
     }
   }
   throw lastError || new LlmError(0, "kein Modell", "Cloudflare-KI");
@@ -200,7 +200,7 @@ export async function ask(env, messages, { fetchFn = fetch, temperature = 0.7, m
       return await run();
     } catch (error) {
       failed.push(`${name}: ${error.message}`);
-      console.log(`${name} nicht nutzbar (${error.message}), frage den nächsten Anbieter …`);
+      console.log(`${name} not usable (${error.message}), asking the next provider …`);
       if (failed.length === providers.length) {
         error.message = failed.join(" · ");
         throw error;

@@ -225,7 +225,7 @@ class Hardcover:
             except Exception as error:
                 if "429" in str(error) and self.limits < LIMIT_MAX:
                     self.limits += 1
-                    self.log(f"Hardcover: Limit erreicht, warte {self.wait} s ({self.limits}/{LIMIT_MAX})")
+                    self.log(f"Hardcover: limit reached, waiting {self.wait} s ({self.limits}/{LIMIT_MAX})")
                     self.sleep(self.wait)
                     continue
                 raise

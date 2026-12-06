@@ -550,8 +550,8 @@ def main(path):
     items = json.loads(Path(path).read_text())
     b = run(items, minutes=float(os.environ.get("ENGINE_LOOKUP_MINUTES") or MINUTES))
     write_report(report_text(b))   # only in the Discord report: it names books
-    public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, Steckbriefe {b.get('book_brief', {}).get('stored', 0)} saved"
-               f", {sum((b.get('book_brief', {}).get('ohne_dna') or {}).values())} of them without usable Buch-DNA.")
+    public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, briefs {b.get('book_brief', {}).get('stored', 0)} saved"
+               f", {sum((b.get('book_brief', {}).get('ohne_dna') or {}).values())} of them without usable book DNA.")
     return b
 
 

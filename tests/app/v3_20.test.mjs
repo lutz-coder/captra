@@ -10,13 +10,13 @@ import { candidateKey } from "../../public/js/stats/recommend.js";
 
 const book = (fields) => makeBook({ id: "1", title: "Die Verwandlung", author: "Franz Kafka", shelf: TO_READ, ...fields });
 
-test("appKey ist derselbe Schlüssel wie bei den Vorschlägen (candidateKey)", () => {
+test("appKey is the same key as for suggestions (candidateKey)", () => {
   for (const [t, a] of [["Eragon (Eragon, #1)", "Christopher Paolini"], ["Die Verwandlung", "Franz Kafka"], ["Mama, bitte lern Deutsch", "Tahsim Durgun"], ["1984", "George Orwell"]]) {
     assert.equal(appKey(t, a), candidateKey(t, a));
   }
 });
 
-test("Eintrag in der App gilt vor dem Export: Regal, Sterne, Datum", () => {
+test("an entry in the app beats the export: shelf, stars, date", () => {
   const exp = [book({ rating: null })];
   const own = setAppBook({}, exp[0], { shelf: READ, rating: 3.75 }, "2026-12-02");
   const out = applyAppBooks(exp, own);
@@ -28,7 +28,7 @@ test("Eintrag in der App gilt vor dem Export: Regal, Sterne, Datum", () => {
   assert.equal(out[0].fromApp, true);
 });
 
-test("Buch, das nicht im Export steht, kommt als eigenes Buch dazu", () => {
+test("a book that is not in the export is added as its own book", () => {
   const found = { title: "Kairos", author: "Jenny Erpenbeck", pages: 416, year: 2021, isbn: "9783630876733", image: "https://x/y.jpg" };
   const own = setAppBook({}, found, { shelf: READING }, "2026-12-02");
   const out = applyAppBooks([book()], own);
@@ -41,7 +41,7 @@ test("Buch, das nicht im Export steht, kommt als eigenes Buch dazu", () => {
   assert.equal(added.image, "https://x/y.jpg");
 });
 
-test("Regal ohne „Gelesen“ löscht das Datum, null löscht den Eintrag", () => {
+test("a shelf other than \"read\" deletes the date, null deletes the entry", () => {
   let own = setAppBook({}, book(), { shelf: READ, dateRead: "2026-11-30" }, "2026-12-02");
   assert.equal(Object.values(own)[0].dateRead, "2026-11-30");
   own = setAppBook(own, book(), { shelf: DNF }, "2026-12-02");
@@ -53,7 +53,7 @@ test("Regal ohne „Gelesen“ löscht das Datum, null löscht den Eintrag", () 
   assert.equal(Object.keys(before).length, 1);   // the old object stays unchanged
 });
 
-test("Sterne allein ändern: Regal bleibt wie im Export", () => {
+test("changing only the stars: the shelf stays as in the export", () => {
   const exp = book({ shelf: READ, dateRead: "2026-10-01", rating: 4 });
   const own = setAppBook({}, exp, { rating: 4.5 }, "2026-12-02");
   const e = Object.values(own)[0];
@@ -62,7 +62,7 @@ test("Sterne allein ändern: Regal bleibt wie im Export", () => {
   assert.equal(e.rating, 4.5);
 });
 
-test("Goodreads-Datei: nur was dort fehlt oder anders ist, ganze Sterne, Datum mit Schrägstrich", () => {
+test("Goodreads file: only what is missing or different there, whole stars, date with slashes", () => {
   const exp = [book({ shelf: READ, rating: 4, dateRead: "2026-10-01" }), book({ id: "2", title: "Stiller", author: "Max Frisch", shelf: TO_READ })];
   let own = setAppBook({}, exp[0], { rating: 4.25 }, "2026-12-02");   // whole 4 → as on Goodreads
   own = setAppBook(own, exp[1], { shelf: READ, rating: 3.75, dateRead: "2026-12-01" }, "2026-12-02");
@@ -75,7 +75,7 @@ test("Goodreads-Datei: nur was dort fehlt oder anders ist, ganze Sterne, Datum m
   assert.equal(csv[2], "\"Kairos, Roman\",Jenny Erpenbeck,,9783630876733,0,,2026/12/02,to-read,to-read");
 });
 
-test("Neue Dateien stehen im Service Worker, Version 3.20", () => {
+test("new files are in the service worker, version 3.20", () => {
   const sw = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
   for (const f of ["js/stats/app_books.js", "js/ui/book_search.js", "js/ui/edge_back.js"]) assert.ok(sw.includes(`"${f}"`), f);
   assert.match(sw, /VERSION = "(3\.2\d|[4-9]\.\d+)(\.\d+)?"/);

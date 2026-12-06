@@ -8,7 +8,7 @@ import * as own from "../../public/js/stats/own_progress.js";
 import * as places from "../../public/js/stats/places.js";
 import { readingForecast } from "../../public/js/stats/reading_forecast.js";
 
-test("Sprache an der ISBN", () => {
+test("language from the ISBN", () => {
   assert.equal(languages.languageFromIsbn("9783257071665"), "de");
   assert.equal(languages.languageFromIsbn("3-257-07166-3"), "de");
   assert.equal(languages.languageFromIsbn("9780312577223"), "en");
@@ -16,7 +16,7 @@ test("Sprache an der ISBN", () => {
   assert.equal(languages.languageFromIsbn(""), null);
 });
 
-test("Sprache am Titel", () => {
+test("language from the title", () => {
   assert.equal(languages.languageFromTitle("Jenseits von Eden (German Edition)"), "de");
   assert.equal(languages.languageFromTitle("Von Mäusen und Menschen"), "de");
   assert.equal(languages.languageFromTitle("The Book Thief"), "en");
@@ -24,7 +24,7 @@ test("Sprache am Titel", () => {
   assert.equal(languages.languageFromTitle("Yellowface"), null);
 });
 
-test("Sprache: eigene Angabe vor ISBN vor Titel vor Autor:in", () => {
+test("language: own choice before ISBN before title before author", () => {
   const books = [
     makeBook({ id: "1", title: "Vom Ende der Einsamkeit", author: "Benedict Wells", isbn: "9783257261554" }),
     makeBook({ id: "2", title: "Hard Land", author: "Benedict Wells" }),
@@ -41,7 +41,7 @@ test("Sprache: eigene Angabe vor ISBN vor Titel vor Autor:in", () => {
   assert.equal(report.englishShare, 33);
 });
 
-test("Lesestand: eintragen, pro Tag der letzte, löschen", () => {
+test("progress: entering, the last one per day, deleting", () => {
   let entries = own.addEntry({}, "Rote Kreuze", "2026-11-24", 50, "page");
   entries = own.addEntry(entries, "Rote Kreuze", "2026-11-25", 100, "page");
   entries = own.addEntry(entries, "Rote Kreuze", "2026-11-25", 120, "page");
@@ -54,7 +54,7 @@ test("Lesestand: eintragen, pro Tag der letzte, löschen", () => {
   assert.equal(own.entryText(["2026-11-25", 144, "page"], 288), "Seite 144 von 288 (50 %)");
 });
 
-test("Lesestand: erwartet gegen wirklich (ab 3.5)", () => {
+test("progress: expected against actual (since 3.5)", () => {
   const today = "2026-11-25";
   const book = makeBook({ id: "1", title: "Rote Kreuze", author: "X", pages: 300, shelf: "currently-reading", dateStarted: "2026-11-20" });
   const entries = own.addEntry({}, "Rote Kreuze", "2026-11-24", 50, "percent");
@@ -73,7 +73,7 @@ test("Lesestand: erwartet gegen wirklich (ab 3.5)", () => {
   assert.equal(a.progressKnown, undefined);
 });
 
-test("Länder zählen und Farbstufen", () => {
+test("counting countries and colour steps", () => {
   const books = [makeBook({ id: "1", title: "A" }), makeBook({ id: "2", title: "B" }), makeBook({ id: "3", title: "C" }), makeBook({ id: "4", title: "D" })];
   const known = { 1: { author: "IE", setting: ["IE", "GB"] }, 2: { author: "IE", setting: [] }, 3: { author: "", setting: ["US"] } };
   const byAuthor = places.countryCounts(books, known, "author");
@@ -87,7 +87,7 @@ test("Länder zählen und Farbstufen", () => {
   assert.equal(places.shade(100, 100), 4);
 });
 
-test("Länder selbst festlegen (ab 3.2.1): eigene Angabe gewinnt, 'kein Ort' fehlt nicht", () => {
+test("setting countries yourself (since 3.2.1): your own choice wins, 'no place' is not missing", () => {
   const books = [makeBook({ id: "1", title: "A" }), makeBook({ id: "2", title: "B" }), makeBook({ id: "3", title: "C" }), makeBook({ id: "4", title: "D" })];
   const known = { 1: { author: "", setting: [] }, 2: { author: "", setting: [] }, 3: { author: "IE", setting: ["IE"] } };
   const own = { 1: { author: "DE" }, 2: { setting: [] }, 4: { setting: ["FR", "IT"] } };

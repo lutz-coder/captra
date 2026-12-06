@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { codeHash, decide } from "../../scripts/demo_check.mjs";
 
-test("4.1.1 Demo: rechnet nur bei geändertem Code oder nach einer Woche", () => {
+test("4.1.1 demo: computes only when the code changed or after a week", () => {
   const now = Date.parse("2026-12-06");
   assert.equal(decide(null, "abc", now).compute, true);
   assert.equal(decide({ hash: "abc", at: now - 86_400_000 }, "abc", now).compute, false);
@@ -15,7 +15,7 @@ test("4.1.1 Demo: rechnet nur bei geändertem Code oder nach einer Woche", () =>
   assert.equal(decide({ hash: "abc", at: now - 8 * 86_400_000 }, "abc", now).compute, true);
 });
 
-test("4.1.1 Demo: der Code-Fingerabdruck ändert sich mit dem Code, nicht mit Ausgaben", () => {
+test("4.1.1 demo: the code fingerprint changes with the code, not with outputs", () => {
   const root = mkdtempSync(join(tmpdir(), "captra-"));
   mkdirSync(join(root, "engine", "output"), { recursive: true });
   writeFileSync(join(root, "engine", "a.mjs"), "1");
@@ -26,7 +26,7 @@ test("4.1.1 Demo: der Code-Fingerabdruck ändert sich mit dem Code, nicht mit Au
   assert.notEqual(codeHash(root, ["engine"]), first);
 });
 
-test("4.1.1 Demo: rot, wenn am Ende keine Vorschläge da sind", async () => {
+test("4.1.1 demo: red when there are no suggestions at the end", async () => {
   const { lanesCount } = await import("../../scripts/demo_check.mjs");
   assert.equal(lanesCount(JSON.stringify({ lanes: [{ books: [{}] }, { books: [] }] })), 1);
   assert.equal(lanesCount(""), 0);

@@ -6,7 +6,7 @@ import { cachedDna, DNA_PER_CALL, dnaPrompt, parseDna } from "../../server/dna.j
 import { cleanTitle, discover, matchOpenLibrary, parseSuggestions, poolBooks, verify } from "../../server/pool.js";
 import { fakeD1 } from "./fake_d1.mjs";
 
-test("Buch-DNA lesen: nur gültige Achsen und Schlagwörter aus der Liste", () => {
+test("reading book DNA: only valid axes and tags from the list", () => {
   const text = 'Klar: [{"n":1,"k":1,"a":[2,3,5,4,2,1,1,4],"t":["Feministisch","quatsch","familie"]},{"n":2,"k":1,"a":[9,1]},{"n":3,"k":0,"a":[3,3,3,3,3,3,3],"t":[]}]';
   const dna = parseDna(text, 3);
   assert.deepEqual(dna[1], { known: true, axes: [2, 3, 5, 4, 2, 1, 1, 4], tags: ["feministisch", "familie"] });
@@ -16,7 +16,7 @@ test("Buch-DNA lesen: nur gültige Achsen und Schlagwörter aus der Liste", () =
   assert.ok(dnaPrompt([{ title: "Kairos", author: "Jenny Erpenbeck", year: 2021 }])[1].content.includes('1. "Kairos" von Jenny Erpenbeck (2021)'));
 });
 
-test("Buch-DNA: einmal fragen, merken, beim zweiten Mal aus der Datenbank", async () => {
+test("book DNA: ask once, remember, the second time from the database", async () => {
   const env = { DB: fakeD1(), GROQ_API_KEY: "test" };
   let calls = 0;
   const chatFn = async (key, messages) => {
@@ -39,7 +39,7 @@ test("Buch-DNA: einmal fragen, merken, beim zweiten Mal aus der Datenbank", asyn
   assert.equal(none.unavailable, true);
 });
 
-test("Pool: KI-Vorschläge lesen und bei Open Library prüfen", async () => {
+test("pool: reading AI suggestions and checking them at Open Library", async () => {
   assert.deepEqual(parseSuggestions('[{"title":"Kairos","author":"Jenny Erpenbeck","year":2021},{"title":""}]'), [{ title: "Kairos", author: "Jenny Erpenbeck", year: 2021, original: "" }]);
   assert.equal(cleanTitle("Der Seewolf. ( Ab 13 J.). (7089 627)."), "Der Seewolf");
   const ol = { docs: [
@@ -62,7 +62,7 @@ test("Pool: KI-Vorschläge lesen und bei Open Library prüfen", async () => {
   assert.equal(stored[0].source, "KI: leicht");
 });
 
-test("Prüfen: Originaltitel, freie Suche und Google Books als Ersatz", async () => {
+test("checking: original title, free search and Google Books as a fallback", async () => {
   const urls = [];
   const answers = (url) => {
     urls.push(url);

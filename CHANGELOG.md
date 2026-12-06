@@ -3,6 +3,9 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.3 (December 2026)
+- Everything in the GitHub Actions log is English: test names and engine messages (the Discord report stays German).
+
 ## 4.1.2 (December 2026)
 - Tests no longer reach the internet: on GitHub, Open Library trending had added real books to the test data.
 

@@ -5,11 +5,11 @@ import { test } from "node:test";
 import { LANG, translateText as en } from "../../public/js/i18n.js";
 import { EN } from "../../public/js/i18n_en.js";
 
-test("4.1 Sprache: in Node (Tests) immer Deutsch", () => {
+test("4.1 language: always German in Node (tests)", () => {
   assert.equal(LANG, "de");
 });
 
-test("4.1 Übersetzung: ganze Sätze, Teile dazwischen, Listen und mehrere Sätze", () => {
+test("4.1 translation: whole sentences, parts in between, lists and several sentences", () => {
   assert.equal(en("Seiten gelesen"), "Pages read");
   assert.equal(en("  Einstellungen "), "  Settings ", "Leerzeichen bleiben");
   assert.equal(en("Export importiert: 12 Bücher, 3 neu, 0 geändert, 1 entfernt"), "Export imported: 12 books, 3 new, 0 changed, 1 removed");
@@ -20,7 +20,7 @@ test("4.1 Übersetzung: ganze Sätze, Teile dazwischen, Listen und mehrere Sätz
   assert.equal(en("Der Name des Windes"), "Der Name des Windes", "Unbekanntes bleibt");
 });
 
-test("4.1 Wörterliste: jeder Platzhalter im Englischen steht auch im Deutschen", () => {
+test("4.1 word list: every placeholder in the English text is also in the German one", () => {
   for (const [de, english] of Object.entries(EN)) {
     const numbers = new Set([...de.matchAll(/\{[nt](\d+)\}/g)].map((m) => m[1]));
     for (const m of english.matchAll(/\{=?[nt](\d+)\}/g)) assert.ok(numbers.has(m[1]), `${de} → ${english}`);

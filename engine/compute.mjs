@@ -73,12 +73,12 @@ export function localToday(now = new Date()) {
 async function untilDone(name, step, { rounds = 60, deadline, wait = 0, log }) {
   let last = null;
   for (let round = 0; round < rounds; round++) {
-    if (Date.now() > deadline) { log(`${name}: Zeit um, Rest beim nächsten Lauf`); break; }
+    if (Date.now() > deadline) { log(`${name}: out of time, the rest next run`); break; }
     last = await step();
     if (!last.pending || last.unavailable || last.error) break;
     if (wait) await pause(wait);
   }
-  if (last && last.unavailable) log(`${name}: KI nicht erreichbar`);
+  if (last && last.unavailable) log(`${name}: AI not reachable`);
   return last || {};
 }
 
@@ -150,7 +150,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   if (onlyIfNeeded) {
     const last = await db.prepare("SELECT MAX(computed) AS t FROM engine_state").first().catch(() => null);
     if (last && last.t && now - last.t < ALREADY_COMPUTED_HOURS * 3600_000) {
-      log(`Schon gerechnet (${new Date(last.t).toISOString()}), das Sicherheitsnetz wird nicht gebraucht.`);
+      log(`Already computed (${new Date(last.t).toISOString()}), the safety net is not needed.`);
       return { ...report, skipped: true, lastRun: last.t };
     }
   }
@@ -235,7 +235,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (r.error) report.book_brief.error = r.error;
       if (r.unavailable) {
         if (size > BRIEFS_PER_CALL_SMALL) { size = BRIEFS_PER_CALL_SMALL; await pause(BRIEF_PAUSE_MS); continue; }
-        if (++failures >= 2) { log("Steckbrief: KI nicht erreichbar, Rest beim nächsten Lauf"); break; }
+        if (++failures >= 2) { log("Briefs: AI not reachable, the rest next run"); break; }
         await pause(60_000);   // Minuten-Limit abwarten
         continue;
       }
@@ -251,7 +251,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // 1a. Series, original title, first publication (the app needs them to prepare the books)
   let facts = {};
   const factsStep = async () => { const r = await cachedSeries(singleEnv, keyed, { ...opts, now: Date.now() }); facts = r.series || {}; return r; };
-  const factsResult = lookups ? await untilDone("Reihen und Originaltitel", factsStep, { deadline, log }) : await factsStep();
+  const factsResult = lookups ? await untilDone("Series and original titles", factsStep, { deadline, log }) : await factsStep();
   report.factsOpen = factsResult.pending || 0;
   // the original title links spellings ("Ein wenig Leben" ↔ "A Little Life"), then fill gaps from the work
   for (const b of keyed) {
@@ -296,7 +296,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   for (const b of catalog) dnaBooks.push({ id: catalogId(b.key), title: b.title, author: b.author, year: b.year || null });
   let dna = {};
   const dnaStep = async () => { const r = await cachedDna(singleEnv, dnaBooks, { ...opts, now: Date.now() }); dna = r.dna || {}; return r; };
-  const dnaResult = lookups ? await untilDone("Buch-DNA", dnaStep, { deadline, log }) : await dnaStep();
+  const dnaResult = lookups ? await untilDone("Book DNA", dnaStep, { deadline, log }) : await dnaStep();
   report.dnaOpen = dnaResult.pending || 0;
   // The book DNA is also in the brief. Before, it only came through book_dna, and only for the spelling the
   // brief was asked with (100 books with a brief but without book DNA).
@@ -332,7 +332,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     notes = r.notes || {};
     return r;
   };
-  const toneResult = lookups ? await untilDone("Rezensionen", toneStep, { deadline, log }) : await toneStep();
+  const toneResult = lookups ? await untilDone("Reviews", toneStep, { deadline, log }) : await toneStep();
   report.reviewsOpen = toneResult.pending || 0;
 
   // 1d. Hardcover, with the original title (read books first, then the wish list, then the pool)
@@ -351,7 +351,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     const { mkdir, writeFile } = await import("node:fs/promises");
     await mkdir(items.replace(/\/[^/]*$/, ""), { recursive: true });
     await writeFile(items, JSON.stringify({ ...lookupList({ now, briefTodo, hcList }), catalog: report.catalog || null, catalogTotal: catalog.length }));
-    log(`Liste für Python: ${briefTodo.length} Steckbriefe, ${hcList.length} Bücher für Hardcover`);
+    log(`List for Python: ${briefTodo.length} briefs, ${hcList.length} books for Hardcover`);
     return { ...report, items: true, briefTodo: briefTodo.length, hcList: hcList.length };
   }
   let hcInfo = {};
@@ -411,7 +411,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // without lookups: only read the table (without an AI key cachedSizes asks nobody)
   const sizesEnv = lookups ? env : { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
   const sizesStep = async () => { const r = await cachedSizes(sizesEnv, seriesList, { ...opts, now: Date.now() }); sizes = { ...sizes, ...(r.sizes || {}) }; return r; };
-  const sizesResult = lookups ? await untilDone("Bände der Reihen", sizesStep, { rounds: 80, deadline, log }) : await sizesStep();
+  const sizesResult = lookups ? await untilDone("Series volumes", sizesStep, { rounds: 80, deadline, log }) : await sizesStep();
   report.volumesOpen = lookups ? sizesResult.pending || 0 : 0;
 
   // works (all languages of a book) and catalog for the Python engine (the lanes)
@@ -460,9 +460,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly })));
       }
       profileReport.data = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes }) });
-      log(`Profile prepared (${profileReport.withDna} books with Buch-DNA), ${profileReport.seconds} s`);   // no profile name: the log is public
-      // the demo has only public sample books: there the check report may go into the public log too
-      if (p.profile === "demo") for (const w of profileReport.warnings || []) log(`Demo: ${w}`);
+      log(`Profile prepared (${profileReport.withDna} books with book DNA), ${profileReport.seconds} s`);   // no profile name: the log is public
     } catch (error) {
       profileReport.error = error.stack || error.message;
       log("Profile could not be prepared (details in the Discord report)");

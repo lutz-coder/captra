@@ -106,7 +106,7 @@ export async function cachedSizes(env, series, { now = Date.now(), chatFn = ask,
     const { text } = await chatFn(env, sizesPrompt(batch), { fetchFn, temperature: 0, maxTokens: 6000 });
     answers = parseSizes(text, batch.map((s) => s.name));
   } catch (error) {
-    console.log(`Reihen-Längen: KI nicht erreichbar (${error.message})`);
+    console.log(`Series lengths: AI not reachable (${error.message})`);
     return { sizes, pending: 0, unavailable: true };
   }
   const statements = [];

@@ -15,7 +15,7 @@ const hcData = {
   },
 };
 
-test("Hardcover-Treffer: meiste Bewertungen zuerst, deutsche ISBN bevorzugt, nur https-Bilder", () => {
+test("Hardcover hits: most ratings first, German ISBN preferred, only https images", () => {
   const books = fromHardcover(hcData);
   assert.equal(books.length, 2);
   assert.equal(books[0].title, "Kairos");
@@ -25,13 +25,13 @@ test("Hardcover-Treffer: meiste Bewertungen zuerst, deutsche ISBN bevorzugt, nur
   assert.equal(books[1].image, "");
 });
 
-test("Open Library: Cover über die Cover-Nummer", () => {
+test("Open Library: cover by cover id", () => {
   const books = fromOpenLibrary({ docs: [{ title: "Stiller", author_name: ["Max Frisch"], first_publish_year: 1954, cover_i: 7, isbn: ["9783518367056"] }] });
   assert.equal(books[0].image, "https://covers.openlibrary.org/b/id/7-M.jpg");
   assert.equal(books[0].year, 1954);
 });
 
-test("Ohne Hardcover-Schlüssel: Open Library; zu kurze Suche: nichts", async () => {
+test("without a Hardcover key: Open Library; search too short: nothing", async () => {
   const urls = [];
   const fetchFn = async (url) => { urls.push(String(url)); return { ok: true, json: async () => ({ docs: [{ title: "Stiller", author_name: ["Max Frisch"] }] }) }; };
   assert.deepEqual(await searchBooks({}, "s", fetchFn), { books: [] });
@@ -40,13 +40,13 @@ test("Ohne Hardcover-Schlüssel: Open Library; zu kurze Suche: nichts", async ()
   assert.ok(urls[0].startsWith("https://openlibrary.org/search.json"));
 });
 
-test("Open Library nicht erreichbar: Fehler statt Absturz", async () => {
+test("Open Library unreachable: error instead of a crash", async () => {
   const result = await searchBooks({}, "Stiller", async () => ({ ok: false, status: 503 }));
   assert.deepEqual(result.books, []);
   assert.match(result.error, /503/);
 });
 
-test("readEngineState liefert die Wege mit", async () => {
+test("readEngineState delivers the lanes too", async () => {
   const rows = {
     engine_state: { computed: 5, training: "{}", hardcover: "{}", report: "{}" },
     engine_data: null,

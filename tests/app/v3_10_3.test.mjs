@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { firstYear, setSeriesLookup, withFirstYear } from "../../public/js/stats/series.js";
 import { parseSeries } from "../../server/series_check.js";
 
-test("KI-Antwort: Jahr der Erstausgabe lesen, Unsinn wird 0", () => {
+test("AI answer: reading the first edition year, nonsense becomes 0", () => {
   const answer = parseSeries('[{"n": 1, "o": "A Little Life", "j": 2015, "r": "", "b": 0}, {"n": 2, "o": "x", "j": 3020, "r": "", "b": 0}, {"n": 3, "o": "y", "j": "?", "r": "", "b": 0}]', 3, 2026);
   assert.equal(answer[1].year, 2015);
   assert.equal(answer[2].year, 0);
   assert.equal(answer[3].year, 0);
 });
 
-test("Erstveröffentlichung: das Jahr der KI zählt, sonst Goodreads/Pool", () => {
+test("first publication: the AI's year counts, otherwise Goodreads/pool", () => {
   setSeriesLookup((b) => ({ "Ein wenig Leben": { name: "", n: 0, original: "A Little Life", year: 2015 },
     "Stolz und Vorurteil": { name: "", n: 0, original: "Pride and Prejudice", year: 1813 },
     "Neu": { name: "", n: 0, original: "", year: 0 } })[b.title] || null);

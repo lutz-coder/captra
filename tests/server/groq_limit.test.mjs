@@ -18,7 +18,7 @@ function fakeGroq(full) {
   return { fetchFn, asked };
 }
 
-test("Limit erreicht: das nächste gute Modell antwortet", async () => {
+test("limit reached: the next good model answers", async () => {
   forgetWorkingModel();
   const { fetchFn, asked } = fakeGroq(["openai/gpt-oss-120b"]);
   const answer = await chat("key", [{ role: "user", content: "hi" }], { fetchFn });
@@ -26,7 +26,7 @@ test("Limit erreicht: das nächste gute Modell antwortet", async () => {
   assert.ok(!asked.includes("llama-3.1-8b-instant"));   // the small one is skipped
 });
 
-test("alle guten Modelle voll: Fehler 429 statt Antwort vom kleinen Modell", async () => {
+test("all good models full: error 429 instead of an answer from the small model", async () => {
   forgetWorkingModel();
   const { fetchFn } = fakeGroq(["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]);
   await assert.rejects(chat("key", [{ role: "user", content: "hi" }], { fetchFn }), (error) => error instanceof GroqError && error.status === 429);

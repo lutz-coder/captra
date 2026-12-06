@@ -19,7 +19,7 @@ import { wake } from "../../wakeup/index.js";
 
 const key = candidateKey;
 
-test("Werk: Steckbrief und Werke-Tabelle verbinden Schreibweisen und Sprachen", () => {
+test("work: brief and works table link spellings and languages", () => {
   const briefs = { [key("Ein wenig Leben", "Hanya Yanagihara")]: { work: "alittlelife|yanagihara" } };
   const works = [{ work: "alittlelife|yanagihara", original: "A Little Life", title_en: "A Little Life", title_de: "Ein wenig Leben", author: "Hanya Yanagihara" }];
   const g = workGroups(briefs, works);
@@ -27,7 +27,7 @@ test("Werk: Steckbrief und Werke-Tabelle verbinden Schreibweisen und Sprachen", 
   assert.notEqual(g.of(key("The People in the Trees", "Hanya Yanagihara")), g.of(key("A Little Life", "Hanya Yanagihara")));
 });
 
-test("Werk: nichtssagender Untertitel verbindet („: Roman“), ein echter nicht („Dune: Messiah“)", () => {
+test("work: a meaningless subtitle links (\": Roman\"), a real one does not (\"Dune: Messiah\")", () => {
   const g = workGroups();
   const books = [
     { key: key("Die schönste Version", "Ruth-Maria Thomas"), title: "Die schönste Version", author: "Ruth-Maria Thomas" },
@@ -40,7 +40,7 @@ test("Werk: nichtssagender Untertitel verbindet („: Roman“), ein echter nich
   assert.notEqual(g.of(books[2].key), g.of(books[3].key));
 });
 
-test("Werk: fehlende Buch-DNA kommt vom selben Werk (Tills Ausgabe bekommt Annas)", () => {
+test("work: missing book DNA comes from the same work (one profile's edition gets another's)", () => {
   const g = workGroups({ a: { work: "w1" }, b: { work: "w1" } }, []);
   const dna = { anna1: { known: true, axes: [1, 2, 3] }, david1: undefined, x: { known: false } };
   const filled = fillByWork(dna, [{ id: "anna1", key: "a" }, { id: "david1", key: "b" }, { id: "x", key: "c" }], g, (d) => Boolean(d && d.known));
@@ -63,7 +63,7 @@ const fakeGitHub = (lastStarted) => {
 };
 const env = { GITHUB_ENGINE_TOKEN: "t", ENGINE_REPO: "jemand/repo" };
 
-test("Wecker: startet das Rechenwerk, wenn GitHub den Nachtlauf hat ausfallen lassen", async () => {
+test("wake-up: starts the engine when GitHub skipped the nightly run", async () => {
   const now = Date.parse("2026-12-04T02:37:00Z");
   const gh = fakeGitHub(now - 20 * 3600_000);
   const r = await wake(env, { now, fetchFn: gh.fetchFn, log: () => {} });
@@ -71,7 +71,7 @@ test("Wecker: startet das Rechenwerk, wenn GitHub den Nachtlauf hat ausfallen la
   assert.ok(gh.calls.some(([m, u]) => m === "POST" && u.endsWith("/dispatches")));
 });
 
-test("Wecker: tut nichts, wenn das Rechenwerk in den letzten 6 Stunden schon lief", async () => {
+test("wake-up: does nothing when the engine ran in the last 6 hours", async () => {
   const now = Date.parse("2026-12-04T02:37:00Z");
   const gh = fakeGitHub(now - 80 * 60_000);
   const r = await wake(env, { now, fetchFn: gh.fetchFn, log: () => {} });
@@ -79,12 +79,12 @@ test("Wecker: tut nichts, wenn das Rechenwerk in den letzten 6 Stunden schon lie
   assert.ok(!gh.calls.some(([m]) => m === "POST"));
 });
 
-test("Wecker: ohne Token nichts (und kein Absturz)", async () => {
+test("wake-up: nothing without a token (and no crash)", async () => {
   const r = await wake({}, { log: () => {} });
   assert.equal(r.reason, "nicht eingerichtet");
 });
 
-test("Rechenwerk: Bens „A Little Life“ bekommt die Buch-DNA von Annas „Ein wenig Leben“ (gleiches Werk)", async () => {
+test("engine: \"A Little Life\" in one profile gets the book DNA of \"Ein wenig Leben\" in another (same work)", async () => {
   const db = fakeD1();
   const anna = [makeBook({ id: "1", title: "Ein wenig Leben", author: "Hanya Yanagihara", shelf: "read", rating: 5, pages: 960, dateRead: "2026-05-01" })];
   const ben = [makeBook({ id: "2", title: "A Little Life", author: "Hanya Yanagihara", shelf: "read", rating: 4, pages: 720, dateRead: "2026-06-01" })];
@@ -107,7 +107,7 @@ test("Rechenwerk: Bens „A Little Life“ bekommt die Buch-DNA von Annas „Ein
   assert.ok(saved, "für den nächsten Lauf gemerkt");
 });
 
-test("Bericht: sagt, warum einem gelesenen Buch die Buch-DNA fehlt", () => {
+test("report: says why a read book has no book DNA", () => {
   const books = [
     makeBook({ id: "1", title: "Neu", author: "A B", shelf: "read" }),
     makeBook({ id: "2", title: "Unbekannt", author: "C D", shelf: "read" }),

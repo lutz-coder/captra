@@ -8,7 +8,7 @@ import { ERAS, FEATURES, choiceValue, eraWeights, setChoiceProfile } from "../..
 import { GENRES } from "../../public/js/stats/recommend.js";
 import { enjoyment, paceModel, readerNorms } from "../../public/js/stats/taste.js";
 
-test("Tempo: gemessen an gleich schweren Büchern", () => {
+test("pace: measured against equally heavy books", () => {
   // light books (weight 1) fast, heavy ones (weight 5) slow
   const books = [];
   const dnaById = {};
@@ -31,7 +31,7 @@ test("Tempo: gemessen an gleich schweren Büchern", () => {
   assert.ok(!enjoyment(fast, { ...norms, usePace: false }, {}, dnaById["0"]).signals.some(([t]) => t.includes("schneller")));
 });
 
-test("Genre-Reihe „Fiktion“: Prosa ohne klassisches Genre, kein Sachbuch", () => {
+test("genre row \"Fiction\": prose without a classic genre, no non-fiction", () => {
   const fiktion = GENRES.find(([id]) => id === "fiktion");
   assert.ok(fiktion);
   const test = fiktion[2];

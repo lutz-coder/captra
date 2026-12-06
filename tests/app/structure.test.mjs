@@ -15,14 +15,14 @@ function files(dir) {
   });
 }
 
-test("Service Worker kennt jede JS- und CSS-Datei (sonst fehlt sie offline)", () => {
+test("service worker knows every JS and CSS file (otherwise it is missing offline)", () => {
   const sw = readFileSync(join(PUBLIC, "sw.js"), "utf8");
   for (const file of files(PUBLIC).map((f) => relative(PUBLIC, f)).filter((f) => /^(js|css)\//.test(f))) {
     assert.ok(sw.includes(`"${file}"`), `${file} fehlt in APP_FILES (public/sw.js)`);
   }
 });
 
-test("Jede Datei in sw.js und index.html gibt es wirklich", () => {
+test("every file in sw.js and index.html really exists", () => {
   const sw = readFileSync(join(PUBLIC, "sw.js"), "utf8");
   const listed = [...sw.matchAll(/^\s+"([^"]+\.(?:js|css|png|svg|json|html))",$/gm)].map((m) => m[1]);
   const html = readFileSync(join(PUBLIC, "index.html"), "utf8");
@@ -30,7 +30,7 @@ test("Jede Datei in sw.js und index.html gibt es wirklich", () => {
   for (const file of [...listed, ...linked]) assert.ok(existsSync(join(PUBLIC, file)), `${file} gibt es nicht`);
 });
 
-test("Alle JavaScript-Module lassen sich auflösen (keine Tippfehler in import)", () => {
+test("all JavaScript modules resolve (no typos in imports)", () => {
   for (const file of files(join(PUBLIC, "js"))) {
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(/^import[^"']*["'](\.[^"']+)["']/gm)) {
@@ -40,7 +40,7 @@ test("Alle JavaScript-Module lassen sich auflösen (keine Tippfehler in import)"
 });
 
 // Python only in the Python engine (engine/python/), nowhere else
-test("Keine Reste: keine leeren Ordner, keine _old-Dateien, Python nur im Rechenwerk", () => {
+test("no leftovers: no empty folders, no _old files, Python only in the engine", () => {
   const check = (dir) => {
     const entries = readdirSync(dir);
     assert.ok(entries.length, `leerer Ordner: ${relative(ROOT, dir)}`);

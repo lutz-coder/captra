@@ -7,7 +7,7 @@ import { fakeD1 } from "./fake_d1.mjs";
 
 const DAY = 24 * 3600 * 1000;
 
-test("Buch-DNA: acht Achsen mit Sprache, neue Schlagwörter, sieben Achsen gelten nicht mehr als gültige Antwort", () => {
+test("book DNA: eight axes with language, new tags, seven axes no longer count as a valid answer", () => {
   assert.equal(AXES.length, 8);
   assert.equal(AXES[7][0], "language");
   for (const tag of ["emotional", "nachdenklich", "geheimnisvoll", "inspirierend", "abenteuerlich", "magischer-realismus", "mehrere-perspektiven", "ungewoehnliche-form"]) {
@@ -20,7 +20,7 @@ test("Buch-DNA: acht Achsen mit Sprache, neue Schlagwörter, sieben Achsen gelte
   assert.equal(dna[2].known, false);
 });
 
-test("Buch-DNA: alte DNA (sieben Achsen) zählt, wird nach ein paar Tagen neu gefragt und nicht durch 'weiß nicht' ersetzt", async () => {
+test("book DNA: old DNA (seven axes) counts, is asked again after a few days and not replaced by 'do not know'", async () => {
   const env = { DB: fakeD1(), GROQ_API_KEY: "test" };
   const now = Date.now();
   const old = { known: true, axes: [3, 2, 4, 4, 2, 1, 1], tags: ["familie"] };
@@ -42,7 +42,7 @@ test("Buch-DNA: alte DNA (sieben Achsen) zählt, wird nach ein paar Tagen neu ge
   assert.equal(updated.dna["1"].axes.length, 8);
 });
 
-test("SQL für Sprache und Stimmungen: ergänzt nur DNA mit sieben Achsen, zweimal einlesen schadet nicht", async () => {
+test("SQL for language and moods: only adds to DNA with seven axes, loading it twice does no harm", async () => {
   const { readFileSync } = await import("node:fs");
   const file = new URL("./fixtures/language_sample.sql", import.meta.url);
   const db = fakeD1();

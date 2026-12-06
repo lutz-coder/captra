@@ -154,7 +154,7 @@ export async function cachedPlaces(env, books, { now = Date.now(), fetchFn = fet
         const { text } = await chatFn(env, placesPrompt(batch), { fetchFn, temperature: 0, maxTokens: 2500 });
         answers = parsePlaces(text, batch.length);
       } catch (error) {
-        console.log(`Länder: KI nicht erreichbar (${error.message})`);
+        console.log(`Countries: AI not reachable (${error.message})`);
       }
     }
     for (const [i, b] of batch.entries()) {

@@ -13,13 +13,13 @@ function random(seed) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
-test("Gleichungssystem und Rangkorrelation", () => {
+test("system of equations and rank correlation", () => {
   assert.deepEqual(solve([[2, 1], [1, 3]], [3, 5]).map((v) => Math.round(v * 1000) / 1000), [0.8, 1.4]);
   assert.equal(spearman([1, 2, 3, 4], [10, 20, 30, 40]), 1);
   assert.equal(spearman([1, 2, 3, 4], [4, 3, 2, 1]), -1);
 });
 
-test("Freude-Wert: Sterne im Vergleich zum eigenen Schnitt, dazu Tempo, Pause, Wiederlesen, Abbruch", () => {
+test("enjoyment score: stars against your own average, plus pace, break, rereading, abandoning", () => {
   const books = [
     makeBook({ id: "1", shelf: "read", rating: 5, pages: 300, dateStarted: "2026-01-01", dateRead: "2026-01-03", readCount: 2 }),
     makeBook({ id: "2", shelf: "read", rating: 3, pages: 300, dateStarted: "2026-02-01", dateRead: "2026-02-28",
@@ -56,7 +56,7 @@ function fakeReader(count) {
   return { books, dna };
 }
 
-test("Geschmacksmodell findet die Vorlieben wieder und schlägt im Rückblick den Zufall", () => {
+test("taste model finds the preferences again and beats chance in the look-back", () => {
   const { books, dna } = fakeReader(160);
   const rows = trainingRows(books, dna, readerNorms(books));
   const model = fitTaste(rows);
@@ -76,7 +76,7 @@ test("Geschmacksmodell findet die Vorlieben wieder und schlägt im Rückblick de
   assert.ok(funny > grim);
 });
 
-test("Schon gelesen erkennen, auch in anderer Ausgabe oder Sprache", () => {
+test("recognising already read books, also in another edition or language", () => {
   const read = readByAuthor([
     makeBook({ title: "Moby-Dick oder Der Wal", author: "Herman Melville", shelf: "read", year: 1851 }),
     makeBook({ title: "Die Glasglocke", author: "Sylvia Plath", shelf: "did-not-finish", year: 1963 }),
@@ -97,7 +97,7 @@ test("Schon gelesen erkennen, auch in anderer Ausgabe oder Sprache", () => {
 import { rowWeight } from "../../public/js/stats/taste.js";
 import { axesByYear, likedByPeriod, tagShift } from "../../public/js/stats/taste_change.js";
 
-test("Neuere Bücher zählen mehr (3 Jahre = halb so viel, nie unter ein Fünftel)", () => {
+test("newer books count more (3 years = half as much, never below a fifth)", () => {
   const row = (day) => ({ book: makeBook({ dateRead: day }) });
   assert.equal(rowWeight(row("2026-11-25"), "2026-11-25"), 1);
   assert.ok(Math.abs(rowWeight(row("2023-11-25"), "2026-11-25") - 0.5) < 0.01);
@@ -118,7 +118,7 @@ test("Neuere Bücher zählen mehr (3 Jahre = halb so viel, nie unter ein Fünfte
   assert.ok(fitTaste(rows, { today: "2026-11-25" }).weights[humor] < 0);   // weighted: today's taste
 });
 
-test("Geschmack über die Jahre: Achsen pro Jahr, Schlagwörter, Abschnitte", () => {
+test("taste over the years: axes per year, tags, sections", () => {
   const books = [];
   const dna = {};
   for (let i = 0; i < 60; i++) {

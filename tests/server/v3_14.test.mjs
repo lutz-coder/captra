@@ -12,7 +12,7 @@ import { fakeD1 } from "./fake_d1.mjs";
 
 const answer = (data) => ({ ok: true, status: 200, json: async () => data });
 
-test("Stimmungen, Genres und Content Warnings aus der Suche und aus cached_tags", () => {
+test("moods, genres and content warnings from the search and from cached_tags", () => {
   assert.deepEqual(communityTags({ moods: ["dark", "", 3], genres: ["Fiction"], content_warnings: ["Death"] }),
     { moods: ["dark"], genres: ["Fiction"], warnings: ["Death"] });
   assert.deepEqual(communityTags({ cached_tags: { Mood: [{ tag: "funny", count: 9 }], "Content Warning": [{ tag: "Grief" }] } }),
@@ -24,7 +24,7 @@ test("Stimmungen, Genres und Content Warnings aus der Suche und aus cached_tags"
   assert.deepEqual(hit.warnings, ["Violence"]);
 });
 
-test("Hardcover: alte Treffer ohne Stimmungen werden einmal neu gesucht", async () => {
+test("Hardcover: old hits without moods are searched again once", async () => {
   const env = { DB: fakeD1(), HARDCOVER_TOKEN: "x" };
   const now = Date.now();
   await env.DB.prepare("INSERT INTO hardcover_books (key, data, checked) VALUES (?, ?, ?)")
@@ -42,7 +42,7 @@ test("Hardcover: alte Treffer ohne Stimmungen werden einmal neu gesucht", async 
   assert.equal(calls, 1, "danach nicht mehr");
 });
 
-test("Hardcover-Bibliothek: seitenweise, ohne cached_tags weiter, wenn die Abfrage damit scheitert", async () => {
+test("Hardcover library: page by page, without cached_tags if the query fails with it", async () => {
   const queries = [];
   const item = (id) => ({ edition: { isbn_13: "978" + id, title: `Ausgabe ${id}` },
     book: { id, title: `Buch ${id}`, rating: 4, ratings_count: 10, users_count: 20, contributions: [{ author: { name: "A B" } }] } });
@@ -61,7 +61,7 @@ test("Hardcover-Bibliothek: seitenweise, ohne cached_tags weiter, wenn die Abfra
     readers: 20, year: 0, pages: 0, slug: "", moods: [], genres: [], warnings: [] });
 });
 
-test("Gerade beliebt: Nummern der letzten 30 Tage, Fehler ohne Absturz", async () => {
+test("trending: ids of the last 30 days, errors without a crash", async () => {
   let vars = null;
   const ok = await hardcoverTrending({ HARDCOVER_TOKEN: "x" }, async (url, init) => {
     vars = JSON.parse(init.body).variables;
@@ -74,7 +74,7 @@ test("Gerade beliebt: Nummern der letzten 30 Tage, Fehler ohne Absturz", async (
   assert.match(broken.error, /500/);
 });
 
-test("Rechenwerk (ab 3.15, vorher Nachtdienst): gleiche Schlüssel wie die App, lädt Reihen, DNA und Hardcover", async () => {
+test("engine (since 3.15, before the night worker): same keys as the app, loads series, DNA and Hardcover", async () => {
   const db = fakeD1();
   await importBooks(db, "p-1", [
     makeBook({ id: "1", title: "Circe (German Edition)", author: "Madeline Miller", shelf: "read", rating: 4, dateRead: "2026-01-01" }),
@@ -112,7 +112,7 @@ test("Rechenwerk (ab 3.15, vorher Nachtdienst): gleiche Schlüssel wie die App, 
   assert.equal(JSON.parse(row.report).books, 2);
 });
 
-test("3.14.2: Bände pro Reihe mit Titeln, verrutschte Antworten fallen raus, gemerkt", async () => {
+test("3.14.2: volumes per series with titles, shifted answers dropped, remembered", async () => {
   const { cachedSizes, parseSizes, sizeKey, ASKED_BEFORE } = await import("../../server/series_sizes.js");
   const answer = JSON.stringify([
     { n: 1, r: "Sams", f: true, b: [{ o: "Eine Woche voller Samstage", d: "" }, { o: "Am Samstag kam das Sams zurück", d: "" }] },
@@ -133,7 +133,7 @@ test("3.14.2: Bände pro Reihe mit Titeln, verrutschte Antworten fallen raus, ge
   assert.deepEqual(again.sizes[sizeKey("Eragon", "Christopher Paolini")].titles[1], ["Eldest", "Eragon – Der Auftrag des Ältesten"]);
 });
 
-test("3.14.4/3.14.6: Reihen ohne Antwort halten die Warteschlange nicht auf, werden gleich einzeln und dann (ab 3.18) nach 60 Tagen neu gefragt", async () => {
+test("3.14.4/3.14.6: series without an answer do not hold up the queue, are asked singly at once and then (since 3.18) again after 60 days", async () => {
   const { cachedSizes, sizeKey, ASKED_BEFORE: T } = await import("../../server/series_sizes.js");
   const env = { DB: fakeD1(), GEMINI_API_KEY: "x" };
   const series = [{ name: "Sams", author: "Paul Maar" }, { name: "Eragon", author: "Christopher Paolini" }];

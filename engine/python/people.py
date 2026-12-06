@@ -86,7 +86,7 @@ def fetch(ids, log=print):
             if not result:   # the very first request fails: Hardcover probably does not allow it
                 info["error"] = str(error)[:200]
                 return None, info
-            log(f"Leute wie du: Buch {hid} übersprungen ({error})")
+            log(f"People like you: book {hid} skipped ({error})")
             time.sleep(PAUSE)
             continue
         result[hid] = [(z["user_id"], float(z["rating"])) for z in rows
@@ -226,7 +226,7 @@ def discover(books, candidates, ratings, log=print):
         try:
             rows = (hardcover(FAVORITES, {"user": person}) or {}).get("user_books") or []
         except Exception as error:
-            log(f"Leute wie du: Lieblinge nicht abrufbar ({error})")
+            log(f"People like you: favourites not available ({error})")
             if not finds:
                 return []
             continue

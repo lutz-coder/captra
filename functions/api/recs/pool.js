@@ -30,7 +30,7 @@ export async function onRequestPost(context) {
     return json(200, await discover(env, query));
   } catch (error) {
     const status = error && error.status ? error.status : 0;
-    console.warn("Vorschläge: Suche fehlgeschlagen", error.message);
+    console.warn("Suggestions: search failed", error.message);
     return json(502, { error: status === 429 ? "Das kostenlose KI-Limit ist gerade erreicht. Probier es später nochmal." : `KI nicht erreichbar: ${error.message}` });
   }
 }

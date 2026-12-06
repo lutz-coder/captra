@@ -17,7 +17,7 @@ const axes = [3, 2, 4, 4, 2, 1, 1, 4];
 const answer = (n, t, extra = {}) => ({ n, t, k: 1, o: `${t} (Original)`, en: `${t} EN`, de: t, j: 2001, g: 1960, r: "", b: 0, a: axes,
   s: ["familie", "gibt-es-nicht"], h: "us", l: ["US", "XX1", "GB", "IE"], z: "word ".repeat(40).trim(), ...extra });
 
-test("3.18 Steckbrief: Antwort lesen, verrutschte Antworten verwerfen, Unsinn aussortieren", () => {
+test("3.18 brief: reading the answer, dropping shifted answers, sorting out nonsense", () => {
   const text = `Hier: ${JSON.stringify([answer(1, "Erstes Buch"), answer(2, "Ganz anderes Buch"), { n: 3, t: "Drittes", k: 0 }])}`;
   const parsed = parseBrief(text, ["Erstes Buch", "Zweites Buch", "Drittes"], 2026);
   assert.equal(parsed[1].known, true);
@@ -33,7 +33,7 @@ test("3.18 Steckbrief: Antwort lesen, verrutschte Antworten verwerfen, Unsinn au
   assert.equal(parseBrief(JSON.stringify([answer(1, "Buch A", { j: 1965 })]), ["Buch A"], 2026)[1].year, 0);
 });
 
-test("3.18 Steckbrief: eine Anfrage füllt book_facts, book_dna, book_places, Werk; danach nichts mehr offen", async () => {
+test("3.18 brief: one request fills book_facts, book_dna, book_places, work; nothing open afterwards", async () => {
   const db = fakeD1();
   const books = [{ key: "einwenigleben|yanagihara", title: "Ein wenig Leben", author: "Hanya Yanagihara", year: 2015 },
     { key: "unbekannt|niemand", title: "Unbekannt", author: "Niemand" }];
@@ -66,7 +66,7 @@ test("3.18 Steckbrief: eine Anfrage füllt book_facts, book_dna, book_places, We
   assert.equal((await missingBriefs(db, books, T + 46 * 864e5)).length, 1);
 });
 
-test("3.18 Steckbrief: was schon einzeln gefragt wurde (Reihe + vollständige DNA), braucht keinen", async () => {
+test("3.18 brief: what was already asked singly (series + complete DNA) needs none", async () => {
   const db = fakeD1();
   await db.prepare("INSERT INTO book_facts (key, series, n, original, year, born, checked) VALUES (?, '', 0, 'X', 2000, 0, 1)").bind("x|y").run();
   await db.prepare("INSERT INTO book_dna (key, dna, checked) VALUES (?, ?, 1)").bind(bookKey("X", "A Y"), JSON.stringify({ known: true, axes, tags: [] })).run();
@@ -79,7 +79,7 @@ test("3.18 Steckbrief: was schon einzeln gefragt wurde (Reihe + vollständige DN
   assert.equal(BRIEFS_PER_CALL, 12);
 });
 
-test("3.18 Vorrat: Themen reihum, KI-Liste lesen, Hardcover viel gelesen, Klassiker erkennen", async () => {
+test("3.18 stock: topics in turn, reading the AI list, Hardcover most read, recognising classics", async () => {
   const db = fakeD1();
   const books = parseCatalog('[{"o":"Madame Bovary","de":"Madame Bovary","a":"Gustave Flaubert","j":1857},{"o":"Il nome della rosa","de":"Der Name der Rose","a":"Umberto Eco","j":1980},{"o":"","a":"x"}]');
   assert.deepEqual(books.map((b) => b.title), ["Madame Bovary", "Der Name der Rose"]);
@@ -111,12 +111,12 @@ test("3.18 Vorrat: Themen reihum, KI-Liste lesen, Hardcover viel gelesen, Klassi
     "Vorrat: Gerade viel gelesen (Hardcover)");
 });
 
-test("3.18 Werk: gleiches Buch in zwei Sprachen = gleiches Werk", () => {
+test("3.18 work: the same book in two languages = the same work", () => {
   const briefs = { [workKey("Ein wenig Leben", "Hanya Yanagihara")]: { work: workKey("A Little Life", "Hanya Yanagihara") } };
   assert.equal(workOf({ title: "Ein wenig Leben", author: "Hanya Yanagihara" }, briefs), workOf({ title: "A Little Life", author: "Hanya Yanagihara" }, {}));
 });
 
-test("3.18 KI: kein Nachdenken, bei Überlastung gleich Groq statt noch ein Gemini-Modell", async () => {
+test("3.18 AI: no thinking, on overload straight to Groq instead of another Gemini model", async () => {
   forgetGeminiModel();
   const calls = [];
   const fetchFn = async (url, init) => {
@@ -136,7 +136,7 @@ test("3.18 KI: kein Nachdenken, bei Überlastung gleich Groq statt noch ein Gemi
   assert.deepEqual(calls.filter((c) => c.startsWith("gemini")), ["gemini:gemini-2.5-flash:none"], "nur ein Gemini-Versuch, ohne Nachdenken");
 });
 
-test("3.18 KI: Modell, das Nachdenken nicht abschalten kann, wird einmal mit Nachdenken gefragt", async () => {
+test("3.18 AI: a model that cannot switch off thinking is asked once with thinking", async () => {
   forgetGeminiModel();
   const calls = [];
   const fetchFn = async (url, init) => {
@@ -164,7 +164,7 @@ async function filledDb() {
   return db;
 }
 
-test("3.18 Sicherheitsnetz: rechnet nur, wenn der letzte Lauf länger her ist", async () => {
+test("3.18 safety net: computes only when the last run was a while ago", async () => {
   const db = await filledDb();
   const first = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {}, onlyIfNeeded: true });
   assert.ok(!first.skipped, "noch nie gerechnet");
@@ -178,7 +178,7 @@ test("3.18 Sicherheitsnetz: rechnet nur, wenn der letzte Lauf länger her ist", 
 // No internet in the tests: otherwise Open Library trending (4.1.1) adds real books to the catalog on GitHub
 const offline = async () => new Response("", { status: 503 });
 
-test("3.18 Rechenwerk: Steckbriefe vor den Einzel-Nachfragen, Bericht nennt Steckbriefe und Vorrat", async () => {
+test("3.18 engine: briefs before the single lookups, report names briefs and stock", async () => {
   const db = await filledDb();
   const asked = [];
   const chatFn = async (env, messages) => {
@@ -205,7 +205,7 @@ test("3.18 Rechenwerk: Steckbriefe vor den Einzel-Nachfragen, Bericht nennt Stec
 
 // ------------------------------------------------------------ 3.18.1
 
-test("3.18.1 KI: abgeschaltete Modelle (404) zählen nicht als Versuch, werden danach übersprungen", async () => {
+test("3.18.1 AI: retired models (404) do not count as an attempt and are skipped afterwards", async () => {
   forgetGeminiModel();
   const calls = [];
   const fetchFn = async (url, init) => {
@@ -222,7 +222,7 @@ test("3.18.1 KI: abgeschaltete Modelle (404) zählen nicht als Versuch, werden d
   forgetGeminiModel();
 });
 
-test("3.18.1 Steckbrief: kleine Pakete mit kürzerer Antwort, Anbieter wird gemeldet", async () => {
+test("3.18.1 brief: small batches with shorter answers, provider is reported", async () => {
   const todo = Array.from({ length: 10 }, (_, i) => ({ key: `k${i}`, title: `Buch ${i}`, author: "A" }));
   let asked = null;
   const chatFn = async (env, messages, o) => { asked = o; return { text: "[]", provider: "groq" }; };
@@ -234,7 +234,7 @@ test("3.18.1 Steckbrief: kleine Pakete mit kürzerer Antwort, Anbieter wird geme
   assert.ok(asked.maxTokens < 5000 && asked.maxTokens >= 1500);
 });
 
-test("3.18.1 Vorrat: abgeschnittene Antwort und ausgeschriebene Schlüssel werden trotzdem gelesen", () => {
+test("3.18.1 stock: cut-off answers and spelled-out keys are still read", () => {
   const cut = '[{"o":"Middlemarch","de":"Middlemarch","a":"George Eliot","j":1871},{"title":"Moby-Dick","author":"Herman Melville","year":1851},{"o":"Effi Br';
   const books = parseCatalog(cut, 2026);
   assert.deepEqual(books.map((b) => b.title), ["Middlemarch", "Moby-Dick"]);
@@ -242,7 +242,7 @@ test("3.18.1 Vorrat: abgeschnittene Antwort und ausgeschriebene Schlüssel werde
   assert.deepEqual(parseCatalog("Tut mir leid, kann ich nicht.", 2026), []);
 });
 
-test("3.18.1 Steckbrief: abgeschnittene Antwort, Komma am Ende und {books: [...]} werden gelesen", () => {
+test("3.18.1 brief: cut-off answer, trailing comma and {books: [...]} are read", () => {
   const full = JSON.stringify([answer(1, "Buch A"), answer(2, "Buch B")]);
   const cut = full.slice(0, full.length - 40);   // zweiter Eintrag abgebrochen
   assert.equal(parseBrief(cut, ["Buch A", "Buch B"], 2026)[1].known, true);
@@ -251,14 +251,14 @@ test("3.18.1 Steckbrief: abgeschnittene Antwort, Komma am Ende und {books: [...]
   assert.equal(parseBrief(JSON.stringify({ books: [answer(1, "Buch A")] }), ["Buch A"], 2026)[1].known, true);
 });
 
-test("3.18.1 Steckbrief: nicht verstandene Antwort kommt als Probe in den Bericht", async () => {
+test("3.18.1 brief: an answer that was not understood goes into the report as a sample", async () => {
   const todo = [{ key: "a", title: "Buch A", author: "X" }];
   const chatFn = async () => ({ text: "Entschuldigung, das kann ich nicht.", provider: "groq", model: "m1" });
   const r = await briefRound({ GROQ_API_KEY: "q", DB: fakeD1() }, todo, { chatFn, now: Date.parse("2026-12-02") });
   assert.match(r.error, /nicht verstanden \(m1: „Entschuldigung/);
 });
 
-test("3.18.1 Groq: leere Antwort (Denk-Modell) → nächstes Modell; gpt-oss denkt wenig", async () => {
+test("3.18.1 Groq: empty answer (thinking model) → next model; gpt-oss thinks little", async () => {
   const { chat } = await import("../../server/groq.js");
   const bodies = [];
   const fetchFn = async (url, init) => {
@@ -276,7 +276,7 @@ test("3.18.1 Groq: leere Antwort (Denk-Modell) → nächstes Modell; gpt-oss den
 
 // ------------------------------------------------------------ 3.19
 
-test("3.19 Liste für das Python-Nachschlagen: alle Bücher, keine KI außer dem Vorrat, dann Schluss", async () => {
+test("3.19 list for the Python lookup: all books, no AI except the stock, then stop", async () => {
   const db = await filledDb();
   const asked = [];
   const chatFn = async (env, messages) => {
@@ -297,7 +297,7 @@ test("3.19 Liste für das Python-Nachschlagen: alle Bücher, keine KI außer dem
   assert.ok(items.book_brief[0].dnaKey.includes("|"));
 });
 
-test("3.19 Zweiter Lauf mit Python-Nachschlagen: keine Steckbrief-Anfragen, kein Vorrat, Hardcover nur aus der Tabelle", async () => {
+test("3.19 second run with the Python lookup: no brief requests, no stock, Hardcover only from the table", async () => {
   const db = await filledDb();
   const asked = [];
   const chatFn = async (env, messages) => { asked.push(messages[1].content.slice(0, 40)); return { text: "[]" }; };

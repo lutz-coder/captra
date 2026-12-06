@@ -8,7 +8,7 @@ import { findMine, remember } from "../../public/js/stats/search_mine.js";
 const PUBLIC = new URL("../../public/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, PUBLIC), "utf8");
 
-test("Suche bei dir: Titel oder Autor:in, ohne Akzente, ohne Doppelte", () => {
+test("search in your books: title or author, without accents, without duplicates", () => {
   const books = [
     { title: "Eine Woche voller Samstage", author: "Paul Maar" },
     { title: "Am Samstag kam das Sams zurück", author: "Paul Maar" },
@@ -22,7 +22,7 @@ test("Suche bei dir: Titel oder Autor:in, ohne Akzente, ohne Doppelte", () => {
   assert.deepEqual(findMine(books, "  "), []);
 });
 
-test("Letzte Suchen: neueste zuerst, keine Doppelten, höchstens 8", () => {
+test("recent searches: newest first, no duplicates, at most 8", () => {
   let list = [];
   for (const q of ["Kairos", "sams", "Erpenbeck", "SAMS"]) list = remember(list, q);
   assert.deepEqual(list, ["SAMS", "Erpenbeck", "Kairos"]);
@@ -32,7 +32,7 @@ test("Letzte Suchen: neueste zuerst, keine Doppelten, höchstens 8", () => {
   assert.equal(list[0], "Suche 11");
 });
 
-test("Vorschläge: Merkliste oben, „Lies lieber nicht mehr“ vor dem grauen Teil", () => {
+test("suggestions: saved list at the top, \"better not read any more\" before the grey part", () => {
   const html = read("index.html");
   const saved_entry = html.indexOf('id="recs-stack-card"');
   const lanes = html.indexOf('id="recs-lanes"');

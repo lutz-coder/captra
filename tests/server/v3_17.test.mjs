@@ -14,7 +14,7 @@ import { fakeD1 } from "./fake_d1.mjs";
 
 const PROFILE = "anna-a1b2";
 
-test("3.17: Rechenwerk schreibt pro Profil eine Eingabe-Datei für Python", async () => {
+test("3.17: the engine writes one input file per profile for Python", async () => {
   const db = fakeD1();
   const books = [];
   for (let i = 0; i < 60; i++) {

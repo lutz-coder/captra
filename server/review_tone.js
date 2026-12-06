@@ -158,7 +158,7 @@ export async function cachedTone(env, reviews, { now = Date.now(), chatFn = ask,
     const { text } = await chatFn(env, tonePrompt(batch), { fetchFn, temperature: 0, maxTokens: 1500 });
     answers = parseNotes(text, batch.map((r) => r.text));
   } catch (error) {
-    console.log(`Rezensionen: KI nicht erreichbar (${error.message})`);
+    console.log(`Reviews: AI not reachable (${error.message})`);
     return { tone, notes, pending: 0, unavailable: true };
   }
   const statements = [];

@@ -77,4 +77,4 @@ const out = path.join(__dirname, "..", "public", "data", "world_map.json");
 const names = Object.fromEntries(codes.map(([a2]) => [a2, nameOf(a2)]).filter(([, n]) => n));
 names.XK = "Kosovo";
 fs.writeFileSync(out, JSON.stringify({ width, height, quelle: "Natural Earth (gemeinfrei) über world-atlas, Mercator-Projektion", names, countries }));
-console.log(`${countries.length} Länder, ${width} × ${height}, ${Math.round(fs.statSync(out).size / 1024)} KB → ${out}`);
+console.log(`${countries.length} countries, ${width} × ${height}, ${Math.round(fs.statSync(out).size / 1024)} KB → ${out}`);

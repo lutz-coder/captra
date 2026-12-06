@@ -88,11 +88,11 @@ export async function coverResponse(params, db, fetchFn = fetch, now = Date.now(
   }
   if (!found) found = await hardcoverCover(env, params.get("title") || "", params.get("orig") || "", params.get("author") || "", fetchFn);
   if (!found && incomplete) {
-    console.warn("Cover-Suche unvollständig, später nochmal:", incomplete.message);
+    console.warn("Cover search incomplete, again later:", incomplete.message);
     return notFound();
   }
   await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)")
     .bind(id, found ? found.url : "", now).run();
-  console.log(found ? `Cover gefunden: ${params.get("title")}` : `Kein Cover gefunden: ${params.get("title")}`);
+  console.log(found ? `Cover found: ${params.get("title")}` : `No cover found: ${params.get("title")}`);
   return found ? imageResponse(found) : notFound();
 }

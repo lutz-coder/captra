@@ -17,7 +17,7 @@ function steadyBooks(until, days, every, extra = {}) {
   return books;
 }
 
-test("Gleichmäßiges Tempo: jede Gewichtung kommt auf dasselbe", () => {
+test("steady pace: every weighting gives the same", () => {
   const books = steadyBooks("2026-11-22", 900, 2);
   const fc = forecast(books, "2026-11-23");
   assert.ok(Math.abs(fc.rate - 0.5) < 0.05, `Tempo ${fc.rate}`);
@@ -29,7 +29,7 @@ test("Gleichmäßiges Tempo: jede Gewichtung kommt auf dasselbe", () => {
   assert.ok(fc.low <= fc.total && fc.total <= fc.high);
 });
 
-test("Gewichtung: jüngere Tage zählen mehr", () => {
+test("weighting: recent days count more", () => {
   // earlier a book every 4th day, for 60 days every day
   const books = [...steadyBooks("2026-09-23", 700, 4), ...steadyBooks("2026-11-22", 60, 1).map((b) => ({ ...b, id: "n" + b.id }))];
   const series = dailyCounts(books, "2026-11-23");
@@ -40,14 +40,14 @@ test("Gewichtung: jüngere Tage zählen mehr", () => {
   assert.ok(fc.results[0].error <= fc.results[fc.results.length - 1].error);   // sortiert, bester zuerst
 });
 
-test("Die bisherige Wahl bleibt, solange sie höchstens 10 % schlechter ist", () => {
+test("the previous choice stays as long as it is at most 10 % worse", () => {
   const results = [{ method: 30, error: 10 }, { method: 60, error: 10.5 }, { method: 90, error: 12 }];
   assert.equal(chooseMethod(results, 60).method, 60);
   assert.equal(chooseMethod(results, 90).method, 30);
   assert.equal(chooseMethod(results, null).method, 30);
 });
 
-test("Zu wenig Lesegeschichte: alte Rechnung (Schnitt seit 1. Januar)", () => {
+test("too little reading history: old method (average since 1 January)", () => {
   const books = steadyBooks("2026-11-20", 40, 2);
   const fc = forecast(books, "2026-11-23");
   assert.equal(fc.fallback, true);
@@ -55,7 +55,7 @@ test("Zu wenig Lesegeschichte: alte Rechnung (Schnitt seit 1. Januar)", () => {
   assert.equal(fc.low, null);
 });
 
-test("Monatsprognose und Ziel", () => {
+test("month forecast and goal", () => {
   const books = steadyBooks("2026-11-22", 900, 2);
   const fc = forecast(books, "2026-11-23");
   const m = monthForecast(books, "2026-11-23", fc.rate);
@@ -69,14 +69,14 @@ test("Monatsprognose und Ziel", () => {
   assert.ok(series.low[11] <= series.forecast[11] && series.forecast[11] <= series.high[11]);
 });
 
-test("Vorausrechnen: wird ein Buch fertig, gehen die anderen schneller", () => {
+test("forecasting: when a book is finished, the others go faster", () => {
   // 100 pages per day for two books: 50 + 300 pages
   const done = simulate([{ id: "a", remaining: 50 }, { id: "b", remaining: 300 }], 100);
   assert.equal(done.a, 0);   // finished today (50 pages = half of 100)
   assert.equal(done.b, 3);   // today 50, then alone 100 per day: 150, 250, 350 → on the third day after
 });
 
-test("Aktuelle Bücher: Hörbücher zählen getrennt, parallele Bücher teilen sich das Tempo", () => {
+test("current books: audiobooks count separately, parallel books share the pace", () => {
   const today = "2026-11-23";
   const history = [];
   // 10 books, 200 pages each in 4 days, one after another: solo pace 50 pages per day
@@ -107,7 +107,7 @@ test("Aktuelle Bücher: Hörbücher zählen getrennt, parallele Bücher teilen s
   assert.equal(item("c1").daysLeft, 11);
 });
 
-test("Spanne in Büchern: eine Lesepause bläht sie nicht auf", () => {
+test("range in books: a reading break does not inflate it", () => {
   // a book every 2nd day, but a 120-day break from March to July
   const books = steadyBooks("2026-11-22", 900, 2)
     .filter((b) => !(b.dateRead >= "2026-03-01" && b.dateRead <= "2026-06-28"));
@@ -118,7 +118,7 @@ test("Spanne in Büchern: eine Lesepause bläht sie nicht auf", () => {
   assert.ok(fc.high - fc.total <= 12, `Spanne ${fc.low} bis ${fc.high}, Prognose ${fc.total}`);
 });
 
-test("Fortschritt ändert die Prognose nicht (ab 3.5), expectedOn wächst mit den Tagen", () => {
+test("progress does not change the forecast (since 3.5), expectedOn grows with the days", () => {
   const today = "2026-11-24";
   const history = [];
   for (let i = 0; i < 10; i++) {
@@ -136,7 +136,7 @@ test("Fortschritt ändert die Prognose nicht (ab 3.5), expectedOn wächst mit de
   assert.ok(e.expectedOn(today) <= 1);
 });
 
-test("Allein-Tempo: alle Seiten ÷ alle Lesetage, kein Median", () => {
+test("solo pace: all pages ÷ all reading days, no median", () => {
   const today = "2026-11-24";
   const history = [];
   // 6 thin books: 150 pages each in 1 day; 4 thick ones: 700 pages each in 14 days (one after another)
@@ -151,7 +151,7 @@ test("Allein-Tempo: alle Seiten ÷ alle Lesetage, kein Median", () => {
   assert.equal(Math.round(low), 50);   // weighted by reading days: the thick books (56 of 62 days) set the slow quarter
 });
 
-test("Gestern angefangen: Anfangstag halb, nicht gleich 'länger dran als üblich'", () => {
+test("started yesterday: first day counts half, not 'longer than usual' right away", () => {
   const today = "2026-11-24";
   const history = [];
   for (let i = 0; i < 10; i++) {

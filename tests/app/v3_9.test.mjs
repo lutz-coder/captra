@@ -8,7 +8,7 @@ import { enjoyment } from "../../public/js/stats/taste.js";
 
 const read = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
-test("Reihe: Band-Nummer aus Goodreads-Titel, Buch-DNA oder 'Band 2'", () => {
+test("series: volume number from the Goodreads title, book DNA or 'Band 2'", () => {
   assert.deepEqual(seriesOf({ title: "Die Novizin (Die Gilde der Schwarzen Magier, #2)" }), { name: "Die Gilde der Schwarzen Magier", n: 2 });
   assert.deepEqual(seriesOf({ title: "Der König von Narnia (Die Chroniken von Narnia #2)" }), { name: "Die Chroniken von Narnia", n: 2 });
   assert.deepEqual(seriesOf({ title: "Sterne und Schwerter" }, { series: { name: "Das Reich der sieben Höfe", n: 3 } }), { name: "Das Reich der sieben Höfe", n: 3 });
@@ -18,7 +18,7 @@ test("Reihe: Band-Nummer aus Goodreads-Titel, Buch-DNA oder 'Band 2'", () => {
   assert.ok(!sameSeries({ name: "Throne of Glass" }, { name: "Das Reich der sieben Höfe" }));
 });
 
-test("Reihe: späterer Band nur, wenn dir der Band davor gefallen hat", () => {
+test("series: a later volume only if you liked the one before", () => {
   const books = [
     read("Dornen und Rosen (Das Reich der sieben Höfe, #1)", "Sarah J. Maas", 3),
     read("Flammen und Finsternis (Das Reich der sieben Höfe, #2)", "Sarah J. Maas", 4),
@@ -41,7 +41,7 @@ test("Reihe: späterer Band nur, wenn dir der Band davor gefallen hat", () => {
   assert.equal(seriesGate({ title: "Biss zum Morgengrauen (Twilight, #1)", author: "Stephenie Meyer" }, null, books).ok, true);
 });
 
-test("Rezension, die begeisterter klingt als die Sterne, hebt den Freude-Wert", () => {
+test("a review that sounds more excited than the stars raises the enjoyment score", () => {
   const norms = { avg: 4, sd: 1, pace: null, tones: { a: 2, b: -1 } };
   const plain = enjoyment(read("A", "X", 4, { id: "c" }), norms).value;
   const better = enjoyment(read("A", "X", 4, { id: "a" }), norms);
@@ -51,7 +51,7 @@ test("Rezension, die begeisterter klingt als die Sterne, hebt den Freude-Wert", 
   assert.ok(better.signals.some(([text]) => text.includes("begeisterter")));
 });
 
-test("3.9.1: älterer Eintrag wird mit der Erwartung von jetzt verglichen", async () => {
+test("3.9.1: an older entry is compared with the current expectation", async () => {
   const { compareProgress, compareText } = await import("../../public/js/stats/own_progress.js");
   const book = makeBook({ id: "p", title: "Die Partie seines Lebens", author: "Walter Tevis", pages: 251, shelf: "currently-reading", dateStarted: "2026-11-27" });
   const item = { book, pages: 251, started: true, expectedOn: (day) => ({ "2026-11-26": 0.2, "2026-11-27": 0.45, "2026-11-28": 0.65 })[day] || 0 };
@@ -67,7 +67,7 @@ test("3.9.1: älterer Eintrag wird mit der Erwartung von jetzt verglichen", asyn
   assert.match(compareText(compareProgress(item, [["2026-11-28", 90, "percent"]], "2026-11-29")), /mindestens 25 % vor der Prognose/);
 });
 
-test("3.10: Bücher pro Tag aufgeschlüsselt, die Beiträge ergeben genau die Rate", async () => {
+test("3.10: books per day broken down, the parts add up exactly to the rate", async () => {
   const { dailyCounts, rateAt, rateBreakdown } = await import("../../public/js/stats/forecast.js");
   const { dayNumber } = await import("../../public/js/data/dates.js");
   const books = [];
@@ -81,7 +81,7 @@ test("3.10: Bücher pro Tag aufgeschlüsselt, die Beiträge ergeben genau die Ra
   assert.equal(rows[0].label, "letzte 7 Tage");
 });
 
-test("3.10: Einstellungen eines Widget-Buchs wandern zum Export-Buch", async () => {
+test("3.10: settings of a widget book move to the export book", async () => {
   const { carryOver } = await import("../../public/js/stats/live_shelf.js");
   const formats = { "gr-review-9": "audio", "123": "book" };
   const languages = { "gr-review-9": "de" };

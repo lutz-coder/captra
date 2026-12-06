@@ -45,7 +45,7 @@ test("without webhooks nothing is sent", async () => {
 
 test("the public log line has counts only, no profile names", () => {
   const line = publicLine({ minutes: 3, profiles: { "anna-134cd9": { books: 400 }, "ben-x": { error: "boom" } } });
-  assert.equal(line, "Rechenwerk: 2 profiles, 1 with errors, 3 min. Details: Discord.");
+  assert.equal(line, "Engine: 2 profiles, 1 with errors, 3 min. Details: Discord.");
   assert.doesNotMatch(line, /anna|ben/);
 });
 

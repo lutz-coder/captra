@@ -18,7 +18,7 @@ function fakeFetch(answers) {
   return fetchFn;
 }
 
-test("liest Seitenzahl und Autor:in aus den Antworten", () => {
+test("reads page count and author from the answers", () => {
   assert.deepEqual(infoFromOpenlibrary({ docs: [{}, { number_of_pages_median: 352, author_name: ["Christopher Paolini"] }] }),
     { pages: 352, author: "Christopher Paolini", year: null });
   assert.equal(infoFromOpenlibrary({ docs: [] }), null);
@@ -26,7 +26,7 @@ test("liest Seitenzahl und Autor:in aus den Antworten", () => {
     { pages: 210, author: "Paul Maar", year: null });
 });
 
-test("3.10: passender Titel und das Werk mit den meisten Ausgaben, dazu das Jahr", () => {
+test("3.10: matching title and the work with the most editions, plus the year", () => {
   const data = { docs: [
     { title: "Pippi Langstrumpf", author_name: ["Hermann Nielson"], edition_count: 2, number_of_pages_median: 120 },
     { title: "Pippi Långstrump", author_name: ["Astrid Lindgren"], edition_count: 1 },
@@ -36,7 +36,7 @@ test("3.10: passender Titel und das Werk mit den meisten Ausgaben, dazu das Jahr
   assert.deepEqual(infoFromOpenlibrary(data, "Pippi Langstrumpf (Pippi Langstrumpf, #1)"), { pages: 158, author: "Astrid Lindgren", year: 1945 });
 });
 
-test("Open Library zuerst, sonst Google", async () => {
+test("Open Library first, otherwise Google", async () => {
   const fetchFn = fakeFetch({ "openlibrary.org": JSON.stringify({ docs: [] }),
                               "googleapis.com": JSON.stringify({ items: [{ volumeInfo: { pageCount: 99 } }] }) });
   assert.deepEqual(await findInfo("Die vergessene Welt", "", fetchFn), { pages: 99, author: "", year: null });
@@ -44,7 +44,7 @@ test("Open Library zuerst, sonst Google", async () => {
   assert.equal(await findInfo("X", "", fakeFetch({ "openlibrary.org": 500, "googleapis.com": 503 })), null);
 });
 
-test("merkt sich Ergebnisse, auch 'nichts gefunden'", async () => {
+test("remembers results, also 'nothing found'", async () => {
   const db = fakeD1();
   const fetchFn = fakeFetch({ "openlibrary.org": JSON.stringify({ docs: [{ number_of_pages_median: 120 }] }) });
   assert.deepEqual(await cachedInfo(db, "Sams in Gefahr (Sams #5)", "Paul Maar", 1000, fetchFn), { pages: 120, author: "", year: null });
@@ -56,7 +56,7 @@ test("merkt sich Ergebnisse, auch 'nichts gefunden'", async () => {
   assert.equal(none.calls.length, 2);   // once Open Library, once Google, afterwards from the database
 });
 
-test("4.1.1: Hardcover zuerst (kennt auch deutsche Titel), Seiten vom passenden Buch mit den meisten Bewertungen", async () => {
+test("4.1.1: Hardcover first (knows German titles too), pages from the matching book with the most ratings", async () => {
   const hits = { hits: [
     { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 640, ratings_count: 120, release_year: 2004 } },
     { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 12, ratings_count: 1 } },

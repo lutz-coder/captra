@@ -13,7 +13,7 @@ const trending = { works: [
   { title: "Ohne Autor" },
 ] };
 
-test("4.1.1 Open Library: jedes Werk einmal, ohne Lernhilfen und ohne Autor:in", () => {
+test("4.1.1 Open Library: every work once, without study guides and without missing authors", () => {
   const books = openlibraryTrending(trending, 2026);
   assert.deepEqual(books.map((b) => b.title), ["Kafka on the Shore", "James"]);
   assert.equal(books[0].year, 2002);
@@ -21,7 +21,7 @@ test("4.1.1 Open Library: jedes Werk einmal, ohne Lernhilfen und ohne Autor:in",
   assert.deepEqual(openlibraryTrending({}, 2026), []);
 });
 
-test("4.1.1 Open Library: ein Abruf pro Nacht, ohne Schlüssel, Fehler landen im Bericht", async () => {
+test("4.1.1 Open Library: one request per night, no key, errors go into the report", async () => {
   const db = fakeD1();
   const urls = [];
   const fetchFn = async (url) => { urls.push(url); return { ok: true, json: async () => trending }; };

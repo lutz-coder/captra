@@ -105,7 +105,7 @@ export async function cachedSeries(env, books, { now = Date.now(), chatFn = ask,
     const { text } = await chatFn(env, seriesPrompt(batch), { fetchFn, temperature: 0, maxTokens: 2500 });
     answers = parseSeries(text, batch.length, new Date(now).getUTCFullYear(), batch.map((b) => b.title));
   } catch (error) {
-    console.log(`Reihen: KI nicht erreichbar (${error.message})`);
+    console.log(`Series: AI not reachable (${error.message})`);
     return { series, pending: 0, unavailable: true };
   }
   const statements = [];

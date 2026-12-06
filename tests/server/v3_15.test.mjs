@@ -45,7 +45,7 @@ async function filledDb() {
   return db;
 }
 
-test("3.15: D1 von außen: Anfragen gehen an die Cloudflare-API, Fehler werden gemeldet", async () => {
+test("3.15: D1 from outside: requests go to the Cloudflare API, errors are reported", async () => {
   const calls = [];
   const fetchFn = async (url, init) => {
     calls.push([url, JSON.parse(init.body)]);

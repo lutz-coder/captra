@@ -9,7 +9,7 @@ import { fakeD1 } from "./fake_d1.mjs";
 
 const answer = (data, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => data });
 
-test("Leute wie du: Werk finden, Listen filtern, zusammen zählen", () => {
+test("people like you: finding the work, filtering lists, counting together", () => {
   const search = { docs: [{ key: "/works/OL1W", title: "Normal People", author_name: ["Sally Rooney"] }] };
   assert.equal(workKeyFrom(search, "Normal People", "Sally Rooney"), "/works/OL1W");
   assert.equal(workKeyFrom({ docs: [] }, "X", "Y"), "");
@@ -30,7 +30,7 @@ test("Leute wie du: Werk finden, Listen filtern, zusammen zählen", () => {
   assert.equal(books[0].isbn, "9783630877990");
 });
 
-test("Leute wie du: ganzer Ablauf landet im Pool, Bekanntes bleibt draußen", async () => {
+test("people like you: the whole flow ends in the pool, known books stay out", async () => {
   const env = { DB: fakeD1() };
   const urls = [];
   const fetchFn = async (url) => {
@@ -58,7 +58,7 @@ test("Leute wie du: ganzer Ablauf landet im Pool, Bekanntes bleibt draußen", as
   assert.equal(pool.length, 2);
 });
 
-test("Hardcover: Schlüssel mit oder ohne Bearer, Treffer aus der Suche", () => {
+test("Hardcover: key with or without Bearer, hits from the search", () => {
   assert.equal(authHeader("abc"), "Bearer abc");
   assert.equal(authHeader("Bearer abc"), "Bearer abc");
   assert.equal(authHeader("bearer  abc "), "Bearer abc");
@@ -76,7 +76,7 @@ test("Hardcover: Schlüssel mit oder ohne Bearer, Treffer aus der Suche", () => 
   assert.equal(matchHardcover({ search: { results: null } }, "X", "Y"), null);
 });
 
-test("Hardcover: merken, Fehler melden, ohne Schlüssel nichts fragen", async () => {
+test("Hardcover: remember, report errors, ask nothing without a key", async () => {
   const books = Array.from({ length: 12 }, (_, i) => ({ key: `k${i}`, title: `Buch ${i}`, author: "A. Autorin" }));
   let calls = 0;
   const fetchFn = async (url, init) => {
@@ -111,13 +111,13 @@ test("Hardcover: merken, Fehler melden, ohne Schlüssel nichts fragen", async ()
 import { ask, sortGeminiModels } from "../../server/llm.js";
 import { searchTitles } from "../../server/people.js";
 
-test("Gemini-Modelle ordnen: neueste zuerst, in derselben Version stabil vor Vorschau (ab 3.18.1), lite danach, keine Bild-/Sprachmodelle", () => {
+test("ordering Gemini models: newest first, within a version stable before preview (since 3.18.1), lite after, no image/speech models", () => {
   const order = sortGeminiModels(["models/gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro",
     "gemini-2.5-flash-image", "gemini-2.5-flash-preview-tts", "text-embedding-004", "gemini-3-flash-preview", "gemini-3-flash"]);
   assert.deepEqual(order, ["gemini-3-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]);
 });
 
-test("KI: zuerst Gemini, bei Limit Groq", async () => {
+test("AI: Gemini first, Groq at the limit", async () => {
   const calls = [];
   const fetchFn = async (url, init) => {
     const u = String(url);
@@ -146,7 +146,7 @@ test("KI: zuerst Gemini, bei Limit Groq", async () => {
   await assert.rejects(() => ask({}, [], { fetchFn }));
 });
 
-test("Leute wie du (ab 3.18): sucht mit dem Originaltitel, ohne KI-Übersetzung", () => {
+test("people like you (since 3.18): searches with the original title, without AI translation", () => {
   assert.deepEqual(searchTitles({ title: "Hundert Jahre Einsamkeit", original: "Cien años de soledad" }), ["Cien años de soledad", "Hundert Jahre Einsamkeit"]);
   assert.deepEqual(searchTitles({ title: "Normal People", original: "Normal People" }), ["Normal People"]);
   assert.deepEqual(searchTitles({ title: "X" }), ["X"]);

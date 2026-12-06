@@ -27,7 +27,7 @@ const COVER_BOOKS = 200;        // this many books per shelf (newest first)
 const INFO_PER_REFRESH = 5;     // look up at most this many books per fetch
 const RETRY_DAYS = 2;           // nothing found? Ask again after this many days
 const KEEP_STARTS_DAYS = 3 * 365;   // so lange bleiben gesehene Startdaten gespeichert
-const INFO_VERSION = 4;         // 3: Hardcover asked first, author sent along; 4: also German titles Hardcover lists under the English one
+const INFO_VERSION = 5;         // 3: Hardcover first, with author; 4: German titles listed under the English one; 5: the hit with the most readers
 
 const covers = { profile: null, map: {} };   // in memory, so not every cover reads localStorage
 let busy = false;                            // do not fetch twice at the same time

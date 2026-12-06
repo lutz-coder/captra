@@ -52,20 +52,22 @@ export function infoFromGoogle(data, title = "") {
   return best ? { pages: best.pageCount, author: (best.authors || [])[0] || "", year: null } : null;
 }
 
-// Hardcover: the matching book with the most ratings (also without author), its page count and author
+// Hardcover: all hits that are this book (same title, or the German title among the alternative titles), each with
+// page count, readers and author. "Kafka am Strand" had a German entry with 56 pages; the English one with
+// hundreds of readers knows better. So the caller takes the hit with the most readers over all titles.
 async function fromHardcover(env, title, author, fetchFn) {
-  if (!env || !env.HARDCOVER_TOKEN) return null;
+  if (!env || !env.HARDCOVER_TOKEN) return [];
   try {
     const wanted = searchTitle(title);
     const data = await hardcoverQuery(env, HARDCOVER_SEARCH, { q: `${wanted} ${author}`.slice(0, 200) }, fetchFn);
-    const hit = matchHardcover(data, wanted, author);
-    const doc = hit ? hitDocs(data).find((d) => Math.round(Number(d.id) || 0) === hit.id) : translated(data, wanted, author);
-    const pages = hit ? hit.pages : doc ? Math.round(Number(doc.pages) || 0) : 0;
-    if (!(pages > 0)) return null;
-    const year = hit ? hit.year : Math.round(Number(doc.release_year) || 0);
-    return { pages, author: (doc && (doc.author_names || [])[0]) || "", year: year || null };
+    return sameBookHits(data, wanted, author).map((d) => ({
+      pages: Math.round(Number(d.pages) || 0),
+      readers: Math.max(Math.round(Number(d.users_count) || 0), Math.round(Number(d.ratings_count) || 0)),
+      author: (d.author_names || [])[0] || "",
+      year: Math.round(Number(d.release_year) || 0) || null,
+    })).filter((h) => h.pages > 0);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -77,24 +79,25 @@ function hitDocs(data) {
   return (results && Array.isArray(results.hits) ? results.hits : []).map((h) => (h && h.document) || {});
 }
 
-// Hardcover lists most books under their English title ("Kafka on the Shore"), the German one
-// ("Kafka am Strand") only among the alternative titles. Then the hit counts if one of those titles matches
-// (by the author, if one is known), or if it is the only hit by this author (the search looked for both).
-// → the Hardcover document or null
-export function translated(data, title, author) {
+// Which hits are this book: the title matches, or (Hardcover lists most books under their English title,
+// "Kafka on the Shore") the German one is among the alternative titles. If neither: the only hit by this author
+// (the search looked for title and author together). → Hardcover documents
+export function sameBookHits(data, title, author) {
   const docs = hitDocs(data);
-  const byAuthor = author ? docs.filter((d) => sameBook(d.title, d.author_names || [], d.title, author)) : docs;
-  const alternative = byAuthor.find((d) => (Array.isArray(d.alternative_titles) ? d.alternative_titles : [])
-    .some((t) => sameBook(t, d.author_names || [], title, author)));
-  return alternative || (author && byAuthor.length === 1 ? byAuthor[0] : null);
+  const named = docs.filter((d) => sameBook(d.title, d.author_names || [], title, author)
+    || (Array.isArray(d.alternative_titles) ? d.alternative_titles : []).some((t) => sameBook(t, d.author_names || [], title, author)));
+  if (named.length) return named;
+  const byAuthor = author ? docs.filter((d) => sameBook(d.title, d.author_names || [], d.title, author)) : [];
+  return byAuthor.length === 1 ? byAuthor : [];
 }
 
-// titles: other titles of the same work (original, English) from the table works; they are asked first
+// titles: other titles of the same work (original, English) from the table works; they are asked first.
+// Over all of them the Hardcover hit with the most readers counts.
 export async function findInfo(title, author, fetchFn = fetch, env = {}, titles = []) {
-  for (const other of [...titles, title]) {
-    const hardcover = await fromHardcover(env, other, author, fetchFn);
-    if (hardcover) return { ...hardcover, author: hardcover.author || author || "" };
-  }
+  const hits = [];
+  for (const other of [...titles, title]) hits.push(...await fromHardcover(env, other, author, fetchFn));
+  const best = hits.sort((a, b) => b.readers - a.readers)[0];
+  if (best) return { pages: best.pages, author: best.author || author || "", year: best.year };
   const sources = [
     [openlibraryInfoUrl(title, author), infoFromOpenlibrary],
     [googleQueryUrl("", title, author), infoFromGoogle],
@@ -119,7 +122,8 @@ export async function findInfo(title, author, fetchFn = fetch, env = {}, titles 
 // in the table book_lookup (with year). The older table bookinfo had stored some wrong
 // authors and is no longer used.
 export async function cachedInfo(db, title, author, now = Date.now(), fetchFn = fetch, env = {}) {
-  const key = `${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
+  // "v5": results from before 4.1.6 (first matching Hardcover hit, e.g. 56 pages for Kafka am Strand) count no more
+  const key = `v5|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
   const row = await db.prepare("SELECT pages, author, year, checked FROM book_lookup WHERE key = ?").bind(key).first();
   if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS) && (row.pages || row.checked >= MISSING_SINCE)) {
     return row.pages ? { pages: row.pages, author: row.author, year: row.year || null } : null;

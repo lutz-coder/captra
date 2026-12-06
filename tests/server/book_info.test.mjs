@@ -105,3 +105,12 @@ test("4.1.4: the engine's brief knows the English title: Hardcover is asked with
   assert.deepEqual(await workTitles(db, "Kafka am Strand", "Murakami"), ["Umibe no Kafuka", "Kafka on the Shore"]);
   assert.deepEqual(await workTitles(db, "Kafka am Strand", "Kehlmann"), []);
 });
+
+test("4.1.6: among all hits for the book the one with the most readers counts (not a German entry with 56 pages)", async () => {
+  const german = { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 56, users_count: 3, ratings_count: 1 };
+  const english = { title: "Kafka on the Shore", author_names: ["Haruki Murakami"], pages: 467, users_count: 41000, ratings_count: 9000,
+    release_year: 2002, alternative_titles: ["Kafka am Strand"] };
+  const other = { title: "Norwegian Wood", author_names: ["Haruki Murakami"], pages: 296, users_count: 50000 };
+  const fetchFn = fakeFetch({ "api.hardcover.app": JSON.stringify({ data: { search: { results: { hits: [german, other, english].map((document) => ({ document })) } } } }) });
+  assert.deepEqual(await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "x" }), { pages: 467, author: "Haruki Murakami", year: 2002 });
+});

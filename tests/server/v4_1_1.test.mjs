@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { codeHash, decide } from "../../scripts/demo_check.mjs";
+import { titleKey as titleKeyOf } from "../../public/js/data/books.js";
 
 test("4.1.1 demo: computes only when the code changed or after a week", () => {
   const now = Date.parse("2026-12-06");
@@ -31,4 +32,14 @@ test("4.1.1 demo: red when there are no suggestions at the end", async () => {
   assert.equal(lanesCount(JSON.stringify({ lanes: [{ books: [{}] }, { books: [] }] })), 1);
   assert.equal(lanesCount(""), 0);
   assert.equal(lanesCount("kaputt"), 0);
+});
+
+test("4.1.4 live shelf: books not yet in the export get a brief (their other titles), once the app knows the author", async () => {
+  const { liveBooks } = await import("../../engine/compute.mjs");
+  const raw = [{
+    data: { books: [{ title: "Momo", author: "Michael Ende" }] },
+    live: { items: [{ title: "Momo", shortTitle: "Momo" }, { title: "Kafka am Strand", shortTitle: "Kafka am Strand" }, { title: "Neu ohne Autor", shortTitle: "Neu ohne Autor" }] },
+    settings: { live_info: { [titleKeyOf("Kafka am Strand")]: { author: "Haruki Murakami", pages: 0 } } },
+  }];
+  assert.deepEqual(liveBooks(raw), [{ title: "Kafka am Strand", author: "Haruki Murakami" }]);
 });

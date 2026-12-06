@@ -27,7 +27,7 @@ const COVER_BOOKS = 200;        // this many books per shelf (newest first)
 const INFO_PER_REFRESH = 5;     // look up at most this many books per fetch
 const RETRY_DAYS = 2;           // nothing found? Ask again after this many days
 const KEEP_STARTS_DAYS = 3 * 365;   // so lange bleiben gesehene Startdaten gespeichert
-const INFO_VERSION = 3;         // 3: Hardcover asked first, author sent along (Kafka am Strand had no pages)
+const INFO_VERSION = 4;         // 3: Hardcover asked first, author sent along; 4: also German titles Hardcover lists under the English one
 
 const covers = { profile: null, map: {} };   // in memory, so not every cover reads localStorage
 let busy = false;                            // do not fetch twice at the same time
@@ -201,7 +201,9 @@ async function fillInfo(onChange) {
       log.warning(`Seitenzahl für ${b.title} nicht gefunden: ${error.message}`);
       continue;
     }
-    known[key] = { pages: data.pages || 0, author: data.author || "", year: data.year || null, checked: today(), v: INFO_VERSION };
+    // a new search that finds nothing does not wipe what an earlier one found
+    known[key] = { pages: data.pages || (entry && entry.pages) || 0, author: data.author || (entry && entry.author) || "",
+      year: data.year || (entry && entry.year) || null, checked: today(), v: INFO_VERSION };
     added = true;
   }
   if (added) {

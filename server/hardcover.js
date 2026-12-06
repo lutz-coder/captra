@@ -19,7 +19,7 @@ const FEW_RATINGS = 50;   // fewer ratings for the original title: also search w
 const KEEP_MS = 60 * 24 * 3600 * 1000;
 const RETRY_MS = 14 * 24 * 3600 * 1000;
 
-const SEARCH = `query Search($q: String!) {
+export const HARDCOVER_SEARCH = `query Search($q: String!) {
   search(query: $q, query_type: "Book", per_page: 5, page: 1) { results }
 }`;
 const ME = "query Me { me { id } }";
@@ -91,7 +91,7 @@ export function communityTags(doc) {
 }
 
 export async function searchHardcover(env, title, author, fetchFn = fetch) {
-  const data = await hardcoverQuery(env, SEARCH, { q: `${title} ${author}`.slice(0, 200) }, fetchFn);
+  const data = await hardcoverQuery(env, HARDCOVER_SEARCH, { q: `${title} ${author}`.slice(0, 200) }, fetchFn);
   return matchHardcover(data, title, author);
 }
 

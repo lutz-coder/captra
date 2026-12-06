@@ -3,6 +3,13 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.4 (December 2026)
+- Books on the live shelf that are not in the export yet get a brief from the engine too, so they are stored with
+  their original, English and German titles. Page counts for them are looked up with the original or English title
+  first, then the German one; Hardcover hits under the English title count too (German title among the alternative
+  titles, or the only hit by the author). The lookup also returns the author, and a search that finds nothing keeps
+  the page count found before.
+
 ## 4.1.3 (December 2026)
 - Everything in the GitHub Actions log is English: test names and engine messages (the Discord report stays German).
 

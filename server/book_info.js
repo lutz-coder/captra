@@ -7,11 +7,13 @@
 // As soon as the book is in the export, the data from there counts.
 // Results stay in the database for 30 days (table book_lookup), so not every opening asks again.
 import { googleQueryUrl, lastName, searchTitle } from "./cover_sources.js";
-import { searchHardcover } from "./hardcover.js";
+import { HARDCOVER_SEARCH, hardcoverQuery, matchHardcover } from "./hardcover.js";
+import { sameBook } from "./blurb.js";
 
 const TIMEOUT_MS = 6000;
 const KEEP_MS = 30 * 24 * 3600 * 1000;          // remember a found page count
 const KEEP_MISSING_MS = 2 * 24 * 3600 * 1000;   // remember "nothing found" only briefly, then search again
+const MISSING_SINCE = Date.UTC(2026, 11, 6, 1);   // "nothing found" from before 4.1.4 (no alternative titles yet) counts no more
 
 export function openlibraryInfoUrl(title, author) {
   const query = new URLSearchParams({
@@ -50,20 +52,49 @@ export function infoFromGoogle(data, title = "") {
   return best ? { pages: best.pageCount, author: (best.authors || [])[0] || "", year: null } : null;
 }
 
-// Hardcover: the matching book with the most ratings (also without author), its page count
+// Hardcover: the matching book with the most ratings (also without author), its page count and author
 async function fromHardcover(env, title, author, fetchFn) {
   if (!env || !env.HARDCOVER_TOKEN) return null;
   try {
-    const found = await searchHardcover(env, searchTitle(title), author, fetchFn);
-    return found && found.pages > 0 ? { pages: found.pages, author: "", year: found.year || null } : null;
+    const wanted = searchTitle(title);
+    const data = await hardcoverQuery(env, HARDCOVER_SEARCH, { q: `${wanted} ${author}`.slice(0, 200) }, fetchFn);
+    const hit = matchHardcover(data, wanted, author);
+    const doc = hit ? hitDocs(data).find((d) => Math.round(Number(d.id) || 0) === hit.id) : translated(data, wanted, author);
+    const pages = hit ? hit.pages : doc ? Math.round(Number(doc.pages) || 0) : 0;
+    if (!(pages > 0)) return null;
+    const year = hit ? hit.year : Math.round(Number(doc.release_year) || 0);
+    return { pages, author: (doc && (doc.author_names || [])[0]) || "", year: year || null };
   } catch {
     return null;
   }
 }
 
-export async function findInfo(title, author, fetchFn = fetch, env = {}) {
-  const hardcover = await fromHardcover(env, title, author, fetchFn);
-  if (hardcover) return hardcover;
+function hitDocs(data) {
+  let results = data && data.search && data.search.results;
+  if (typeof results === "string") {
+    try { results = JSON.parse(results); } catch { results = null; }
+  }
+  return (results && Array.isArray(results.hits) ? results.hits : []).map((h) => (h && h.document) || {});
+}
+
+// Hardcover lists most books under their English title ("Kafka on the Shore"), the German one
+// ("Kafka am Strand") only among the alternative titles. Then the hit counts if one of those titles matches
+// (by the author, if one is known), or if it is the only hit by this author (the search looked for both).
+// → the Hardcover document or null
+export function translated(data, title, author) {
+  const docs = hitDocs(data);
+  const byAuthor = author ? docs.filter((d) => sameBook(d.title, d.author_names || [], d.title, author)) : docs;
+  const alternative = byAuthor.find((d) => (Array.isArray(d.alternative_titles) ? d.alternative_titles : [])
+    .some((t) => sameBook(t, d.author_names || [], title, author)));
+  return alternative || (author && byAuthor.length === 1 ? byAuthor[0] : null);
+}
+
+// titles: other titles of the same work (original, English) from the table works; they are asked first
+export async function findInfo(title, author, fetchFn = fetch, env = {}, titles = []) {
+  for (const other of [...titles, title]) {
+    const hardcover = await fromHardcover(env, other, author, fetchFn);
+    if (hardcover) return { ...hardcover, author: hardcover.author || author || "" };
+  }
   const sources = [
     [openlibraryInfoUrl(title, author), infoFromOpenlibrary],
     [googleQueryUrl("", title, author), infoFromGoogle],
@@ -90,11 +121,28 @@ export async function findInfo(title, author, fetchFn = fetch, env = {}) {
 export async function cachedInfo(db, title, author, now = Date.now(), fetchFn = fetch, env = {}) {
   const key = `${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
   const row = await db.prepare("SELECT pages, author, year, checked FROM book_lookup WHERE key = ?").bind(key).first();
-  if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS)) {
+  if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS) && (row.pages || row.checked >= MISSING_SINCE)) {
     return row.pages ? { pages: row.pages, author: row.author, year: row.year || null } : null;
   }
-  const found = await findInfo(title, author, fetchFn, env);
+  const found = await findInfo(title, author, fetchFn, env, await workTitles(db, title, author));
   await db.prepare("INSERT OR REPLACE INTO book_lookup (key, pages, author, year, checked) VALUES (?, ?, ?, ?, ?)")
     .bind(key, found ? found.pages : 0, found ? found.author : "", found && found.year ? found.year : 0, now).run();
   return found;
+}
+
+// The same book under its other titles (original, English), from the briefs of the engine (table works).
+// Lookups ask with the original or English title first: German titles often find nothing or the wrong book.
+export async function workTitles(db, title, author) {
+  const wanted = searchTitle(title).toLowerCase();
+  let rows = [];
+  try {
+    ({ results: rows = [] } = await db.prepare("SELECT original, title_en, title_de, author FROM works WHERE lower(title_de) = ?1 "
+      + "OR lower(title_en) = ?1 OR lower(original) = ?1 LIMIT 10").bind(wanted).all());
+  } catch {
+    return [];   // no table works yet
+  }
+  const name = lastName(author).toLowerCase();
+  const row = rows.find((r) => !name || String(r.author || "").toLowerCase().includes(name));
+  if (!row) return [];
+  return [...new Set([row.original, row.title_en].filter((t) => t && t.toLowerCase() !== wanted))];
 }

@@ -187,6 +187,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     ...allExport.map((b) => ({ key: candidateKey(b.title, b.author), title: shortTitle(b), author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
     // books entered only in the app also need a brief and Hardcover
     ...appBooks.map((e) => ({ key: candidateKey(e.title, e.author), title: shortTitle(e), author: e.author, year: e.year || 0, dnaKey: bookKey(e.title, e.author) })),
+    // what the Goodreads widget shows before it is in the export: the brief gives it its other titles (works), with which
+    // the app finds the page count (server/book_info.js workTitles)
+    ...liveBooks(raw).map((e) => ({ key: candidateKey(e.title, e.author), title: e.title, author: e.author, year: 0, dnaKey: bookKey(e.title, e.author) })),
     ...pool.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
     ...catalog.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
   ].filter((b) => b.title && b.author);
@@ -643,6 +646,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       await writeReport(`### Error\n\n\`\`\`\n${error.stack || error.message}\n\`\`\`\n`);
       process.exitCode = 1;
     });
+}
+
+// Books on the live shelf (Goodreads widget) that are not in the export yet. The widget knows no author: it comes
+// from the page count lookup of the app (settings.live_info). Without an author they wait for the next run.
+export function liveBooks(raw) {
+  const books = [];
+  for (const r of raw) {
+    if (!r.live || !Array.isArray(r.live.items)) continue;
+    const known = new Set(r.data.books.map((b) => titleKey(b.title)));
+    const info = r.settings.live_info || {};
+    for (const item of r.live.items) {
+      const title = item.shortTitle || item.title;
+      const author = (info[titleKey(item.title)] || {}).author || "";
+      if (title && author && !known.has(titleKey(title)) && !known.has(titleKey(item.title))) books.push({ title, author });
+    }
+  }
+  return books;
 }
 
 // Author for books without one, from other entries with the same title (only if unambiguous)

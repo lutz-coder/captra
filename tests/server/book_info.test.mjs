@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cachedInfo, findInfo, infoFromGoogle, infoFromOpenlibrary } from "../../server/book_info.js";
+import { cachedInfo, findInfo, infoFromGoogle, infoFromOpenlibrary, workTitles } from "../../server/book_info.js";
 import { fakeD1 } from "./fake_d1.mjs";
 
 function fakeFetch(answers) {
@@ -51,8 +51,9 @@ test("remembers results, also 'nothing found'", async () => {
   assert.deepEqual(await cachedInfo(db, "Sams in Gefahr (Sams #5)", "Paul Maar", 2000, fetchFn), { pages: 120, author: "", year: null });
   assert.equal(fetchFn.calls.length, 1);
   const none = fakeFetch({});
-  assert.equal(await cachedInfo(db, "Gibt es nicht", "", 1000, none), null);
-  assert.equal(await cachedInfo(db, "Gibt es nicht", "", 5000, none), null);
+  const later = Date.UTC(2026, 11, 7);   // after 4.1.4: "nothing found" from before counts no more
+  assert.equal(await cachedInfo(db, "Gibt es nicht", "", later, none), null);
+  assert.equal(await cachedInfo(db, "Gibt es nicht", "", later + 5000, none), null);
   assert.equal(none.calls.length, 2);   // once Open Library, once Google, afterwards from the database
 });
 
@@ -62,10 +63,45 @@ test("4.1.1: Hardcover first (knows German titles too), pages from the matching 
     { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 12, ratings_count: 1 } },
   ] };
   const fetchFn = fakeFetch({ "api.hardcover.app": JSON.stringify({ data: { search: { results: hits } } }) });
-  assert.deepEqual(await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "x" }), { pages: 640, author: "", year: 2004 });
+  assert.deepEqual(await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "x" }), { pages: 640, author: "Haruki Murakami", year: 2004 });
   assert.equal(fetchFn.calls.length, 1);
   // without the key: as before, Open Library and Google
   const other = fakeFetch({ "openlibrary.org": JSON.stringify({ docs: [] }), "googleapis.com": JSON.stringify({ items: [] }) });
   assert.equal(await findInfo("Kafka am Strand", "", other), null);
   assert.equal(other.calls.some((u) => u.includes("hardcover")), false);
+});
+
+test("4.1.4: Hardcover lists the German title only as an alternative title, or the only hit by the author counts", async () => {
+  const english = { title: "Kafka on the Shore", author_names: ["Haruki Murakami"], pages: 467, release_year: 2002,
+    alternative_titles: ["Umibe no Kafuka", "Kafka am Strand"] };
+  const other = { title: "Norwegian Wood", author_names: ["Haruki Murakami"], pages: 296 };
+  const answer = (docs) => fakeFetch({ "api.hardcover.app": JSON.stringify({ data: { search: { results: { hits: docs.map((document) => ({ document })) } } } }) });
+  assert.deepEqual(await findInfo("Kafka am Strand", "Haruki Murakami", answer([other, english]), { HARDCOVER_TOKEN: "x" }),
+    { pages: 467, author: "Haruki Murakami", year: 2002 });
+  // no alternative titles: the only hit by this author counts
+  const { alternative_titles, ...plain } = english;
+  assert.equal((await findInfo("Kafka am Strand", "Haruki Murakami", answer([plain]), { HARDCOVER_TOKEN: "x" })).pages, 467);
+  // two books by the author and none matches: rather nothing from Hardcover (then Open Library and Google)
+  const two = fakeFetch({ "api.hardcover.app": JSON.stringify({ data: { search: { results: { hits: [{ document: plain }, { document: other }] } } } }),
+    "openlibrary.org": JSON.stringify({ docs: [] }), "googleapis.com": JSON.stringify({ items: [] }) });
+  assert.equal(await findInfo("Kafka am Strand", "Haruki Murakami", two, { HARDCOVER_TOKEN: "x" }), null);
+});
+
+test("4.1.4: the engine's brief knows the English title: Hardcover is asked with it first, without an author too", async () => {
+  const db = fakeD1();
+  await db.prepare("CREATE TABLE IF NOT EXISTS works (work TEXT PRIMARY KEY, original TEXT, title_en TEXT, title_de TEXT, author TEXT, year INTEGER, created INTEGER)").run();
+  await db.prepare("INSERT INTO works VALUES ('w', 'Umibe no Kafuka', 'Kafka on the Shore', 'Kafka am Strand', 'Haruki Murakami', 2002, 1)").run();
+  const doc = { id: 7, title: "Kafka on the Shore", author_names: ["Haruki Murakami"], pages: 467, release_year: 2002, ratings_count: 900 };
+  const asked = [];
+  const fetchFn = async (url, options) => {
+    const q = JSON.parse(options.body).variables.q;
+    asked.push(q);
+    const hits = q.startsWith("Kafka on the Shore") ? [{ document: doc }] : [];
+    return new Response(JSON.stringify({ data: { search: { results: { hits } } } }), { status: 200 });
+  };
+  const found = await cachedInfo(db, "Kafka am Strand", "", Date.UTC(2026, 11, 7), fetchFn, { HARDCOVER_TOKEN: "x" });
+  assert.deepEqual(found, { pages: 467, author: "Haruki Murakami", year: 2002 });
+  assert.ok(asked[0].startsWith("Umibe no Kafuka") && asked[1].startsWith("Kafka on the Shore"), asked.join(" / "));
+  assert.deepEqual(await workTitles(db, "Kafka am Strand", "Murakami"), ["Umibe no Kafuka", "Kafka on the Shore"]);
+  assert.deepEqual(await workTitles(db, "Kafka am Strand", "Kehlmann"), []);
 });

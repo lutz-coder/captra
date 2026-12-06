@@ -101,3 +101,18 @@ test("an older entry is compared with the current expectation", async () => {
   // 90 % on 28.11.: at least 25 % ahead
   assert.match(compareText(compareProgress(item, [["2026-11-28", 90, "percent"]], "2026-11-29")), /mindestens 25 % vor der Prognose/);
 });
+
+test("start dates: the one you enter wins, the one the app saw fills gaps, never after the end", async () => {
+  const { applyStartDates } = await import("../../public/js/stats/corrections.js");
+  const { makeBook } = await import("../../public/js/data/books.js");
+  const books = [
+    makeBook({ id: "1", title: "Dune", shelf: "read", dateRead: "2026-11-20", dateStarted: "2026-11-01" }),
+    makeBook({ id: "2", title: "Emma", shelf: "currently-reading" }),
+    makeBook({ id: "3", title: "Circe", shelf: "read", dateRead: "2026-10-01" }),
+  ];
+  const out = applyStartDates(books, { dune: "2026-11-10", circe: "2026-10-05" }, { emma: "2026-12-01", circe: "2026-09-20" });
+  assert.equal(out[0].dateStarted, "2026-11-10");   // yours wins over the data copy
+  assert.equal(out[1].dateStarted, "2026-12-01");   // seen on the shelf
+  assert.equal(out[2].dateStarted, "2026-09-20");   // yours is after the end: does not count
+  assert.equal(applyStartDates(books, {}, {}), books);
+});

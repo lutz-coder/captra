@@ -22,6 +22,7 @@ import { request } from "./sync.js";
 const FRIENDS_MINUTES = 60;    // ask Goodreads for a friend's shelves at most this often
 const CHECK_MINUTES = 10;      // ask the server for newer books at most this often
 const WIDGET_BOOKS = 10;       // newest books per shelf
+const RATED_BOOKS = 30;        // "read": this many, for their newest stars (the export may be older)
 const SEEN_KEY = "captra_friends_live";   // this device only: what it saw on the friends' shelves, and when
 const SHELVES = [["currently-reading", "started", "date_added"], ["read", "finished", "date_read"], ["to-read", "added", "date_added"]];
 
@@ -60,7 +61,12 @@ function entries(profile) {
 function prepare(profile, data) {
   const e = entries(profile);
   const settings = profileSettings(e, profile);
-  const { books, current } = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live: liveData(e, profile), today: today() });
+  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live: liveData(e, profile), today: today() });
+  const { current } = prepared;
+  // their newest stars and reviews from the Goodreads widget win over their export (for "Du und …" too)
+  const rated = Object.values((json(SEEN_KEY, {})[profile] || {}).items || {}).filter((x) => x.kind === "finished")
+    .map((x) => ({ title: x.fullTitle || x.title, shortTitle: x.title, rating: x.rating, review: x.review }));
+  const books = liveShelf.withLiveRatings(prepared.books, rated);
   loaded.set(profile, { data, books, current, settings, index: byAuthorAll(books) });
 }
 
@@ -84,7 +90,8 @@ export function liveEvents(profile) {
   if (!seen || !seen.items) return [];
   return Object.values(seen.items).filter((x) => x.date).map((x) => ({
     kind: x.kind, date: x.date,
-    book: { ...makeBook({ id: `${liveShelf.NEW_PREFIX}${x.reviewId}`, title: x.title, author: "", shelf: { started: READING, finished: READ, added: TO_READ }[x.kind] }),
+    book: { ...makeBook({ id: `${liveShelf.NEW_PREFIX}${x.reviewId}`, title: x.title, author: x.author || "", shelf: { started: READING, finished: READ, added: TO_READ }[x.kind],
+      rating: x.rating ?? null, review: x.review || "" }),
       image: x.cover || "" },
   }));
 }
@@ -142,16 +149,29 @@ async function fetchShelves(profile) {
   const first = !mine.fetched;
   const day = today();
   let changed = false;
+  let rated = false;   // new or changed stars: their books are prepared again
   const stillThere = new Set();
   for (const [shelf, kind, sort] of SHELVES) {
-    const html = await loadShelf(user, shelf, WIDGET_BOOKS, sort);
-    if (!html.includes("gr_grid")) continue;   // unknown format: keep the old state
+    // "read" through the Custom Widget: with their stars and review
+    const custom = shelf === "read";
+    const html = await loadShelf(user, shelf, custom ? RATED_BOOKS : WIDGET_BOOKS, sort, { custom });
+    if (!html.includes(custom ? "gr_custom" : "gr_grid")) continue;   // unknown format: keep the old state
     for (const item of liveShelf.parseWidget(html)) {
       const key = `${kind}|${item.reviewId}`;
       stillThere.add(key);
-      if (mine.items[key]) continue;
+      const old = mine.items[key];
+      if (old) {
+        // stars and review may come or change later
+        if (custom && (old.rating !== item.rating || old.review !== item.review)) {
+          Object.assign(old, { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title });
+          rated = true;
+        }
+        continue;
+      }
       // the very first look: no date (it may have been there for months)
-      mine.items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first ? "" : day };
+      if (custom && item.rating != null) rated = true;
+      mine.items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first ? "" : day,
+        ...(custom ? { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title } : {}) };
       if (!first) changed = true;
     }
   }
@@ -160,5 +180,6 @@ async function fetchShelves(profile) {
   mine.fetched = Date.now();
   all[profile] = mine;
   saveLocal(SEEN_KEY, JSON.stringify(all));
-  return changed;
+  if (rated || changed) loaded.delete(profile);
+  return changed || rated;
 }

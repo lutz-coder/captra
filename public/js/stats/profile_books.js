@@ -3,9 +3,9 @@
 // (ui/friends.js: "Freund:innen" on the overview, "Du und …", who read a book).
 //   entries: synced entries { key: { v } } as the server stores them (in the browser: from localStorage)
 
-import { READING, titleKey, withoutEdition } from "../data/books.js";
+import { READING, withoutEdition } from "../data/books.js";
 import { applyAppBooks } from "./app_books.js";
-import { applyReadDates } from "./corrections.js";
+import { applyReadDates, applyStartDates } from "./corrections.js";
 import { apply as applyGdpr } from "./gdpr.js";
 import * as liveShelf from "./live_shelf.js";
 import { withFirstYear } from "./series.js";
@@ -34,17 +34,8 @@ export function liveData(entries, profile) {
 // → { books, current }
 export function prepareBooks({ exportBooks, gdpr, settings, live, today }) {
   let books = applyGdpr(exportBooks, gdpr);
-  // start dates the app has seen itself (ui/live.js applyStarts)
-  const seen = settings.started_seen || {};
-  if (Object.keys(seen).length) {
-    books = books.map((b) => {
-      if (b.dateStarted) return b;
-      const start = seen[titleKey(b.title)];
-      if (!start) return b;
-      if (b.shelf === READING || (b.dateRead && start <= b.dateRead)) return { ...b, dateStarted: start };
-      return b;
-    });
-  }
+  // start dates: yours from the book page, otherwise the ones the app has seen itself (ui/live.js applyStarts)
+  books = applyStartDates(books, settings.start_dates, settings.started_seen);
   books = applyReadDates(books, settings.read_dates);
   // finished on Goodreads but not in the export yet (ui/live.js applyFinished)
   if (books.length && settings.goodreads_id && live && (live.read || []).length) {
@@ -56,7 +47,7 @@ export function prepareBooks({ exportBooks, gdpr, settings, live, today }) {
   let current = books.filter((b) => b.shelf === READING);
   if (settings.goodreads_id && live) {
     const merged = liveShelf.merge(books, live.items, { ...(settings.live_seen || {}) }, today, settings.live_info);
-    current = merged.reading.map(withFirstYear);
+    current = applyStartDates(merged.reading, settings.start_dates).map(withFirstYear);
   }
   return { books, current };
 }

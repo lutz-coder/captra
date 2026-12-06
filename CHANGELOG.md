@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.6 (December 2026)
+- Stars and reviews live from Goodreads: the shelf "read" now comes through the official Custom Widget, which has
+  your stars (quarter stars too), your review and the author. Newer than the export, so they win over it (app entries
+  still win). Friends' stars come the same way, also for "Du und …".
+- Books being read now: the engine sends its whole pace distribution; for a book that has been open for a while the
+  paces at which it would already be finished drop out, so range and middle fit that book. "Wie wird das berechnet?"
+  lists it per book.
+- Book page: "Angefangen am" to enter or correct the start date (books read, being read or dropped). It wins over the
+  data copy and the live shelf and feeds pace and forecasts (`settings.start_dates`, `applyStartDates`).
+- Report: "Will ich lesen" instead of "Gemerkt"/"Wunschliste und Gemerkt", "alle" instead of "all_items".
+
 ## 4.5 (December 2026)
 - "Merken" and "Will ich lesen" are one list: saving a suggestion puts the book on "Will ich lesen" (an app entry,
   still a learning signal for the lanes); "Von „Will ich lesen“ nehmen" takes it off again. Books saved before move

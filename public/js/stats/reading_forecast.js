@@ -40,7 +40,10 @@
 //    Every night the engine draws the pace of "the next book" from your finished books 4000 times (Monte Carlo)
 //    and checks on your past books how often the 80 % range really held (engine/python/reading_pace.py).
 //    If that range beat the slow/fast quarter above, the app takes it: the slow pace (10 % value) gives the
-//    late date, the fast one (90 % value) the early date. The middle stays your pace from 2.
+//    late date, the fast one (90 % value) the early date, the 50 % value the middle (also for "erwartet").
+//    The longer you read a book without finishing it, the narrower its range: the paces at which you would
+//    already be done drop out of the engine's distribution (conditionalRange). If none are left, the book
+//    takes "länger als üblich".
 
 import { isRead } from "../data/books.js";
 import { addDays, dayNumber, daysBetween } from "../data/dates.js";
@@ -181,6 +184,24 @@ export function withPaceRange(paces, mc, today) {
   return out;
 }
 
+// The engine's range for ONE book, narrowed by what you already know about it: you have been reading it for
+// `units` reading days (counted like alreadyRead with a pace of 1) and are not finished, so every pace above
+// pages ÷ units is impossible. grid: the engine's 1 % … 99 % values of the pace (reading_pace.py).
+// Returns { low, mid, high, kept } or null (too few draws left: then the book takes longer than usual).
+export const MIN_KEPT = 10;   // at least this many of the 99 values must remain
+export function conditionalRange(grid, cap) {
+  if (!Array.isArray(grid) || grid.length < MIN_KEPT) return null;
+  const kept = grid.filter((v) => v < cap);
+  if (kept.length < MIN_KEPT) return null;
+  const at = (q) => {
+    const x = q * (kept.length - 1);
+    const i = Math.floor(x);
+    const next = kept[Math.min(i + 1, kept.length - 1)];
+    return kept[i] + (next - kept[i]) * (x - i);
+  };
+  return { low: at(0.1), mid: at(0.5), high: at(0.9), kept: kept.length / grid.length };
+}
+
 // Pages you have probably read already (until yesterday): only from start date and pace
 function alreadyRead(c, pages, pace, load, group, today) {
   const from = c.dateStarted;
@@ -228,17 +249,35 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
       started: Boolean(c.dateStarted), since: c.dateStarted || c.dateAdded || null,
     };
     if (!pages || !pace) return { ...base, read: 0, remaining: null };
-    let sofar = alreadyRead(c, pages, pace.pace, load, group, today);
+    // the engine's distribution for exactly this book (see 5.): without the paces at which it would already be
+    // finished. Then its middle and range come from there.
+    const engine = pace.mc && !pace.mc.keepApp && Array.isArray(pace.mc.grid);
+    const units = engine ? alreadyRead(c, pages, 1, load, group, today).read : 0;
+    const cond = engine ? conditionalRange(pace.mc.grid, units > 0 ? (pages * (1 - NEARLY_DONE)) / units : Infinity) : null;
+    let sofar;
     let slowEstimate = false;
-    if (sofar.read >= pages * (1 - NEARLY_DONE) && pace.low < pace.pace) {
-      // would already be finished: then it is a slower book, once more with the slower pace
-      const slow = alreadyRead(c, pages, pace.low, load, group, today);
-      if (slow.read < pages * (1 - NEARLY_DONE)) { sofar = slow; slowEstimate = true; }
+    let usedPace;
+    let overdue;
+    let range = null;
+    if (cond) {
+      usedPace = cond.mid;
+      sofar = alreadyRead(c, pages, usedPace, load, group, today);
+      overdue = false;
+      range = { low: cond.low, mid: cond.mid, high: cond.high, kept: cond.kept, days: units };
+    } else {
+      sofar = alreadyRead(c, pages, pace.pace, load, group, today);
+      if (sofar.read >= pages * (1 - NEARLY_DONE) && pace.low < pace.pace) {
+        // would already be finished: then it is a slower book, once more with the slower pace
+        const slow = alreadyRead(c, pages, pace.low, load, group, today);
+        if (slow.read < pages * (1 - NEARLY_DONE)) { sofar = slow; slowEstimate = true; }
+      }
+      // with the engine: even its slowest paces would have finished it → longer than usual
+      overdue = engine || sofar.read >= pages * (1 - NEARLY_DONE);   // engine: not even its slowest paces fit
+      usedPace = slowEstimate ? pace.low : pace.pace;
     }
-    const overdue = sofar.read >= pages * (1 - NEARLY_DONE);
-    const usedPace = slowEstimate ? pace.low : pace.pace;
     return {
       ...base,
+      range,
       read: Math.min(sofar.read, pages),
       // expected share (0–1) at the end of a day, to compare with your entry
       expectedOn: (day) => Math.min(1, alreadyRead(c, pages, usedPace, load, group, addDays(day, 1)).read / pages),
@@ -258,10 +297,14 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
     const mid = run(pace.pace);
     const fast = run(pace.rangeHigh);   // faster pace → finished earlier
     const slow = run(pace.rangeLow);
+    // a book with its own range: everything once more with that pace, also what is read so far
+    const left = (i, p) => (i.started && !i.overdue
+      ? Math.max(i.pages * NEARLY_DONE, i.pages - alreadyRead(i.book, i.pages, p, load, group, today).read) : i.remaining);
+    const runAt = (p) => simulate(mine.map((i) => ({ id: i.book.id, remaining: left(i, p) })), p);
     for (const i of mine) {
-      i.daysLeft = mid[i.book.id];
-      i.daysLeftLow = fast[i.book.id];
-      i.daysLeftHigh = slow[i.book.id];
+      i.daysLeft = i.range ? runAt(i.range.mid)[i.book.id] : mid[i.book.id];
+      i.daysLeftLow = i.range ? runAt(i.range.high)[i.book.id] : fast[i.book.id];
+      i.daysLeftHigh = i.range ? runAt(i.range.low)[i.book.id] : slow[i.book.id];
       i.finish = i.daysLeft === null ? null : addDays(today, i.daysLeft);
     }
   }

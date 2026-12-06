@@ -11,8 +11,8 @@ So per profile:
      everything you do not know yet: your wish list, pool, catalog and what your friends like.
      Books you know in another language are dropped (same work).
   2. Within a lane the star estimate sorts ("online + your deviation", the best in the test).
-  3. Your buttons count: "Nicht für mich" pushes similar books down, "Gemerkt" lifts similar ones a little,
-     "Später" keeps a book out of the lanes for 30 days, saved ones are already under "Gemerkt".
+  3. Your buttons count: "Nicht für mich" pushes similar books down, "Will ich lesen" lifts similar ones a little,
+     "Später" keeps a book out of the lanes for 30 days, saved ones are already on "Will ich lesen".
   4. The order of the lanes comes from tonight's time-travel test: what works better for you comes first.
   5. Every book stands in only one lane (the best), with a reason that fits THIS profile.
 Result in D1 (table rec_lanes, one entry per profile).
@@ -253,7 +253,7 @@ def report(w, show_items=5):
     z = ["#### Deine Wege zu neuen Büchern (so zeigt sie die App)", "",
          f"Aus {w['candidates']} Büchern, die du noch nicht kennst. Reihenfolge der Wege: wie gut sie im Zeitreise-Test bei dir treffen. "
          f"Knöpfe: {w['buttons']['aus']} Bücher ausgeblendet, {w['buttons']['nicht_fuer_mich']}× „Nicht für mich“ und "
-         f"{w['buttons']['saved']}× „Gemerkt“ fließen in die Sortierung ein."
+         f"{w['buttons']['saved']}× „Will ich lesen“ fließen in die Sortierung ein."
          + (f" {w['series_names']} Einträge waren nur der Name einer Reihe und fallen weg"
             + (f" ({', '.join(w['series_names_titles'][:10])})" if w.get("series_names_titles") else "") + "." if w.get("series_names") else ""), ""]
     for lane in w["lanes"]:
@@ -266,7 +266,7 @@ def report(w, show_items=5):
     st = w.get("stack") or {}
     if st.get("all_items"):
         names = {b["key"]: b["title"] for b in st["all_items"]}
-        z.append(f"**Wunschliste und Gemerkt** ({len(st['all_items'])} Bücher): jetzt lesen: " + ", ".join(names[k] for k in st["now"]))
+        z.append(f"**Will ich lesen** ({len(st['all_items'])} Bücher): jetzt lesen: " + ", ".join(names[k] for k in st["now"]))
         z.append("")
     pa = [b for b in w.get("fits") or [] if b.get("finished")]
     if pa:

@@ -41,6 +41,7 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   series_tab: "open",    // series: "open" (continue) or "done" (finished)
   recap_period: "",      // e.g. "month-2026-10" or "year-2025"
   read_dates: {},        // nachgetragene Lesemonate: {Book Id: "2026-05"}
+  start_dates: {},       // start dates you entered on the book page: {titleKey: "2026-11-20"} (stats/corrections.js)
   reread_done: {},       // reread books you ticked off ("stimmt so"): {Book Id: true}
   formats: {},           // how read: {Book Id: "book" | "audio"}
   books_filter: "all",   // Buch oder Hörbuch? – list: "all", "open", a format or "review"

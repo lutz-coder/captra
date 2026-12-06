@@ -4,7 +4,8 @@
 // books on your own web page. The app embeds this widget in the browser
 // (js/ui/goodreads_widget.js) and gets a piece of HTML with title, cover and the number
 // of your Goodreads entry. Here this HTML is read and matched with the export.
-// The widget knows neither author nor page count. Those still come from the export.
+// The grid widget knows neither author nor page count. Those still come from the export.
+// For the shelf "read" the app uses the "Custom Widget" (since 4.6): it also has author, your stars and your review.
 
 import { READ, READING, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
 
@@ -23,16 +24,71 @@ function unescape(text) {
 }
 
 // Books from the widget's HTML, in Goodreads' order: [{ title, shortTitle, reviewId, cover }]
+// The "Custom Widget" (since 4.6 for the shelf "read") also has stars and the review: then rating and review too.
 export function parseWidget(html) {
+  const text = html || "";
+  if (text.includes("gr_custom_each_container")) return parseCustom(text);
   const items = [];
   const seen = new Set();
-  for (const m of (html || "").matchAll(ITEM)) {
+  for (const m of text.matchAll(ITEM)) {
     if (seen.has(m[2])) continue;
     seen.add(m[2]);
     const title = unescape(m[1]).trim();
     items.push({ title, shortTitle: unescape(m[3]).trim() || title, reviewId: m[2], cover: unescape(m[4]) });
   }
   return items;
+}
+
+// Stars as Goodreads draws them: five small pictures, full ("active"), empty ("inactive") or partly filled
+// ("25pct", "50pct", "75pct"). No stars given = five empty ones → null.
+export function starsOf(block) {
+  let stars = 0;
+  let pictures = 0;
+  for (const m of block.matchAll(/gr_flat_red_star_(active|inactive|(\d+)pct)\.png/g)) {
+    pictures += 1;
+    stars += m[1] === "active" ? 1 : m[2] ? Number(m[2]) / 100 : 0;
+  }
+  return pictures && stars > 0 ? Math.round(stars * 4) / 4 : null;
+}
+
+// One block per book: <div class="gr_custom_each_container_…"> with cover link, stars, title, author, review
+function parseCustom(html) {
+  const items = [];
+  const seen = new Set();
+  for (const block of html.split(/<div class="gr_custom_each_container_[^"]*">/).slice(1)) {
+    const m = new RegExp(ITEM.source, "i").exec(block);
+    if (!m || seen.has(m[2])) continue;
+    seen.add(m[2]);
+    const title = unescape(m[1]).trim();
+    const author = /gr_custom_author_[^"]*">[\s\S]*?<a[^>]*>([^<]*)<\/a>/.exec(block);
+    const review = /gr_custom_review_[^"]*">([\s\S]*?)<\/div>/.exec(block);
+    items.push({
+      title, shortTitle: unescape(m[3]).trim() || title, reviewId: m[2], cover: unescape(m[4]),
+      author: author ? unescape(author[1]).trim() : "",
+      rating: starsOf(block),
+      review: review ? unescape(review[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).trim() : "",
+    });
+  }
+  return items;
+}
+
+// Stars and review from the live shelf "read" are newer than the export: they win (your app entries still win
+// over both, stats/app_books.js). Matched by title like finished(). Returns the books (changed ones are copies).
+export function withLiveRatings(books, readItems) {
+  const live = new Map();
+  for (const item of readItems || []) {
+    if (item.rating == null && !item.review) continue;
+    for (const key of [titleKey(item.title), titleKey(item.shortTitle)]) if (!live.has(key)) live.set(key, item);
+  }
+  if (!live.size) return books;
+  return books.map((b) => {
+    if (!isRead(b)) return b;
+    const item = live.get(titleKey(b.title));
+    if (!item) return b;
+    const rating = item.rating ?? b.rating;
+    const review = item.review || b.review || "";
+    return rating === b.rating && review === (b.review || "") ? b : { ...b, rating, review, ratingLive: true };
+  });
 }
 
 // Matches the live shelf with the export.
@@ -106,14 +162,14 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
     } else {
       const extra = info[titleKey(item.title)] || {};
       book = makeBook({
-        id: NEW_PREFIX + item.reviewId, title: item.title, author: extra.author || "", pages: extra.pages || null, year: extra.year || null,
-        dateRead: seen, dateAdded: seen, shelf: READ, readCount: 1, pos: -1,
+        id: NEW_PREFIX + item.reviewId, title: item.title, author: extra.author || item.author || "", pages: extra.pages || null, year: extra.year || null,
+        dateRead: seen, dateAdded: seen, shelf: READ, readCount: 1, pos: -1, rating: item.rating ?? null, review: item.review || "",
       });
       added.push(book);
     }
     done.push(book);
   }
-  return { books: [...books.map((b) => changed.get(b.id) || b), ...added], finished: done };
+  return { books: withLiveRatings([...books.map((b) => changed.get(b.id) || b), ...added], readItems), finished: done };
 }
 
 // Goodreads cover addresses, by title: { titleKey: url }. The widget delivers small

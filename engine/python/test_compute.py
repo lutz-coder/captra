@@ -595,6 +595,8 @@ class ReadingPace(unittest.TestCase):
         g = r["groups"]["book"]
         self.assertLess(g["p10"], g["p50"])
         self.assertLess(g["p50"], g["p90"])
+        self.assertEqual(len(g["grid"]), 99)   # the whole distribution for the app (narrowed per book there)
+        self.assertEqual(g["grid"], sorted(g["grid"]))
         self.assertTrue(any(not row["window"] for row in g["calibration"]))   # the app's old range takes part
         self.assertGreater(g["tests"], 8)
         self.assertGreater(g["coverage"], 0.5)

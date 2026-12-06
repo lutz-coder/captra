@@ -18,6 +18,9 @@ Here the engine checks whether a better range exists:
 
 The app takes the chosen range and calculates ahead with its own day-by-day simulation (open books share the pace),
 so the result stays fresh when you start a book during the day. Books and audiobooks separately.
+It also gets the whole distribution (1 % to 99 % values): for a book you have been reading for a while without
+finishing, the fast paces at which you would already be done are impossible, so the app drops them and the range
+narrows the longer you read.
 """
 
 from datetime import date
@@ -165,6 +168,9 @@ def group_pace(samples, today):
     return {
         "method": chosen["name"], "window": chosen["window"], "half_life": chosen["half_life"], "smooth": chosen["smooth"],
         "p10": round(low, 2), "p50": round(mid, 2), "p90": round(high, 2),
+        # the whole distribution as 1 %, 2 % … 99 % values: the app narrows it for a book you have been reading
+        # for a while (paces at which you would already be finished drop out, stats/reading_forecast.js)
+        "grid": [round(float(v), 2) for v in np.quantile(paces, np.arange(1, 100) / 100)],
         "coverage": round(chosen["coverage"], 3), "tests": chosen["tests"], "nominal": NOMINAL,
         "keep_app_range": not rows[0]["window"],
         "calibration": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()} for r in rows],

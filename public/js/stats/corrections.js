@@ -9,7 +9,7 @@
 //   2. Enter it yourself: a month you choose in the app always wins.
 // With the Goodreads data copy rereads have their real date, then neither is needed.
 
-import { isRead } from "../data/books.js";
+import { READING, isRead, titleKey } from "../data/books.js";
 import { addDays, daysBetween, makeDate, yearOf } from "../data/dates.js";
 
 export const NOT_READ_AGAIN = "none";   // choice "nicht mitzählen": the book stays without a date
@@ -37,6 +37,21 @@ export function estimateRereadDates(books) {
     }
   });
   return estimates;
+}
+
+// Start dates. own: the ones you entered on the book page { titleKey: "2026-11-20" } (settings.start_dates), they win
+// over everything; seen: the day the app first saw a book on "currently-reading" (settings.started_seen), only where
+// no start date is known. A start after the end does not count.
+export function applyStartDates(books, own = {}, seen = {}) {
+  if (!Object.keys(own || {}).length && !Object.keys(seen || {}).length) return books;
+  return books.map((b) => {
+    const key = titleKey(b.title);
+    const fits = (start) => start && (b.shelf === READING || !b.dateRead || start <= b.dateRead);
+    if (fits((own || {})[key])) return own[key] === b.dateStarted ? b : { ...b, dateStarted: own[key] };
+    if (b.dateStarted) return b;
+    const start = (seen || {})[key];
+    return start && (b.shelf === READING || (b.dateRead && start <= b.dateRead)) ? { ...b, dateStarted: start } : b;
+  });
 }
 
 // Sets read dates for rereads. readDates: your choice { Book Id: "2026-05" } or

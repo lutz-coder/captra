@@ -21,7 +21,7 @@
 // Also for books not in your export (suggestions, search, friends' books; addOtherBooks()):
 // then there is short info, the blurb and "Bei dir" to add it.
 
-import { DNF, READ, READING, TO_READ, isRead, shortTitle } from "../data/books.js";
+import { DNF, READ, READING, TO_READ, isRead, shortTitle, titleKey } from "../data/books.js";
 import { daysBetween, formatDate, today } from "../data/dates.js";
 import { SHELVES, appKey, setAppBook } from "../stats/app_books.js";
 import { TAG_NAMES } from "../stats/dna.js";
@@ -186,6 +186,7 @@ function appEntryHtml(book) {
   const rating = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
   const dateRead = (entry ? entry.dateRead : isMine(book) ? book.dateRead : "") || "";
   const undated = entry ? !!entry.undated : !!book.undated;
+  const started = (settings.start_dates || {})[titleKey(book.title)] || (isMine(book) ? book.dateStarted : "") || "";
   // Books that exist only in the app (not in the Goodreads export) can be deleted completely
   const onlyApp = !(state.exportBooks || []).some((b) => appKey(b.title, b.author) === key);
   const shelfButtons = SHELVES.map(([value, label]) => `<button type="button" data-bp-shelf="${value}"${shelf === value ? ' class="active"' : ""}>${label}</button>`).join("");
@@ -202,8 +203,13 @@ function appEntryHtml(book) {
       + `<button type="button" data-bp-undated${undated ? ' class="active"' : ""}>Schon früher</button></div></div>`
       + (undated ? '<p class="note">Ohne Datum: zählt als gelesen, aber in keinem Jahr der Statistik.</p>' : "")
     : "";
+  // the start date: for the pace and the forecast (Goodreads' export has none, only the data copy or the live shelf)
+  const startRow = shelf === READ || shelf === READING || shelf === DNF
+    ? '<div class="bp-row"><span>Angefangen am</span><div class="bp-date-row">'
+      + `<input type="date" value="${esc(started)}" max="${esc(shelf === READ && !undated && dateRead ? dateRead : today())}" data-bp-start aria-label="Angefangen am"></div></div>`
+    : "";
   return '<section class="bp-section bp-app"><h3>Bei dir</h3>'
-    + `<div class="segmented bp-shelves">${shelfButtons}</div>${starsRow}${dateRow}`
+    + `<div class="segmented bp-shelves">${shelfButtons}</div>${starsRow}${startRow}${dateRow}`
     + `<p class="note bp-source">${note}</p></section>`;
 }
 
@@ -225,6 +231,16 @@ function saveAppEntry(fields) {
     if (details.has(openId) && !details.has(mine.id)) details.set(mine.id, details.get(openId));
     openId = mine.id;
   }
+  changed();
+}
+
+// Your start date (settings.start_dates, by title: it fits the export book and the widget book alike)
+function saveStart(day) {
+  const book = find(openId);
+  if (!book) return;
+  settings.start_dates = { ...(settings.start_dates || {}), [titleKey(book.title)]: day };
+  saveSettings();
+  rebuild();
   changed();
 }
 
@@ -467,6 +483,7 @@ export function setup() {
   on("click", "#book-popup [data-bp-shelf]", (event, button) => saveAppEntry({ shelf: button.dataset.bpShelf }));
   on("click", "#book-popup [data-bp-star]", (event, button) => tapStar(Number(button.dataset.bpStar)));
   on("change", "#book-popup [data-bp-date]", (event, input) => { if (input.value) saveAppEntry({ dateRead: input.value }); });
+  on("change", "#book-popup [data-bp-start]", (event, input) => { if (input.value) saveStart(input.value); });
   on("click", "#book-popup [data-bp-undated]", () => saveAppEntry({ shelf: READ, undated: true, dateRead: null }));
   on("click", "#book-popup [data-bp-app-reset]", () => saveAppEntry(null));
   document.addEventListener("click", (event) => {

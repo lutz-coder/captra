@@ -197,7 +197,8 @@ Both are explained in words at the top of their file, and the app shows the expl
 - `engine/python/reading_pace.py`: the range for those books as a distribution. Draws the pace of "the next book"
   from finished books (window of 10/20/40 books × recency weighting × optional kernel smoothing), calibrated on up to
   40 past books, each using only the books finished before it started (coverage and interval score on log pace).
-  The app keeps its own middle and its day-by-day simulation and only takes the winning range (`withPaceRange`).
+  The app takes the winning range (`withPaceRange`) and, per book, drops the paces at which an open book would
+  already be finished (`conditionalRange`): range and middle narrow the longer a book is open.
 
 ## Running it locally
 

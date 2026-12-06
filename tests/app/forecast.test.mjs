@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
 import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
-import { readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
+import { conditionalRange, readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
 import { readingSamples } from "../../engine/python_input.mjs";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
@@ -239,4 +239,27 @@ test("reading now: the late date comes from the slow pace of the range", () => {
   assert.equal(samples.length, 8);
   assert.deepEqual(Object.keys(samples[0]).sort(), ["eff_days", "end", "group", "pages", "real_start", "solo", "start"]);
   assert.ok(samples.every((s) => s.start <= s.end && s.real_start));
+});
+
+test("reading now: the longer a book is open without being finished, the narrower its range", () => {
+  const grid = Array.from({ length: 99 }, (_, i) => 5 + i);   // paces 5 … 103 pages/day
+  const all = conditionalRange(grid, Infinity);
+  assert.ok(Math.abs(all.low - 14.8) < 0.01 && Math.abs(all.high - 93.2) < 0.01);
+  const narrow = conditionalRange(grid, 40);   // finished already with more than 40 pages/day
+  assert.ok(narrow.high < 40 && narrow.low < all.low && narrow.kept < 0.4);
+  assert.equal(conditionalRange(grid, 10), null);   // almost nothing left: "länger dran als üblich"
+  // in the forecast: a book open for 16 days narrows (fast paces would have finished it)
+  const books = [];
+  for (let i = 0; i < 8; i++) {
+    const start = addDays("2026-09-01", i * 10);
+    books.push(makeBook({ id: `b${i}`, title: `B${i}`, author: "A", shelf: "read", pages: 300, dateStarted: start, dateRead: addDays(start, 9), dateAdded: start }));
+  }
+  const mc = { today: "2026-12-06", groups: { book: { p10: 10, p50: 30, p90: 100, grid: Array.from({ length: 99 }, (_, i) => 5 + i), keep_app_range: false } } };
+  const fresh = makeBook({ id: "new", title: "New", author: "A", shelf: "currently-reading", pages: 600, dateStarted: "2026-12-06", dateAdded: "2026-12-06" });
+  const older = { ...fresh, id: "old", title: "Old", dateStarted: "2026-11-20", dateAdded: "2026-11-20" };
+  const [a] = readingForecast(books, [fresh], {}, "2026-12-06", 300, 30, mc).items;
+  const [b] = readingForecast(books, [older], {}, "2026-12-06", 300, 30, mc).items;
+  assert.equal(a.range.kept, 1);   // just started: nothing known yet
+  assert.ok(b.range.kept < 1 && b.range.high < a.range.high);
+  assert.ok(b.daysLeftLow >= 1);
 });

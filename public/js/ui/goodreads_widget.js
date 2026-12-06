@@ -1,26 +1,38 @@
-// Embeds the official Goodreads widget for a shelf ("Grid Widget"), as
+// Embeds the official Goodreads widget for a shelf ("Grid Widget" or "Custom Widget"), as
 // Goodreads offers it for your own web pages: a <script> from goodreads.com that writes its
 // books into the element with the id "gr_grid_widget_".
 // The app then only reads this element (stats/live_shelf.js).
 // It is a normal request of your browser, without login and without disguise.
 
-// Only one widget at a time: all write into the same element "gr_grid_widget_".
+// For the shelf "read" the app takes the "Custom Widget" instead (custom: true): it also has your stars, your review
+// and the author. It writes into the element "gr_custom_widget_<widget_id>".
+// Only one widget at a time: all write into the same element.
 let queue = Promise.resolve();
+const CUSTOM_ID = "captra";
 
 // Returns the widget's HTML. shelf: "currently-reading", "read", "to-read"
-export function loadShelf(userId, shelf, count = 30, sort = "date_added") {
-  const run = queue.then(() => loadOne(userId, shelf, count, sort));
+export function loadShelf(userId, shelf, count = 30, sort = "date_added", { custom = false } = {}) {
+  const run = queue.then(() => loadOne(userId, shelf, count, sort, custom));
   queue = run.catch(() => {});
   return run;
 }
 
-function loadOne(userId, shelf, count, sort) {
+const address = (userId, shelf, count, sort, custom) => (custom
+  ? `https://www.goodreads.com/review/custom_widget/${encodeURIComponent(userId)}.${encodeURIComponent(shelf)}`
+    + `?shelf=${encodeURIComponent(shelf)}&sort=${sort}&order=d&num_books=${Math.min(count, 100)}`
+    + `&show_title=1&show_author=1&show_cover=1&show_rating=1&show_review=1&widget_id=${CUSTOM_ID}`
+  : `https://www.goodreads.com/review/grid_widget/${encodeURIComponent(userId)}`
+    + `?shelf=${encodeURIComponent(shelf)}&sort=${sort}&order=d&num_books=${count}`)
+  + `&_=${Date.now()}`;   // a new address every time: the browser must not keep an old list
+
+function loadOne(userId, shelf, count, sort, custom) {
   return new Promise((resolve, reject) => {
-    document.getElementById("gr_grid_widget_")?.remove();
+    const id = custom ? `gr_custom_widget_${CUSTOM_ID}` : "gr_grid_widget_";
+    document.getElementById(id)?.remove();
     // <template> instead of <div>: the content is not shown and the small thumbnails
     // are not even loaded
     const box = document.createElement("template");
-    box.id = "gr_grid_widget_";
+    box.id = id;
     document.body.appendChild(box);
 
     const script = document.createElement("script");
@@ -34,9 +46,7 @@ function loadOne(userId, shelf, count, sort) {
       if (error) reject(new Error(error));
       else resolve(html);
     };
-    script.src = `https://www.goodreads.com/review/grid_widget/${encodeURIComponent(userId)}`
-      + `?shelf=${encodeURIComponent(shelf)}&sort=${sort}&order=d&num_books=${count}`
-      + `&_=${Date.now()}`;   // a new address every time: the browser must not keep an old list
+    script.src = address(userId, shelf, count, sort, custom);
     script.onload = () => finish("");
     script.onerror = () => finish("Goodreads nicht erreichbar");
     setTimeout(() => finish("Goodreads antwortet nicht"), 15000);

@@ -229,11 +229,11 @@ def patterns_report(m):
     k = m.get("buttons")
     if k is not None and not k.get("error"):
         if not k.get("total"):
-            z += ["**Deine Knöpfe** (Gemerkt / Später / Nicht für mich): noch keine.", ""]
+            z += ["**Deine Knöpfe** (Will ich lesen / Später / Nicht für mich): noch keine.", ""]
         else:
-            names = {"saved": "Gemerkt", "later": "Später", "never": "Nicht für mich"}
+            names = {"saved": "Will ich lesen", "later": "Später", "never": "Nicht für mich"}
             parts = ", ".join(f"{names.get(a, a)} {n}" for a, n in k["arten"].items())
-            z += [f"**Deine Knöpfe:** {parts}. Von den Gemerkten hast du {k['saved_read']} inzwischen gelesen oder angefangen.", ""]
+            z += [f"**Deine Knöpfe:** {parts}. Davon hast du {k['saved_read']} inzwischen gelesen oder angefangen.", ""]
     return z
 
 

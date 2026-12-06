@@ -13,6 +13,7 @@
 
 import { READING, titleKey } from "../data/books.js";
 import { addDays, today } from "../data/dates.js";
+import { applyStartDates } from "../stats/corrections.js";
 import * as liveShelf from "../stats/live_shelf.js";
 import { loadShelf } from "./goodreads_widget.js";
 import * as log from "./log.js";
@@ -71,17 +72,10 @@ function rememberNew(books) {
   for (const b of books) if (String(b.id).startsWith(liveShelf.NEW_PREFIX)) titles[b.id] = titleKey(b.title);
 }
 
-// Enter start dates the app saw itself into the books (only where none is known)
+// Start dates: the ones you entered on the book page win, otherwise the ones the app saw itself
+// (only where none is known), stats/corrections.js applyStartDates
 export function applyStarts(books) {
-  const seen = settings.started_seen || {};
-  if (!Object.keys(seen).length) return books;
-  return books.map((b) => {
-    if (b.dateStarted) return b;
-    const start = seen[titleKey(b.title)];
-    if (!start) return b;
-    if (b.shelf === READING || (b.dateRead && start <= b.dateRead)) return { ...b, dateStarted: start };
-    return b;
-  });
+  return applyStartDates(books, settings.start_dates, settings.started_seen);
 }
 
 // Match with the export, or null if there is no live shelf (yet).
@@ -90,7 +84,8 @@ export function merged(books = state.books, day = today()) {
   const data = saved();
   if (!settings.goodreads_id || !data) return null;
   const result = liveShelf.merge(books, data.items, settings.live_seen, day, settings.live_info);
-  return { ...result, fetched: data.fetched };
+  // also books only in the widget get the start date you entered
+  return { ...result, reading: applyStartDates(result.reading, settings.start_dates), fetched: data.fetched };
 }
 
 // "heute 11:30" or "5.11., 18:02"
@@ -135,11 +130,12 @@ async function doRefresh(user, force, onChange) {
     state.liveError = "Das Goodreads-Widget sieht anders aus als erwartet, du siehst den letzten Stand.";
     return false;
   }
-  // recently read: newly finished books count right away (stars etc. come with the next export)
+  // recently read: newly finished books count right away, with stars and review
   let read = (old && old.read) || [];
   try {
-    const readHtml = await loadShelf(user, "read", READ_BOOKS, "date_read");
-    if (readHtml.includes("gr_grid")) read = liveShelf.parseWidget(readHtml);
+    // the Custom Widget: with your stars and review, so new ratings count before the next export
+    const readHtml = await loadShelf(user, "read", READ_BOOKS, "date_read", { custom: true });
+    if (readHtml.includes("gr_custom")) read = liveShelf.parseWidget(readHtml);
   } catch (error) {
     log.warning(`Regal read nicht geladen: ${error.message}`);
   }

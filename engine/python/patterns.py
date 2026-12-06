@@ -79,7 +79,7 @@ def tempo(inp):
             continue   # vermutlich lange liegen gelassen
         rows.append((b.get("format") or "book", b["pages"] / days, b["stars"]))
     groups = []
-    for name, choice in (("all_items", None), ("Buch", "book"), ("Hörbuch", "audio")):
+    for name, choice in (("alle", None), ("Buch", "book"), ("Hörbuch", "audio")):
         part = [z for z in rows if choice is None or z[0] == choice]
         if len(part) < 20:
             continue

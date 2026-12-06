@@ -520,7 +520,7 @@ function paceVariant(r) {
   return `<span>letzte ${num(r.window)} Bücher</span>, <span>${weight}</span>${r.smooth ? ", <span>geglättet</span>" : ""}`;
 }
 
-function paceMonteCarloExplain(label, p, n) {
+function paceMonteCarloExplain(label, p, n, narrowed = []) {
   const m = p.mc;
   const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
   const chosen = (r) => (m.keepApp ? !r.window : r.window === m.window && r.half_life === m.half_life && r.smooth === m.smooth);
@@ -530,8 +530,16 @@ function paceMonteCarloExplain(label, p, n) {
     + `<span>Langsam (10 %) ${num(m.p10, 1)}, Mitte ${num(m.p50, 1)}, schnell (90 %) ${num(m.p90, 1)} Seiten/Tag.</span> `
     + (m.keepApp
       ? "<span>Im Test unten war die bisherige Spanne besser, deshalb bleibt sie.</span>"
-      : "<span>Das langsame Tempo gibt das späte Datum, das schnelle das frühe, die Mitte bleibt dein Tempo aus 1.</span>")
+      : "<span>Das langsame Tempo gibt das späte Datum, das schnelle das frühe, der mittlere Wert das wahrscheinlichste.</span>")
     + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
+  if (narrowed.length) {
+    const rows = narrowed.map((i) => `<tr><th>${esc(shortTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
+      + `<td>${Math.round(i.range.kept * 100)} %</td><td>${num(i.range.low, 1)}–${num(i.range.high, 1)}</td><td>${num(i.range.mid, 1)}</td></tr>`).join("");
+    parts.push("<p><span>Pro Buch enger: Wer schon einige Lesetage dran ist und noch nicht fertig, liest nicht im schnellsten Tempo.</span> "
+      + "<span>Die Werte, mit denen du schon fertig wärst, fallen weg.</span> "
+      + "<span>Aus dem Rest kommen Spanne und Mitte für dieses Buch, auch das „erwartet“ beim Lesestand.</span></p>"
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+  }
   const rows = (m.calibration || []).filter((r, i) => i < 6 || !r.window || chosen(r)).map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${paceVariant(r)}</th>`
     + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 2)}</td></tr>`).join("");
   if (rows) {
@@ -565,7 +573,7 @@ function explainReading(rf) {
   let step = 4;
   for (const [group, p] of Object.entries(rf.paces)) {
     if (!p || !p.open || !p.mc) continue;
-    parts.push(paceMonteCarloExplain(GROUP_LABELS[group], p, step));
+    parts.push(paceMonteCarloExplain(GROUP_LABELS[group], p, step, rf.items.filter((i) => i.group === group && i.range)));
     step += 2;
   }
   return parts.join("");

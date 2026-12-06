@@ -3,6 +3,9 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.2.4 (December 2026)
+- Refined app icon: light-grey C and open book on a blue circle, light-grey tile.
+
 ## 4.2.3 (December 2026)
 - README: screenshot of the overview (demo profile) at the top.
 

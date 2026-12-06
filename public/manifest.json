@@ -3,8 +3,8 @@
   "short_name": "Captra",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#6699ff",
+  "background_color": "#e6e6e6",
+  "theme_color": "#0071bc",
   "lang": "de",
   "icons": [
     {

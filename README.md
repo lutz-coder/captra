@@ -6,6 +6,8 @@ serverless API, and a nightly engine that looks books up and computes suggestion
 **Live:** <https://captra.pages.dev> (sign-in by invitation; a password-protected demo with an invented library
 sits behind "Demo ansehen" on the sign-in page).
 
+![Captra overview: reading goal, pages, pace, books per month and currently reading (demo profile)](docs/overview.png)
+
 ## At a glance
 
 - **What it does:** turns a Goodreads export into a reading overview (goal, pace, forecasts, charts, world map of

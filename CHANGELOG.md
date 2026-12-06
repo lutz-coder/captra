@@ -3,6 +3,9 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.2.3 (December 2026)
+- README: screenshot of the overview (demo profile) at the top.
+
 ## 4.2.2 (December 2026)
 - Engine log: no more scikit-learn warnings for features without any value in a profile ("zeit_lesejahr").
 

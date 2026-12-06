@@ -27,7 +27,7 @@ const COVER_BOOKS = 200;        // this many books per shelf (newest first)
 const INFO_PER_REFRESH = 5;     // look up at most this many books per fetch
 const RETRY_DAYS = 2;           // nothing found? Ask again after this many days
 const KEEP_STARTS_DAYS = 3 * 365;   // so lange bleiben gesehene Startdaten gespeichert
-const INFO_VERSION = 6;         // 3: Hardcover first, with author; 4: German titles listed under the English one; 5: the hit with the most readers; 6: no summaries
+const INFO_VERSION = 7;         // 3: Hardcover first, with author; 4: German titles listed under the English one; 5: the hit with the most readers; 6: no summaries; 7: author from other sources
 
 const covers = { profile: null, map: {} };   // in memory, so not every cover reads localStorage
 let busy = false;                            // do not fetch twice at the same time
@@ -194,8 +194,11 @@ async function fillInfo(onChange) {
     // the wrong author (Pippi Langstrumpf), and the year was missing.
     if (entry && entry.v === INFO_VERSION && (entry.pages || (entry.checked || "") > retryAfter)) continue;
     let data = {};
+    // the author only from a result of this version: an older one may be wrong ("der Querleser" for Kafka am Strand)
+    // and would make the search miss the real book
+    const author = entry && entry.v === INFO_VERSION ? b.author || "" : "";
     try {
-      const response = await fetch(`api/bookinfo?${new URLSearchParams({ title: b.title, author: b.author || "" })}`);
+      const response = await fetch(`api/bookinfo?${new URLSearchParams({ title: b.title, author })}`);
       data = response.ok ? await response.json() : {};
     } catch (error) {
       log.warning(`Seitenzahl für ${b.title} nicht gefunden: ${error.message}`);

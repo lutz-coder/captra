@@ -129,3 +129,18 @@ test("4.1.7: summaries and study guides are not the book (Kafka am Strand by 'de
   ] };
   assert.equal(infoFromOpenlibrary(ol, "Kafka am Strand").author, "Haruki Murakami");
 });
+
+test("4.1.8: a Hardcover entry without author keeps its pages, the author comes from Open Library", async () => {
+  const fetchFn = async (url, options = {}) => {
+    if (String(url).includes("hardcover")) {
+      const hits = [{ document: { title: "Kafka am Strand", author_names: [], pages: 606, users_count: 40, release_year: 2004 } }];
+      return new Response(JSON.stringify({ data: { search: { results: { hits } } } }));
+    }
+    if (String(url).includes("openlibrary")) {
+      return new Response(JSON.stringify({ docs: [{ title: "Kafka am Strand", author_name: ["Haruki Murakami"], number_of_pages_median: 640, edition_count: 5 }] }));
+    }
+    return new Response("", { status: 503 });
+  };
+  const found = await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "t" });
+  assert.deepEqual(found, { pages: 606, author: "Haruki Murakami", year: 2004 });
+});

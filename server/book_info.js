@@ -105,7 +105,16 @@ export async function findInfo(title, author, fetchFn = fetch, env = {}, titles 
   const hits = [];
   for (const other of [...titles, title]) hits.push(...await fromHardcover(env, other, author, fetchFn));
   const best = hits.sort((a, b) => b.readers - a.readers)[0];
-  if (best) return { pages: best.pages, author: best.author || author || "", year: best.year };
+  // German entries on Hardcover often have no author ("Kafka am Strand", 606 pages): then the author comes from
+  // another hit for the book, otherwise from Open Library or Google, the pages stay those of the best hit.
+  const known = author || (best && (best.author || (hits.find((h) => h.author) || {}).author)) || "";
+  if (best && known) return { pages: best.pages, author: known, year: best.year };
+  const other = await fromOthers(title, author, fetchFn);
+  if (best) return { pages: best.pages, author: (other && other.author) || "", year: best.year || (other && other.year) || null };
+  return other;
+}
+
+async function fromOthers(title, author, fetchFn) {
   const sources = [
     [openlibraryInfoUrl(title, author), infoFromOpenlibrary],
     [googleQueryUrl("", title, author), infoFromGoogle],
@@ -130,8 +139,9 @@ export async function findInfo(title, author, fetchFn = fetch, env = {}, titles 
 // in the table book_lookup (with year). The older table bookinfo had stored some wrong
 // authors and is no longer used.
 export async function cachedInfo(db, title, author, now = Date.now(), fetchFn = fetch, env = {}) {
-  // "v6": results from before 4.1.7 (a summary by "der Querleser" with 56 pages for Kafka am Strand) count no more
-  const key = `v6|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
+  // "v7": results from before 4.1.8 count no more (4.1.7: Hardcover hit without author; 4.1.6: a summary by
+  // "der Querleser" with 56 pages for Kafka am Strand)
+  const key = `v7|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
   const row = await db.prepare("SELECT pages, author, year, checked FROM book_lookup WHERE key = ?").bind(key).first();
   if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS) && (row.pages || row.checked >= MISSING_SINCE)) {
     return row.pages ? { pages: row.pages, author: row.author, year: row.year || null } : null;

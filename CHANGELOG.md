@@ -3,6 +3,11 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.8 (December 2026)
+- Page counts of new books: when the Hardcover entry has no author (German editions often have none), the author
+  comes from another hit, Open Library or Google Books. A wrong author from an earlier lookup is no longer sent along
+  (it made the search miss the book, so no page count showed under "Gerade lese ich").
+
 ## 4.1.7 (December 2026)
 - Page counts of new books: summaries and study guides ("Kafka am Strand" by "der Querleser", 56 pages) are no longer
   taken for the book, neither their pages nor their author. Earlier results are looked up again.

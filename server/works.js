@@ -180,14 +180,15 @@ export function trendingBooks(data, thisYear) {
   }).filter((b) => b.title && b.author && b.hc.ratings >= 20);
 }
 
-// Once: books that came from Hardcover before 4.6.1 may carry the illustrator as author (Tress of the Emerald Sea –
-// Howard Lyon). Ask Hardcover again by id and replace the entry with the writer. Done = topic AUTHORS_FIXED.
-const AUTHORS_FIXED = "_authors_checked_4.6.1";
+// Once: stock entries may carry the illustrator as author (Tress of the Emerald Sea – Howard Lyon, it came from
+// Open Library, not only from Hardcover). For every entry with a Hardcover id, ask Hardcover again by id and replace
+// the entry with the writer. Done = topic AUTHORS_FIXED (4.6.1 only checked Hardcover's own entries).
+const AUTHORS_FIXED = "_authors_checked_4.6.3";
 export async function repairHardcoverAuthors(env, { now, fetchFn }) {
   const db = env.DB;
   if (await db.prepare("SELECT 1 AS x FROM catalog_topics WHERE topic = ?").bind(AUTHORS_FIXED).first()) return 0;
   const { results } = await db.prepare("SELECT c.key, c.title, c.author, c.year, c.source, c.created, h.data FROM catalog c "
-    + "JOIN hardcover_books h ON h.key = c.key WHERE c.source LIKE '%(Hardcover)'").all();
+    + "JOIN hardcover_books h ON h.key = c.key").all();
   const byId = new Map();
   for (const r of results || []) {
     let id = 0;

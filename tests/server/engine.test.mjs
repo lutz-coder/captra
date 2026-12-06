@@ -211,13 +211,17 @@ test("reviews under the same key as in the app (id|stars|text length)", () => {
   assert.deepEqual(Object.keys(data.dna), ["7"], "nur DNA der eigenen Bücher und des Pools");
 });
 
-test("without engine data readEngineState gives data: null, data that is too large is not saved", async () => {
+test("without engine data readEngineState gives data: null, large data is saved in parts", async () => {
   const db = fakeD1();
   await db.prepare("INSERT INTO engine_state (profile, computed, training, hardcover, report) VALUES (?, ?, ?, ?, ?)").bind(PROFILE, 1, "{}", "{}", "{}").run();
   assert.equal((await readEngineState(db, PROFILE)).data, null);
-  assert.equal(await saveData(db, PROFILE, { data: { pool: "x".repeat(2_000_000) } }), false);
-  assert.equal(await saveData(db, PROFILE, { data: { pool: [] } }), true);
+  const big = { pool: "x".repeat(4_000_000), titles: { "a|b": { de: "Ä", en: "A" } } };
+  assert.equal((await saveData(db, PROFILE, { computed: 5, data: big })).parts, 3);
+  assert.deepEqual((await readEngineState(db, PROFILE)).data, big, "parts put together again");
+  assert.equal((await saveData(db, PROFILE, { computed: 6, data: { pool: [] } })).parts, 1);
   assert.deepEqual((await readEngineState(db, PROFILE)).data, { pool: [] });
+  const { n } = await db.prepare("SELECT count(*) AS n FROM engine_data").first();
+  assert.equal(n, 1, "old parts removed");
 });
 
 test("\"compute now\" starts the workflow on GitHub", async () => {

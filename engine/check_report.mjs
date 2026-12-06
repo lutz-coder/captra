@@ -117,7 +117,7 @@ export function catalogLines(report) {
   if (v || report.catalogTotal !== undefined) {
     const parts = [];
     for (const t of (v && v.themes) || []) parts.push(`${t.name}: ${t.named ?? 0} genannt, ${t.added} neu${t.provider ? ` (${PROVIDER_NAMES[t.provider] || t.provider})` : ""}${t.error ? ` (Fehler: ${t.error})` : ""}`);
-    if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.added} neu${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
+    if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.added} neu${v.hardcover.authorsFixed ? `, ${v.hardcover.authorsFixed} Autor:innen korrigiert` : ""}${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
     if (v && v.openlibrary) parts.push(`Open Library gerade gefragt: ${v.openlibrary.named} genannt, ${v.openlibrary.added} neu${v.openlibrary.error ? ` (Fehler: ${v.openlibrary.error})` : ""}`);
     if (v && v.error) parts.push(`Fehler: ${v.error}`);
     lines.push(`**Bücher-Vorrat:** ${report.catalogTotal ?? "?"} Bücher${parts.length ? ` · heute: ${parts.join(" · ")}` : ""}`, "");
@@ -148,6 +148,8 @@ export function summary(report) {
     lines.push(`### ${profile}`, "");
     if (p.error) { lines.push("**Fehler:**", "```", p.error, "```", ""); continue; }
     lines.push(`${p.books} Bücher, ${p.withDna ?? "–"} mit Buch-DNA und Sternen · für Python vorbereitet in ${p.seconds} s`, "");
+    // the app data was bigger than one D1 row (server/engine_state.js MAX_ROW) and was saved in parts
+    if (p.dataParts > 1) lines.push(`App-Daten in ${p.dataParts} Teilen gespeichert (größer als eine Zeile in D1).`, "");
     lines.push(p.warnings && p.warnings.length ? `**Komisch:**\n${p.warnings.map((w) => `- ${w}`).join("\n")}` : "Nichts Komisches gefunden.", "");
   }
   return `${lines.join("\n")}\n`;

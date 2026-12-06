@@ -128,7 +128,27 @@ export function consistentVolumes(list) {
     const numbers = numbersBy(order);
     if (clean(numbers)) return numbers;
   }
-  return numbersBy(ORDERS[0]);
+  return freeSlots(numbersBy(ORDERS[0]), sources.map((src) => src.title !== null));
+}
+
+// Still a volume twice (Narnia: "Das Wunder von Narnia" has no number in its title and every source puts it on 2,
+// next to "Der König von Narnia #2"): the books with a Goodreads number keep theirs, the others that collide move to
+// the free slots from 1 on (here volume 1). If there are fewer free slots than such books, the rest stays.
+function freeSlots(numbers, fixed) {
+  const result = [...numbers];
+  const taken = new Set(result.filter((n, i) => fixed[i] && Number.isInteger(n)));
+  const movers = [];
+  const seen = new Set(taken);
+  result.forEach((n, i) => {
+    if (fixed[i] || !Number.isInteger(n)) return;
+    if (seen.has(n)) movers.push(i);
+    else seen.add(n);
+  });
+  const highest = Math.max(0, ...result.filter(Number.isInteger));
+  const free = [];
+  for (let n = 1; n <= highest; n++) if (!seen.has(n)) free.push(n);
+  movers.forEach((i, k) => { if (k < free.length) result[i] = free[k]; });
+  return result;
 }
 
 // Make series names comparable: lower case, without umlaut dots, without articles and punctuation

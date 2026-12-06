@@ -18,10 +18,30 @@ export async function saveEngineState(db, profile, { computed = Date.now(), trai
 // Too big for one row: left out, then the app looks it up itself.
 export async function saveData(db, profile, { computed = Date.now(), data }) {
   const text = JSON.stringify(data);
-  if (text.length > MAX_ROW) return false;
+  // Bigger than one row (many books + pool + titles): split into parts "profile", "profile#1", "profile#2" …
+  const parts = [];
+  for (let at = 0; at < text.length || !parts.length; at += MAX_ROW) parts.push(text.slice(at, at + MAX_ROW));
   await db.prepare("CREATE TABLE IF NOT EXISTS engine_data (profile TEXT PRIMARY KEY, computed INTEGER NOT NULL, data TEXT NOT NULL)").run();
-  await db.prepare("INSERT OR REPLACE INTO engine_data (profile, computed, data) VALUES (?, ?, ?)").bind(profile, computed, text).run();
-  return true;
+  for (const [i, part] of parts.entries()) {
+    await db.prepare("INSERT OR REPLACE INTO engine_data (profile, computed, data) VALUES (?, ?, ?)").bind(partName(profile, i), computed, part).run();
+  }
+  // parts left over from a bigger run before
+  await db.prepare("DELETE FROM engine_data WHERE profile LIKE ? AND computed <> ?").bind(`${profile}#%`, computed).run();
+  return { bytes: text.length, parts: parts.length };
+}
+
+const partName = (profile, i) => (i ? `${profile}#${i}` : profile);
+
+async function readData(db, profile) {
+  const first = await db.prepare("SELECT computed, data FROM engine_data WHERE profile = ?").bind(profile).first();
+  if (!first) return null;
+  let text = first.data;
+  for (let i = 1; ; i++) {
+    const part = await db.prepare("SELECT computed, data FROM engine_data WHERE profile = ?").bind(partName(profile, i)).first();
+    if (!part || part.computed !== first.computed) break;
+    text += part.data;
+  }
+  return parse(text, null);
 }
 
 const parse = (text, fallback) => { try { return JSON.parse(text); } catch { return fallback; } };
@@ -36,8 +56,7 @@ export async function readEngineState(db, profile) {
   if (!row) return null;
   let data = null;
   try {
-    const extra = await db.prepare("SELECT computed, data FROM engine_data WHERE profile = ?").bind(profile).first();
-    if (extra) data = parse(extra.data, null);
+    data = await readData(db, profile);
   } catch { /* exists only after the engine's first run */ }
   // The lanes to new books (engine/python/wege.py writes them into the table wege)
   let lanes = null;

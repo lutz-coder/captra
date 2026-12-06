@@ -3,6 +3,14 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.6.3 (December 2026)
+- Titles in your language now arrive: the app data got bigger than one D1 row (2 MB) with the titles and was not
+  saved at all, so the app kept the old state. Bigger data is now saved in parts (`saveData`), the report says so.
+- Series: a volume without a Goodreads number no longer lands on the number of another one; it takes a free place
+  (Narnia: "Das Wunder von Narnia" is volume 1 again, `freeSlots`).
+- Hardcover authors: the one-time repair checks all stock entries with a Hardcover book, whatever the source
+  ("Tress of the Emerald Sea" by Brandon Sanderson, not the illustrator). The report shows how many were fixed.
+
 ## 4.6.2 (December 2026)
 - Book page: a friend's book (or any other book) that you have too opens as your own copy, so "Bei dir" shows your
   shelf and stars ("Die schönste Version" from Person 6's list). Same work by `findWork` + `sameAuthor` (`ownCopy`).

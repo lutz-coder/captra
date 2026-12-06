@@ -416,7 +416,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
         await mkdir(outputDir, { recursive: true });
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly, titlesOf })));
       }
-      profileReport.data = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf }) });
+      const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf }) });
+      profileReport.data = true;
+      profileReport.dataParts = saved.parts;   // more than 1: bigger than one D1 row, saved in parts
       log(`Profile prepared (${profileReport.withDna} books with book DNA), ${profileReport.seconds} s`);   // no profile name: the log is public
     } catch (error) {
       profileReport.error = error.stack || error.message;

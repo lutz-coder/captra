@@ -584,7 +584,10 @@ def report_text(b):
     if v or b.get("catalogTotal") is not None:
         parts = [f"{t['name']}: {t.get('named', 0)} genannt, {t['added']} neu" + (f" (Fehler: {t['error']})" if t.get("error") else "") for t in (v or {}).get("themes") or []]
         if (v or {}).get("hardcover"):
-            parts.append(f"Hardcover viel gelesen: {v['hardcover'].get('added', 0)} neu")
+            h = v["hardcover"]
+            parts.append(f"Hardcover viel gelesen: {h.get('added', 0)} neu"
+                         + (f", {h['authorsFixed']} Autor:innen korrigiert" if h.get("authorsFixed") else "")
+                         + (f" (Fehler: {h['error']})" if h.get("error") else ""))
         if (v or {}).get("openlibrary"):
             o = v["openlibrary"]
             parts.append(f"Open Library gerade gefragt: {o.get('named', 0)} genannt, {o.get('added', 0)} neu" + (f" (Fehler: {o['error']})" if o.get("error") else ""))

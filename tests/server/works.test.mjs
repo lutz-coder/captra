@@ -191,12 +191,12 @@ test("Hardcover: the writer counts as author, not the illustrator", async () => 
   assert.equal(book.author, "Brandon Sanderson");
 });
 
-test("Hardcover books with the illustrator as author are repaired once", async () => {
+test("stock books with the illustrator as author are repaired once (any source with a Hardcover id)", async () => {
   const { repairHardcoverAuthors, ensureTables: ensure } = await import("../../server/works.js");
   const db = fakeD1();
   await ensure(db);
   await db.prepare("INSERT INTO catalog (key, title, author, year, source, created) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind("tressoftheemeraldsea|lyon", "Tress of the Emerald Sea", "Howard Lyon", 2023, "Vorrat: Neu und viel gelesen (Hardcover)", 1).run();
+    .bind("tressoftheemeraldsea|lyon", "Tress of the Emerald Sea", "Howard Lyon", 2023, "Vorrat: Gerade gefragt (Open Library)", 1).run();
   await db.prepare("INSERT INTO hardcover_books (key, data, checked) VALUES (?, ?, ?)").bind("tressoftheemeraldsea|lyon", JSON.stringify({ id: 42 }), 1).run();
   let calls = 0;
   const fetchFn = async () => { calls += 1; return new Response(JSON.stringify({ data: { books: [{ id: 42, contributions: [

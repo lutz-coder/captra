@@ -79,7 +79,7 @@ def question(books, axis_list, tags_vocab, max_tags):
 "k": 1 = du kennst das Buch sicher. 2 = du kennst es nicht sicher, aber in [eckigen Klammern] steht eine Inhaltsangabe: dann nur daraus.
      0 = weder noch, dann nichts weiter ausfüllen.
 "th": 1 bis 4 Themen, das wichtigste zuerst, nur aus dieser Liste: {", ".join(THEMES)}
-"z": wann die Handlung spielt, eines von: {", ".join(ERAS)} (Sachbuch: worüber es hauptsächlich geht; "" wenn unklar)
+"z": wann die Handlung spielt, eines von: {", ".join(ERAS)} (Sachbuch: worüber es hauptsächlich geht; weglassen, wenn unklar)
 "p": wer erzählt, eines von: {", ".join(POVS)}
 "ol": Sprache der Erstausgabe als ISO-Code ("de", "en", "ja", "es" …)
 "a": {len(axis_list)} Zahlen von 1 bis 5, wie sich das Buch liest:
@@ -91,11 +91,12 @@ Bücher:
 
 
 def schema(tags_vocab, axes_count=8, max_tags=8):
+    # no "" in an enum: Gemini rejects the whole request with 400 (all models, December 2026); unclear = leave it out
     text, number = {"type": "STRING"}, {"type": "INTEGER"}
     return {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["n", "t", "k"], "properties": {
         "n": number, "t": text, "k": number,
         "th": {"type": "ARRAY", "items": {"type": "STRING", "enum": THEMES}, "maxItems": 4},
-        "z": {"type": "STRING", "enum": ERAS + [""]}, "p": {"type": "STRING", "enum": POVS + [""]}, "ol": text,
+        "z": {"type": "STRING", "enum": ERAS}, "p": {"type": "STRING", "enum": POVS}, "ol": text,
         "a": {"type": "ARRAY", "items": number, "minItems": axes_count, "maxItems": axes_count},
         "s": {"type": "ARRAY", "items": {"type": "STRING", "enum": list(tags_vocab)}, "maxItems": max_tags}}}}
 

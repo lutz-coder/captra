@@ -8,7 +8,8 @@ export { liveData, prepareBooks, profileSettings } from "../public/js/stats/prof
 
 // Books on the live shelf (Goodreads widget) that are not in the export yet. The widget knows no author: it comes
 // from the page count lookup of the app (settings.live_info). Without an author they wait for the next run.
-export function liveBooks(raw) {
+// byTitle: {titleKey: author} found by the lookup for titles without an author (table title_authors)
+export function liveBooks(raw, byTitle = {}) {
   const books = [];
   for (const r of raw) {
     if (!r.live || !Array.isArray(r.live.items)) continue;
@@ -16,7 +17,7 @@ export function liveBooks(raw) {
     const info = r.settings.live_info || {};
     for (const item of r.live.items) {
       const title = item.shortTitle || item.title;
-      const author = (info[titleKey(item.title)] || {}).author || "";
+      const author = (info[titleKey(item.title)] || {}).author || byTitle[titleKey(title)] || byTitle[titleKey(item.title)] || "";
       if (title && author && !known.has(titleKey(title)) && !known.has(titleKey(item.title))) books.push({ title, author });
     }
   }
@@ -42,4 +43,25 @@ export function fillMissingAuthors(books, sources) {
     filled += 1;
   }
   return filled;
+}
+
+// Titles that still have no author (e.g. a friend's live shelf: the widget gives none, and only the friend's own app
+// looks it up). The Python lookup asks Hardcover by title (table title_authors). Your read/reading books first.
+export function titlesWithoutAuthor(raw, books, byTitle = {}, max = 30) {
+  const seen = new Set();
+  const out = [];
+  const add = (title) => {
+    const t = String(title || "").trim();
+    const k = titleKey(t);
+    if (k.length < 3 || seen.has(k) || byTitle[k]) return;
+    seen.add(k);
+    out.push({ title: t });
+  };
+  for (const b of books) if (!String(b.author || "").trim()) add(b.title);
+  for (const r of raw) {
+    if (!r.live || !Array.isArray(r.live.items)) continue;
+    const info = r.settings.live_info || {};
+    for (const item of r.live.items) if (!(info[titleKey(item.title)] || {}).author) add(item.shortTitle || item.title);
+  }
+  return out.slice(0, max);
 }

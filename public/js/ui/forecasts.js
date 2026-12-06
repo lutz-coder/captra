@@ -6,27 +6,35 @@
 import { READING, isRead } from "../data/books.js";
 import { today, yearOf } from "../data/dates.js";
 import { median } from "../stats/common.js";
-import { forecast } from "../stats/forecast.js";
+import { forecast, withMonteCarlo } from "../stats/forecast.js";
 import { yearNumbers } from "../stats/overview.js";
 import { readingForecast } from "../stats/reading_forecast.js";
 import { withFirstYear } from "../stats/series.js";
+import { lanes } from "./engine_state.js";
 import { merged } from "./live.js";
 import { saveSettings, settings, state } from "./state.js";
 
-const memo = { books: null, day: "", year: null, reading: null, readingKey: "" };
+const memo = { books: null, day: "", engine: null, goal: 0, year: null, reading: null, readingKey: "" };
 
 export function yearForecast() {
   const day = today();
-  if (memo.books !== state.books || memo.day !== day) {
+  const engine = lanes();   // arrives after the start: then compute again with the engine's range
+  // the goal of this year (like currentGoal in pages/overview.js), for the chance to reach it
+  const goal = Number(settings.goal_year) === yearOf(day) ? Number(settings.goal) || 0 : 0;
+  if (memo.books !== state.books || memo.day !== day || memo.engine !== engine || memo.goal !== goal) {
     memo.books = state.books;
     memo.day = day;
+    memo.engine = engine;
+    memo.goal = goal;
     memo.reading = null;
-    memo.year = forecast(state.books, day, settings.forecast_method);
+    const fc = forecast(state.books, day, settings.forecast_method);
     // remember the chosen weighting, so it does not change next time without a reason
-    if (memo.year && !memo.year.fallback && memo.year.method !== settings.forecast_method) {
-      settings.forecast_method = memo.year.method;
+    if (fc && !fc.fallback && fc.method !== settings.forecast_method) {
+      settings.forecast_method = fc.method;
       saveSettings();
     }
+    // range and middle from the engine's Monte Carlo, when it is there and fresh (engine/python/forecast.py)
+    memo.year = withMonteCarlo(fc, (engine || {}).forecast, day, goal);
   }
   return memo.year;
 }

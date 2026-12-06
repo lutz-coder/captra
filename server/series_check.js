@@ -41,7 +41,7 @@ ${list}` },
 export const MIN_AGE = 12;   // you must be at least this old to publish a book
 
 // Make titles comparable: lower case, without a leading article, only letters and digits
-const plain = (text) => String(text || "").toLowerCase().trim().replace(/^(der|die|das|ein|eine|the|a|an|le|la|les|el)\s+/, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, "").replace(/[^a-z0-9]/g, "");
+const plain = (text) => String(text || "").toLowerCase().trim().replace(/^(der|die|das|ein|eine|the|a|an|le|la|les|el)\s+/, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, "").replace(/[^\p{L}\p{N}]/gu, "");   // every script, not only a–z
 
 // Does the answer belong to the book asked? said: title from the answer ("t"), asked: title from the list.
 // Equal, or one starts with the other (subtitle, series addition), at least 4 characters.

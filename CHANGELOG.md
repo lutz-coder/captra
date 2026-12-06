@@ -3,6 +3,18 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.4 (December 2026)
+- Forecast until New Year's Eve as a distribution: the engine plays the remaining days through 4000 times with
+  blocks of real reading days (Monte Carlo) and gives the range and the chance to reach the goal. A calibration on
+  weekly points in the past checks how often each variant's 80 % range was right; the best one by interval score is
+  used, the app's old range included. "Wie wird das berechnet?" shows the table.
+- Book DNA, second round: Gemini rejected every request (400) because the answer format had an empty enum value;
+  the report now names Gemini's reason for a 400.
+- Content fingerprints: at most 300 per run, slower requests, one wait after a 429; shorter error in the report.
+- Titles in other scripts (Cyrillic, Japanese …) pass the AI's title check and Hardcover matching.
+- Books without an author (a friend's Goodreads live shelf) get their author from Hardcover by title (table
+  `title_authors`) and then a brief and book DNA like all others.
+
 ## 4.3.1 (December 2026)
 - "Du und …": audiobook share from the format chosen in the app (Buch/Hörbuch), not from the Goodreads edition.
 

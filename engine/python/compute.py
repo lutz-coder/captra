@@ -34,6 +34,7 @@ from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
 from connection import d1  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 from models import clamp, best_model, final, backtest, top_features  # noqa: E402
+from forecast import report as forecast_report, year_forecast  # noqa: E402
 
 SHOW = 10   # as many suggestions as in the app
 
@@ -113,6 +114,7 @@ def report(results):
     for e in results:
         rows += [f"### {e['profile']}", ""]
         rows += lanes_report(e.get("lanes"))   # first: what the app shows
+        rows += forecast_report(e.get("forecast"))
         if e.get("note"):
             rows += [e["note"], ""]
             continue
@@ -423,6 +425,12 @@ def main(folder):
                     result["spotify"] = True
             except Exception as error:
                 result["spotify"] = f"Fehler: {error}"[:200]
+            try:   # books until New Year's Eve as a distribution, with calibration (forecast.py)
+                result["forecast"] = year_forecast(inp, inp.get("goal") or 0)
+            except Exception as error:
+                result["forecast"] = {"error": f"{type(error).__name__}: {error}"[:300]}
+            if isinstance(result.get("lanes"), dict) and not result["lanes"].get("error"):
+                result["lanes"]["forecast"] = result["forecast"]   # goes to the app with the lanes (table rec_lanes)
             if isinstance(result.get("lanes"), dict) and result["lanes"].get("lanes") is not None:
                 result["wege_gespeichert"] = save_lanes(d1, inp["profile"], result["lanes"])
             people = None   # forget right away

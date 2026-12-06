@@ -12,7 +12,9 @@ import time
 
 from connection import d1, gemini_ready, gemini_embeddings
 
-PAUSE = 1.5             # Sekunden zwischen zwei Anfragen (kostenloses Gemini-Limit)
+PAUSE = 12              # seconds between two requests: the free limit counts texts and tokens per minute, not requests
+PER_RUN = 300           # at most this many new fingerprints per run; the rest comes the next nights
+LIMIT_WAIT = 65         # after a 429: wait a minute once, then try the same part again
 
 TABLE = ("CREATE TABLE IF NOT EXISTS book_content (key TEXT PRIMARY KEY, summary TEXT NOT NULL, embedding TEXT NOT NULL, "
            "model TEXT NOT NULL, checked INTEGER NOT NULL)")
@@ -93,7 +95,16 @@ WITHOUT_TEXT = set()   # keys without a description (no embedding possible until
 PER_FINGERPRINT = 50   # so viele Texte pro Fingerabdruck-Anfrage
 
 
-def fetch(books, log=print):
+def short_error(error):
+    """Google's long JSON error → model, code and the first sentence of its message"""
+    import re
+    text = str(error)
+    message = re.search(r'"message":\s*"([^"\\.]{1,120})', text)
+    head = re.match(r"[^{]{0,120}", text).group(0).strip(" :{")
+    return f"{head} – {message.group(1)}" if message else text[:160]
+
+
+def fetch(books, log=print, sleep=time.sleep):
     """Fetch missing embeddings. books: [{key, title, author}].
 
     The short description comes from the book brief; here only the embedding is made from it. Books without a
@@ -106,21 +117,28 @@ def fetch(books, log=print):
     missing = [k for k in key_list if k not in present]
     problem = "" if gemini_ready() or not missing else "kein Gemini-Schlüssel"
     texts = brief_texts(missing) if missing else {}
-    with_text = [k for k in missing if k in texts]
+    with_text = [k for k in missing if k in texts][:PER_RUN]
     if with_text and gemini_ready():
-        for start in range(0, len(with_text), PER_FINGERPRINT):
+        waited = False
+        start = 0
+        while start < len(with_text):
             part = with_text[start:start + PER_FINGERPRINT]
             try:
                 model, fingerprints = gemini_embeddings([f"{names[k]['title']} by {names[k].get('author', '')}. {texts[k]}" for k in part])
             except Exception as error:
-                problem = f"Fingerabdrücke nicht bekommen: {error}"
+                if "429" in str(error) and not waited:
+                    waited = True
+                    sleep(LIMIT_WAIT)
+                    continue
+                problem = f"Fingerabdrücke nicht bekommen: {short_error(error)}"
                 log(f"Content: {problem}")
                 break
+            start += PER_FINGERPRINT
             for k, e in zip(part, fingerprints or []):
                 save(k, texts[k], e, model)
                 present[k] = e
                 MODEL_OF[k] = model or ""
-            time.sleep(PAUSE)
+            sleep(PAUSE)
     # counted honestly: "open" are only books with a description (they really come up in the next run);
     # those without one are kept in NO_TEXT (report per profile)
     WITHOUT_TEXT.clear()

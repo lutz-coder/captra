@@ -100,7 +100,7 @@ def _plain(text):
     import unicodedata
     t = "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
     t = re.sub(r"\([^)]*\)", "", t)
-    return re.sub(r"[^a-z0-9]", "", t)
+    return re.sub(r"[\W_]", "", t)   # letters of every script count (Cyrillic, Japanese …), not only a–z
 
 
 def same_title(said, asked):
@@ -227,6 +227,13 @@ def sample(text):
 
 # ------------------------------------------------------------ Providers
 
+def _reason(error):
+    """Gemini's own words for a 400 (e.g. which part of the answer format it rejects), short"""
+    text = str(getattr(error, "msg", "") or "")
+    found = re.search(r'"message":\s*"([^"]{1,160})', text)
+    return " ".join((found.group(1) if found else text[-120:]).split())
+
+
 def _gemini(prompt, answer_schema, post=_post):
     """→ (text, model). Error if no model answers."""
     last_one, attempts, all_items = None, 0, []
@@ -243,7 +250,7 @@ def _gemini(prompt, answer_schema, post=_post):
             answer = post(f"{GEMINI}/models/{model}:generateContent", {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": config},
                            {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, time_value=120)
         except urllib.error.HTTPError as error:
-            last_one = f"{model}: {error.code}"
+            last_one = f"{model}: {error.code}" + (f" ({_reason(error)})" if error.code == 400 else "")
             all_items.append(last_one)
             if error.code == 404:
                 _blocked.add(model)    # does not exist (any more): does not count as a try
@@ -289,7 +296,7 @@ def _groq(prompt, post=_post):
         except urllib.error.HTTPError as error:
             # with the reason (e.g. "error code: 1010" = Cloudflare blocks the client) and all models in the report
             reason = re.sub(r"\s+", " ", str(getattr(error, "msg", "") or ""))[-80:]
-            last_one = f"{model}: {error.code}"
+            last_one = f"{model}: {error.code}" + (f" ({_reason(error)})" if error.code == 400 else "")
             all_items.append(f"{last_one} ({reason})" if reason and not all_items else last_one)
             if error.code in (400, 404, 429) or (error.code == 403 and "1010" not in reason):
                 _blocked.add(model)

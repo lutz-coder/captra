@@ -427,3 +427,16 @@ test("live shelf: books not yet in the export get a brief (their other titles), 
   }];
   assert.deepEqual(liveBooks(raw), [{ title: "Kafka am Strand", author: "Haruki Murakami" }]);
 });
+
+test("live shelf of a friend: titles without an author go to the lookup, its answer fills them in", async () => {
+  const { liveBooks, titlesWithoutAuthor } = await import("../../engine/profile_books.mjs");
+  const raw = [{
+    data: { books: [{ title: "Die schönste Version", author: "" }] },
+    live: { items: [{ title: "Die schönste Version", shortTitle: "Die schönste Version" }, { title: "Neu ohne Autor", shortTitle: "Neu ohne Autor" }] },
+    settings: {},
+  }];
+  assert.deepEqual(titlesWithoutAuthor(raw, raw[0].data.books), [{ title: "Die schönste Version" }, { title: "Neu ohne Autor" }]);
+  const byTitle = { [titleKeyOf("Neu ohne Autor")]: "Jemand", [titleKeyOf("Die schönste Version")]: "Ruth-Maria Thomas" };
+  assert.deepEqual(titlesWithoutAuthor(raw, raw[0].data.books, byTitle), []);
+  assert.deepEqual(liveBooks(raw, byTitle), [{ title: "Neu ohne Autor", author: "Jemand" }]);
+});

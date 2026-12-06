@@ -226,3 +226,40 @@ export function monthForecast(books, today, rate) {
   const daysLeft = dayNumber(end) - dayNumber(today);
   return { done, forecast: Math.round(done + rate * daysLeft), daysLeft };
 }
+
+// ── Monte Carlo from the engine (engine/python/forecast.py) ─────────────────────────────────
+// At night the engine plays the rest of the year through 4000 times with stretches of your real reading days and
+// checks on your past how often its 80 % range was right (calibration). Here only today's numbers go in:
+// books read by now, and the engine's distribution scaled to the days left (the engine ran on mc.today).
+export const MC_MAX_AGE = 3;   // days; an older engine result is not used
+
+export function withMonteCarlo(fc, mc, today, goal = 0) {
+  if (!fc || !mc || mc.note || mc.error || !mc.today || !Array.isArray(mc.histogram)) return fc;
+  const age = dayNumber(today) - dayNumber(mc.today);
+  if (age < 0 || age > MC_MAX_AGE || yearOf(mc.today) !== fc.year || !mc.days_left || fc.daysLeft <= 0) return fc;
+  const scale = Math.min(1, fc.daysLeft / mc.days_left);
+  const low = Math.round(fc.done + mc.p10 * scale);
+  const mid = Math.round(fc.done + mc.p50 * scale);
+  const high = Math.round(fc.done + mc.p90 * scale);
+  const pace = fc.done + fc.remaining;   // the middle line of the chart stays the pace; the range ends at low/high
+  let chance = null;
+  if (goal) {
+    chance = 0;
+    mc.histogram.forEach((p, k) => { if (fc.done + k * scale >= goal - 0.5) chance += p; });
+  }
+  const rows = Array.isArray(mc.calibration) ? mc.calibration : [];
+  // in the test the app's own range was better: it stays, the Monte Carlo only gives the chance for the goal
+  const range = mc.keep_app_range ? {} : { total: mid, low, high, lowOffset: low - pace, highOffset: high - pace };
+  return {
+    ...fc,
+    ...range,
+    mc: {
+      keepApp: Boolean(mc.keep_app_range),
+      method: mc.method, coverage: mc.coverage ?? null, tests: mc.tests || 0, nominal: mc.nominal || 0.8,
+      horizon: mc.horizon, chance, scaled: scale < 1, engineDay: mc.today, paceTotal: Math.round(pace),
+      p10: mc.p10 * scale, p50: mc.p50 * scale, p90: mc.p90 * scale,
+      // the chosen variant, the app's old range and the best of the rest, for "Wie wird das berechnet?"
+      calibration: rows.filter((r, i) => i < 3 || r.name === mc.method || !r.block),
+    },
+  };
+}

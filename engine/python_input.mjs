@@ -110,6 +110,8 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
 
   return {
     profile, today, axes: AXES.map(([name]) => name), tags: TAGS,
+    // reading goal of this year (for the chance in the Monte Carlo forecast, engine/python/forecast.py)
+    goal: Number(settings.goal_year) === Number(String(today).slice(0, 4)) ? Number(settings.goal) || 0 : 0,
     books: ownBooks.filter((b) => [READ, DNF, TO_READ, READING].includes(b.shelf)),
     candidates,
     // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal

@@ -478,6 +478,52 @@ class Tests(unittest.TestCase):
         self.assertEqual(vectors, {})
 
 
+class YearForecast(unittest.TestCase):
+    """Monte Carlo forecast until New Year's Eve and its calibration (forecast.py)"""
+
+    @staticmethod
+    def books(per_day, start="2025-01-01", end="2026-12-06"):
+        from datetime import date, timedelta
+        out, d = [], date.fromisoformat(start)
+        while d <= date.fromisoformat(end):
+            out += [{"shelf": "read", "date_read": d.isoformat()}] * per_day(d)
+            d += timedelta(1)
+        return out
+
+    def test_steady_reader_has_no_range(self):
+        import forecast
+        f = forecast.year_forecast({"today": "2026-12-06", "books": self.books(lambda d: 1)}, goal=360)
+        self.assertEqual((f["days_left"], f["p10"], f["p50"], f["p90"]), (25, 25, 25, 25))
+        self.assertEqual(f["done"], 340)
+        self.assertAlmostEqual(sum(f["histogram"]), 1, places=3)
+        self.assertEqual(f["goal_chance"], 1.0)
+        self.assertTrue(all(r["coverage"] == 1 for r in f["calibration"]))
+
+    def test_streaky_reader(self):
+        import forecast
+        # ten days with two books, twenty days with none: the range must be wide, the goal uncertain
+        f = forecast.year_forecast({"today": "2026-12-06", "books": self.books(lambda d: 2 if d.toordinal() % 30 < 10 else 0)}, goal=250)
+        self.assertLess(f["p10"], f["p90"])
+        self.assertGreater(f["goal_chance"], 0)
+        self.assertLess(f["goal_chance"], 1)
+        names = [r["name"] for r in f["calibration"]]
+        self.assertIn(f["method"], names)
+        self.assertTrue(any(n.startswith("Bisher in der App") for n in names))
+        self.assertTrue(any("Kalibrierung" in line for line in forecast.report(f)))
+
+    def test_too_little(self):
+        import forecast
+        self.assertIn("note", forecast.year_forecast({"today": "2026-12-06", "books": []}))
+        f = forecast.year_forecast({"today": "2026-12-06", "books": self.books(lambda d: 1, start="2026-11-01")})
+        self.assertEqual(f["tests"], 0)       # no test points yet: a plain default, no calibration
+        self.assertEqual(f["calibration"], [])
+
+    def test_interval_score(self):
+        import forecast
+        self.assertEqual(forecast.interval_score(10, 20, 15), 10)
+        self.assertAlmostEqual(forecast.interval_score(10, 20, 22), 30)
+
+
 if __name__ == "__main__":
     unittest.main()
 

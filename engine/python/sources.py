@@ -66,7 +66,7 @@ def last_name(author):
 def normal_title(title):
     t = unicodedata.normalize("NFD", search_title(title).lower())
     t = "".join(c for c in t if not unicodedata.combining(c)).replace("ß", "ss")
-    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+    return re.sub(r"[\W_]+", " ", t).strip()   # every script (Cyrillic, Japanese …), not only a–z
 
 
 VOLUME = re.compile(r"(?:#\s*|\b(?:band|book|teil|vol\.?|volume|tome)\s+|\s)(\d{1,2})(?=\s*(?:$|[:\-–—.,)]|\s))", re.I)
@@ -165,6 +165,30 @@ def hits(payload, title, author):
         "moods": _words(d.get("moods") or cached.get("Mood")), "genres": _words(d.get("genres") or cached.get("Genre")),
         "warnings": _words(d.get("content_warnings") or cached.get("Content Warning")),
     }
+
+
+def author_by_title(payload, title):
+    """Author for a title alone (no author known): only hits with exactly this title; among them the most read.
+    → name or '' (also '' when the most read hits name different authors with similar counts)"""
+    result = ((payload or {}).get("search") or {}).get("results")
+    if isinstance(result, str):
+        try:
+            result = json.loads(result)
+        except ValueError:
+            result = None
+    docs = [(h or {}).get("document") or {} for h in ((result or {}).get("hits") or [])]
+    wanted = normal_title(title)
+    same = [d for d in docs if wanted and normal_title(d.get("title")) == wanted and (d.get("author_names") or [])]
+    if not same:
+        return ""
+    same.sort(key=lambda d: -_number(d.get("users_count")))
+    first = same[0]
+    name = str(first["author_names"][0]).strip()
+    # two different authors with about as many readers: unclear, better none
+    rival = next((d for d in same[1:] if str(d["author_names"][0]).strip() != name), None)
+    if rival and _number(rival.get("users_count")) * 2 > _number(first.get("users_count")):
+        return ""
+    return name
 
 
 def _with_original(b):

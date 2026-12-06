@@ -463,5 +463,93 @@ class FirstYear(unittest.TestCase):
         self.assertEqual(lookup.first_year([]), 0)
 
 
+class GeminiRequests(unittest.TestCase):
+    """What Gemini accepts as answer format, and what the report says when it refuses"""
+
+    def test_no_empty_value_in_any_enum(self):
+        import themes
+
+        def enums(node):
+            if isinstance(node, dict):
+                if "enum" in node:
+                    yield node["enum"]
+                for v in node.values():
+                    yield from enums(v)
+            elif isinstance(node, list):
+                for v in node:
+                    yield from enums(v)
+        for answer_format in (themes.schema(TAGS, 8, 8), ai.schema(TAGS, 8, 8)):
+            for values in enums(answer_format):
+                self.assertNotIn("", values)
+
+    def test_reason_for_400_in_the_report(self):
+        error = urllib.error.HTTPError("u", 400, 'Bad Request: {"error": {"code": 400, "message": "enum[9]: cannot be empty"}}', {}, None)
+        self.assertEqual(ai._reason(error), "enum[9]: cannot be empty")
+
+    def test_short_embedding_error(self):
+        import content
+        text = 'Gemini-Embeddings nicht erreichbar (gemini-embedding-001: HTTP Error 429: Too Many Requests: {\n "error": {\n "message": "You exceeded your current quota, please check. More"'
+        self.assertEqual(content.short_error(text),
+                         "Gemini-Embeddings nicht erreichbar (gemini-embedding-001: HTTP Error 429: Too Many Requests – You exceeded your current quota, please check")
+
+
+class NonLatinTitles(unittest.TestCase):
+    """Cyrillic and Japanese titles: the AI's echo is checked like any other title"""
+
+    def test_same_title(self):
+        self.assertTrue(ai.same_title("Преступление и наказание", "Преступление и наказание"))
+        self.assertTrue(ai.same_title("嫌われる勇気 / The Courage to Be Disliked", "嫌われる勇気"))
+        self.assertFalse(ai.same_title("Война и мир", "Преступление и наказание"))
+        self.assertFalse(ai.same_title("", "Преступление и наказание"))
+
+    def test_hardcover_title_not_empty(self):
+        from sources import normal_title
+        self.assertEqual(normal_title("Преступление и наказание"), "преступление и наказание")
+        self.assertNotEqual(normal_title("Война и мир"), normal_title("Преступление и наказание"))
+
+
+def search_payload(*docs):
+    return {"search": {"results": {"hits": [{"document": d} for d in docs]}}}
+
+
+class AuthorsByTitle(unittest.TestCase):
+    """Books with a title only (a friend's Goodreads live shelf): author from Hardcover"""
+
+    def test_exact_title_most_read(self):
+        from sources import author_by_title
+        payload = search_payload({"title": "Die schönste Version", "author_names": ["Ruth-Maria Thomas"], "users_count": 900},
+                                 {"title": "Die schönste Version meiner selbst", "author_names": ["Jemand"], "users_count": 5000},
+                                 {"title": "Die schönste Version", "author_names": ["Andere"], "users_count": 10})
+        self.assertEqual(author_by_title(payload, "Die schönste Version"), "Ruth-Maria Thomas")
+
+    def test_unclear_or_missing(self):
+        from sources import author_by_title
+        tie = search_payload({"title": "Heimat", "author_names": ["A"], "users_count": 100},
+                             {"title": "Heimat", "author_names": ["B"], "users_count": 80})
+        self.assertEqual(author_by_title(tie, "Heimat"), "")
+        self.assertEqual(author_by_title(search_payload(), "Heimat"), "")
+
+    def test_each_title_once_and_saved(self):
+        d1 = fake_d1()
+        for sql in lookup.TABLES:
+            d1(sql)
+        asked = []
+
+        class FakeHc:
+            def ask(self, query, variables):
+                asked.append(variables["q"])
+                return search_payload({"title": "Die schönste Version", "author_names": ["Ruth-Maria Thomas"], "users_count": 9})
+        now = 1_765_000_000_000
+        out = lookup.authors_by_title(d1, FakeHc(), [{"title": "Die schönste Version"}, {"title": "Gibt es nicht"}], now)
+        self.assertEqual((out["asked"], out["found"]), (2, 1))
+        rows = {r["title"]: r["author"] for r in d1("SELECT title, author FROM title_authors")}
+        self.assertEqual(rows, {"Die schönste Version": "Ruth-Maria Thomas", "Gibt es nicht": ""})
+        # next night: found ones never again, unknown ones only after two weeks
+        lookup.authors_by_title(d1, FakeHc(), [{"title": "Die schönste Version"}, {"title": "Gibt es nicht"}], now + 86400000)
+        self.assertEqual(len(asked), 2)
+        lookup.authors_by_title(d1, FakeHc(), [{"title": "Gibt es nicht"}], now + 15 * 86400000)
+        self.assertEqual(asked[-1], "Gibt es nicht")
+
+
 if __name__ == "__main__":
     unittest.main()

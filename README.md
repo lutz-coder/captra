@@ -17,7 +17,7 @@ sits behind "Demo ansehen" on the sign-in page).
   authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
-- **How it is checked:** about 300 JavaScript tests and 60 Python tests run on every push; the deploy only happens
+- **How it is checked:** about 300 JavaScript tests and 70 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
   they find books people really read afterwards.
 
@@ -47,6 +47,7 @@ flowchart LR
 | Heavy work in a nightly engine, not in the API | Workers on the free plan get ~10 ms CPU per request; lookups and models take minutes |
 | Python for the engine's models, Node for the rest | scikit-learn for measuring and ranking; Node shares the statistics modules with the app (`public/js/stats/`) |
 | Measure before building | Ideas such as a personal star estimate were tested on real data first and dropped when they did not help |
+| Forecast ranges are calibrated, not assumed | An "80 % range" is checked on the reader's past: how often did the real result fall inside? The variant with the best interval score is used, even if it is the old, simple one |
 | Passkeys, invite-only accounts, roles checked on the server | No passwords to leak, no open sign-up, nobody edits another person's profile |
 | Logs without personal data | GitHub Actions logs show only counts; the detailed report goes to a private Discord channel |
 
@@ -186,6 +187,11 @@ Both are explained in words at the top of their file, and the app shows the expl
 
 - `stats/forecast.js`: books until the end of the year. Pace with a half-life chosen by backtesting on the
   reader's own history; the range comes from the same backtest.
+- `engine/python/forecast.py`: the same as a distribution. Monte Carlo with blocks of real reading days (single
+  days, weeks, four weeks; reading days are autocorrelated, so drawing single days makes the range too narrow),
+  4000 draws, p10/p50/p90 and the chance to reach the goal. Calibration on up to 52 weekly points in the past, each
+  using only the days before it: coverage of the 80 % range and the interval score (Gneiting & Raftery 2007) for
+  every variant and for the app's old range. The winner goes to the app (`withMonteCarlo` in `stats/forecast.js`).
 - `stats/reading_forecast.js`: when the books being read now will be finished. Books and audiobooks separately,
   parallel books counted day by day, range from the per-book pace.
 

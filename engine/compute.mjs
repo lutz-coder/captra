@@ -19,7 +19,7 @@
 //        node engine/compute.mjs --compute-only   (without asking the AI or Hardcover)
 //        node engine/compute.mjs --list <file>    (only the list of books for engine/python/lookup.py)
 
-import { READ, DNF, READING, TO_READ, shortTitle, withoutEdition } from "../public/js/data/books.js";
+import { READ, DNF, READING, TO_READ, shortTitle, titleKey, withoutEdition } from "../public/js/data/books.js";
 import { publicLine, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
 import { candidateKey } from "../public/js/stats/recommend.js";
@@ -42,7 +42,7 @@ import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
 import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
-import { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors } from "./profile_books.mjs";
+import { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
 
 // also from here, as before the split
@@ -128,7 +128,11 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // there is exactly one author for it. Only for the computation. Also for books entered only in the app (app_books).
   const appBooks = raw.flatMap((r) => Object.values(r.settings.app_books || {})).filter((e) => e && e.title);
   const allBooks = [...raw.flatMap((r) => r.data.books), ...appBooks];
-  report.authorsFilled = fillMissingAuthors(allBooks, [...allBooks, ...pool, ...catalog]);
+  // authors the lookup found by title alone (Hardcover; for live shelves without an author)
+  const titleAuthors = await readTitleAuthors(db);
+  const byTitle = Object.fromEntries(titleAuthors.map((r) => [titleKey(r.title), r.author]));
+  report.authorsFilled = fillMissingAuthors(allBooks, [...allBooks, ...pool, ...catalog, ...titleAuthors]);
+  const noAuthor = titlesWithoutAuthor(raw, allBooks, byTitle);
   const allExport = raw.flatMap((r) => r.data.books).map(withoutEdition);   // without "(German Edition)" as in the app
   const keyed = [
     ...allExport.map((b) => ({ key: candidateKey(b.title, b.author), title: shortTitle(b), author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
@@ -136,7 +140,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     ...appBooks.map((e) => ({ key: candidateKey(e.title, e.author), title: shortTitle(e), author: e.author, year: e.year || 0, dnaKey: bookKey(e.title, e.author) })),
     // what the Goodreads widget shows before it is in the export: the brief gives it its other titles (works), with which
     // the app finds the page count (server/book_info.js workTitles)
-    ...liveBooks(raw).map((e) => ({ key: candidateKey(e.title, e.author), title: e.title, author: e.author, year: 0, dnaKey: bookKey(e.title, e.author) })),
+    ...liveBooks(raw, byTitle).map((e) => ({ key: candidateKey(e.title, e.author), title: e.title, author: e.author, year: 0, dnaKey: bookKey(e.title, e.author) })),
     ...pool.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
     ...catalog.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
   ].filter((b) => b.title && b.author);
@@ -300,7 +304,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   if (items) {
     const { mkdir, writeFile } = await import("node:fs/promises");
     await mkdir(items.replace(/\/[^/]*$/, ""), { recursive: true });
-    await writeFile(items, JSON.stringify({ ...lookupList({ now, briefTodo, hcList }), catalog: report.catalog || null, catalogTotal: catalog.length }));
+    await writeFile(items, JSON.stringify({ ...lookupList({ now, briefTodo, hcList, noAuthor }), catalog: report.catalog || null, catalogTotal: catalog.length }));
     log(`List for Python: ${briefTodo.length} briefs, ${hcList.length} books for Hardcover`);
     return { ...report, items: true, briefTodo: briefTodo.length, hcList: hcList.length };
   }
@@ -455,3 +459,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     });
 }
 
+// Authors the Python lookup found by title alone (table title_authors; missing before its first run)
+async function readTitleAuthors(db) {
+  try {
+    const { results } = await db.prepare("SELECT title, author FROM title_authors WHERE author != ''").all();
+    return results;
+  } catch {
+    return [];
+  }
+}

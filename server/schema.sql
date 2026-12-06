@@ -277,6 +277,14 @@ CREATE TABLE IF NOT EXISTS works (
   created INTEGER NOT NULL
 );
 
+-- Authors for titles that came without one (a friend's Goodreads live shelf), found by the Python lookup on
+-- Hardcover by title alone (engine/python/lookup.py authors_by_title). author '' = not found, asked again in 14 days.
+CREATE TABLE IF NOT EXISTS title_authors (
+  title   TEXT    PRIMARY KEY,
+  author  TEXT    NOT NULL,
+  checked INTEGER NOT NULL
+);
+
 -- Book stock: books that can be suggested (grows every night, server/works.js).
 --   SELECT source, COUNT(*) FROM catalog GROUP BY source;
 CREATE TABLE IF NOT EXISTS catalog (

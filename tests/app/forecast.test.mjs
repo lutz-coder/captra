@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
-import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
+import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
 import { readingForecast, simulate } from "../../public/js/stats/reading_forecast.js";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
@@ -180,4 +180,26 @@ test("books per day broken down, the parts add up exactly to the rate", async ()
   assert.ok(Math.abs(sum - rateAt(series, dayNumber(today), 30)) < 1e-9);
   assert.ok(Math.abs(rows.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);
   assert.equal(rows[0].label, "letzte 7 Tage");
+});
+
+test("Monte Carlo from the engine: range and middle for today, chance for the goal, only when fresh", () => {
+  const fc = { year: 2026, done: 230, daysLeft: 25, remaining: 15, total: 245, low: 238, high: 250, lowOffset: -7, highOffset: 5 };
+  const mc = { today: "2026-12-06", days_left: 25, p10: 10, p50: 16, p90: 22, histogram: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0.2],
+    method: "Monte Carlo, Wochen, alle Tage gleich", coverage: 0.78, tests: 52, horizon: 25,
+    calibration: [{ name: "Monte Carlo, Wochen, alle Tage gleich", block: 7, coverage: 0.78 }, { name: "Bisher in der App: Tempo + Spanne aus alten Fehlern", block: 0, coverage: 0.6 }] };
+  const same = withMonteCarlo(fc, mc, "2026-12-06", 246);
+  assert.deepEqual([same.low, same.total, same.high], [240, 246, 252]);
+  assert.equal(same.highOffset, 252 - 245);   // the chart's range ends at high
+  assert.equal(Math.round(same.mc.chance * 100), 50);   // 230 + 16 and 230 + 22 reach 246
+  assert.equal(same.mc.calibration.length, 2);
+  // a day later with one more book read: scaled to 24 days
+  const later = withMonteCarlo({ ...fc, done: 231, daysLeft: 24 }, mc, "2026-12-07", 0);
+  assert.equal(later.mc.scaled, true);
+  assert.equal(later.mc.chance, null);
+  assert.equal(later.high, Math.round(231 + 22 * 24 / 25));
+  // too old, last year or missing: the app's own range stays
+  assert.equal(withMonteCarlo(fc, mc, "2026-12-10"), fc);
+  assert.equal(withMonteCarlo(fc, { ...mc, today: "2025-12-06" }, "2026-12-06"), fc);
+  assert.equal(withMonteCarlo(fc, null, "2026-12-06"), fc);
+  assert.equal(withMonteCarlo(fc, { note: "Noch keine gelesenen Bücher mit Datum." }, "2026-12-06"), fc);
 });

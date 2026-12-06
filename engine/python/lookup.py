@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ai  # noqa: E402
 import themes  # noqa: E402
-from sources import DETAILS_PER_REQUEST, Hardcover, normal_title, pending as hardcover_pending, work_key  # noqa: E402
+from sources import DETAILS_PER_REQUEST, SEARCH, Hardcover, author_by_title, normal_title, pending as hardcover_pending, work_key  # noqa: E402
 from connection import d1 as d1_real  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 
@@ -39,7 +39,9 @@ TABLES = [
     "CREATE TABLE IF NOT EXISTS book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL, checked INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS works (work TEXT PRIMARY KEY, original TEXT NOT NULL, title_en TEXT NOT NULL, title_de TEXT NOT NULL, "
     "author TEXT NOT NULL, year INTEGER NOT NULL, created INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS title_authors (title TEXT PRIMARY KEY, author TEXT NOT NULL, checked INTEGER NOT NULL)",
 ]
+AUTHOR_RETRY_DAYS = 14   # a title Hardcover did not know: ask again after this many days
 
 
 # ------------------------------------------------------------ D1 in batches (at most 100 values per request)
@@ -374,6 +376,11 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
     write(d1, "INSERT OR REPLACE INTO hardcover_books", ["key", "data", "checked"], new)
     report["hardcover"]["pending"] -= report["hardcover"]["asked"]
 
+    # a2. Titles without an author (e.g. a friend's live shelf): Hardcover by title alone (table title_authors).
+    # The engine fills the author in from the next run on, then the book gets a brief and book DNA like all others.
+    if items.get("no_author") and has_hc:
+        report["authors"] = authors_by_title(d1, hc, items["no_author"], now)
+
     # b. Hardcover details for the books without a brief
     books = items["book_brief"]
     hc_of = {}
@@ -492,6 +499,29 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
     return report
 
 
+def authors_by_title(d1, hc, titles, now):
+    """[{title}] → report {asked, found, names}. Each title once; one not found again after AUTHOR_RETRY_DAYS."""
+    rows = read(d1, "title_authors", "title", [t["title"] for t in titles], "title, author, checked")
+    out = {"asked": 0, "found": 0, "names": []}
+    new = []
+    for t in titles:
+        row = rows.get(t["title"])
+        if row and (row["author"] or now - row["checked"] < AUTHOR_RETRY_DAYS * 86400000):
+            continue
+        try:
+            name = author_by_title(hc.ask(SEARCH, {"q": t["title"][:200]}), t["title"])
+        except Exception as error:
+            out["error"] = str(error)[:200]
+            break
+        out["asked"] += 1
+        if name:
+            out["found"] += 1
+            out["names"].append(f"{t['title']} – {name}")
+        new.append([t["title"], name, now])
+    write(d1, "INSERT OR REPLACE INTO title_authors", ["title", "author", "checked"], new)
+    return out
+
+
 PROVIDERS = {"gemini": "Gemini", "groq": "Groq"}
 
 
@@ -504,6 +534,10 @@ def report_text(b):
     z.append(f"**Hardcover:** {h['asked']} gesucht, {h['found']} gefunden, noch offen {max(0, h['pending'])}"
              + (f" · Fehler: {h['error']}" if h.get("error") else "") + f" · Details (Beschreibung, Reihe, Jahr) für {b['details']} Bücher"
              + (f" · Fehler: {b['detailfehler']}" if b.get("detailfehler") else ""))
+    a = b.get("authors")
+    if a and a["asked"]:
+        z.append(f"- Autor:in nur über den Titel (z. B. Goodreads live): {a['asked']} gesucht, {a['found']} gefunden"
+                 + (f" ({', '.join(a['names'][:5])})" if a["names"] else "") + (f" · Fehler: {a['error']}" if a.get("error") else ""))
     z.append("")
     s = b["book_brief"]
     who = ", ".join(f"{PROVIDERS.get(k, k)} {n}" for k, n in s["provider"].items())

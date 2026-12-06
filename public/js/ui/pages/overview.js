@@ -290,12 +290,18 @@ function renderGoal(day) {
   if (fc) {
     lines.push(`<li>Prognose: etwa <strong>${fc.total} Bücher</strong> bis Silvester (${g.forecastPercent} % deines Ziels)${rangeText(fc)}.</li>`);
   }
+  if (!g.reached && fc && fc.mc && fc.mc.chance !== null) {
+    lines.push(`<li>Ziel erreicht in <strong>${chanceText(fc.mc.chance)}</strong> der durchgespielten Jahresenden.</li>`);
+  }
   if (!g.reached && g.perWeekNeeded !== null && fc) {
     lines.push(`<li>Für dein Ziel brauchst du noch ${num(g.perWeekNeeded, 1)} Bücher pro Woche, gerade liest du etwa ${num(fc.perWeek, 1)}.</li>`);
   }
   setHtml("goal-facts", lines.join(""));
   goalChart("chart-goal", goalChartSeries(state.books, goal, day, fc));
 }
+
+// chance as a percent, never "0 %" or "100 %" when it is only very unlikely or very likely
+const chanceText = (p) => (p < 0.01 ? "unter 1 %" : p > 0.99 ? "über 99 %" : `etwa ${Math.round(p * 100)} %`);
 
 const rangeText = (fc) => (fc.low !== null && fc.high !== null && fc.low !== fc.high ? `, wahrscheinlich zwischen ${fc.low} und ${fc.high}` : "");
 
@@ -312,6 +318,38 @@ function rateTable(fc) {
     + `<tr class="chosen"><th>Σ Bücher/Tag</th><td></td><td>100 %</td><td>${num(fc.rate, 3)}</td></tr></tbody></table></div>`;
 }
 
+// Step 4 with the engine's Monte Carlo (engine/python/forecast.py, stats/forecast.js withMonteCarlo)
+const STRETCHES = { 1: "einzelne Tage", 7: "Wochen", 28: "4-Wochen-Blöcke" };
+function variantName(r) {
+  if (!r.block) return "<span>Bisher: Tempo + Spanne aus alten Fehlern</span>";
+  const weight = r.half_life ? `Halbwertszeit ${num(r.half_life)} Tage` : "alle Tage gleich";
+  return `<span>${esc(STRETCHES[r.block] || `${r.block} Tage`)}</span>, <span>${weight}</span>`;
+}
+
+function monteCarloExplain(fc) {
+  const m = fc.mc;
+  const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
+  const n = m.keepApp ? 5 : 4;
+  const chosenRow = m.calibration.find((r) => r.name === m.method) || {};
+  const parts = [`<p><strong>${n}. Monte Carlo</strong> (${variantName(chosenRow)}): `
+    + `<span>Die Engine spielt die ${fc.daysLeft} Tage bis Silvester 4000-mal durch, jedes Mal mit zufällig gezogenen Abschnitten aus deinen echten Lesetagen.</span> `
+    + `<span>Noch ${num(m.p10, 0)} bis ${num(m.p90, 0)} Bücher, Mitte ${num(m.p50, 0)}.</span> `
+    + (m.keepApp
+      ? "<span>Im Test unten war die bisherige Spanne besser, deshalb bleibt sie. Monte Carlo gibt hier nur die Chance fürs Ziel.</span>"
+      : `<span>Bis Silvester:</span> <strong>${fc.low}–${fc.high}</strong>, <span>Mitte</span> <strong>${fc.total}</strong>.`)
+    + (m.scaled ? ` <span>Gerechnet am ${esc(m.engineDay)}, auf die Tage bis heute umgerechnet.</span>` : "") + "</p>"];
+  if (m.calibration.length) {
+    const chosen = (r) => (m.keepApp ? !r.block : r.name === m.method);
+    const rows = m.calibration.map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${variantName(r)}</th>`
+      + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 1)}</td></tr>`).join("");
+    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>An ${num(m.tests)} Zeitpunkten in deiner Vergangenheit, je ${num(m.horizon)} Tage vorausgerechnet, nur mit den Tagen davor.</span> `
+      + "<span>Wie oft lag das echte Ergebnis in der 80-%-Spanne?</span> "
+      + "<span>Gewählt wird die kleinste Wertung: Breite plus Strafe für jedes Buch außerhalb.</span></p>"
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen</td><td>Ø Breite</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+  }
+  return parts.join("");
+}
+
 // "Wie wird das berechnet?" for the year forecast, with your numbers: formulas and tables, few words
 function explainYearForecast(fc, goal) {
   const parts = [];
@@ -326,11 +364,15 @@ function explainYearForecast(fc, goal) {
       + `<div class="table-wrap"><table class="explain-table"><tbody>${rows}</tbody></table></div>`
       + "<p>Gewechselt wird erst, wenn eine andere mehr als 10 % besser ist.</p>");
   }
-  parts.push(`<p><strong>3. Bis Silvester:</strong> ${num(fc.done)} + ${fc.daysLeft} × ${num(rate, 3)} = ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ <strong>${fc.total}</strong></p>`);
-  if (fc.low !== null) {
+  if (fc.mc && !fc.mc.keepApp) {
+    parts.push(`<p><strong>3. Tempo allein:</strong> ${num(fc.done)} + ${fc.daysLeft} × ${num(rate, 3)} = ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ ${fc.mc.paceTotal}</p>`);
+    parts.push(monteCarloExplain(fc));
+  } else parts.push(`<p><strong>3. Bis Silvester:</strong> ${num(fc.done)} + ${fc.daysLeft} × ${num(rate, 3)} = ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ <strong>${fc.total}</strong></p>`);
+  if (fc.low !== null && (!fc.mc || fc.mc.keepApp)) {
     const books = (n) => `${n >= 0 ? "+" : "−"}${num(Math.abs(n), 1)}`;
     parts.push(`<p><strong>4. Spanne:</strong> 80 % der Backtest-Abweichungen (${RANGE[0] * 100}.–${RANGE[1] * 100}. Perzentil) = ${books(fc.lowOffset)} bis ${books(fc.highOffset)} → <strong>${fc.low}–${fc.high}</strong></p>`);
   }
+  if (fc.mc && fc.mc.keepApp) parts.push(monteCarloExplain(fc));
   if (goal) parts.push(`<p>Diagramm: gestrichelt = Prognose, Fläche = Spanne, grau gepunktet = Plan (${num(goal)} gleichmäßig verteilt).</p>`);
   return parts.join("");
 }

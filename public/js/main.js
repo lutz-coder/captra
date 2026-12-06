@@ -91,6 +91,8 @@ async function openApp() {
   // First fetch what the engine computed at night (series, original titles, book DNA …).
   // If that is fresh, the app does not look anything up itself.
   await engineState.load();
+  // the overview again with the engine's ranges (year forecast, books you are reading)
+  if (state.page === "overview" && engineState.lanes()) router.renderCurrentPage();
   if (engineState.fresh()) {
     newOrigins();
     refreshLive(false);

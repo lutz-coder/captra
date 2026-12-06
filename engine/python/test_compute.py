@@ -566,3 +566,50 @@ class EmptyFeatures(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), Ridge()).fit(X, [1, 2, 3, 4])
+
+
+class ReadingPace(unittest.TestCase):
+    """Monte Carlo range for the books you are reading (reading_pace.py)"""
+
+    @staticmethod
+    def samples(n=60, group="book", seed=1):
+        from datetime import date, timedelta
+        import numpy as np
+        rng = np.random.default_rng(seed)
+        day = date(2025, 1, 1)
+        out = []
+        for _ in range(n):
+            pace = float(np.exp(rng.normal(np.log(40), 0.5)))
+            pages = float(rng.integers(150, 600))
+            days = max(1, round(pages / pace))
+            end = day + timedelta(days=days - 1)
+            out.append({"group": group, "solo": pages / days, "eff_days": days, "pages": pages,
+                        "start": day.isoformat(), "end": end.isoformat(), "real_start": True})
+            day = end + timedelta(days=1)
+        return out, day.isoformat()
+
+    def test_range_and_calibration(self):
+        from reading_pace import reading_pace, report as reading_report
+        samples, today = self.samples()
+        r = reading_pace({"today": today, "reading_samples": samples})
+        g = r["groups"]["book"]
+        self.assertLess(g["p10"], g["p50"])
+        self.assertLess(g["p50"], g["p90"])
+        self.assertTrue(any(not row["window"] for row in g["calibration"]))   # the app's old range takes part
+        self.assertGreater(g["tests"], 8)
+        self.assertGreater(g["coverage"], 0.5)
+        self.assertNotIn("audio", r["groups"])   # no audiobooks: nothing for them
+        self.assertTrue(any("gewählt" in line for line in reading_report(r)))
+
+    def test_too_few_books(self):
+        from reading_pace import reading_pace
+        samples, today = self.samples(n=5)
+        g = reading_pace({"today": today, "reading_samples": samples})["groups"]["book"]
+        self.assertIn("note", g)
+        self.assertEqual(reading_pace({"today": today, "reading_samples": []}).get("note")[:5], "Noch ")
+
+    def test_only_books_before_the_start_count(self):
+        from reading_pace import _prepare, _tests
+        samples, _ = self.samples(n=20)
+        for t, before in _tests(_prepare(samples)):
+            self.assertTrue(all(s["end"] < t["start"] for s in before))

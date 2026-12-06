@@ -83,6 +83,28 @@ export function setAppBook(appBooks, book, fields, day) {
   return next;
 }
 
+// "Merken" on a suggestion = "Will ich lesen" (one list since 4.5). A saved suggestion that is not one of your
+// books becomes an app entry on TO_READ. The feedback keeps its learning signal and gets a 5th field
+// "shelf", so this happens only once (a later "Eintrag löschen" is not undone).
+// books: your books (with app entries). Returns { appBooks, feedback, changed }.
+export function savedOnShelf(appBooks, feedback, books, day) {
+  const own = new Set((books || []).map((b) => appKey(b.title, b.author)));
+  let nextBooks = appBooks || {};
+  const nextFeedback = { ...(feedback || {}) };
+  let changed = false;
+  for (const [key, f] of Object.entries(feedback || {})) {
+    if (!Array.isArray(f) || f[0] !== "saved" || f[4] === "shelf" || !f[2]) continue;
+    const book = { title: f[2], author: f[3] || "" };
+    if (!own.has(appKey(book.title, book.author))) {
+      nextBooks = setAppBook(nextBooks, book, { shelf: TO_READ }, f[1] || day);
+      own.add(appKey(book.title, book.author));
+    }
+    nextFeedback[key] = [f[0], f[1] || day, f[2], f[3] || "", "shelf"];
+    changed = true;
+  }
+  return changed ? { appBooks: nextBooks, feedback: nextFeedback, changed } : { appBooks, feedback, changed };
+}
+
 // ------------------------------------------------------------ file for the Goodreads import
 
 const csvCell = (v) => {

@@ -55,7 +55,8 @@ export function readingNow() {
     const pages = state.books.filter((b) => isRead(b) && b.pages).map((b) => b.pages);
     const typical = pages.length ? Math.round(median(pages)) : null;
     const thisYear = yearNumbers(state.books, yearOf(day), day).pagesPerDay || null;
-    memo.reading = readingForecast(state.books, current, settings.formats, day, typical, thisYear);
+    // range from the engine's Monte Carlo when it is fresh and won its calibration (engine/python/reading_pace.py)
+    memo.reading = readingForecast(state.books, current, settings.formats, day, typical, thisYear, (memo.engine || {}).reading || null);
     memo.readingKey = key;
   }
   return memo.reading;

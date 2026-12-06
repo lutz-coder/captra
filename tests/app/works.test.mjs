@@ -140,3 +140,12 @@ test("\"(German Edition)\" and the like disappear from the title", () => {
   const same = { title: "Eragon (Eragon, #1)" };
   assert.equal(withoutEdition(same), same, "Reihen-Zusatz bleibt");
 });
+
+test("same author: full names, initials fit, different first names do not (two Carrolls)", async () => {
+  const { sameAuthor } = await import("../../public/js/stats/recommend.js");
+  assert.equal(sameAuthor("Lewis Carroll", "Jonathan Carroll"), false);
+  assert.equal(sameAuthor("J. K. Rowling", "Joanne K. Rowling"), true);
+  assert.equal(sameAuthor("J.K. Rowling", "Rowling"), true);
+  assert.equal(sameAuthor("Gabriel García Márquez", "Gabriel Garcia Marquez"), true);
+  assert.equal(sameAuthor("", "Carroll"), false);
+});

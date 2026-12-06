@@ -194,6 +194,10 @@ Both are explained in words at the top of their file, and the app shows the expl
   every variant and for the app's old range. The winner goes to the app (`withMonteCarlo` in `stats/forecast.js`).
 - `stats/reading_forecast.js`: when the books being read now will be finished. Books and audiobooks separately,
   parallel books counted day by day, range from the per-book pace.
+- `engine/python/reading_pace.py`: the range for those books as a distribution. Draws the pace of "the next book"
+  from finished books (window of 10/20/40 books × recency weighting × optional kernel smoothing), calibrated on up to
+  40 past books, each using only the books finished before it started (coverage and interval score on log pace).
+  The app keeps its own middle and its day-by-day simulation and only takes the winning range (`withPaceRange`).
 
 ## Running it locally
 

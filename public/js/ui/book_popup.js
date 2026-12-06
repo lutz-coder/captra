@@ -30,8 +30,9 @@ import { whoReadIt } from "../stats/friends.js";
 import { LANGUAGES, SOURCE_TEXT, languageInfo } from "../stats/languages.js";
 import { readingPeriod } from "../stats/pace.js";
 import { placeOf } from "../stats/places.js";
+import { sameAuthor } from "../stats/recommend.js";
 import { entriesFor, entryText } from "../stats/own_progress.js";
-import { sameSeries, seriesOf } from "../stats/series.js";
+import { consistentVolumes, sameSeries, seriesOf } from "../stats/series.js";
 import { median } from "../stats/common.js";
 import { rebuild } from "./book_data.js";
 import { allCountries, countryName, loadWorld, worldLoaded } from "./charts/world_map.js";
@@ -311,8 +312,11 @@ function seriesHtml(book) {
   const lastName = (a) => String(a || "").trim().split(/\s+/).pop().toLowerCase();
   const volumes = state.books.filter((b) => lastName(b.author) === lastName(book.author))
     .map((b) => ({ b, s: seriesOf(b, dna[b.id]) }))
-    .filter(({ s }) => s && s.n && sameSeries(s, series))
-    .sort((x, y) => x.s.n - y.s.n);
+    .filter(({ s }) => s && s.n && sameSeries(s, series));
+  // one order for the whole series (Narnia: by story or by publication, not both)
+  consistentVolumes(volumes.map(({ b }) => ({ book: b, dna: dna[b.id] })))
+    .forEach((n, i) => { if (n) volumes[i].s = { ...volumes[i].s, n }; });
+  volumes.sort((x, y) => x.s.n - y.s.n);
   if (!volumes.some(({ b }) => b.id !== book.id)) return "";
   const mark = { [READ]: "✓", [READING]: "…", [DNF]: "×", [TO_READ]: "" };
   return `<section class="bp-section"><h3>Reihe${series.name ? ` · <span translate="no">${esc(series.name)}</span>` : ""}</h3><ul class="bp-volumes">`
@@ -322,10 +326,9 @@ function seriesHtml(book) {
 }
 
 function moreByAuthorHtml(book) {
-  const lastName = (a) => String(a || "").trim().split(/\s+/).pop().toLowerCase();
   if (!book.author) return "";
   const rank = { [READ]: 0, [READING]: 1, [TO_READ]: 2, [DNF]: 3 };
-  const more = state.books.filter((b) => b.id !== book.id && b.title !== book.title && lastName(b.author) === lastName(book.author))
+  const more = state.books.filter((b) => b.id !== book.id && b.title !== book.title && sameAuthor(b.author, book.author))
     .sort((a, b) => (rank[a.shelf] ?? 4) - (rank[b.shelf] ?? 4) || (b.dateRead || "").localeCompare(a.dateRead || ""));
   if (!more.length) return "";
   return `<section class="bp-section"><h3>Mehr von <span translate="no">${esc(book.author)}</span> bei dir</h3><div class="shelf bp-shelf">`

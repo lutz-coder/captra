@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.5 (December 2026)
+- "Merken" and "Will ich lesen" are one list: saving a suggestion puts the book on "Will ich lesen" (an app entry,
+  still a learning signal for the lanes); "Von „Will ich lesen“ nehmen" takes it off again. Books saved before move
+  over once.
+- Books being read now: the range of the finish date comes from a Monte Carlo of the per-book pace
+  (`engine/python/reading_pace.py`) when it beats the slow/fast quarter in a calibration on past books; "Wie wird das
+  berechnet?" shows the table. The overview redraws once the engine state has arrived.
+- "Mehr von … bei dir" and similar author lists match the whole name, not only the last name (two different Carrolls).
+- Series: one numbering per series. When two books carry the same volume number (story order vs. publication order,
+  Narnia), the numbering of one source is used for all volumes.
+
 ## 4.4 (December 2026)
 - Forecast until New Year's Eve as a distribution: the engine plays the remaining days through 4000 times with
   blocks of real reading days (Monte Carlo) and gives the range and the chance to reach the goal. A calibration on

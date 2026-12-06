@@ -14,6 +14,26 @@ import { originalOf, seriesOf } from "./series.js";
 export const candidateKey = (title, author) => `${titleKey(title)}|${lastNameKey(author)}`;
 const lastNameKey = (author) => String(author || "").trim().split(/\s+/).pop().toLowerCase();
 
+// Same person? Same last name and fitting first names: "J. K. Rowling" = "Joanne K. Rowling" = "Rowling",
+// but "Lewis Carroll" ≠ "Jonathan Carroll". First names fit when one is missing or every initial agrees.
+export function sameAuthor(a, b) {
+  const parts = (name) => String(name || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+  const x = parts(a);
+  const y = parts(b);
+  if (!x.length || !y.length || x[x.length - 1] !== y[y.length - 1]) return false;
+  const first = (p) => p.slice(0, -1);
+  const fx = first(x);
+  const fy = first(y);
+  if (!fx.length || !fy.length) return true;
+  const n = Math.min(fx.length, fy.length);
+  for (let i = 0; i < n; i++) {
+    const [u, v] = [fx[i], fy[i]];
+    if (u.length > 1 && v.length > 1 ? u !== v : u[0] !== v[0]) return false;
+  }
+  return true;
+}
+
 // Core of the title: without subtitle and additions like "oder Der Wal", "; or, The Whale", "(Roman)"
 export function coreTitle(title) {
   const main = String(title || "").split(/\s*[:;(]\s*|\s+[-–—]\s+|,?\s+(?:oder|or)[\s,]/i)[0];

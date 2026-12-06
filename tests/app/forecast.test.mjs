@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
 import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
-import { readingForecast, simulate } from "../../public/js/stats/reading_forecast.js";
+import { readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
+import { readingSamples } from "../../engine/python_input.mjs";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 import { enjoyment } from "../../public/js/stats/taste.js";
@@ -202,4 +203,40 @@ test("Monte Carlo from the engine: range and middle for today, chance for the go
   assert.equal(withMonteCarlo(fc, { ...mc, today: "2025-12-06" }, "2026-12-06"), fc);
   assert.equal(withMonteCarlo(fc, null, "2026-12-06"), fc);
   assert.equal(withMonteCarlo(fc, { note: "Noch keine gelesenen Bücher mit Datum." }, "2026-12-06"), fc);
+});
+
+test("reading now: the engine's Monte Carlo range is used when fresh and better, otherwise the quarters", () => {
+  const paces = { book: { pace: 40, low: 30, high: 50, source: "own" }, audio: { pace: 60, low: 50, high: 70, source: "book" } };
+  const mc = { today: "2026-12-05", groups: { book: { p10: 20, p50: 38, p90: 65, keep_app_range: false }, audio: { p10: 1, p50: 2, p90: 3 } } };
+  const out = withPaceRange(paces, mc, "2026-12-06");
+  assert.equal(out.book.rangeLow, 20);
+  assert.equal(out.book.rangeHigh, 65);
+  assert.equal(out.book.low, 30);   // "länger dran als üblich" keeps using the slow quarter
+  assert.equal(out.audio.rangeLow, 50);   // audio borrows the book pace: no engine range
+  const keep = withPaceRange(paces, { ...mc, groups: { book: { ...mc.groups.book, keep_app_range: true } } }, "2026-12-06");
+  assert.equal(keep.book.rangeLow, 30);
+  assert.equal(keep.book.mc.keepApp, true);
+  const old = withPaceRange(paces, mc, "2026-12-20");   // too old
+  assert.equal(old.book.rangeHigh, 50);
+  assert.equal(old.book.mc, null);
+});
+
+test("reading now: the late date comes from the slow pace of the range", () => {
+  const books = [];
+  for (let i = 0; i < 8; i++) {
+    const start = addDays("2026-09-01", i * 10);
+    books.push(makeBook({ id: `b${i}`, title: `B${i}`, author: "A", shelf: "read", pages: 300, dateStarted: start, dateRead: addDays(start, 9), dateAdded: start }));
+  }
+  const current = [makeBook({ id: "now", title: "Now", author: "A", shelf: "currently-reading", pages: 600, dateStarted: "2026-12-06", dateAdded: "2026-12-06" })];
+  const mc = { today: "2026-12-06", groups: { book: { p10: 10, p50: 30, p90: 60, keep_app_range: false } } };
+  const without = readingForecast(books, current, {}, "2026-12-06", 300, 30).items[0];
+  const withMc = readingForecast(books, current, {}, "2026-12-06", 300, 30, mc).items[0];
+  assert.equal(withMc.daysLeft, without.daysLeft);   // the middle stays
+  assert.ok(withMc.daysLeftHigh > without.daysLeftHigh);
+  assert.ok(withMc.daysLeftLow <= without.daysLeftLow);
+  // what the engine gets: the same solo paces, with start and end
+  const samples = readingSamples(books, current, {}, "2026-12-06");
+  assert.equal(samples.length, 8);
+  assert.deepEqual(Object.keys(samples[0]).sort(), ["eff_days", "end", "group", "pages", "real_start", "solo", "start"]);
+  assert.ok(samples.every((s) => s.start <= s.end && s.real_start));
 });

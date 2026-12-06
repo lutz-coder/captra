@@ -240,3 +240,24 @@ test("series: a later volume only if you liked the one before", () => {
   // Volume 1 and single books → always
   assert.equal(seriesGate({ title: "Biss zum Morgengrauen (Twilight, #1)", author: "Stephenie Meyer" }, null, books).ok, true);
 });
+
+test("Narnia counted two ways (story vs publication): one order per series, no volume twice", async () => {
+  const { seriesSizeKey, consistentVolumes } = await import("../../public/js/stats/series.js");
+  // Goodreads counts by story (König = 2), the AI by publication (Prinz Kaspian = 2)
+  setSeriesLookup((b) => (b.title.startsWith("Prinz Kaspian") ? { name: "The Chronicles of Narnia", n: 2 }
+    : b.title.startsWith("Der König") ? { name: "The Chronicles of Narnia", n: 1 } : null));
+  const books = [
+    makeBook({ id: "1", title: "Der König von Narnia (Die Chroniken von Narnia, #2)", author: "C.S. Lewis", shelf: READ, dateRead: "2026-10-05" }),
+    makeBook({ id: "2", title: "Prinz Kaspian von Narnia", author: "C.S. Lewis", shelf: READ, dateRead: "2026-11-03" }),
+  ];
+  // by source: the Goodreads number collides, the lookup's does not
+  assert.deepEqual(consistentVolumes(books.map((book) => ({ book }))), [1, 2]);
+  const titles = [["The Lion, the Witch and the Wardrobe", "Der König von Narnia"], ["Prince Caspian", "Prinz Kaspian von Narnia"],
+    ["The Voyage of the Dawn Treader", "Die Reise auf der Morgenröte"]];
+  const size = { total: 7, finished: true, titles };
+  const list = seriesProgress(books, {}, "2026-11-30", (name, author) => (seriesSizeKey(name, author) === seriesSizeKey("The Chronicles of Narnia", "C.S. Lewis") ? size : null));
+  setSeriesLookup(null);
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].read, [1, 2]);
+  assert.equal(list[0].next, 3);
+});

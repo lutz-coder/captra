@@ -9,7 +9,7 @@
 import { READ, READING, TO_READ, titleKey } from "../data/books.js";
 import { hasTag } from "./dna.js";
 import { GENRES, coreTitle } from "./recommend.js";
-import { askedSeriesOf, originalOf, seriesOf } from "./series.js";
+import { askedSeriesOf, consistentVolumes, originalOf, seriesOf } from "./series.js";
 import { MOOD_MAP, MOOD_NAMES, moodKey } from "./community.js";
 
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
@@ -254,6 +254,20 @@ export function seriesProgress(books, dnaById, today, sizeOf = () => null) {
         used.add(b.id);
         g.entries.push({ book: b, n, names: [], asked: "", author: lastName(b.author) });
       }
+    }
+    // Two orders mixed (Narnia: Goodreads titles count by story, the AI by publication): two volumes 2, none 1.
+    // Then one order for all books of the series: the volume titles, if they number every book without collision,
+    // otherwise the first source order without collision (series.js consistentVolumes).
+    const own = g.entries.filter((e) => !e.foreign);
+    const collides = (numbers) => {
+      const whole = numbers.filter((n) => Number.isInteger(n) && n > 0);
+      return new Set(whole).size !== whole.length;
+    };
+    if (collides(own.map((e) => e.n))) {
+      const byTitles = titles.length ? own.map((e) => numberOf(e.book)) : [];
+      const bySource = consistentVolumes(own.map((e) => ({ book: e.book, dna: dnaById[e.book.id] })));
+      const better = [byTitles, bySource].find((numbers) => numbers.length && numbers.every((n) => n > 0) && !collides(numbers));
+      if (better) own.forEach((e, i) => { e.n = better[i]; });
     }
     // Books by another author without a matching title: the number is uncertain, keep only if the slot is free
     g.entries = g.entries.filter((e) => !e.foreign || !g.entries.some((o) => !o.foreign && o.n === e.n));

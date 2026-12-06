@@ -3,11 +3,11 @@
 // Everything comes ready from the engine (at night on GitHub, Python: engine/python/wege.py, table wege), loaded
 // once per session via /api/engine_state (ui/engine_state.js):
 //   - wege:   the lanes to new books, one cover row each with a reason
-//   - stapel: your wish list and Gemerkt, sorted ("Jetzt lesen", "eher nicht mehr", all)
+//   - stapel: "Will ich lesen" (wish list and saved suggestions), sorted ("Jetzt lesen", "eher nicht mehr", all)
 //   - passt:  "Passt das zu dir?" – what you are reading and finished last, estimate vs. your stars
 //   - profil: your reading profile (tags and publication periods above/below your average, stars per year)
 // Plus the search at the top (ui/book_search.js). What you tap opens the book window; at its top are the reason and
-// the buttons Merken / Später / Nicht für mich / Schon gelesen. The buttons go into the settings
+// the buttons Will ich lesen / Später / Nicht für mich / Schon gelesen. The buttons go into the settings
 // (rec_feedback, all devices) and count at the engine's next run.
 //
 // The app used to learn and estimate here itself (percent suggestions, reading kinds, hit record).
@@ -99,7 +99,7 @@ function stillOpen(b) {
   return !mine || mine.shelf === TO_READ;
 }
 
-// what is on your saved list (wish list or Gemerkt) stands at the top, not again in the lanes
+// what is on "Will ich lesen" (wish list or saved) stands at the top, not again in the lanes
 function onSavedList(b) {
   const fb = (settings.rec_feedback || {})[b.key];
   if (fb && fb[0] === "saved") return true;
@@ -154,7 +154,7 @@ function drawLanes(data) {
   return true;
 }
 
-// ------------------------------------------------------------ wish list and Gemerkt (from the engine)
+// ------------------------------------------------------------ "Will ich lesen" (from the engine)
 
 function stackBook(b) {
   const own = ownBook(b);
@@ -380,8 +380,8 @@ const ICONS = {
 const button = (action, label, icon = action) => `<button type="button" class="recs-action" data-rec-action="${action}">${ICONS[icon]}<span>${label}</span></button>`;
 
 function actionsHtml(b, { saved = false, mine = false } = {}) {
-  const buttons = saved ? button("forget", "Nicht mehr merken", "never")
-    : button("saved", "Merken") + button("later", "Später") + button("never", "Nicht für mich");
+  const buttons = saved ? button("forget", "Von „Will ich lesen“ nehmen", "never")
+    : button("saved", "Will ich lesen") + button("later", "Später") + button("never", "Nicht für mich");
   // "Schon früher gelesen" adds the book without a date to your books
   const read = mine ? "" : button("read", "Schon gelesen");
   return `<div class="recs-actions" data-rec-key="${esc(b.key)}" data-rec-title="${esc(b.title)}" data-rec-author="${esc(b.author)}">${buttons}${read}</div>`;
@@ -394,7 +394,7 @@ const onlineText = (b) => (b.online ? `online ★ ${comma(b.online, 1)}` : "");
 function detailHtml(entry) {
   const { match_kind, b } = entry;
   if (match_kind === "lane") {
-    const facts = [entry.lane.name, b.source === "tbr" ? "von deiner Wunschliste" : b.source && !["catalog", "pool"].includes(b.source) ? b.source : "", onlineText(b)].filter(Boolean).join(" · ");
+    const facts = [entry.lane.name, b.source === "tbr" ? "von „Will ich lesen“" : b.source && !["catalog", "pool"].includes(b.source) ? b.source : "", onlineText(b)].filter(Boolean).join(" · ");
     const sp = b.spotify && b.spotify.link
       ? `<p class="note"><a href="${esc(b.spotify.link)}" target="_blank" rel="noopener">Gratis auf Spotify${b.spotify.name ? `: ${esc(b.spotify.name)}` : ""}</a></p>` : "";
     const tags = tagsHtml(b);
@@ -403,10 +403,13 @@ function detailHtml(entry) {
       + (tags ? `<div class="recs-tags">${tags}</div>` : "") + reasonHtml(b.reason) + sp + actionsHtml(b) + "</div>";
   }
   if (match_kind === "stack") {
-    const facts = [b.wishlist ? "auf deiner Wunschliste" : "", b.saved ? "gemerkt" : "", onlineText(b)].filter(Boolean).join(" · ");
+    const facts = [b.wishlist || b.saved ? "auf „Will ich lesen“" : "", onlineText(b)].filter(Boolean).join(" · ");
+    const own = (settings.app_books || {})[appKey(b.title, b.author)];
+    const removable = b.saved || (own && own.shelf === TO_READ);
+    const mine = ownBook(b);
     return '<div class="bp-rec">'
       + `<div class="recs-head"><p class="recs-facts">${esc(facts)}</p></div>` + reasonHtml(b.reason)
-      + (b.saved ? actionsHtml(b, { saved: true, mine: Boolean(ownBook(b)) }) : "") + "</div>";
+      + (removable ? actionsHtml(b, { saved: true, mine: Boolean(mine && mine.shelf !== TO_READ) }) : "") + "</div>";
   }
   // passt
   const line = b.finished
@@ -441,6 +444,24 @@ function markRead(box) {
   openBook(mine ? mine.id : appId(appKey(b.title, b.author)));
 }
 
+// "Merken" = "Will ich lesen" (one list since 4.5): the book goes on your to-read shelf in the app,
+// "Nicht mehr merken" takes the app entry away again (a Goodreads to-read book stays where it is)
+function toWantToRead(box, on) {
+  const entry = [...shown.values()].find((e) => e.b && e.b.key === box.dataset.recKey);
+  const b = entry ? entry.b : { title: box.dataset.recTitle, author: box.dataset.recAuthor };
+  const key = appKey(b.title, b.author);
+  const own = (settings.app_books || {})[key];
+  if (on) {
+    if (own || ownBook(b)) return;
+    settings.app_books = setAppBook(settings.app_books, { title: b.title, author: b.author, pages: b.pages, year: b.year, isbn: b.isbn, image: b.image },
+      { shelf: TO_READ }, today());
+  } else {
+    if (!own || own.shelf !== TO_READ) return;
+    settings.app_books = setAppBook(settings.app_books, b, null, today());
+  }
+  rebuild();
+}
+
 export function setup() {
   on("click", "[data-rec-genre]", (event, btn) => {
     const id = btn.dataset.recGenre;
@@ -456,7 +477,9 @@ export function setup() {
     const action = btn.dataset.recAction;
     if (action === "read") { markRead(box); return; }
     if (btn.closest("#book-popup")) closeBook();
-    feedback(box.dataset.recKey, action === "forget" ? null : [action, today(), box.dataset.recTitle, box.dataset.recAuthor]);
+    if (action === "saved" || action === "forget") toWantToRead(box, action === "saved");
+    feedback(box.dataset.recKey, action === "forget" ? null
+      : [action, today(), box.dataset.recTitle, box.dataset.recAuthor, ...(action === "saved" ? ["shelf"] : [])]);
   });
   on("click", "#recs-relearn", relearn);
   on("click", "[data-wege-filter]", openFilter);
@@ -470,7 +493,7 @@ export function setup() {
   });
   on("click", "[data-recs-list]", () => {
     const books = stackShown.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: b.spotify || null }; });
-    openMore("Deine Merkliste", books);
+    openMore("Will ich lesen", books);
   });
   el("page-recs").addEventListener("toggle", (event) => {
     const card = event.target;

@@ -35,6 +35,12 @@
 //    If a book would already be finished by this estimate, the app calculates again with the pace
 //    of your slower books. Only if it would be finished with that too, it says "länger dran als üblich".
 //    Without a known start date (the book only sits on the shelf) the whole book counts as still open.
+//
+// 5. The range from the engine (since 4.5)
+//    Every night the engine draws the pace of "the next book" from your finished books 4000 times (Monte Carlo)
+//    and checks on your past books how often the 80 % range really held (engine/python/reading_pace.py).
+//    If that range beat the slow/fast quarter above, the app takes it: the slow pace (10 % value) gives the
+//    late date, the fast one (90 % value) the early date. The middle stays your pace from 2.
 
 import { isRead } from "../data/books.js";
 import { addDays, dayNumber, daysBetween } from "../data/dates.js";
@@ -46,6 +52,7 @@ export const MIN_SAMPLES = 3;       // fewer: pace of the other kind or the year
 export const SPREAD = [0.25, 0.75]; // range: 25 % and 75 % value of your books
 export const MAX_DAYS = 3 * 365;    // no forecasting further than this
 export const NEARLY_DONE = 0.05;    // "actually already finished": then we calculate with 5 % left
+export const MC_MAX_AGE = 7;        // the engine's range is used up to this many days old
 
 export const GROUP_LABELS = { book: "Bücher", audio: "Hörbücher" };
 
@@ -157,6 +164,23 @@ export function groupPaces(samples, fallbackPace) {
   return result;
 }
 
+// The range for calculating ahead: the engine's Monte Carlo (see 5.) when it is fresh and won its test,
+// otherwise the slow and fast quarter. mc: lanes().reading from the engine. Adds rangeLow, rangeHigh, mc.
+export function withPaceRange(paces, mc, today) {
+  const out = {};
+  const fresh = mc && mc.today && mc.groups && daysBetween(mc.today, today) <= MC_MAX_AGE;
+  for (const [group, p] of Object.entries(paces)) {
+    if (!p) { out[group] = p; continue; }
+    const g = fresh && p.source === "own" ? mc.groups[group] : null;
+    const usable = g && !g.note && g.p10 > 0 && g.p90 > 0;
+    const info = usable ? { ...g, engineDay: mc.today, keepApp: Boolean(g.keep_app_range) } : null;
+    out[group] = info && !info.keepApp
+      ? { ...p, rangeLow: Math.min(p.pace, g.p10), rangeHigh: Math.max(p.pace, g.p90), mc: info }
+      : { ...p, rangeLow: p.low, rangeHigh: p.high, mc: info };
+  }
+  return out;
+}
+
 // Pages you have probably read already (until yesterday): only from start date and pace
 function alreadyRead(c, pages, pace, load, group, today) {
   const from = c.dateStarted;
@@ -189,9 +213,10 @@ export function simulate(items, pace) {
 // The forecast for all books you are reading right now.
 //   books: all books (with data copy), current: what you are reading (live shelf or export)
 //   typicalPages: page count when it is missing; fallbackPace: pages per day this year
-export function readingForecast(books, current, formats, today, typicalPages, fallbackPace) {
+//   mc: the engine's pace range (lanes().reading, engine/python/reading_pace.py) or null
+export function readingForecast(books, current, formats, today, typicalPages, fallbackPace, mc = null) {
   const samples = soloPaces(books, current, formats, today);
-  const paces = groupPaces(samples, fallbackPace);
+  const paces = withPaceRange(groupPaces(samples, fallbackPace), mc, today);
   const load = openBooksPerDay(books, current, formats, today);
 
   const items = current.map((c) => {
@@ -231,8 +256,8 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
     if (!pace || !mine.length) continue;
     const run = (p) => simulate(mine.map((i) => ({ id: i.book.id, remaining: i.remaining })), p);
     const mid = run(pace.pace);
-    const fast = run(pace.high);   // faster pace → finished earlier
-    const slow = run(pace.low);
+    const fast = run(pace.rangeHigh);   // faster pace → finished earlier
+    const slow = run(pace.rangeLow);
     for (const i of mine) {
       i.daysLeft = mid[i.book.id];
       i.daysLeftLow = fast[i.book.id];

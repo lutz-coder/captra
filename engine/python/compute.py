@@ -35,6 +35,7 @@ from connection import d1  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 from models import clamp, best_model, final, backtest, top_features  # noqa: E402
 from forecast import report as forecast_report, year_forecast  # noqa: E402
+from reading_pace import reading_pace, report as reading_report  # noqa: E402
 
 SHOW = 10   # as many suggestions as in the app
 
@@ -115,6 +116,7 @@ def report(results):
         rows += [f"### {e['profile']}", ""]
         rows += lanes_report(e.get("lanes"))   # first: what the app shows
         rows += forecast_report(e.get("forecast"))
+        rows += reading_report(e.get("reading"))
         if e.get("note"):
             rows += [e["note"], ""]
             continue
@@ -429,8 +431,13 @@ def main(folder):
                 result["forecast"] = year_forecast(inp, inp.get("goal") or 0)
             except Exception as error:
                 result["forecast"] = {"error": f"{type(error).__name__}: {error}"[:300]}
+            try:   # pace range for the books you are reading, with calibration (reading_pace.py)
+                result["reading"] = reading_pace(inp)
+            except Exception as error:
+                result["reading"] = {"error": f"{type(error).__name__}: {error}"[:300]}
             if isinstance(result.get("lanes"), dict) and not result["lanes"].get("error"):
                 result["lanes"]["forecast"] = result["forecast"]   # goes to the app with the lanes (table rec_lanes)
+                result["lanes"]["reading"] = result["reading"]
             if isinstance(result.get("lanes"), dict) and result["lanes"].get("lanes") is not None:
                 result["wege_gespeichert"] = save_lanes(d1, inp["profile"], result["lanes"])
             people = None   # forget right away

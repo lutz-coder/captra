@@ -513,13 +513,44 @@ const sourceText = {
   year: () => "Seiten-Ø dieses Jahres (zu wenige beendet)",
 };
 
+// Step 4 with the engine's Monte Carlo for the pace (engine/python/reading_pace.py, stats/reading_forecast.js withPaceRange)
+function paceVariant(r) {
+  if (!r.window) return "<span>Bisher: langsames bis schnelles Viertel</span>";
+  const weight = r.half_life ? `Halbwertszeit ${num(r.half_life)} Tage` : "alle gleich";
+  return `<span>letzte ${num(r.window)} Bücher</span>, <span>${weight}</span>${r.smooth ? ", <span>geglättet</span>" : ""}`;
+}
+
+function paceMonteCarloExplain(label, p, n) {
+  const m = p.mc;
+  const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
+  const chosen = (r) => (m.keepApp ? !r.window : r.window === m.window && r.half_life === m.half_life && r.smooth === m.smooth);
+  const chosenRow = (m.calibration || []).find(chosen) || m;
+  const parts = [`<p><strong>${n}. Monte Carlo, ${esc(label)}</strong> (${paceVariant(m)}): `
+    + "<span>Die Engine zieht 4000-mal das Tempo eines nächsten Buchs aus deinen beendeten Büchern.</span> "
+    + `<span>Langsam (10 %) ${num(m.p10, 1)}, Mitte ${num(m.p50, 1)}, schnell (90 %) ${num(m.p90, 1)} Seiten/Tag.</span> `
+    + (m.keepApp
+      ? "<span>Im Test unten war die bisherige Spanne besser, deshalb bleibt sie.</span>"
+      : "<span>Das langsame Tempo gibt das späte Datum, das schnelle das frühe, die Mitte bleibt dein Tempo aus 1.</span>")
+    + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
+  const rows = (m.calibration || []).filter((r, i) => i < 6 || !r.window || chosen(r)).map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${paceVariant(r)}</th>`
+    + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 2)}</td></tr>`).join("");
+  if (rows) {
+    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>An ${num(chosenRow.tests || m.tests)} deiner Bücher, jeweils nur mit den Büchern, die du vor seinem Start beendet hattest.</span> `
+      + "<span>Wie oft lag das echte Tempo in der 80-%-Spanne?</span> "
+      + "<span>Gewählt wird die kleinste Wertung: Breite plus Strafe für jedes Buch außerhalb.</span></p>"
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen</td><td>schnell ÷ langsam</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+  }
+  return parts.join("");
+}
+
 // "Wie wird das berechnet?" for "Gerade lese ich", with your numbers
 function explainReading(rf) {
   const parts = [];
   const paceRows = Object.entries(rf.paces).filter(([, p]) => p && (p.open || p.source === "own")).map(([group, p]) => {
     const label = GROUP_LABELS[group];
     const source = (sourceText[p.source] || sourceText.year)({ ...p, groupLabel: label });
-    return `<li><strong>${label}: ${num(p.pace)} Seiten/Tag</strong> = ${source} · Spanne ${num(p.low)}–${num(p.high)} (langsames/schnelles Viertel) · ${p.open} offen → je ${num(p.perBook, 1)}/Tag</li>`;
+    const range = p.mc && !p.mc.keepApp ? "Monte Carlo, unten" : "langsames/schnelles Viertel";
+    return `<li><strong>${label}: ${num(p.pace)} Seiten/Tag</strong> = ${source} · Spanne ${num(p.rangeLow)}–${num(p.rangeHigh)} (${range}) · ${p.open} offen → je ${num(p.perBook, 1)}/Tag</li>`;
   });
   parts.push(`<p><strong>1. Tempo</strong> pro Art (Buch, Hörbuch getrennt): Seiten ÷ Lesetage der letzten ${SAMPLE_BOOKS} Bücher. Zwei offene Bücher = je ½ Lesetag.</p><ul>${paceRows.join("")}</ul>`);
   const rows = sortedItems(rf).filter((i) => i.remaining !== null).map((i) => {
@@ -531,6 +562,12 @@ function explainReading(rf) {
     + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>erwartet</th><th>offen</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`
     + `<p class="note">* länger dran als üblich: mit ${num(NEARLY_DONE * 100)} % Rest gerechnet</p>`);
   parts.push("<p><strong>3. Vorausrechnen</strong> Tag für Tag: offene Bücher teilen sich das Tempo; ist eins fertig, bekommen die anderen mehr.</p>");
+  let step = 4;
+  for (const [group, p] of Object.entries(rf.paces)) {
+    if (!p || !p.open || !p.mc) continue;
+    parts.push(paceMonteCarloExplain(GROUP_LABELS[group], p, step));
+    step += 2;
+  }
   return parts.join("");
 }
 

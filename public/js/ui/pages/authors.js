@@ -123,7 +123,7 @@ function renderSeries() {
     const have = new Set(s.volumes.filter((v) => v.state !== "wished").map((v) => v.n));
     const name = (n) => (s.titleOf(n) ? `${n}. ${s.titleOf(n)}` : `Band ${n}`);
     const lines = [];
-    if (s.next) lines.push(`<span class="ser-next">Als Nächstes: <strong>${esc(name(s.next))}</strong>${s.wished.includes(s.next) ? " · auf deiner Wunschliste" : ""}</span>`);
+    if (s.next) lines.push(`<span class="ser-next">Als Nächstes: <strong>${esc(name(s.next))}</strong>${s.wished.includes(s.next) ? " · auf „Will ich lesen“" : ""}</span>`);
     if (s.total) {
       const skipped = [];
       const highest = Math.max(0, ...have);

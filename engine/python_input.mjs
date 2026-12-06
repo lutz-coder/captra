@@ -9,6 +9,8 @@ import { DNF, READ, READING, TO_READ } from "../public/js/data/books.js";
 import { AXES, TAGS } from "../public/js/stats/dna.js";
 import { formatOf } from "../public/js/stats/formats.js";
 import { languageOf } from "../public/js/stats/languages.js";
+import { addDays } from "../public/js/data/dates.js";
+import { soloPaces } from "../public/js/stats/reading_forecast.js";
 import { candidateKey, knownWork, readByAuthor, sameWorkByDna } from "../public/js/stats/recommend.js";
 import { originalOf, seriesGate, seriesOf, withFirstYear } from "../public/js/stats/series.js";
 import { isClassicSource } from "../server/works.js";
@@ -62,6 +64,15 @@ const seriesFields = (b, dna) => {
   return { series_name: s ? s.name || "" : "", series_number: s ? s.n || 0 : 0 };
 };
 
+// Solo pace of every finished book, exactly as the app computes it (stats/reading_forecast.js), for the
+// Monte Carlo range of the books you are reading (engine/python/reading_pace.py)
+export function readingSamples(books, current, formats, today) {
+  return soloPaces(books, current || [], formats, today).map((s) => ({
+    group: s.group, solo: s.solo, eff_days: s.effDays, pages: s.book.pages,
+    start: addDays(s.book.dateRead, -(s.days - 1)), end: s.book.dateRead, real_start: s.realStart,
+  }));
+}
+
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
 export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [] } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
@@ -113,6 +124,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     // reading goal of this year (for the chance in the Monte Carlo forecast, engine/python/forecast.py)
     goal: Number(settings.goal_year) === Number(String(today).slice(0, 4)) ? Number(settings.goal) || 0 : 0,
     books: ownBooks.filter((b) => [READ, DNF, TO_READ, READING].includes(b.shelf)),
+    reading_samples: readingSamples(books, input.current, settings.formats, today),
     candidates,
     // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal
     feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),

@@ -16,7 +16,7 @@ import { withoutEdition } from "../data/books.js";
 import { parseGoodreadsCsv } from "../data/csv.js";
 import { readArchive } from "../data/gdpr.js";
 import { today } from "../data/dates.js";
-import { applyAppBooks } from "../stats/app_books.js";
+import { applyAppBooks, savedOnShelf } from "../stats/app_books.js";
 import { applyReadDates } from "../stats/corrections.js";
 import { apply as applyGdpr } from "../stats/gdpr.js";
 import { withFirstYear } from "../stats/series.js";
@@ -25,7 +25,8 @@ import * as log from "./log.js";
 import {
   BOOKS_UPDATED_KEY, OLD_CSV_KEY, OLD_CSV_SOURCE_KEY, OLD_GDPR_KEY, currentProfile, load, loadGlobal, save, saveLocal,
 } from "./storage.js";
-import { settings, state } from "./state.js";
+import { canEdit } from "./access.js";
+import { saveSettings, settings, state } from "./state.js";
 import { request } from "./sync.js";
 
 const cacheKey = (profile) => `lesestatistik_cache:${profile}`;
@@ -36,7 +37,18 @@ export function rebuild() {
   books = live.applyStarts(books);
   books = applyReadDates(books, settings.read_dates);
   books = books.length ? live.applyFinished(books) : books;
+  const before = books;
   books = applyAppBooks(books, settings.app_books);   // what you add in the app wins over Goodreads
+  // "Gemerkt" from before 4.5 moves to "Will ich lesen" (only with the export loaded: an app entry would win over it)
+  if (state.exportBooks.length && canEdit(currentProfile())) {
+    const moved = savedOnShelf(settings.app_books, settings.rec_feedback, books, today());
+    if (moved.changed) {
+      settings.app_books = moved.appBooks;
+      settings.rec_feedback = moved.feedback;
+      saveSettings();
+      books = applyAppBooks(before, settings.app_books);
+    }
+  }
   // always the year of first publication (stats/series.js firstYear, AI lookup from ui/series.js)
   state.books = books.map(withFirstYear).map(withoutEdition);   // without "(German Edition)"
 }

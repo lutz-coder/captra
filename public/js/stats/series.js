@@ -93,6 +93,44 @@ export function seriesOf(book, dna = null) {
   return null;
 }
 
+// The volume number from every source: Goodreads title, targeted lookup, book DNA, "Band 3" in the title
+function volumeSources(book, dna = null) {
+  const title = String((book && book.title) || "");
+  const fromTitle = title.match(GOODREADS);
+  const asked = book && book.author ? seriesLookup(book) : null;
+  const fromDna = dna && dna.series;
+  const volume = title.match(VOLUME);
+  return {
+    title: fromTitle ? Number(fromTitle[2]) : null,
+    asked: asked && Number(asked.n) > 0 ? Number(asked.n) : null,
+    dna: fromDna && Number(fromDna.n) >= 1 ? Number(fromDna.n) : null,
+    volume: volume && Number(volume[1]) >= 1 ? Number(volume[1]) : null,
+  };
+}
+
+// Some series have two orders: Narnia by publication (AI, Hardcover: "Der König von Narnia" = 1) and by story
+// (Goodreads titles: "Das Wunder von Narnia" = 1, "Der König von Narnia" = 2). Mixing them gave two volumes 2 and
+// no 1. So one order per series: the first source order whose numbers do not collide; seriesOf's order first.
+const ORDERS = [["title", "asked", "dna", "volume"], ["asked", "dna", "title", "volume"], ["dna", "asked", "title", "volume"]];
+
+// list: [{ book, dna }] of one series → volume numbers in the same order (null where there is none)
+export function consistentVolumes(list) {
+  const sources = list.map(({ book, dna }) => volumeSources(book, dna));
+  const numbersBy = (order) => sources.map((src) => {
+    for (const k of order) if (src[k] !== null) return src[k];
+    return null;
+  });
+  const clean = (numbers) => {
+    const whole = numbers.filter((n) => n !== null && Number.isInteger(n));
+    return new Set(whole).size === whole.length;
+  };
+  for (const order of ORDERS) {
+    const numbers = numbersBy(order);
+    if (clean(numbers)) return numbers;
+  }
+  return numbersBy(ORDERS[0]);
+}
+
 // Make series names comparable: lower case, without umlaut dots, without articles and punctuation
 function words(name) {
   return String(name || "").toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "")

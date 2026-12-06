@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, existsSync } from "node:fs";
 import { DNF, READ, READING, TO_READ, makeBook } from "../../public/js/data/books.js";
-import { appId, appKey, applyAppBooks, forGoodreads, goodreadsCsv, setAppBook } from "../../public/js/stats/app_books.js";
+import { appId, appKey, applyAppBooks, forGoodreads, goodreadsCsv, savedOnShelf, setAppBook } from "../../public/js/stats/app_books.js";
 import { candidateKey } from "../../public/js/stats/recommend.js";
 import { readYears } from "../../public/js/stats/common.js";
 
@@ -120,4 +120,25 @@ test("Goodreads file: read earlier without a date, no difference when Goodreads 
   assert.equal(rows.length, 1);
   const line = goodreadsCsv(rows).trim().split("\n")[1].split(",");
   assert.equal(line[5], "", "Date Read leer");
+});
+
+test("saved suggestions move to Will ich lesen once, own books stay as they are", () => {
+  const books = [makeBook({ id: "1", title: "Dune", author: "Frank Herbert", shelf: READ })];
+  const feedback = {
+    "dune|herbert": ["saved", "2026-11-01", "Dune", "Frank Herbert"],
+    "circe|miller": ["saved", "2026-11-02", "Circe", "Madeline Miller"],
+    "emma|austen": ["never", "2026-11-03", "Emma", "Jane Austen"],
+  };
+  const out = savedOnShelf({}, feedback, books, "2026-12-06");
+  assert.equal(out.changed, true);
+  assert.deepEqual(Object.keys(out.appBooks), [appKey("Circe", "Madeline Miller")]);   // Dune is read: no app entry
+  assert.equal(out.appBooks[appKey("Circe", "Madeline Miller")].shelf, TO_READ);
+  assert.equal(out.appBooks[appKey("Circe", "Madeline Miller")].dateAdded, "2026-11-02");
+  assert.equal(out.feedback["circe|miller"][0], "saved");   // learning signal stays
+  assert.equal(out.feedback["circe|miller"][4], "shelf");
+  assert.deepEqual(out.feedback["emma|austen"], feedback["emma|austen"]);
+  // second time (or after "Eintrag löschen"): nothing comes back
+  const again = savedOnShelf({}, out.feedback, books, "2026-12-07");
+  assert.equal(again.changed, false);
+  assert.deepEqual(again.appBooks, {});
 });

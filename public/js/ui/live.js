@@ -118,7 +118,8 @@ export async function refresh(force = false, onChange = () => {}) {
 async function doRefresh(user, force, onChange) {
   const old = saved();
   const now = Date.now();
-  if (!force && old && now - old.fetched < MIN_MINUTES * 60 * 1000) return false;
+  // Goodreads only every MIN_MINUTES; missing page counts are still looked up (after a new version, too)
+  if (!force && old && now - old.fetched < MIN_MINUTES * 60 * 1000) return fillInfo(onChange);
   let html;
   try {
     html = await loadShelf(user, "currently-reading");
@@ -182,8 +183,10 @@ function rememberStarts(items) {
 // Once the book is in the export, its data counts. true if something new arrived.
 async function fillInfo(onChange) {
   const current = merged();
-  const wanted = [...(current ? current.new : []), ...state.liveFinished]
-    .filter((b) => liveShelf.isNew(b) && (!b.pages || (settings.live_info[titleKey(b.title)] || {}).v !== INFO_VERSION));
+  // new books, and books in the export without a page count (often audiobooks: "Kafka am Strand")
+  const reading = current ? current.reading.filter((b) => liveShelf.isNew(b) || !b.pages || (settings.live_info[titleKey(b.title)] || {}).pages) : [];
+  const wanted = [...reading, ...state.liveFinished.filter((b) => liveShelf.isNew(b))]
+    .filter((b) => !b.pages || (settings.live_info[titleKey(b.title)] || {}).v !== INFO_VERSION);
   const known = settings.live_info;
   const retryAfter = addDays(today(), -RETRY_DAYS);
   let added = false;
@@ -196,7 +199,7 @@ async function fillInfo(onChange) {
     let data = {};
     // the author only from a result of this version: an older one may be wrong ("der Querleser" for Kafka am Strand)
     // and would make the search miss the real book
-    const author = entry && entry.v === INFO_VERSION ? b.author || "" : "";
+    const author = !liveShelf.isNew(b) || (entry && entry.v === INFO_VERSION) ? b.author || "" : "";
     try {
       const response = await fetch(`api/bookinfo?${new URLSearchParams({ title: b.title, author })}`);
       data = response.ok ? await response.json() : {};

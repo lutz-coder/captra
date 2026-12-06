@@ -3,6 +3,13 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.1.9 (December 2026)
+- Book DNA: Gemini (gemini-3.8-flash) left the reading axes out of almost every answer ("a": null), so briefs were saved
+  without book DNA and the demo had no suggestions. The axes and tags are now required in the answer format, and every
+  brief with broken book DNA from before this fix is asked once more, however often it was asked already.
+- Page counts under "Gerade lese ich" are looked up at every app start, not only when the Goodreads shelf is fetched, and
+  also for books in the export without a page count (often audiobooks, e.g. "Kafka am Strand").
+
 ## 4.1.8 (December 2026)
 - Page counts of new books: when the Hardcover entry has no author (German editions often have none), the author
   comes from another hit, Open Library or Google Books. A wrong author from an earlier lookup is no longer sent along

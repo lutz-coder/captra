@@ -48,7 +48,7 @@ test("engine: book DNA comes from the brief even when book_dna is empty (100 boo
 
 test("brief: known but book DNA broken → ask again, at most twice", async () => {
   const db = fakeD1();
-  const now = Date.now();
+  const now = Date.UTC(2026, 11, 20);   // after the one-time re-ask of 4.1.9
   const b = { key: candidateKey("We Do Not Part", "Han Kang"), title: "We Do Not Part", author: "Han Kang", dnaKey: bookKey("We Do Not Part", "Han Kang") };
   await book_brief(db, b.title, b.author, { known: true, dna: { known: false, axes: [], tags: [] } }, { tries: 1, checked: now - 4 * DAY });
   assert.equal((await missingBriefs(db, [b], now)).length, 1, "kaputte DNA: noch einmal");
@@ -63,6 +63,16 @@ test("brief: known but book DNA broken → ask again, at most twice", async () =
   assert.equal((await missingBriefs(db, [b], now)).length, 0, "nach drei Versuchen nicht mehr");
   await book_brief(db, b.title, b.author, { known: true, dna: DNA }, { tries: 1, checked: now - 10 * DAY });
   assert.equal((await missingBriefs(db, [b], now)).length, 0, "gültige DNA: fertig");
+});
+
+test("4.1.9: briefs with broken book DNA from before the fix are asked again, however often they were asked", async () => {
+  const db = fakeD1();
+  const now = Date.UTC(2026, 11, 7);
+  const b = { key: candidateKey("We Do Not Part", "Han Kang"), title: "We Do Not Part", author: "Han Kang", dnaKey: bookKey("We Do Not Part", "Han Kang") };
+  await book_brief(db, b.title, b.author, { known: true, dna: { known: false, axes: [], tags: [] } }, { tries: 3, checked: Date.UTC(2026, 11, 6, 1) });
+  assert.equal((await missingBriefs(db, [b], now)).length, 1);
+  await book_brief(db, b.title, b.author, { known: false }, { tries: 3, checked: Date.UTC(2026, 11, 6, 1) });
+  assert.equal((await missingBriefs(db, [b], now)).length, 0, "unknown books keep their limit");
 });
 
 test("3.21.3 report: for \"no brief yet\" author, key and whether it is on the list", async () => {

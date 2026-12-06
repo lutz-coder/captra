@@ -448,3 +448,11 @@ class AxesFormats(unittest.TestCase):
         self.assertEqual(ai.axis_values("4, 2,5"), [4.0, 2.5])
         self.assertEqual(ai.axis_values(["x"]), [])
         self.assertEqual(ai.axis_values(None), [])
+
+
+class SchemaRequiresAxes(unittest.TestCase):
+    def test_axes_and_tags_required(self):
+        # gemini-3.8-flash left "a" out (null) when it was optional
+        required = ai.schema(["x"], 8, 8)["items"]["required"]
+        self.assertIn("a", required)
+        self.assertIn("s", required)

@@ -84,7 +84,8 @@ def schema(tags_vocab, axes_count=8, max_tags=8):
         With maximum lengths: for "Die Frau in Weiß" Gemini listed every tag until the answer broke off.
     """
     text, number_value = {"type": "STRING"}, {"type": "INTEGER"}
-    return {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["n", "t", "k"], "properties": {
+    # "a" and "s" are required: without that, newer models (gemini-3.8-flash, December 2026) left the axes out ("a": null)
+    return {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["n", "t", "k", "a", "s"], "properties": {
         "n": number_value, "t": text, "k": number_value, "o": text, "en": text, "de": text, "r": text, "b": {"type": "NUMBER"}, "j": number_value, "g": number_value,
         "a": {"type": "ARRAY", "items": number_value, "minItems": axes_count, "maxItems": axes_count},
         "s": {"type": "ARRAY", "items": {"type": "STRING", "enum": list(tags_vocab)}, "maxItems": max_tags},

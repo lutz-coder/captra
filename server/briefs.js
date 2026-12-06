@@ -28,6 +28,9 @@ export const BRIEFS_PER_CALL_SMALL = 4;
 const RETRY_DAYS = 45;                     // the AI did not know the book: this many days until the next try
 const DNA_RETRY_DAYS = 0;                  // brief known, but book DNA broken: redo at the next run
 const MAX_TRIES = 2;                       // never again after that (the old single lookups remain)
+// Until 4.1.9 Gemini left the book DNA out of most answers ("a": null). Briefs checked before that get their
+// book DNA asked again, however often they were asked already.
+const DNA_FIX_SINCE = Date.UTC(2026, 11, 6, 10);
 const DAY = 24 * 3600 * 1000;
 const CODE = /^[A-Z]{2}$/;
 
@@ -198,7 +201,8 @@ export async function missingBriefs(db, books, now = Date.now()) {
       const wait = data.known === false ? RETRY_DAYS : DNA_RETRY_DAYS;
       // book DNA "uncertain" and asked back then without a Hardcover description: one more try, now with the description
       const extra = data.known && !(data.sources && data.sources.description) ? 1 : 0;
-      if (brief.tries >= MAX_TRIES + extra || now - brief.checked < wait * DAY) continue;   // the AI did not know it
+      const dnaFix = data.known !== false && brief.checked < DNA_FIX_SINCE;
+      if (!dnaFix && (brief.tries >= MAX_TRIES + extra || now - brief.checked < wait * DAY)) continue;   // the AI did not know it
     }
     if (facts.has(b.key) && dnaOk && (!content || content.has(b.key))) continue;   // everything already asked separately
     todo.push({ ...b, tries: brief ? brief.tries : 0 });

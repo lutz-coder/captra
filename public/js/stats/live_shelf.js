@@ -61,8 +61,11 @@ export function merge(books, live, firstSeen, today, info = {}) {
       used.add(match.id);
       // if it is elsewhere in the export (e.g. "read" and you are rereading it), the day counts
       // on which the app first saw it on the shelf
-      reading.push(match.shelf === READING ? match
-        : { ...match, shelf: READING, dateAdded: seen, dateStarted: seen, progress: [] });
+      // without a page count in the export (often audiobooks): the one the app looked up
+      const looked = match.pages ? null : (info[titleKey(item.title)] || {}).pages;
+      const book = looked ? { ...match, pages: looked } : match;
+      reading.push(book.shelf === READING ? book
+        : { ...book, shelf: READING, dateAdded: seen, dateStarted: seen, progress: [] });
     } else {
       const extra = info[titleKey(item.title)] || {};
       const book = makeBook({

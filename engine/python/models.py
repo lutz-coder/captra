@@ -7,6 +7,9 @@ Which model (and which setting) wins is decided ONLY with the older 80 % (cross-
 import numpy as np
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
+
+# keep_empty_features: a feature without any value in this profile (e.g. no read dates: "zeit_lesejahr") is kept as
+# 0 instead of dropped with a warning in the log; a constant column changes nothing in the model.
 from sklearn.linear_model import Ridge
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sklearn.pipeline import make_pipeline
@@ -51,13 +54,13 @@ class OnlinePlusDeviation(BaseEstimator, RegressorMixin):
         self.online_, self.rest_ = self._split(X)
         mean = float(np.mean(y))
         if self.online_:
-            self.crowd_ = make_pipeline(SimpleImputer(strategy="median"), Ridge(alpha=1.0)).fit(X[self.online_], y)
+            self.crowd_ = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), Ridge(alpha=1.0)).fit(X[self.online_], y)
             basis = self.crowd_.predict(X[self.online_])
         else:
             self.crowd_ = None
             basis = np.full(len(y), mean)
         self.mean_ = mean
-        self.taste_ = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=self.alpha)).fit(X[self.rest_], y - basis)
+        self.taste_ = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), Ridge(alpha=self.alpha)).fit(X[self.rest_], y - basis)
         return self
 
     def predict(self, X):
@@ -68,12 +71,12 @@ class OnlinePlusDeviation(BaseEstimator, RegressorMixin):
 MODELS = {
     "Durchschnitt (zum Vergleich)": (DummyRegressor(strategy="mean"), {}),
     "Ridge (lineares Modell)": (
-        make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge()),
+        make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), Ridge()),
         {"ridge__alpha": [1, 3, 10, 30, 100, 300]},
     ),
     "Online + deine Abweichung": (OnlinePlusDeviation(), {"alpha": [10, 30, 100, 300]}),
     "Random Forest": (
-        make_pipeline(SimpleImputer(strategy="median"), RandomForestRegressor(n_estimators=300, random_state=1, n_jobs=-1)),
+        make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), RandomForestRegressor(n_estimators=300, random_state=1, n_jobs=-1)),
         {"randomforestregressor__min_samples_leaf": [3, 8, 15], "randomforestregressor__max_features": [0.3, 0.6]},
     ),
     "Gradient Boosting": (

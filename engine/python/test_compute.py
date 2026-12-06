@@ -506,3 +506,17 @@ class Since411(unittest.TestCase):
         self.assertIn("thema_liebe", [c for c, _, _ in single["minus"]])
         text = "\n".join(__import__("compute").single_report(single))
         self.assertIn("Thema: kolonialismus", text)
+
+
+class EmptyFeatures(unittest.TestCase):
+    def test_no_warning_for_a_feature_without_values(self):
+        import warnings
+        import numpy as np
+        import pandas as pd
+        from sklearn.impute import SimpleImputer
+        from sklearn.pipeline import make_pipeline
+        from sklearn.linear_model import Ridge
+        X = pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0], "zeit_lesejahr": [np.nan] * 4})
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), Ridge()).fit(X, [1, 2, 3, 4])

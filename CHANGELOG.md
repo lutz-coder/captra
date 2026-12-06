@@ -3,6 +3,9 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.2.2 (December 2026)
+- Engine log: no more scikit-learn warnings for features without any value in a profile ("zeit_lesejahr").
+
 ## 4.2.1 (December 2026)
 - Demo: start dates for the books being read and one entered reading state, so "Currently reading" shows since when
   and where you should be by now, like for a real profile.

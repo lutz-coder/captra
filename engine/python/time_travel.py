@@ -128,7 +128,7 @@ def estimation(before_books, shelf, _):
     """The star estimate (online rating, popularity, book DNA, pages), learned until the cut-off date."""
     def row(e):
         return [e["online"], np.log10(1 + e["count"]), np.log10(e["pages"]) if e["pages"] else np.nan, *e["dna_v"]]
-    model = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=30))
+    model = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), Ridge(alpha=30))
     model.fit(np.array([row(e) for e in before_books]), np.array([e["stars"] for e in before_books]))
     return model.predict(np.array([row(e) for e in shelf]))
 

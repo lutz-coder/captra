@@ -71,6 +71,8 @@ export function demoBooks(list, today = new Date()) {
 }
 
 // Tables with what visitors can change. Lookup caches (covers, book briefs …) and the engine's results stay.
+const DEMO_GOAL = 52;
+
 const VISITOR_TABLES = ["books", "reading_sessions", "reading_progress", "book_updates", "exports", "entries"];
 
 export async function resetDemo(db, { today = new Date(), list = readList() } = {}) {
@@ -80,6 +82,8 @@ export async function resetDemo(db, { today = new Date(), list = readList() } = 
   const t = today.getTime();
   await writeEntries(db, [
     { key: "lesestatistik_profiles", value: JSON.stringify([{ id: DEMO_PROFILE, name: "Demo", last_used: day(t), emails: [] }]), t },
+    // a reading goal, so the goal ring on the overview is filled (a book a week)
+    { key: `p:${DEMO_PROFILE}:goodreads_settings`, value: JSON.stringify({ goal: DEMO_GOAL, goal_year: today.getFullYear() }), t },
   ], t);
   return books.length;
 }

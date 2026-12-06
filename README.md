@@ -1,11 +1,49 @@
 # Captra
 
 Reading statistics and book suggestions from a Goodreads library: a web app for phone and desktop, a small
-serverless API, and a nightly engine that looks books up and computes suggestions.
+serverless API, and a nightly engine that looks books up and computes suggestions. German and English interface.
 
-- What changed in which version: [CHANGELOG.md](CHANGELOG.md)
-- Setting it up (Cloudflare, GitHub secrets, first login, iPhone, costs): [SETUP.md](SETUP.md)
-- The nightly engine: [engine/README.md](engine/README.md)
+**Live:** <https://captra.pages.dev> (sign-in by invitation; a password-protected demo with an invented library
+sits behind "Demo ansehen" on the sign-in page).
+
+## At a glance
+
+- **What it does:** turns a Goodreads export into a reading overview (goal, pace, forecasts, charts, world map of
+  authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …").
+- **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
+  API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
+- **How it is checked:** about 300 JavaScript tests and 60 Python tests run on every push; the deploy only happens
+  when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
+  they find books people really read afterwards.
+
+### Data flow
+
+```mermaid
+flowchart LR
+  GR[Goodreads<br/>CSV export, widget] -->|import in the app| APP[App<br/>public/]
+  APP <-->|/api| API[API<br/>functions/ + server/]
+  API <--> D1[(D1 database)]
+  ENG[Engine, nightly<br/>engine/] <-->|D1 API| D1
+  ENG -->|lookups| EXT[Hardcover, Gemini / Groq,<br/>Open Library]
+  ENG -->|report, errors| DC[Discord]
+```
+
+1. You import your Goodreads export in the app; the API stores the books in D1.
+2. Every night the engine reads all profiles from D1, looks up what it does not know yet (Hardcover, one AI "book
+   brief" per work), computes the suggestion lanes and writes them back to D1.
+3. The app loads the finished results in one request and only displays and filters them.
+
+### Decisions and why
+
+| Decision | Why |
+|---|---|
+| No build step, plain ES modules | What is in the repository is exactly what runs; nothing to set up to change a line |
+| Cloudflare Pages + D1 | Free tier, real SQL, API and website in one deploy |
+| Heavy work in a nightly engine, not in the API | Workers on the free plan get ~10 ms CPU per request; lookups and models take minutes |
+| Python for the engine's models, Node for the rest | scikit-learn for measuring and ranking; Node shares the statistics modules with the app (`public/js/stats/`) |
+| Measure before building | Ideas such as a personal star estimate were tested on real data first and dropped when they did not help |
+| Passkeys, invite-only accounts, roles checked on the server | No passwords to leak, no open sign-up, nobody edits another person's profile |
+| Logs without personal data | GitHub Actions logs show only counts; the detailed report goes to a private Discord channel |
 
 ## Architecture
 
@@ -170,7 +208,8 @@ npm test                                   # JavaScript: app, API, login, permis
 python -m unittest discover -s engine/python -p "test_*.py"   # Python engine (after pip install -r engine/python/requirements.txt)
 ```
 
-The structure tests also check that every JS and CSS file is listed in `sw.js`, that every `import` points to a
+Test files are named by topic (`forecast`, `series`, `works`, `briefs`, `permissions` …), so the tests for one part
+of the app are in one place. The structure tests also check that every JS and CSS file is listed in `sw.js`, that every `import` points to a
 real file and that there are no empty or duplicate folders.
 
 ## Making a change

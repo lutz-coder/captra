@@ -24,12 +24,14 @@ Actions are free (2,000 minutes a month for private repositories).
    - time budget `ENGINE_LOOKUP_MINUTES` (default 25); what is left comes the next night
 4. **Prepare** (`node engine/compute.mjs`): per profile, the books exactly as the app sees them, plus book DNA,
    Hardcover data, reviews and candidates (`engine/python_input.mjs`). Data the app used to look up itself (pool,
-   series, volumes, review notes) goes to `engine_state` and `engine_data`.
+   series, volumes, review notes) goes to `engine_state` and `engine_data`. `compute.mjs` runs the steps;
+   `profile_books.mjs` prepares a profile's books, `check_report.mjs` writes the check report.
 5. **Compute** (`engine/python/compute.py`, scikit-learn): per profile
    - `lanes.py`: **lanes to new books** (continue a series, friends love, more by favourite authors, fits you,
      fits your current phase, new releases, classics for you), each book with its reason; the buttons in the app
-     (save, later, not for me, already read) feed back into it. Table `rec_lanes`
-   - the wishlist check, "Passt das zu dir?" and the reading profile
+     (save, later, not for me, already read) feed back into it. Table `rec_lanes`. Built from `candidates.py`
+     (what can be suggested, series checks) and `reasons.py` (estimate, buttons, the reason per book)
+   - `wishlist.py`: the wishlist check, "Passt das zu dir?" and the reading profile
    - `spotify.py`: is a suggestion a free audiobook album on Spotify (optional, cached 30 days)
 6. **Report** (`engine/discord.mjs`): the detailed check report goes to the Discord report channel, a failed run
    to the error channel.

@@ -1,17 +1,46 @@
 // Tests for the taste model and the suggestions
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import { makeBook } from "../../public/js/data/books.js";
-import { FEATURES, featureVector } from "../../public/js/stats/dna.js";
+import { FEATURES, featureVector, TAGS, inSeries, popularity, setReadersLookup, usable, useNewTags } from "../../public/js/stats/dna.js";
 import { candidateKey, coreTitle, knownWork, readByAuthor } from "../../public/js/stats/recommend.js";
-import { backtest, enjoyment, fitTaste, predict, readerNorms, solve, spearman, tasteProfile, trainingRows } from "../../public/js/stats/taste.js";
+import { backtest, enjoyment, fitTaste, predict, readerNorms, solve, spearman, tasteProfile, trainingRows, rowWeight } from "../../public/js/stats/taste.js";
+import { axesByYear, likedByPeriod, tagShift } from "../../public/js/stats/taste_change.js";
+import { readFileSync } from "node:fs";
+import { findMine, remember } from "../../public/js/stats/search_mine.js";
+import { checkFraction, fractionToPercent, prefill } from "../../public/js/stats/own_progress.js";
+import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 
 // random, but the same every time
 function random(seed) {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
+
+// A made-up reader: likes humour and characters, does not like dark books
+function fakeReader(count) {
+  const rnd = random(7);
+  const books = [];
+  const dna = {};
+  for (let i = 0; i < count; i++) {
+    const axes = Array.from({ length: 7 }, () => 1 + Math.round(rnd() * 4));
+    const tags = rnd() < 0.3 ? ["feministisch"] : [];
+    const joy = 0.8 * (axes[5] - 3) / 2 + 0.6 * (axes[2] - 3) / 2 + 0.5 * (axes[4] - 3) / 2 + (rnd() - 0.5) * 0.4;
+    const rating = Math.max(1, Math.min(5, Math.round(3.8 + joy * 1.5)));
+    const day = `20${String(10 + Math.floor(i / 12)).padStart(2, "0")}-${String((i % 12) + 1).padStart(2, "0")}-15`;
+    books.push(makeBook({ id: String(i), title: `Buch ${i}`, author: `Autorin ${i}`, shelf: "read", rating, pages: 300, dateRead: day }));
+    dna[String(i)] = { known: true, axes, tags };
+  }
+  return { books, dna };
+}
+
+const PUBLIC = new URL("../../public/", import.meta.url);
+
+const read = (name) => readFileSync(new URL(name, PUBLIC), "utf8");
+
+const index = (key) => FEATURES.findIndex(([k]) => k === key);
+
+const readBook = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
 test("system of equations and rank correlation", () => {
   assert.deepEqual(solve([[2, 1], [1, 3]], [3, 5]).map((v) => Math.round(v * 1000) / 1000), [0.8, 1.4]);
@@ -38,23 +67,6 @@ test("enjoyment score: stars against your own average, plus pace, break, rereadi
   assert.equal(enjoyment(books[3], norms).value, -2);
   assert.equal(enjoyment(makeBook({ shelf: "to-read" }), norms), null);
 });
-
-// A made-up reader: likes humour and characters, does not like dark books
-function fakeReader(count) {
-  const rnd = random(7);
-  const books = [];
-  const dna = {};
-  for (let i = 0; i < count; i++) {
-    const axes = Array.from({ length: 7 }, () => 1 + Math.round(rnd() * 4));
-    const tags = rnd() < 0.3 ? ["feministisch"] : [];
-    const joy = 0.8 * (axes[5] - 3) / 2 + 0.6 * (axes[2] - 3) / 2 + 0.5 * (axes[4] - 3) / 2 + (rnd() - 0.5) * 0.4;
-    const rating = Math.max(1, Math.min(5, Math.round(3.8 + joy * 1.5)));
-    const day = `20${String(10 + Math.floor(i / 12)).padStart(2, "0")}-${String((i % 12) + 1).padStart(2, "0")}-15`;
-    books.push(makeBook({ id: String(i), title: `Buch ${i}`, author: `Autorin ${i}`, shelf: "read", rating, pages: 300, dateRead: day }));
-    dna[String(i)] = { known: true, axes, tags };
-  }
-  return { books, dna };
-}
 
 test("taste model finds the preferences again and beats chance in the look-back", () => {
   const { books, dna } = fakeReader(160);
@@ -89,13 +101,6 @@ test("recognising already read books, also in another edition or language", () =
   assert.equal(knownWork({ title: "Bartleby, the Scrivener", author: "Herman Melville", year: 1853 }, read), false);
   assert.equal(knownWork({ title: "Kairos", author: "Jenny Erpenbeck", year: 2021 }, read), false);   // wish list: may be suggested
 });
-
-// ============================================================
-// Taste that changes over time
-// ============================================================
-
-import { rowWeight } from "../../public/js/stats/taste.js";
-import { axesByYear, likedByPeriod, tagShift } from "../../public/js/stats/taste_change.js";
 
 test("newer books count more (3 years = half as much, never below a fifth)", () => {
   const row = (day) => ({ book: makeBook({ dateRead: day }) });
@@ -135,4 +140,53 @@ test("taste over the years: axes per year, tags, sections", () => {
   const norms = readerNorms(books);
   const periods = likedByPeriod(trainingRows(books, dna, norms));
   assert.ok(periods.every((p) => p.count >= 20 || periods.length === 1));
+});
+
+test("suggestions: saved list at the top, \"better not read any more\" before the grey part", () => {
+  const html = read("index.html");
+  const saved_entry = html.indexOf('id="recs-stack-card"');
+  const lanes = html.indexOf('id="recs-lanes"');
+  const nicht = html.indexOf('id="recs-notmore-card"');
+  const grau = html.indexOf("recs-grey");
+  const fits = html.indexOf('id="recs-check-card"');
+  assert.ok(saved_entry > 0 && saved_entry < lanes && lanes < nicht && nicht < grau && grau < fits);
+  assert.match(html, /id="book-search-recent"/);
+  assert.match(html, /id="book-search-mine"/);
+});
+
+test("new tags are in the list", () => {
+  for (const tag of ["dystopie", "mythen", "krimi", "schwere-themen", "satire"]) assert.ok(TAGS.includes(tag), tag);
+});
+
+test("features: language, popularity, series; old DNA with seven axes counts (language = middle)", () => {
+  const old = { known: true, axes: [3, 3, 3, 3, 3, 3, 3], tags: ["emotional"] };
+  assert.ok(usable(old));
+  const x = featureVector(old, { title: "Rubinrot (Edelstein-Trilogie, #1)", hc: { readers: 100000 } });
+  assert.equal(x.length, FEATURES.length);
+  assert.equal(x[index("axis:language")], 0);
+  assert.equal(x[index("series")], 1);
+  assert.equal(x[index("popular")], 1);
+  assert.equal(x[index("tag:emotional")], 1);
+  useNewTags(false);
+  assert.equal(featureVector(old, {})[index("tag:emotional")], 0);   // without the new tags in the model
+  useNewTags(true);
+  assert.equal(featureVector({ known: true, axes: [3, 3, 3, 3, 3, 3, 3, 5], tags: [] }, {})[index("axis:language")], 1);
+});
+
+test("what you are reading is no longer suggested (also in another language)", async () => {
+  const { knownWork, readByAuthor } = await import("../../public/js/stats/recommend.js");
+  const reading = makeBook({ id: "r", title: "A Little Life", author: "Hanya Yanagihara", shelf: "currently-reading", year: 2015 });
+  const byAuthor = readByAuthor([reading]);
+  assert.ok(knownWork({ title: "Ein wenig Leben", author: "Hanya Yanagihara", year: 2015 }, byAuthor));
+  assert.ok(knownWork({ title: "A Little Life", author: "Hanya Yanagihara" }, byAuthor));
+});
+
+test("a review that sounds more excited than the stars raises the enjoyment score", () => {
+  const norms = { avg: 4, sd: 1, pace: null, tones: { a: 2, b: -1 } };
+  const plain = enjoyment(readBook("A", "X", 4, { id: "c" }), norms).value;
+  const better = enjoyment(readBook("A", "X", 4, { id: "a" }), norms);
+  const worse = enjoyment(readBook("B", "X", 4, { id: "b" }), norms);
+  assert.ok(better.value > plain);
+  assert.ok(worse.value < plain);
+  assert.ok(better.signals.some(([text]) => text.includes("begeisterter")));
 });

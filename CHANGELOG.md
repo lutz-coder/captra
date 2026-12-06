@@ -3,6 +3,16 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.2 (December 2026)
+- Page counts of new books: the edition in the language of the title you read counts (German "Kafka am Strand":
+  606 pages instead of the English 467), year and author still from the best-known edition.
+- README opens with what Captra is, the live demo, a data-flow diagram and the main decisions.
+- Demo: has a reading goal (52), so the goal ring on the overview is filled.
+- Tests are sorted by topic instead of by version (35 version files became topic files such as `works`, `series`,
+  `briefs`, `engine`).
+- Engine split into smaller modules: `engine/profile_books.mjs` and `engine/check_report.mjs` next to `compute.mjs`;
+  `candidates.py`, `reasons.py` and `wishlist.py` next to `lanes.py`.
+
 ## 4.1.9 (December 2026)
 - Book DNA: Gemini (gemini-3.8-flash) left the reading axes out of almost every answer ("a": null), so briefs were saved
   without book DNA and the demo had no suggestions. The axes and tags are now required in the answer format, and every

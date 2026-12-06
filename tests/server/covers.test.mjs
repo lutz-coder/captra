@@ -1,11 +1,12 @@
 // Tests for the cover search (without internet, with faked answers).
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-
 import { coverResponse, goodreadsImageUrl } from "../../server/cover_cache.js";
 import { CoverSearchIncomplete, findCover, resetGooglePause } from "../../server/cover_search.js";
 import * as src from "../../server/cover_sources.js";
 import { fakeD1 } from "./fake_d1.mjs";
+import { dnaPrompt, parseDna } from "../../server/dna.js";
+import { cachedTone, parseTone, plainText, toneKey } from "../../server/review_tone.js";
 
 const IMAGE = new Uint8Array(5000).fill(120);   // looks like an image for the test
 
@@ -160,4 +161,22 @@ test("the Google Books key goes into the address", async () => {
   assert.ok(googleQueryUrl("9783257071665", "", "").endsWith("&key=abc%20123"));
   useGoogleKey("");
   assert.ok(!googleQueryUrl("9783257071665", "", "").includes("key="));
+});
+
+test("cover search: bilingual titles shortened, pool books again after 3 days", async () => {
+  const { searchTitle, openlibraryQueryUrl } = await import("../../server/cover_sources.js");
+  assert.equal(searchTitle("Der Hund der Baskervilles / The Hound of the Baskervilles"), "Der Hund der Baskervilles");
+  assert.match(openlibraryQueryUrl("Der Medicus", "Noah Gordon"), /q=Der\+Medicus\+Gordon/);
+  const { coverResponse } = await import("../../server/cover_cache.js");
+  const db = fakeD1();
+  const DAY = 86_400_000;
+  const { cacheName } = await import("../../server/cover_sources.js");
+  await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)").bind(cacheName("pool:der medicus|gordon"), "", 0).run();
+  let asked = 0;
+  const fetchFn = async () => { asked++; return new Response("", { status: 404 }); };
+  const params = new URLSearchParams({ id: "pool:der medicus|gordon", title: "Der Medicus", author: "Noah Gordon" });
+  await coverResponse(params, db, fetchFn, 2 * DAY);
+  assert.equal(asked, 0);            // not yet after 2 days
+  await coverResponse(params, db, fetchFn, 4 * DAY);
+  assert.ok(asked > 0);              // searched again after 4 days
 });

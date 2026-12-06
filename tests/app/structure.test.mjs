@@ -4,8 +4,18 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { makeBook, READ, READING, TO_READ, withoutEdition, DNF } from "../../public/js/data/books.js";
+import { highlights } from "../../public/js/stats/highlights.js";
+import { GENRES, candidateKey } from "../../public/js/stats/recommend.js";
+import { firstYear, setSeriesLookup } from "../../public/js/stats/series.js";
+import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+import { appId, appKey, applyAppBooks, forGoodreads, goodreadsCsv, setAppBook } from "../../public/js/stats/app_books.js";
+import { readYears } from "../../public/js/stats/common.js";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
 const PUBLIC = join(ROOT, "public");
 
 function files(dir) {
@@ -14,6 +24,106 @@ function files(dir) {
     return statSync(path).isDirectory() ? files(path) : [path];
   });
 }
+
+const html = readFileSync(join(PUBLIC, "index.html"), "utf8");
+
+const router = readFileSync(join(PUBLIC, "js/ui/router.js"), "utf8");
+
+// All ids from before the Apple-style layout. None may be missing: every card, every chart, every setting
+// only moved. (List taken once from the index.html of that time.)
+const IDS_3_10_4 = `age-summary ai-button ai-card ai-hint ai-output app-version author-empty author-facts author-list author-sort-note authors-note avatar
+
+backup-download backup-input backup-status book-popup book-popup-body book-popup-close books-bulk books-bulk-text books-filter books-list
+
+books-mode books-more books-search books-year chart-cumulative chart-daily chart-duration chart-goal chart-overview-months-box
+
+chart-per-month chart-pub-vs-read chart-published chart-rating-time chart-ratings chart-taste clear-data covers-status crop-cancel
+
+crop-canvas crop-dialog crop-ok crop-title crop-zoom csv-input custom-range daily-card daily-facts data-menu data-status data-status-list
+
+delete-profile dm-backup dm-covers dm-gdpr dm-import dm-live dm-profile dm-store dm-sync downloads-box downloads-status duration-card
+
+duration-facts email-ask email-ask-text email-remember exports-box exports-list extremes filters fmt-audio fmt-book fmt-open formats-card
+
+formats-open-count fs-compare fs-content fs-empty fs-facts fs-split-audio fs-split-book fs-split-text fs-title game game-buttons game-cheer
+
+game-progress-bar game-progress-text game-stack gate gate-choose gate-login gate-setup gate-title gdpr-clear gdpr-input gdpr-status
+
+gdpr-view goal-bar goal-bar-forecast goal-details goal-done goal-empty goal-explain goal-explain-body goal-facts goal-forecast-line
+
+goal-input goal-title goodreads-id import-status kpi-books kpi-books-label kpi-pages kpi-ppd kpi-rating kpi-status list-back list-mode
+
+list-more list-reading list-shelf list-sub list-title live-refresh live-status loading map-box map-card map-details map-missing
+
+map-missing-list map-missing-summary map-more map-note map-sub map-top menu-books menu-name open-export ov-goal ov-goal-done
+
+ov-goal-forecast ov-goal-legend ov-goal-text ov-month-books pace-card pace-table page-authors page-data page-formats page-list page-overview
+
+page-published page-recap page-recs page-timeline profile-dropdown profile-email profile-email-take profile-emails profile-list profile-name
+
+profile-photo-file profile-photo-preview profile-photo-remove profile-status pub-scatter-sub published-empty published-note
+
+published-outliers published-title range-from range-select range-to reading-card reading-count reading-explain reading-explain-body
+
+reading-list reading-live reading-note recap-card recap-select recent-card recent-count recent-shelf recs-backtest recs-card recs-check-card
+
+recs-check-count recs-check-finished recs-check-finished-count recs-check-reading recs-check-reading-count recs-check-sub recs-check-sum
+
+recs-count recs-discover recs-discover-note recs-filter-btn recs-filter-chips recs-filter-holder recs-filter-panel recs-groups
+
+recs-groups-count recs-groups-fold recs-hits recs-hits-card recs-hits-count recs-hits-sub recs-list recs-moods recs-profile
+
+recs-profile-card recs-stack recs-stack-card recs-stack-sub recs-status refresh-now reread-box reread-list reread-summary retry-covers
+
+saved-info setup-1 setup-2 setup-3 setup-3-actions setup-3-status setup-3-text setup-3-title setup-back setup-csv setup-export
+
+setup-goodreads setup-goodreads-status setup-name setup-next split-outliers start-error stat-dnf stat-pages_avg stat-pages_total
+
+stat-rating_avg stat-read stat-reading stat-rereads stat-reviews stat-to_read step-label store-about store-more store-rows store-search
+
+store-status store-tables swipe-commit switch-profile switch-profile-2 sync-now sync-status taste-card taste-note taste-periods taste-shift
+
+taste-unit timeline-cumulative-title timeline-empty timeline-note timeline-per-month-title today-label`.split(/\s+/).filter(Boolean);
+
+// gone since the engine computes the suggestions (the page only displays):
+const GONE_3_21 = new Set(`recs-backtest recs-card recs-check-finished-count recs-check-reading-count recs-check-sub recs-count recs-discover recs-discover-note recs-filter-btn recs-filter-chips recs-groups recs-groups-count recs-groups-fold recs-hits recs-hits-card recs-hits-count recs-hits-sub recs-list recs-moods recs-stack-sub recs-status`.split(" "));
+
+// 4.0 removed (login with Better Auth: the account knows its profile, no login emails per profile any more):
+const GONE_4_0 = new Set("email-ask email-ask-text email-remember profile-email profile-email-take profile-emails".split(" "));
+
+// 4.1.1 removed the "Buchcover" area (the app searches missing covers again every 30 days anyway)
+// and the goal bar under "Bücher pro Monat" (the ring at the top shows the same):
+const GONE_4_1_1 = new Set("dm-covers retry-covers covers-status ov-goal ov-goal-done ov-goal-forecast ov-goal-legend ov-goal-text".split(" "));
+
+const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+
+// Read VIEWS from ui/router.js (without loading the file, it needs a browser)
+function views() {
+  const block = router.slice(router.indexOf("export const VIEWS"), router.indexOf("};", router.indexOf("export const VIEWS")));
+  const result = {};
+  for (const m of block.matchAll(/(\w+): \{([^}]*)\}/g)) result[m[1]] = [...m[2].matchAll(/(\w+): "/g)].map((x) => x[1]);
+  return result;
+}
+
+const read = (name) => readFileSync(join(PUBLIC, name), "utf8");
+
+// pagesRange is in charts/lines.js (needs the browser): cut the function out and run it here
+function pagesRangeFn() {
+  const src = read("js/ui/charts/lines.js");
+  const start = src.indexOf("export function pagesRange");
+  const body = src.slice(start, src.indexOf("\n}\n", start) + 2).replace("export ", "");
+  return new Function("PAGES_ABOVE", `${body}; return pagesRange;`)(0.1);
+}
+
+const viewsOf = (id) => (html.match(new RegExp(`id="${id}"[^>]*data-views="([^"]+)"`)) || [])[1];
+
+const dna = (weight = 3, tags = []) => ({ known: true, axes: [weight, 3, 3, 3, 3, 3, 3, 3], tags });
+
+const book = (fields) => makeBook({ id: "1", title: "Die Verwandlung", author: "Franz Kafka", shelf: TO_READ, ...fields });
+
+const PUBLIC_URL = new URL("../../public/", import.meta.url);
+
+const readPublic = (name) => readFileSync(new URL(name, PUBLIC_URL), "utf8");
 
 test("service worker knows every JS and CSS file (otherwise it is missing offline)", () => {
   const sw = readFileSync(join(PUBLIC, "sw.js"), "utf8");
@@ -53,4 +163,122 @@ test("no leftovers: no empty folders, no _old files, Python only in the engine",
     }
   };
   check(ROOT);
+});
+
+test("no card, chart or setting got lost", () => {
+  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id));
+  assert.deepEqual(missing, [], `fehlt in index.html: ${missing.join(", ")}`);
+});
+
+test("exactly three tabs at the bottom (overview, suggestions, explore)", () => {
+  const nav = html.slice(html.indexOf('<nav class="nav'), html.indexOf("</nav>"));
+  assert.deepEqual([...nav.matchAll(/data-page="(\w+)"/g)].map((m) => m[1]), ["overview", "recs", "explore"]);
+});
+
+test("every tile on Explore leads to an existing page and view", () => {
+  const v = views();
+  const explore = html.slice(html.indexOf('id="page-explore"'), html.indexOf("</section>", html.indexOf('id="page-explore"')));
+  const tiles = [...explore.matchAll(/<button class="explore-tile"([^>]*)>/g)].map((m) => m[1]);
+  assert.equal(tiles.length, 13);   // with "Tempo", "Genres & Stimmungen" and "Reihen"
+  for (const attrs of tiles) {
+    const page = (attrs.match(/data-page="(\w+)"/) || [])[1];
+    const view = (attrs.match(/data-view="(\w+)"/) || [])[1] || "main";
+    if (!page) { assert.match(attrs, /id="explore-all-books"/); continue; }
+    assert.ok(ids.has(`page-${page}`), `Seite ${page} fehlt`);
+    if (v[page]) assert.ok(v[page].includes(view), `Ansicht ${page}:${view} fehlt in VIEWS`);
+  }
+});
+
+test("every card with data-views names only views of its page, every view shows at least one card", () => {
+  const v = views();
+  for (const [page, names] of Object.entries(v)) {
+    const start = html.indexOf(`id="page-${page}"`);
+    const section = html.slice(start, html.indexOf("\n      </section>", start));
+    const used = new Set([...section.matchAll(/data-views="([^"]+)"/g)].flatMap((m) => m[1].split(" ")));
+    for (const name of used) assert.ok(names.includes(name), `${page}: data-views nennt unbekannte Ansicht ${name}`);
+    for (const name of names) assert.ok(used.has(name) || name === "main", `${page}: Ansicht ${name} zeigt keine Karte`);
+  }
+});
+
+test("the colours for audiobook and English", () => {
+  const colors = readFileSync(join(PUBLIC, "css/colors.css"), "utf8");
+  assert.ok((colors.match(/--c-audio: #d93b5c/g) || []).length >= 3, "Hörbuch D93B5C in hell, dunkel und 'wie das Gerät'");
+  assert.ok((colors.match(/--c-en: #3eb3c2/g) || []).length >= 3, "Englisch 3EB3C2 in hell, dunkel und 'wie das Gerät'");
+});
+
+test("new elements exist in index.html", () => {
+  for (const id of ["reread-done-note", "tl-range", "tl-hero", "tl-highlights", "ov-highlights", "ov-highlights-list",
+    "recs-genres"]) {
+    assert.ok(html.includes(`id="${id}"`), `fehlt: ${id}`);
+  }
+});
+
+test("new files are in the service worker", () => {
+  const sw = read("sw.js");
+  for (const f of ["js/stats/highlights.js", "js/ui/highlights.js", "js/ui/pull_refresh.js"]) assert.ok(sw.includes(`"${f}"`), f);
+  assert.match(sw, /VERSION = "(3\.(1[2-9]|[2-9]\d)|[4-9]\.\d+)(\.\d+)?"/);
+});
+
+test("ticking rereads and the history filter are saved settings", () => {
+  const state = read("js/ui/state.js");
+  // timeline_only existed only briefly and is gone again
+  for (const key of ["reread_done: {}", "rec_genres: []"]) assert.ok(state.includes(key), key);
+});
+
+test("pace has its own page, taste in the reading profile, stars at the strictness meter", () => {
+  for (const id of ["pace-card", "daily-card", "duration-card"]) assert.equal(viewsOf(id), "tempo", id);
+  assert.equal(viewsOf("taste-card"), "profile");
+  assert.ok(html.indexOf('id="taste-card"') > html.indexOf('id="page-recs"'), "Geschmack steht auf der Seite Vorschläge");
+  const stars = html.lastIndexOf('data-views', html.indexOf("<h2>So verteilst du deine Sterne</h2>"));
+  assert.ok(html.slice(stars, stars + 30).includes('"strict"'));
+  assert.ok(!html.includes('class="mode-switch"'), "Hell/Dunkel nur noch im Profilmenü");
+  assert.ok(!html.includes('data-setting="by_format"'), "keine doppelte Aufteilung im Verlauf");
+});
+
+test("history opens with books, only the pages tile with pages", () => {
+  const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
+  const router = readFileSync(new URL("../../public/js/ui/router.js", import.meta.url), "utf8");
+  assert.match(html, /data-page="timeline"[^>]*data-metric="pages"/);
+  assert.match(router, /settings\.metric = button\.dataset\.metric \|\| "books"/);
+});
+
+test("new files are in the service worker", () => {
+  const sw = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
+  for (const file of ["js/ui/background.js", "js/stats/hardcover_library.js", "js/stats/community.js", "js/stats/shelf_stats.js"]) {
+    assert.ok(sw.includes(`"${file}"`), file);
+  }
+});
+
+test("new files are in the service worker", () => {
+  const sw = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
+  for (const f of ["js/stats/app_books.js", "js/ui/book_search.js", "js/ui/edge_back.js"]) assert.ok(sw.includes(`"${f}"`), f);
+  assert.match(sw, /VERSION = "(3\.2\d|[4-9]\.\d+)(\.\d+)?"/);
+  const html = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
+  for (const id of ["book-search-input", "recs-lanes", "goodreads-file-btn"]) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /data-page="timeline" data-metric="books"/);
+});
+
+test("book window: \"read earlier\" and \"delete entry\" for books only in the app", () => {
+  const popup = readPublic("js/ui/book_popup.js");
+  assert.match(popup, /data-bp-undated/);
+  assert.match(popup, /Eintrag löschen/);
+  assert.match(popup, /Wieder wie Goodreads/);
+});
+
+test("suggestions: the page computes nothing itself, every element it uses exists in index.html", () => {
+  const recs = readPublic("js/ui/pages/recs.js");
+  const html = readPublic("index.html");
+  for (const gone of ["rechenkern", "estimate.js", "stack_check", "fit_check", "hit_list", "choice.js"]) {
+    assert.ok(!recs.includes(`/${gone}`) || recs.indexOf(`/${gone}`) < recs.indexOf("import "), `importiert noch ${gone}`);
+    if (gone.endsWith(".js")) assert.ok(!existsSync(new URL(`js/stats/${gone}`, PUBLIC_URL)), `${gone} liegt noch da`);
+  }
+  for (const [, id] of recs.matchAll(/el\("([\w-]+)"\)/g)) assert.ok(html.includes(`id="${id}"`), `fehlt in index.html: ${id}`);
+  assert.match(recs, /button\("read"/);
+});
+
+test("service worker: no deleted files left in the list", () => {
+  const sw = readPublic("sw.js");
+  assert.match(sw, /VERSION = "(3\.21|[4-9]\.\d+)(\.\d+)?"/);
+  for (const f of ["rechenkern", "estimate", "stack_check", "fit_check", "hit_list", "choice"]) assert.ok(!sw.includes(`js/stats/${f}.js`), f);
+  for (const [, f] of sw.matchAll(/"(js\/[^"]+\.js)"/g)) assert.ok(existsSync(new URL(f, PUBLIC_URL)), `fehlt: ${f}`);
 });

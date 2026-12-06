@@ -1,7 +1,6 @@
 // Tests: statistics (js/stats/)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import * as authors from "../../public/js/stats/authors.js";
 import * as ai from "../../public/js/stats/ai.js";
 import * as common from "../../public/js/stats/common.js";
@@ -14,6 +13,36 @@ import * as recap from "../../public/js/stats/recap.js";
 import * as tbr from "../../public/js/stats/tbr.js";
 import * as timeline from "../../public/js/stats/timeline.js";
 import { TODAY, sampleBooks } from "./helpers.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { makeBook, READ, READING, TO_READ, withoutEdition } from "../../public/js/data/books.js";
+import { highlights } from "../../public/js/stats/highlights.js";
+import { GENRES, candidateKey } from "../../public/js/stats/recommend.js";
+import { firstYear, setSeriesLookup } from "../../public/js/stats/series.js";
+import { ERAS, FEATURES, choiceValue, eraWeights, setChoiceProfile } from "../../public/js/stats/dna.js";
+import { enjoyment, paceModel, readerNorms } from "../../public/js/stats/taste.js";
+import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+
+const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
+
+const html = readFileSync(join(PUBLIC, "index.html"), "utf8");
+
+const read = (name) => readFileSync(join(PUBLIC, name), "utf8");
+
+// pagesRange is in charts/lines.js (needs the browser): cut the function out and run it here
+function pagesRangeFn() {
+  const src = read("js/ui/charts/lines.js");
+  const start = src.indexOf("export function pagesRange");
+  const body = src.slice(start, src.indexOf("\n}\n", start) + 2).replace("export ", "");
+  return new Function("PAGES_ABOVE", `${body}; return pagesRange;`)(0.1);
+}
+
+const viewsOf = (id) => (html.match(new RegExp(`id="${id}"[^>]*data-views="([^"]+)"`)) || [])[1];
+
+const dna = (weight = 3, tags = []) => ({ known: true, axes: [weight, 3, 3, 3, 3, 3, 3, 3], tags });
 
 test("counting shelves", () => {
   assert.deepEqual(overview.shelfCounts(sampleBooks()),
@@ -127,4 +156,116 @@ test("book or audiobook: counting, filtering, game, analysis", () => {
 test("numbers in German", () => {
   assert.equal(common.formatNumber(12345.6, 1), "12.345,6");
   assert.equal(common.formatYear(-800), "ca. 800 v. Chr.");
+});
+
+test("the pages line lies exactly 10 % above the books line at the start AND the end", () => {
+  const pagesRange = pagesRangeFn();
+  const cases = [[0, 0.86, 0, 102568], [0.15, 0.86, 3000, 102568], [0.02, 0.5, 120, 9000]];
+  for (const [bFirst, bLast, pFirst, pLast] of cases) {
+    const { min, max } = pagesRange(bFirst, bLast, pFirst, pLast);
+    const height = (pages) => (pages - min) / (max - min);
+    assert.ok(Math.abs(height(pFirst) - (bFirst + 0.1)) < 1e-9, "Anfang");
+    assert.ok(Math.abs(height(pLast) - (bLast + 0.1)) < 1e-9, "Ende");
+  }
+});
+
+test("highlights: this month, best month, pages per book", () => {
+  const books = [];
+  let n = 0;
+  for (const [month, count, pages] of [["2026-01", 3, 300], ["2026-02", 5, 300], ["2026-03", 4, 300], ["2026-04", 4, 300],
+    ["2026-05", 4, 600], ["2026-06", 4, 600], ["2026-07", 4, 600], ["2026-08", 6, 600]]) {
+    for (let i = 0; i < count; i++) books.push(makeBook({ id: String(n++), shelf: "read", dateRead: `${month}-10`, pages }));
+  }
+  const list = highlights(books, "2026-08-31");
+  const by = Object.fromEntries(list.map((h) => [h.title, h]));
+  assert.equal(by["Dieser Monat"].value, 6);
+  assert.match(by["Dieser Monat"].text, /mehr gelesen/);
+  assert.equal(by["Stärkster Monat"].value, 6);
+  assert.match(by["Seiten pro Buch"].text, /dicker/);
+  assert.deepEqual(highlights(books.slice(0, 2), "2026-08-31"), [], "zu wenig Bücher: keine Highlights");
+});
+
+test("partial stars instead of ½", async () => {
+  // dom.js needs no browser for starIcons
+  const { starIcons } = await import("../../public/js/ui/dom.js");
+  assert.ok(!starIcons(3.5).includes("½"));
+  assert.match(starIcons(3.25), /★★★<span class="star-part" style="--fill:25%">★<\/span>/);
+  assert.match(starIcons(3.75), /--fill:75%/);
+  assert.ok(!starIcons(4).includes("star-part"));
+});
+
+test("pace: measured against equally heavy books", () => {
+  // light books (weight 1) fast, heavy ones (weight 5) slow
+  const books = [];
+  const dnaById = {};
+  for (let i = 0; i < 12; i++) {
+    const heavy = i % 2 === 1;
+    const id = String(i);
+    books.push(makeBook({ id, shelf: "read", rating: 4, pages: 300, dateStarted: "2026-01-01", dateRead: heavy ? "2026-01-30" : "2026-01-06" }));
+    dnaById[id] = { known: true, axes: [heavy ? 5 : 1, 3, 3, 3, 3, 3, 3, 3], tags: [] };
+  }
+  const model = paceModel(books, dnaById);
+  assert.ok(model && model.b < -1, "schwer = deutlich langsamer");
+  const norms = { ...readerNorms(books), paceModel: model };
+  // a heavy book as slow as the other heavy ones: no "read more slowly"
+  const slowHeavy = makeBook({ id: "x", shelf: "read", rating: 4, pages: 300, dateStarted: "2026-02-01", dateRead: "2026-03-01" });
+  const signals = enjoyment(slowHeavy, norms, {}, dnaById["1"]).signals.map(([t]) => t);
+  assert.ok(!signals.some((t) => t.includes("langsamer")), signals.join(", "));
+  // without pace (when the look-back test is better that way)
+  const fast = makeBook({ id: "y", shelf: "read", rating: 4, pages: 300, dateStarted: "2026-02-01", dateRead: "2026-02-02" });
+  assert.ok(enjoyment(fast, norms, {}, dnaById["0"]).signals.some(([t]) => t.includes("schneller")));
+  assert.ok(!enjoyment(fast, { ...norms, usePace: false }, {}, dnaById["0"]).signals.some(([t]) => t.includes("schneller")));
+});
+
+test("genre row \"Fiction\": prose without a classic genre, no non-fiction", () => {
+  const fiktion = GENRES.find(([id]) => id === "fiktion");
+  assert.ok(fiktion);
+  const test = fiktion[2];
+  assert.ok(test({ known: true, tags: ["emotional"] }));
+  assert.ok(!test({ known: true, tags: ["krimi"] }));
+  assert.ok(!test({ known: true, tags: ["sachbuch"] }));
+});
+
+test("strictness meter: you against the others on Hardcover", () => {
+  const books = [
+    makeBook({ id: "1", title: "A", author: "X", shelf: READ, rating: 5 }),
+    makeBook({ id: "2", title: "B", author: "Y", shelf: READ, rating: 2 }),
+    makeBook({ id: "3", title: "C", author: "Z", shelf: READ, rating: 4 }),
+  ];
+  const hc = { 1: { rating: 4, ratings: 100 }, 2: { rating: 4, ratings: 100 }, 3: { rating: 4.5, ratings: 5 } };
+  const result = strictVsOthers(books, (b) => hc[b.id]);
+  assert.equal(result.count, 2, "C hat zu wenige Bewertungen");
+  assert.equal(result.mine, 3.5);
+  assert.equal(result.diff, -0.5);
+  assert.equal(result.higher[0].book.id, "1");
+  assert.equal(result.lower[0].book.id, "2");
+  assert.equal(strictVsOthers(books, () => null).count, 0);
+});
+
+test("genres & moods: bars and genre × mood", () => {
+  const books = [1, 2, 3, 4].map((i) => makeBook({ id: String(i), title: `T${i}`, author: "A", shelf: READ, rating: i <= 2 ? 5 : 3 }));
+  const byId = { 1: dna(3, ["krimi", "spannung"]), 2: dna(3, ["krimi"]), 3: dna(3, ["fantasy"]), 4: dna(3, ["krimi"]) };
+  const hc = { 1: { moods: ["tense"] }, 2: { moods: ["Tense", "dark"] }, 3: null, 4: { moods: [] } };
+  assert.deepEqual(moodsOf(byId[1], hc[1]), ["angespannt"], "Hardcover und DNA zusammen, ohne doppelt");
+  const stats = genreMoodStats(books, byId, (b) => hc[b.id]);
+  const krimi = stats.genres.find((g) => g.id === "krimi");
+  assert.equal(krimi.books, 3);
+  assert.equal(krimi.stars, 4.33);
+  assert.equal(stats.moods[0].label, "angespannt");
+  assert.equal(stats.moods[0].books, 2);
+  const row = stats.grid.genres.indexOf("Krimi & Thriller");
+  const col = stats.grid.moods.indexOf("angespannt");
+  assert.deepEqual(stats.grid.cells[row][col], { books: 2, stars: 5 });
+});
+
+test("page counts and hidden gems against bestsellers", () => {
+  const books = [150, 250, 260, 800].map((pages, i) => makeBook({ id: String(i), title: `T${i}`, author: "A", shelf: READ, pages, rating: 4 + (i % 2) }));
+  const hist = pageHistogram(books);
+  assert.deepEqual(hist.map((b) => b.books), [1, 2, 0, 0, 0, 1]);
+  assert.equal(hist[1].stars, 4.5);
+  const readers = { 0: 100, 1: 200, 2: 9000, 3: null };
+  const pop = popularityTaste(books, (b) => (readers[b.id] ? { readers: readers[b.id] } : null));
+  assert.deepEqual(pop.map((p) => p.books), [2, 0, 1]);
+  assert.equal(pop[0].stars, 4.5);
+  assert.equal(pop[2].label, "Bestseller");
 });

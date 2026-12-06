@@ -1,0 +1,148 @@
+// What the engine hands on: the data the app needs per profile, the list for the Python lookup and the check
+// report (Markdown for Discord).
+
+import { READ, DNF } from "../public/js/data/books.js";
+import { candidateKey } from "../public/js/stats/recommend.js";
+import { AXES, MAX_TAGS, TAGS } from "../server/dna.js";
+import { bookKey } from "../server/places.js";
+import { poolId } from "./python_input.mjs";
+
+// ============================================================
+// What the app needs of a profile so it does not have to look anything up itself
+// ============================================================
+
+// the app keeps reviews under "id|stars|text length" (ui/review_tone.js stamp)
+export const reviewStamp = (b) => `${b.id}|${b.rating}|${String(b.review || "").length}`;
+
+export function appData(p, { pool, dna, facts, tone, notes, sizes }) {
+  const ids = new Set([...p.books.map((b) => String(b.id)), ...p.current.map((b) => String(b.id)), ...pool.map((b) => poolId(b.key))]);
+  const keys = new Set([...p.books, ...p.current].map((b) => candidateKey(b.title, b.author)));
+  for (const b of pool) keys.add(b.key);
+  const pick = (map, wanted) => Object.fromEntries(Object.entries(map || {}).filter(([key, v]) => v && wanted.has(key)));
+  const reviewNotes = {};
+  for (const b of p.books) {
+    if (!(b.id in tone)) continue;
+    const n = notes[b.id] || {};
+    reviewNotes[reviewStamp(b)] = { t: tone[b.id], p: n.p || [], k: n.k || [] };
+  }
+  return { pool, dna: pick(dna, ids), facts: pick(facts, keys), notes: reviewNotes, sizes: sizes || {} };
+}
+
+// ============================================================
+// Check report: what looks odd to the engine
+// ============================================================
+
+// Is a book DNA usable (known, all axes)? And how good is a brief: 2 = with valid DNA,
+// 1 = known, but DNA missing or broken, 0 = unknown to the AI, -1 = none
+export const dnaGood = (d) => Boolean(d && d.known && Array.isArray(d.axes) && d.axes.length === AXES.length);
+export function briefRank(brief) {
+  if (!brief) return -1;
+  if (brief.known === false) return 0;
+  return dnaGood(brief.dna) ? 2 : 1;
+}
+
+// briefOf: the brief of a book (also via its work), so the report says WHY the book DNA is missing.
+// listed: keys on the list for brief requests. For "no brief yet" the report shows author and key, and
+// whether the book is on the list at all
+export function checkReport(input, { briefOf = null, listed = null } = {}) {
+  const { books, dnaById, hcByKey } = input;
+  const read = books.filter((b) => b.shelf === READ);
+  const warnings = [];
+  const noDna = read.filter((b) => !(dnaById[b.id] && dnaById[b.id].known));
+  const examples = (list) => list.slice(0, 3).map((b) => b.title).join(", ");
+  if (noDna.length && briefOf) {
+    const none = noDna.filter((b) => !briefOf(b));
+    const unknown = noDna.filter((b) => briefOf(b) && briefOf(b).known === false);
+    const odd = noDna.filter((b) => briefOf(b) && briefOf(b).known !== false);
+    const detail = (list) => list.slice(0, 3).map((b) => {
+      const k = candidateKey(b.title, b.author);
+      const where = listed ? (listed.has(k) ? "steht auf der Liste" : "steht NICHT auf der Liste") : "";
+      return `${b.title} – ${b.author || "ohne Autor:in"} [${k}${where ? `, ${where}` : ""}]`;
+    }).join(", ");
+    // why is the book DNA missing despite a brief?
+    const why = (list) => {
+      const counts = {};
+      for (const b of list) {
+        const d = briefOf(b).dna;
+        const reason = dnaGood(d) ? "DNA im Steckbrief gut, kam aber nicht an"
+          : !d ? "Steckbrief ohne DNA-Feld"
+            : d.known === false ? "KI unsicher (DNA „unbekannt“)"
+              : `${Array.isArray(d.axes) ? d.axes.length : 0} statt ${AXES.length} Achsen`;
+        counts[reason] = (counts[reason] || 0) + 1;
+      }
+      return `${examples(list)}; Grund: ${Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${n}× ${r}`).join(", ")}`;
+    };
+    const parts = [[none, "noch ohne Steckbrief", detail], [unknown, "kennt die KI nicht", examples], [odd, "mit Steckbrief, aber ohne Buch-DNA", why]]
+      .filter(([list]) => list.length).map(([list, text, show]) => `${list.length} ${text} (${show(list)})`);
+    warnings.push(`${noDna.length} gelesene Bücher ohne Buch-DNA: ${parts.join(", ")}`);
+  } else if (noDna.length) warnings.push(`${noDna.length} gelesene Bücher ohne Buch-DNA (z. B. ${examples(noDna)})`);
+  const noHc = read.filter((b) => !hcByKey[candidateKey(b.title, b.author)]);
+  if (noHc.length > read.length / 3) warnings.push(`${noHc.length} von ${read.length} gelesenen Büchern ohne Hardcover-Daten`);
+  const rated = books.filter((b) => (b.shelf === DNF || (b.shelf === READ && b.rating)) && dnaById[b.id] && dnaById[b.id].known);
+  return { withDna: rated.length, warnings };
+}
+
+// Check report as text (Markdown), sent to Discord.
+// What the Python lookup needs. Book DNA axes and tags come from here, so they are defined in one place (server/dna.js).
+export function lookupList({ now, briefTodo, hcList }) {
+  return {
+    now, axes: AXES.map(([id, left, right]) => ({ id, left, right })), tags: TAGS, maxTags: MAX_TAGS,
+    book_brief: briefTodo.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: b.dnaKey || bookKey(b.title, b.author), tries: b.tries || 0 })),
+    hardcover: hcList.map((b) => ({ key: b.key, title: b.title, author: b.author, original: b.original || "" })),
+    // second book DNA round (engine/python/themes.py): same order, your books first
+    dna_more: hcList.map((b) => ({ key: b.key, dnaKey: bookKey(b.title, b.author), title: b.title, author: b.author })),
+  };
+}
+
+// which AI answered how often, e.g. " (Gemini 30, Groq 5)"
+const PROVIDER_NAMES = { gemini: "Gemini", groq: "Groq", cloudflare: "Cloudflare-KI" };
+const providerText = (p) => {
+  const parts = Object.entries(p || {}).map(([k, n]) => `${PROVIDER_NAMES[k] || k} ${n}`);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+};
+
+// briefs and catalog in the check report
+export function catalogLines(report) {
+  const lines = [];
+  const s = report.book_brief;
+  if (s) {
+    lines.push(`**Buch-Steckbriefe** (eine KI-Anfrage für alles, je bis zu 12 Bücher): ${s.saved} neu, ${s.calls} Anfragen${providerText(s.providers)}, noch offen ${s.open}${s.error ? ` · Problem: ${s.error}` : ""}`, "");
+  }
+  const v = report.catalog;
+  if (v || report.catalogTotal !== undefined) {
+    const parts = [];
+    for (const t of (v && v.themes) || []) parts.push(`${t.name}: ${t.named ?? 0} genannt, ${t.added} neu${t.provider ? ` (${PROVIDER_NAMES[t.provider] || t.provider})` : ""}${t.error ? ` (Fehler: ${t.error})` : ""}`);
+    if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.added} neu${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
+    if (v && v.openlibrary) parts.push(`Open Library gerade gefragt: ${v.openlibrary.named} genannt, ${v.openlibrary.added} neu${v.openlibrary.error ? ` (Fehler: ${v.openlibrary.error})` : ""}`);
+    if (v && v.error) parts.push(`Fehler: ${v.error}`);
+    lines.push(`**Bücher-Vorrat:** ${report.catalogTotal ?? "?"} Bücher${parts.length ? ` · heute: ${parts.join(" · ")}` : ""}`, "");
+  }
+  return lines;
+}
+
+export function summary(report) {
+  if (report.skipped) return `## Rechenwerk ${report.today}\n\nSicherheitsnetz: schon gerechnet um ${new Date(report.lastRun).toISOString().slice(11, 16)} UTC, nichts zu tun.\n`;
+  const lines = [`## Rechenwerk ${report.today}`, "",
+    `Dauer: ${report.minutes} Minuten · KI: ${report.ai ? "ja" : "nein"} · Hardcover: ${report.hardcover ? "ja" : "nein"} · Pool: ${report.pool} Bücher`, "",
+    "**Noch offen** (kommt beim nächsten Lauf dran): " + [["Reihen/Originaltitel", report.factsOpen], ["Buch-DNA", report.dnaOpen],
+      ["Rezensionen", report.reviewsOpen], ["Hardcover", report.hardcoverOpen], ["Bände der Reihen", report.volumesOpen]]
+      .map(([name, n]) => `${name} ${n || 0}`).join(" · "), ""];
+  if (report.hardcoverError) lines.push(`Hardcover-Fehler: ${report.hardcoverError}`, "");
+  // what was filled in from the work (other spelling or language), without AI
+  const w = report.work;
+  if (w && (w.dna || w.dnaFromBrief || w.facts || w.hardcover || w.book_brief || w.saved_requests || w.similar || w.hardcoverId)) {
+    lines.push(`**Gleiches Werk, andere Schreibweise/Sprache:** Buch-DNA übernommen ${w.dna} · Buch-DNA aus dem Steckbrief ${w.dnaFromBrief || 0} · Reihe/Originaltitel ${w.facts} · `
+      + `Hardcover ${w.hardcover} · Werk zugeordnet ${w.book_brief} · Steckbrief-Anfragen gespart ${w.saved_requests}` + (w.filled ? ` · Bücher für Steckbriefe nachgetragen ${w.filled}` : "")
+      + (w.similar ? ` · fast gleiche Titel verbunden ${w.similar}` : "")
+      + (w.hardcoverId ? ` · über die Hardcover-Nummer verbunden ${w.hardcoverId}` : ""), "");
+  }
+  if (report.authorsFilled) lines.push(`**Autor:in nachgetragen** (vom selben Titel in einem anderen Profil, Pool oder Vorrat): ${report.authorsFilled} Bücher`, "");
+  lines.push(...catalogLines(report));
+  for (const [profile, p] of Object.entries(report.profiles || {})) {
+    lines.push(`### ${profile}`, "");
+    if (p.error) { lines.push("**Fehler:**", "```", p.error, "```", ""); continue; }
+    lines.push(`${p.books} Bücher, ${p.withDna ?? "–"} mit Buch-DNA und Sternen · für Python vorbereitet in ${p.seconds} s`, "");
+    lines.push(p.warnings && p.warnings.length ? `**Komisch:**\n${p.warnings.map((w) => `- ${w}`).join("\n")}` : "Nichts Komisches gefunden.", "");
+  }
+  return `${lines.join("\n")}\n`;
+}

@@ -1,0 +1,133 @@
+// Same book across editions, languages and spellings; titles and years from the AI and Goodreads.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { makeBook, READ, READING, TO_READ, withoutEdition } from "../../public/js/data/books.js";
+import { readByAuthor, sameWorkByDna, candidateKey } from "../../public/js/stats/recommend.js";
+import { seriesGate, seriesOf, setSeriesLookup, firstYear, withFirstYear } from "../../public/js/stats/series.js";
+import { cachedSeries, parseSeries, sameTitle, SERIES_PER_CALL } from "../../server/series_check.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+
+const readBookIn2020 = (title, author, rating) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2020-01-01" });
+
+const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
+
+const html = readFileSync(join(PUBLIC, "index.html"), "utf8");
+
+const viewsOf = (id) => (html.match(new RegExp(`id="${id}"[^>]*data-views="([^"]+)"`)) || [])[1];
+
+const dna = (weight = 3, tags = []) => ({ known: true, axes: [weight, 3, 3, 3, 3, 3, 3, 3], tags });
+
+test("translation from the pool: similar but not equal DNA, year missing → the same book", () => {
+  const reading = makeBook({ id: "ewl", title: "Ein wenig Leben", author: "Hanya Yanagihara", pages: 960, year: 2015, shelf: "currently-reading" });
+  const dnaById = { ewl: { known: true, axes: [5, 2, 5, 4, 1, 1, 1, 4], tags: ["schwere-themen", "freundschaft", "emotional", "new-york"] } };
+  const byAuthor = readByAuthor([reading]);
+  const pool = { known: true, axes: [4, 2, 4, 5, 1, 2, 1, 4], tags: ["schwere-themen", "freundschaft", "trauma"] };
+  assert.ok(sameWorkByDna({ title: "A Little Life", author: "Hanya Yanagihara", pages: 736 }, pool, byAuthor, dnaById));
+  // Wish list book with another publication year → another book, also with a similar DNA ("To Paradise", 2022)
+  assert.equal(sameWorkByDna({ title: "To Paradise", author: "Hanya Yanagihara", pages: 720, year: 2022, source: "tbr" }, pool, byAuthor, dnaById), null);
+  // the pool often has the year of a later edition, that does not count
+  assert.ok(sameWorkByDna({ title: "A Little Life", author: "Hanya Yanagihara", pages: 736, year: 2016, source: "pool" }, pool, byAuthor, dnaById));
+  // clearly different DNA → another book
+  const other = { known: true, axes: [3, 3, 2, 4, 3, 1, 4, 4], tags: ["gesellschaft"] };
+  assert.equal(sameWorkByDna({ title: "Das Volk der Bäume", author: "Hanya Yanagihara", pages: 600 }, other, byAuthor, dnaById), null);
+});
+
+test("the AI's original title recognises the translation, whatever the year", async () => {
+  const { findWork } = await import("../../public/js/stats/recommend.js");
+  setSeriesLookup((b) => ({ "Ein wenig Leben": { name: "", n: 0, original: "A Little Life" } })[b.title] || null);
+  const mine = readByAuthor([makeBook({ id: "ewl", title: "Ein wenig Leben", author: "Hanya Yanagihara", year: 2015, shelf: "currently-reading" })]);
+  assert.ok(findWork({ title: "A Little Life", author: "Hanya Yanagihara", year: 2016 }, mine));
+  assert.equal(findWork({ title: "To Paradise", author: "Hanya Yanagihara", year: 2022 }, mine), null);
+  setSeriesLookup(null);
+});
+
+test("AI answer: reading the first edition year, nonsense becomes 0", () => {
+  const answer = parseSeries('[{"n": 1, "o": "A Little Life", "j": 2015, "r": "", "b": 0}, {"n": 2, "o": "x", "j": 3020, "r": "", "b": 0}, {"n": 3, "o": "y", "j": "?", "r": "", "b": 0}]', 3, 2026);
+  assert.equal(answer[1].year, 2015);
+  assert.equal(answer[2].year, 0);
+  assert.equal(answer[3].year, 0);
+});
+
+test("first publication: the AI's year counts, otherwise Goodreads/pool", () => {
+  setSeriesLookup((b) => ({ "Ein wenig Leben": { name: "", n: 0, original: "A Little Life", year: 2015 },
+    "Stolz und Vorurteil": { name: "", n: 0, original: "Pride and Prejudice", year: 1813 },
+    "Neu": { name: "", n: 0, original: "", year: 0 } })[b.title] || null);
+  const edition = { id: "1", title: "Stolz und Vorurteil", author: "Jane Austen", year: 2014 };
+  assert.equal(firstYear(edition), 1813);
+  assert.deepEqual(withFirstYear(edition), { ...edition, year: 1813, editionYear: 2014 });
+  // the AI counts before a too early year from Open Library ("New Moon" 2001 instead of 2006)
+  setSeriesLookup((b) => ({ "Bis zum Mond": { name: "The Twilight Saga", n: 2, original: "New Moon", year: 2006 },
+    "Ein wenig Leben": { name: "", n: 0, original: "A Little Life", year: 2015 },
+    "Neu": { name: "", n: 0, original: "", year: 0 } })[b.title] || null);
+  assert.equal(firstYear({ title: "Bis zum Mond", author: "Stephenie Meyer", year: 2001 }), 2006);
+  // Goodreads already knows the right year: stays the same object
+  const right = { id: "2", title: "Ein wenig Leben", author: "Hanya Yanagihara", year: 2015 };
+  assert.equal(withFirstYear(right), right);
+  // the AI does not know: the year from Goodreads stays, without a year it stays empty
+  assert.equal(firstYear({ title: "Neu", author: "A B", year: 2020 }), 2020);
+  assert.equal(firstYear({ title: "Neu", author: "A B", year: null }), null);
+  // without a year on Goodreads: the AI's
+  assert.equal(firstYear({ title: "Ein wenig Leben", author: "Hanya Yanagihara" }), 2015);
+  setSeriesLookup(null);
+});
+
+test("the Odyssey keeps its year even when the AI names a translation", () => {
+  setSeriesLookup(() => ({ year: 1781 }));
+  assert.equal(firstYear({ title: "Odyssee", author: "Homer", year: -800 }), -800);
+  assert.equal(firstYear({ title: "Neu", author: "A B", year: 2001 }), 1781, "sonst gilt weiter die KI");
+  assert.equal(firstYear({ title: "Pool", author: "A B", year: 0 }), 1781, "0 = unbekannt");
+  setSeriesLookup(null);
+});
+
+test("shifted answer: if the repeated title does not match, it does not count", () => {
+  // this is how it happened live: "Das Lied des Achill" got "The Hitchhiker's Guide to the Galaxy" (1979)
+  const text = JSON.stringify([
+    { n: 1, t: "Per Anhalter durch die Galaxis", o: "The Hitchhiker's Guide to the Galaxy", j: 1979, g: 1952, r: "", b: 0 },
+    { n: 2, t: "Die Odyssee", o: "Odyssey", j: 0, g: 0, r: "", b: 0 },
+  ]);
+  const result = parseSeries(text, 2, 2026, ["Das Lied des Achill", "Odyssee"]);
+  assert.equal(result[1], undefined);          // dropped, asked again later
+  assert.equal(result[2].original, "Odyssey");   // a leading article does not count: "Die Odyssee" = "Odyssee"
+  assert.ok(sameTitle("Das Lied des Achill", "Das Lied des Achill"));
+  assert.ok(sameTitle("Die Novizin", "Die Novizin (Die Gilde der Schwarzen Magier, #2)"));
+  assert.ok(!sameTitle("Circe", "Das Lied des Achill"));
+  assert.ok(!sameTitle("", "Circe"));
+  assert.ok(SERIES_PER_CALL <= 20);
+});
+
+test("birth year: a publication year before the 12th birthday is dropped", () => {
+  const text = JSON.stringify([
+    { n: 1, t: "Das Lied des Achill", o: "The Song of Achilles", j: 1979, g: 1978, r: "", b: 0 },
+    { n: 2, t: "Circe", o: "Circe", j: 2018, g: 1978, r: "", b: 0 },
+  ]);
+  const result = parseSeries(text, 2, 2026, ["Das Lied des Achill", "Circe"]);
+  assert.equal(result[1].year, 0);
+  assert.equal(result[1].born, 1978);
+  assert.equal(result[2].year, 2018);
+});
+
+test("app: impossible years from Goodreads or the pool are dropped, better no year than a wrong one", () => {
+  setSeriesLookup((b) => ({
+    "Das Lied des Achill": { name: "", n: 0, original: "The Song of Achilles", year: 0, born: 1978 },
+    Circe: { name: "", n: 0, original: "Circe", year: 2018, born: 1978 },
+  })[b.title] || null);
+  const achill = { title: "Das Lied des Achill", author: "Madeline Miller", year: 1979 };
+  assert.equal(firstYear(achill), null);
+  assert.deepEqual(withFirstYear(achill), { ...achill, year: null, editionYear: 1979 });
+  assert.equal(firstYear({ title: "Das Lied des Achill", author: "Madeline Miller", year: 2011 }), 2011);
+  assert.equal(firstYear({ title: "Circe", author: "Madeline Miller", year: 2019 }), 2018);
+  assert.equal(firstYear({ title: "Odyssee", author: "Homer", year: -800 }), -800);   // Antike bleibt
+  setSeriesLookup(null);
+});
+
+test("\"(German Edition)\" and the like disappear from the title", () => {
+  assert.equal(withoutEdition({ title: "Der Process (German Edition)" }).title, "Der Process");
+  assert.equal(withoutEdition({ title: "Circe (Kindle Edition)" }).title, "Circe");
+  const same = { title: "Eragon (Eragon, #1)" };
+  assert.equal(withoutEdition(same), same, "Reihen-Zusatz bleibt");
+});

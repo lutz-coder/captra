@@ -1,5 +1,5 @@
 // Statistics inspired by Hardcover's statistics page.
-// All pure calculations without a screen, tested in tests/app/v3_14.test.mjs.
+// All pure calculations without a screen, tested in tests/app/stats.test.mjs and tests/app/series.test.mjs.
 //   strictVsOthers   strictness meter: your stars against the average on Hardcover
 //   genreMoodStats   genres & moods: how many books, your stars, genre × mood
 //   seriesProgress   series: how far you are in each series

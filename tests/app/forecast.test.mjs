@@ -1,12 +1,13 @@
 // Tests: forecasts (js/stats/forecast.js and js/stats/reading_forecast.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
 import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
 import { readingForecast, simulate } from "../../public/js/stats/reading_forecast.js";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
+import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
+import { enjoyment } from "../../public/js/stats/taste.js";
 
 // A book every nth day, backwards from "until"
 function steadyBooks(until, days, every, extra = {}) {
@@ -16,6 +17,8 @@ function steadyBooks(until, days, every, extra = {}) {
   }
   return books;
 }
+
+const readBook = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
 test("steady pace: every weighting gives the same", () => {
   const books = steadyBooks("2026-11-22", 900, 2);
@@ -118,7 +121,7 @@ test("range in books: a reading break does not inflate it", () => {
   assert.ok(fc.high - fc.total <= 12, `Spanne ${fc.low} bis ${fc.high}, Prognose ${fc.total}`);
 });
 
-test("progress does not change the forecast (since 3.5), expectedOn grows with the days", () => {
+test("progress does not change the forecast, expectedOn grows with the days", () => {
   const today = "2026-11-24";
   const history = [];
   for (let i = 0; i < 10; i++) {
@@ -163,4 +166,18 @@ test("started yesterday: first day counts half, not 'longer than usual' right aw
   const item = rf.items[0];
   assert.equal(item.overdue, false);
   assert.ok(Math.abs(item.read - 75) < 1, `bisher ${item.read}`);   // halber Tag zu 150
+});
+
+test("books per day broken down, the parts add up exactly to the rate", async () => {
+  const { dailyCounts, rateAt, rateBreakdown } = await import("../../public/js/stats/forecast.js");
+  const { dayNumber } = await import("../../public/js/data/dates.js");
+  const books = [];
+  for (let i = 1; i <= 28; i++) books.push(makeBook({ id: `b${i}`, title: `B${i}`, author: "X", shelf: "read", dateRead: `2026-${String(1 + (i % 11)).padStart(2, "0")}-${String(1 + i).padStart(2, "0")}` }));
+  const today = "2026-11-29";
+  const series = dailyCounts(books, today);
+  const rows = rateBreakdown(series, dayNumber(today), 30);
+  const sum = rows.reduce((a, r) => a + r.contribution, 0);
+  assert.ok(Math.abs(sum - rateAt(series, dayNumber(today), 30)) < 1e-9);
+  assert.ok(Math.abs(rows.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);
+  assert.equal(rows[0].label, "letzte 7 Tage");
 });

@@ -72,6 +72,7 @@ async function fromHardcover(env, title, author, fetchFn) {
       pages: Math.round(Number(d.pages) || 0),
       readers: Math.max(Math.round(Number(d.users_count) || 0), Math.round(Number(d.ratings_count) || 0)),
       author: (d.author_names || [])[0] || "",
+      title: d.title || "",
       year: Math.round(Number(d.release_year) || 0) || null,
     })).filter((h) => h.pages > 0);
   } catch {
@@ -104,7 +105,12 @@ export function sameBookHits(data, title, author) {
 export async function findInfo(title, author, fetchFn = fetch, env = {}, titles = []) {
   const hits = [];
   for (const other of [...titles, title]) hits.push(...await fromHardcover(env, other, author, fetchFn));
-  const best = hits.sort((a, b) => b.readers - a.readers)[0];
+  hits.sort((a, b) => b.readers - a.readers);
+  // Pages of the edition in the language you read: an entry under exactly your title ("Kafka am Strand", 606 pages)
+  // beats the English one with the most readers (467), unless it is far shorter (an excerpt or a part).
+  const wanted = plain(searchTitle(title));
+  const own = hits.find((h) => plain(h.title) === wanted);
+  const best = own && hits[0] && own.pages >= hits[0].pages * 0.6 ? { ...hits[0], pages: own.pages, author: hits[0].author || own.author } : hits[0];
   // German entries on Hardcover often have no author ("Kafka am Strand", 606 pages): then the author comes from
   // another hit for the book, otherwise from Open Library or Google, the pages stay those of the best hit.
   const known = author || (best && (best.author || (hits.find((h) => h.author) || {}).author)) || "";
@@ -139,9 +145,9 @@ async function fromOthers(title, author, fetchFn) {
 // in the table book_lookup (with year). The older table bookinfo had stored some wrong
 // authors and is no longer used.
 export async function cachedInfo(db, title, author, now = Date.now(), fetchFn = fetch, env = {}) {
-  // "v7": results from before 4.1.8 count no more (4.1.7: Hardcover hit without author; 4.1.6: a summary by
-  // "der Querleser" with 56 pages for Kafka am Strand)
-  const key = `v7|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
+  // "v8": results from before 4.2 count no more (the English edition's pages for German titles, a Hardcover hit
+  // without author, a summary by "der Querleser" with 56 pages for Kafka am Strand)
+  const key = `v8|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
   const row = await db.prepare("SELECT pages, author, year, checked FROM book_lookup WHERE key = ?").bind(key).first();
   if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS) && (row.pages || row.checked >= MISSING_SINCE)) {
     return row.pages ? { pages: row.pages, author: row.author, year: row.year || null } : null;

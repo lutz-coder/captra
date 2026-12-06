@@ -26,7 +26,7 @@ test("reads page count and author from the answers", () => {
     { pages: 210, author: "Paul Maar", year: null });
 });
 
-test("3.10: matching title and the work with the most editions, plus the year", () => {
+test("matching title and the work with the most editions, plus the year", () => {
   const data = { docs: [
     { title: "Pippi Langstrumpf", author_name: ["Hermann Nielson"], edition_count: 2, number_of_pages_median: 120 },
     { title: "Pippi Långstrump", author_name: ["Astrid Lindgren"], edition_count: 1 },
@@ -57,7 +57,7 @@ test("remembers results, also 'nothing found'", async () => {
   assert.equal(none.calls.length, 2);   // once Open Library, once Google, afterwards from the database
 });
 
-test("4.1.1: Hardcover first (knows German titles too), pages from the matching book with the most ratings", async () => {
+test("Hardcover first (knows German titles too), pages from the matching book with the most ratings", async () => {
   const hits = { hits: [
     { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 640, ratings_count: 120, release_year: 2004 } },
     { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 12, ratings_count: 1 } },
@@ -71,7 +71,7 @@ test("4.1.1: Hardcover first (knows German titles too), pages from the matching 
   assert.equal(other.calls.some((u) => u.includes("hardcover")), false);
 });
 
-test("4.1.4: Hardcover lists the German title only as an alternative title, or the only hit by the author counts", async () => {
+test("Hardcover lists the German title only as an alternative title, or the only hit by the author counts", async () => {
   const english = { title: "Kafka on the Shore", author_names: ["Haruki Murakami"], pages: 467, release_year: 2002,
     alternative_titles: ["Umibe no Kafuka", "Kafka am Strand"] };
   const other = { title: "Norwegian Wood", author_names: ["Haruki Murakami"], pages: 296 };
@@ -87,7 +87,7 @@ test("4.1.4: Hardcover lists the German title only as an alternative title, or t
   assert.equal(await findInfo("Kafka am Strand", "Haruki Murakami", two, { HARDCOVER_TOKEN: "x" }), null);
 });
 
-test("4.1.4: the engine's brief knows the English title: Hardcover is asked with it first, without an author too", async () => {
+test("the engine's brief knows the English title: Hardcover is asked with it first, without an author too", async () => {
   const db = fakeD1();
   await db.prepare("CREATE TABLE IF NOT EXISTS works (work TEXT PRIMARY KEY, original TEXT, title_en TEXT, title_de TEXT, author TEXT, year INTEGER, created INTEGER)").run();
   await db.prepare("INSERT INTO works VALUES ('w', 'Umibe no Kafuka', 'Kafka on the Shore', 'Kafka am Strand', 'Haruki Murakami', 2002, 1)").run();
@@ -106,7 +106,7 @@ test("4.1.4: the engine's brief knows the English title: Hardcover is asked with
   assert.deepEqual(await workTitles(db, "Kafka am Strand", "Kehlmann"), []);
 });
 
-test("4.1.6: among all hits for the book the one with the most readers counts (not a German entry with 56 pages)", async () => {
+test("among all hits for the book the one with the most readers counts (not a German entry with 56 pages)", async () => {
   const german = { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 56, users_count: 3, ratings_count: 1 };
   const english = { title: "Kafka on the Shore", author_names: ["Haruki Murakami"], pages: 467, users_count: 41000, ratings_count: 9000,
     release_year: 2002, alternative_titles: ["Kafka am Strand"] };
@@ -115,7 +115,7 @@ test("4.1.6: among all hits for the book the one with the most readers counts (n
   assert.deepEqual(await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "x" }), { pages: 467, author: "Haruki Murakami", year: 2002 });
 });
 
-test("4.1.7: summaries and study guides are not the book (Kafka am Strand by 'der Querleser', 56 pages)", () => {
+test("summaries and study guides are not the book (Kafka am Strand by 'der Querleser', 56 pages)", () => {
   const google = { items: [
     { volumeInfo: { title: "Kafka am Strand", subtitle: "Zusammenfassung & Analyse", authors: ["der Querleser"], pageCount: 56 } },
     { volumeInfo: { title: "Kafka am Strand", authors: ["Haruki Murakami"], pageCount: 640 } },
@@ -130,7 +130,7 @@ test("4.1.7: summaries and study guides are not the book (Kafka am Strand by 'de
   assert.equal(infoFromOpenlibrary(ol, "Kafka am Strand").author, "Haruki Murakami");
 });
 
-test("4.1.8: a Hardcover entry without author keeps its pages, the author comes from Open Library", async () => {
+test("a Hardcover entry without author keeps its pages, the author comes from Open Library", async () => {
   const fetchFn = async (url, options = {}) => {
     if (String(url).includes("hardcover")) {
       const hits = [{ document: { title: "Kafka am Strand", author_names: [], pages: 606, users_count: 40, release_year: 2004 } }];
@@ -143,4 +143,20 @@ test("4.1.8: a Hardcover entry without author keeps its pages, the author comes 
   };
   const found = await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "t" });
   assert.deepEqual(found, { pages: 606, author: "Haruki Murakami", year: 2004 });
+});
+
+test("pages of the edition in your language, year and author of the best-known one", async () => {
+  const fetchFn = async (url, options = {}) => {
+    const q = JSON.parse(options.body || "{}").variables?.q || "";
+    const hits = q.startsWith("Kafka on the Shore")
+      ? [{ document: { title: "Kafka on the Shore", author_names: ["Haruki Murakami"], pages: 467, users_count: 9000, release_year: 2002 } }]
+      : [{ document: { title: "Kafka am Strand", author_names: [], pages: 606, users_count: 40, release_year: 2004, alternative_titles: [] } },
+         { document: { title: "Kafka am Strand", author_names: ["Haruki Murakami"], pages: 120, users_count: 2, release_year: 2006 } }];
+    return new Response(JSON.stringify({ data: { search: { results: { hits } } } }));
+  };
+  const found = await findInfo("Kafka am Strand", "", fetchFn, { HARDCOVER_TOKEN: "t" }, ["Kafka on the Shore"]);
+  assert.deepEqual(found, { pages: 606, author: "Haruki Murakami", year: 2002 });
+  // reading the English title: the English pages
+  const english = await findInfo("Kafka on the Shore", "", fetchFn, { HARDCOVER_TOKEN: "t" });
+  assert.equal(english.pages, 467);
 });

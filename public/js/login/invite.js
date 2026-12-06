@@ -36,7 +36,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   }
   document.getElementById("invite-title").textContent = info.name ? `Hallo ${info.name}!` : "Willkommen!";
   document.getElementById("invite-text").textContent = info.newAccount
-    ? "Du bist zu Captra eingeladen. Leg jetzt deinen Passkey an, dann bist du drin."
+    ? "Du bist zu captra eingeladen. Leg jetzt deinen Passkey an, dann bist du drin."
     : "Leg einen Passkey für dieses Gerät an. Danach meldest du dich hier mit Face ID oder Touch ID an.";
   const button = document.getElementById("invite-passkey");
   button.hidden = false;

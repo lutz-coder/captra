@@ -92,7 +92,7 @@ function inviteRegistration(env) {
     async resolveUser({ context }) {
       const invite = await findInvite(env.DB, context);
       if (!invite) throw new APIError("BAD_REQUEST", { message: "This invite link is not valid (any more)." });
-      const name = invite.name || invite.profile || "Captra";
+      const name = invite.name || invite.profile || "captra";
       return { id: invite.user_id || `invite-${invite.token_hash.slice(0, 16)}`, name, displayName: name };
     },
     async afterVerification({ ctx, context }) {
@@ -131,7 +131,7 @@ function buildAuth(env, url) {
   const secret = env.BETTER_AUTH_SECRET || (env.DEV_LOGIN === "1" ? "preview-only-secret-not-for-production-use" : "");
   if (!secret || secret.length < 32) throw new Error("BETTER_AUTH_SECRET is missing or too short");
   return betterAuth({
-    appName: "Captra",
+    appName: "captra",
     baseURL: url,
     basePath: "/api/auth",
     secret,
@@ -168,7 +168,7 @@ function buildAuth(env, url) {
     plugins: [
       passkey({
         rpID: new URL(url).hostname,
-        rpName: "Captra",
+        rpName: "captra",
         origin: url,
         authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
         registration: inviteRegistration(env),

@@ -70,10 +70,9 @@ def book_brief(answer, hc, details):
     if not answer.get("known"):
         return {"known": False}
     details = details or {}
-    # Year: the earliest plausible one (Hardcover and AI err towards a new edition rather than earlier)
     born = details.get("born") or answer.get("born") or 0
     years = [j for j in (details.get("year"), (hc or {}).get("year"), answer.get("year")) if j and (not born or j >= born + ai.MIN_AGE)]
-    year = min(years) if years else 0
+    year = first_year(years)
     # Series: only if the AI says it builds on itself. Volume number from Hardcover if it is the same series.
     series = answer.get("series_ki")
     if series and details.get("series") and details.get("volume", 0) > 0 and _similar(series["name"], details["series"]):
@@ -86,6 +85,18 @@ def book_brief(answer, hc, details):
         "summary": text if len(text.split()) >= MIN_WORDS else "",
         "sources": {"hardcover": bool(hc), "description": bool(text)},
     }
+
+
+def first_year(years):
+    """Year of first publication from several sources (Hardcover details, Hardcover search, AI).
+    Hardcover and the AI err towards a new edition rather than earlier, so the earliest one counts. But a year that only
+    one source names and that is earlier than two sources agreeing (at most a year apart) is a slip of that source
+    ("Tom Sawyer": AI 1864, Hardcover 1876 twice): then the earliest year that two sources share counts."""
+    years = sorted(j for j in years if j)
+    if not years:
+        return 0
+    shared = [j for i, j in enumerate(years) if any(abs(j - k) <= 1 for k in years[:i] + years[i + 1:])]
+    return shared[0] if shared else years[0]
 
 
 def _similar(a, b):

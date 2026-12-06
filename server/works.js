@@ -207,7 +207,7 @@ export function openlibraryTrending(data, thisYear) {
 
 async function seedOpenlibrary(env, { now, fetchFn }) {
   const response = await fetchFn("https://openlibrary.org/trending/monthly.json?limit=100",
-    { headers: { accept: "application/json", "User-Agent": "Captra (private reading app)" } });
+    { headers: { accept: "application/json", "User-Agent": "captra (private reading app)" } });
   if (!response.ok) return { named: 0, added: 0, error: `Open Library antwortet mit ${response.status}` };
   const books = openlibraryTrending(await response.json(), new Date(now).getUTCFullYear());
   const { results } = await env.DB.prepare("SELECT key FROM catalog").all();

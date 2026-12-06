@@ -179,7 +179,7 @@ test("every tile on Explore leads to an existing page and view", () => {
   const v = views();
   const explore = html.slice(html.indexOf('id="page-explore"'), html.indexOf("</section>", html.indexOf('id="page-explore"')));
   const tiles = [...explore.matchAll(/<button class="explore-tile"([^>]*)>/g)].map((m) => m[1]);
-  assert.equal(tiles.length, 13);   // with "Tempo", "Genres & Stimmungen" and "Reihen"
+  assert.equal(tiles.length, 14);   // with "Tempo", "Genres & Stimmungen", "Reihen" and "Du und …"
   for (const attrs of tiles) {
     const page = (attrs.match(/data-page="(\w+)"/) || [])[1];
     const view = (attrs.match(/data-view="(\w+)"/) || [])[1] || "main";

@@ -1,7 +1,22 @@
 # Changelog
 
-All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
+All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
+
+## 4.3 (December 2026)
+- Overview: new "Freund:innen" card under "Zuletzt gelesen": what the other profiles finished, started or saved in
+  the last 14 days, one row per person (avatar, up to 3 covers, counts; tap to expand). Includes their live
+  Goodreads shelves (official widget, checked at most hourly), not only the last export.
+- Entdecken: "Du und …" compares you with each profile: shared books, taste match from both ratings, biggest
+  disagreements, their favourites you haven't read, books you both want to read, figures side by side.
+- Book window is now its own page (swipe/back to return): cover hero with chips, tappable stars (half stars on a
+  second tap), shelf, date, who of your friends read it, your own reading, series, more by the author, book DNA;
+  editing choices and places folded into "Details bearbeiten".
+- First-publication year: a Goodreads year before 1950 or close to the AI year wins (Tom Sawyer 1876, not 1864);
+  the engine takes the earliest year two sources agree on.
+- Brand written in lowercase: captra.
+- README: phone screenshot next to the desktop one.
+- Demo: second profile "Anna" so the friends card and comparison can be tried.
 
 ## 4.2.5 (December 2026)
 - Sync: the sync state of a browser belongs to one account. After switching accounts (e.g. own account → demo)
@@ -24,7 +39,7 @@ each version is one commit with a matching tag.
 ## 4.2 (December 2026)
 - Page counts of new books: the edition in the language of the title you read counts (German "Kafka am Strand":
   606 pages instead of the English 467), year and author still from the best-known edition.
-- README opens with what Captra is, the live demo, a data-flow diagram and the main decisions.
+- README opens with what captra is, the live demo, a data-flow diagram and the main decisions.
 - Demo: has a reading goal (52), so the goal ring on the overview is filled.
 - Tests are sorted by topic instead of by version (35 version files became topic files such as `works`, `series`,
   `briefs`, `engine`).
@@ -99,7 +114,7 @@ each version is one commit with a matching tag.
 - Shorter texts throughout; series names are no longer suggested as books.
 
 ## 4.0 (December 2026)
-- Renamed to **Captra**, with new icon.
+- Renamed to **captra**, with new icon.
 - Sign-in with passkeys (Better Auth), invite-only accounts, roles checked on the server.
 - Password-protected demo with its own database, reset nightly.
 - Deployment and nightly engine through GitHub Actions; reports and errors go to Discord.

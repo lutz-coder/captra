@@ -382,10 +382,6 @@ class AiErrors320(unittest.TestCase):
         self.assertEqual(ai._blocked, set())   # 1010 is not the model's fault: do not block it
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Since411(unittest.TestCase):
     """Book DNA, second round (themes.py)"""
 
@@ -456,3 +452,16 @@ class SchemaRequiresAxes(unittest.TestCase):
         required = ai.schema(["x"], 8, 8)["items"]["required"]
         self.assertIn("a", required)
         self.assertIn("s", required)
+
+
+class FirstYear(unittest.TestCase):
+    def test_earliest_year_unless_a_single_source_slips(self):
+        self.assertEqual(lookup.first_year([1876, 1876, 1864]), 1876, "Tom Sawyer: the AI alone says 1864")
+        self.assertEqual(lookup.first_year([2014, 1813]), 1813, "two sources disagree: the earlier one (edition vs. first edition)")
+        self.assertEqual(lookup.first_year([2006, 2005, 2001]), 2005, "two agree within a year")
+        self.assertEqual(lookup.first_year([0, 1963]), 1963)
+        self.assertEqual(lookup.first_year([]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -32,10 +32,10 @@ export function read(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("Das ist keine Captra-Sicherung (keine gültige Datei).");
+    throw new Error("Das ist keine captra-Sicherung (keine gültige Datei).");
   }
   if (!data || typeof data !== "object" || data.app !== APP || typeof data.items !== "object" || !data.items) {
-    throw new Error("Das ist keine Captra-Sicherung.");
+    throw new Error("Das ist keine captra-Sicherung.");
   }
   if (Number(data.version || 0) > VERSION) throw new Error("Diese Sicherung stammt aus einer neueren Version der App.");
   const items = {};

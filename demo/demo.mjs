@@ -10,6 +10,8 @@ import { titleKey } from "../public/js/data/books.js";
 import { writeEntries } from "../server/store.js";
 
 export const DEMO_PROFILE = "demo";
+// A second, invented reader in the demo, so "Freund:innen", "Du und …" and "who read it" have someone to show.
+export const FRIEND = { id: "demo-anna", name: "Anna", seed: 20240611, sizes: { reading: 2, toRead: 34, dnf: 7 } };
 const DAY = 24 * 60 * 60 * 1000;
 
 // The same "random" numbers every time (mulberry32)
@@ -42,14 +44,19 @@ const REVIEWS = [
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // → books in the form the app sends to /api/books/import (js/data/books.js)
-export function demoBooks(list, today = new Date()) {
+//   seed: another seed gives another reading history from the same list (the demo friend, FRIEND)
+//   sizes: how many books are on "currently-reading", "to-read" and "did-not-finish" (the rest is read)
+export function demoBooks(list, today = new Date(), seed = 20261205, sizes = { reading: 3, toRead: 20, dnf: 4 }) {
   const now = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-  const rand = random(20261205);
+  const rand = random(seed);
   const order = list.map((b, i) => ({ b, i, r: rand() })).sort((x, y) => x.r - y.r);
-  const reading = order.slice(0, 3);
-  const toRead = order.slice(3, 23);
-  const dnf = order.slice(23, 27);
-  const read = order.slice(27);
+  const a = sizes.reading;
+  const b = a + sizes.toRead;
+  const c = b + sizes.dnf;
+  const reading = order.slice(0, a);
+  const toRead = order.slice(a, b);
+  const dnf = order.slice(b, c);
+  const read = order.slice(c);
   const books = [];
   const base = ({ b, i }) => ({
     id: `demo-${i + 1}`, title: b.title, author: b.author, year: Number(b.year), pages: Number(b.pages),
@@ -66,7 +73,8 @@ export function demoBooks(list, today = new Date()) {
     });
   });
   reading.forEach((item, n) => books.push({ ...base(item), shelf: "currently-reading", dateAdded: day(now - (3 + n * 6) * DAY) }));
-  toRead.forEach((item) => books.push({ ...base(item), shelf: "to-read", dateAdded: day(now - Math.round(rand() * 600) * DAY) }));
+  // the first three were added in the last days (so the friend card on the overview has something to show)
+  toRead.forEach((item, n) => books.push({ ...base(item), shelf: "to-read", dateAdded: day(now - (n < 3 ? 1 + n * 3 : Math.round(rand() * 600)) * DAY) }));
   dnf.forEach((item) => books.push({ ...base(item), shelf: "did-not-finish", dateAdded: day(now - Math.round(30 + rand() * 500) * DAY) }));
   return books.map((b, pos) => ({ ...b, pos }));
 }
@@ -94,9 +102,13 @@ export async function resetDemo(db, { today = new Date(), list = readList() } = 
   await db.batch(VISITOR_TABLES.map((table) => db.prepare(`DELETE FROM ${table}`)));
   const books = demoBooks(list, today);
   await importBooks(db, DEMO_PROFILE, books, { file: "demo.csv", now: today.getTime(), today: day(today.getTime()) });
+  const friendBooks = demoBooks(list, today, FRIEND.seed, FRIEND.sizes);
+  await importBooks(db, FRIEND.id, friendBooks, { file: "demo.csv", now: today.getTime(), today: day(today.getTime()) });
   const t = today.getTime();
   await writeEntries(db, [
-    { key: "lesestatistik_profiles", value: JSON.stringify([{ id: DEMO_PROFILE, name: "Demo", last_used: day(t), emails: [] }]), t },
+    { key: "lesestatistik_profiles", value: JSON.stringify([{ id: DEMO_PROFILE, name: "Demo", last_used: day(t), emails: [] },
+      { id: FRIEND.id, name: FRIEND.name, last_used: day(t), emails: [] }]), t },
+    { key: `p:${FRIEND.id}:goodreads_settings`, value: JSON.stringify({ goal: 40, goal_year: today.getFullYear(), started_seen: demoSettings(friendBooks, today).started_seen }), t },
     // a reading goal, so the goal ring on the overview is filled (a book a week)
     { key: `p:${DEMO_PROFILE}:goodreads_settings`, value: JSON.stringify(demoSettings(books, today)), t },
   ], t);

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Captra</title>
+  <title>captra</title>
 
   <!-- iPhone: usable as an app on the home screen -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Captra">
+  <meta name="apple-mobile-web-app-title" content="captra">
   <link rel="manifest" href="manifest.json">
   <!-- Logo in the browser tab. Count "?v=…" up for a new logo: Safari remembers tab logos
        for a very long time (also "no logo") and otherwise does not ask again. -->
@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="css/data.css">
   <link rel="stylesheet" href="css/setup.css">
   <link rel="stylesheet" href="css/discover.css">   <!-- tabs, Entdecken, views, title bar -->
+  <link rel="stylesheet" href="css/friends.css">
 
   <!-- Chart.js draws the charts (served from our own site, so it works offline too) -->
   <script src="vendor/chart.umd.js"></script>
@@ -71,7 +72,7 @@
   <div id="gate" class="gate" hidden>
     <div class="gate-box">
       <section id="gate-choose" class="gate-screen" hidden>
-        <p class="gate-eyebrow">Captra</p>
+        <p class="gate-eyebrow">captra</p>
         <h1 id="gate-title">Wer liest gerade?</h1>
         <ul id="profile-list" class="profile-list"></ul>
         <div class="gate-actions"><button id="gate-login" class="btn">Anmelden</button></div>
@@ -111,7 +112,7 @@
 
     <!-- header: brand, tabs, light/dark, profile. On the iPhone the tabs move to the bottom. -->
     <header class="topbar">
-      <div class="brand"><img class="brand-icon" src="icons/favicon.svg" alt="">Captra<span class="read-only-badge">Nur ansehen</span></div>
+      <div class="brand"><img class="brand-icon" src="icons/favicon.svg" alt="">captra<span class="read-only-badge">Nur ansehen</span></div>
       <!-- only three tabs, with names below as in Health/Fitness. Everything else via "Entdecken". -->
       <nav class="nav glass">
         <button aria-label="Übersicht" data-page="overview">
@@ -206,6 +207,12 @@
         <section id="recent-card" class="needs-data ov-recent" data-views="main">
           <h2>Zuletzt gelesen <button id="recent-count" class="count-link"></button></h2>
           <div id="recent-shelf" class="shelf"></div>
+        </section>
+
+        <!-- what the other profiles read lately, one row per person (js/ui/pages/friends.js) -->
+        <section id="friends-card" class="needs-data ov-recent ov-friends" data-views="main" hidden>
+          <h2>Freund:innen <button id="friends-more" class="count-link" type="button">Du und … ›</button></h2>
+          <ul id="friends-list" class="fr-list"></ul>
         </section>
 
         <!-- highlights (js/ui/highlights.js, calculation in js/stats/highlights.js) -->
@@ -322,11 +329,24 @@
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><path d="M7 3c0 6 10 6 10 12s-10 3-10 6M17 3c0 6-10 6-10 12s10 3 10 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.5 7.5h7M8.5 17h7" stroke="var(--c-pages)" stroke-width="2" stroke-linecap="round"/></svg></span>
             <b>Lese-Profil</b>
           </button>
+          <button class="explore-tile" type="button" data-page="friends">
+            <span class="et-icon" style="color: var(--c-en)"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.6"/><path d="M1.5 20a7 7 0 0 1 14 0z"/><circle cx="16.5" cy="8" r="3.6" opacity=".55"/><path d="M13.6 13.8A7 7 0 0 1 22.5 20h-5" opacity=".55"/></svg></span>
+            <b>Du und …</b>
+          </button>
           <button class="explore-tile" type="button" id="explore-all-books">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="9.5" y="5" width="4.5" height="16" rx="1.5" opacity=".7"/><rect x="15.5" y="4" width="4.5" height="17" rx="1.5" transform="rotate(8 17.7 12.5)" opacity=".45"/></svg></span>
             <b>Alle Bücher</b>
           </button>
         </div>
+      </section>
+
+      <!-- ===================== Du und … (js/ui/pages/friends.js) ===================== -->
+      <section id="page-friends" class="page">
+        <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
+        <h1>Du und …</h1>
+        <div id="friends-chips" class="fr-chips"></div>
+        <p id="friends-empty" class="note" hidden>Noch keine anderen Profile. Wer eingeladen ist, erscheint hier.</p>
+        <div id="friends-compare" class="fr-compare"></div>
       </section>
 
       <!-- ===================== list ("alle anzeigen") ===================== -->
@@ -931,9 +951,9 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads about-card">
             <img class="about-icon" src="icons/icon-192.png" alt="">
-            <h2>Captra</h2>
+            <h2>captra</h2>
             <p class="about-version">Version <span id="about-version" translate="no"></span></p>
-            <p>Captra macht aus deinen Goodreads-Daten eine Lesestatistik: wie viel du liest, wie schnell, was dir gefällt, und welche Bücher als Nächstes passen könnten.</p>
+            <p>captra macht aus deinen Goodreads-Daten eine Lesestatistik: wie viel du liest, wie schnell, was dir gefällt, und welche Bücher als Nächstes passen könnten.</p>
             <h3 class="sub-head">Woher die Daten kommen</h3>
             <ul class="about-list">
               <li>Deine Bücher: Goodreads-Export, Datenkopie und was du in der App einträgst</li>
@@ -962,14 +982,14 @@
           </div>
         </div>
 
-        <p class="app-credit">Captra <span id="app-version">4.0</span> · von A. Author · 2026</p>
+        <p class="app-credit">captra <span id="app-version">4.0</span> · von A. Author · 2026</p>
       </section>
 
     </main>
 
-    <!-- book window, opens when a book is tapped (js/ui/book_popup.js) -->
+    <!-- book page, opens when a book is tapped (js/ui/book_popup.js) -->
     <dialog id="book-popup" class="book-popup" aria-labelledby="book-popup-title">
-      <button id="book-popup-close" class="bp-close" aria-label="Schließen">×</button>
+      <div class="bp-bar"><button id="book-popup-close" class="bp-back" type="button">‹ <span id="book-popup-back-label">Zurück</span></button></div>
       <div id="book-popup-body" class="bp-body"></div>
     </dialog>
 

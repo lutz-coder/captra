@@ -32,6 +32,7 @@ import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
 import * as dataPage from "./ui/pages/data.js";
 import * as formatsPage from "./ui/pages/formats.js";
+import * as friendsPage from "./ui/pages/friends.js";
 import * as listsPage from "./ui/pages/lists.js";
 import * as overviewPage from "./ui/pages/overview.js";
 import * as publishedPage from "./ui/pages/published.js";
@@ -162,6 +163,7 @@ async function start() {
   profiles.setup();
   accessPage.setup();     // Settings → Access, sign-out
   overviewPage.setup();
+  friendsPage.setup();     // card "Freund:innen" and page "Du und …"
   listsPage.setup();
   formatsPage.setup();
   recapPage.setup();

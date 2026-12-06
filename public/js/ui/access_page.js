@@ -85,7 +85,7 @@ export function setup() {
       el("invite-link").select();
     }
   });
-  on("click", "#invite-share", () => navigator.share({ title: t("Einladung zu Captra"), url: el("invite-link").value }).catch(() => {}));
+  on("click", "#invite-share", () => navigator.share({ title: t("Einladung zu captra"), url: el("invite-link").value }).catch(() => {}));
   on("click", "#sign-out", async () => {
     await fetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" }).catch(() => {});
     window.location.replace("login.html");

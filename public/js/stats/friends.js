@@ -1,0 +1,152 @@
+// Friends: what the other profiles read, compared with you. Pure calculations, the data comes from ui/friends.js.
+//
+//   events()      what one person finished, started and put on "Will ich lesen" in the last days
+//   bundle()      one row per person for the card "Freund:innen" on the overview (not a long feed as on Goodreads)
+//   compare()     "Du und …" (page Entdecken): shared books, how alike you rate, disagreements, their favourites
+//   whoReadIt()   who of the others knows a book (book page)
+//
+// Books of two people are the same work when ui/stats/recommend.js findWork says so (same author and title core,
+// also across languages via the original title).
+
+import { DNF, READ, READING, TO_READ, isRead } from "../data/books.js";
+import { addDays, daysBetween } from "../data/dates.js";
+import { pagesPerDay } from "./pace.js";
+import { findWork, readByAuthor } from "./recommend.js";
+
+export const FEED_DAYS = 14;        // the card shows what happened in the last two weeks
+export const COVERS_PER_ROW = 3;    // small covers per person
+export const MAX_ROWS = 5;          // people on the card (the most recent first)
+
+// What one person did in the last `days` days, newest first: [{ kind: "finished" | "started" | "added", date, book }]
+//   books:   the person's books (export with all additions, stats/profile_books.js)
+//   current: what they are reading now (with the live shelf), otherwise their books on "currently-reading"
+//   live:    books seen on their Goodreads shelves by this device that are not in the export yet
+//            [{ kind, date, book }] (ui/friends.js), date = the day this device first saw them
+export function events(books, { current = null, live = [], today, days = FEED_DAYS } = {}) {
+  const since = addDays(today, -(days - 1));
+  const inWindow = (date) => Boolean(date) && date >= since && date <= today;
+  const list = [];
+  for (const b of books) {
+    if (isRead(b) && inWindow(b.dateRead)) list.push({ kind: "finished", date: b.dateRead, book: b });
+    else if (b.shelf === TO_READ && inWindow(b.dateAdded)) list.push({ kind: "added", date: b.dateAdded, book: b });
+  }
+  for (const b of current || books.filter((x) => x.shelf === READING)) {
+    const start = b.dateStarted || b.dateAdded;
+    if (inWindow(start)) list.push({ kind: "started", date: start, book: b });
+  }
+  // from the live shelf: only what the export does not know yet in that state
+  const known = new Set(list.map((e) => `${e.kind}|${e.book.title}`));
+  for (const e of live) {
+    if (!inWindow(e.date) || known.has(`${e.kind}|${e.book.title}`)) continue;
+    if (e.kind === "finished" && books.some((b) => isRead(b) && b.title === e.book.title)) continue;
+    if (e.kind === "added" && books.some((b) => b.title === e.book.title)) continue;
+    if (e.kind === "started" && (current || []).some((b) => b.title === e.book.title)) continue;
+    list.push(e);
+  }
+  const order = { finished: 0, started: 1, added: 2 };
+  return list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : order[a.kind] - order[b.kind]));
+}
+
+// One row per person: { profile, latest, counts: { finished, started, added }, single, books }
+//   single: the only event if there is exactly one finished/started book (then the row names its title)
+//   books:  up to COVERS_PER_ROW books for small covers: finished first, then started, then added
+// Persons without anything new are left out; the most recent comes first.
+export function bundle(people) {
+  const rows = [];
+  for (const { profile, events: list } of people) {
+    if (!list.length) continue;
+    const counts = { finished: 0, started: 0, added: 0 };
+    for (const e of list) counts[e.kind] += 1;
+    const shown = [...list].sort((a, b) => rank(a) - rank(b));
+    const main = list.filter((e) => e.kind !== "added");
+    rows.push({
+      profile, latest: list[0].date, counts, events: list,
+      single: main.length === 1 ? main[0] : null,
+      books: shown.slice(0, COVERS_PER_ROW).map((e) => e.book),
+    });
+  }
+  return rows.sort((a, b) => (a.latest < b.latest ? 1 : a.latest > b.latest ? -1 : 0)).slice(0, MAX_ROWS);
+}
+const rank = (e) => ({ finished: 0, started: 1, added: 2 })[e.kind];
+
+// Index of a person's books for findWork (all shelves, not only read ones)
+export function byAuthorAll(books) {
+  const map = readByAuthor([]);
+  for (const b of books) {
+    const key = String(b.author || "").trim().split(/\s+/).pop().toLowerCase();
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(b);
+  }
+  return map;
+}
+
+// Who of the others knows the book: [{ profile, book }] (their entry: shelf, stars, date)
+export function whoReadIt(book, friends) {
+  const result = [];
+  for (const f of friends) {
+    const theirs = findWork(book, f.index || byAuthorAll(f.books));
+    if (theirs) result.push({ profile: f.profile, book: theirs });
+  }
+  const order = { [READ]: 0, [READING]: 1, [DNF]: 2, [TO_READ]: 3 };
+  return result.sort((a, b) => (order[a.book.shelf] ?? 4) - (order[b.book.shelf] ?? 4));
+}
+
+export const MIN_SHARED = 3;     // below this many books rated by both, no "how alike" figure
+export const DISAGREE = 2;       // a disagreement: at least this many stars apart
+export const FAVOURITE = 4.5;    // their favourites: at least this many stars (whole stars on Goodreads: 5)
+
+// "Du und …": me and them, both { books }. today for the last-12-months figures.
+export function compare(mine, theirs, today) {
+  const theirIndex = byAuthorAll(theirs);
+  const myIndex = byAuthorAll(mine);
+  const pairs = [];
+  for (const b of mine) {
+    if (!isRead(b)) continue;
+    const other = findWork(b, theirIndex);
+    if (other && isRead(other)) pairs.push({ mine: b, theirs: other });
+  }
+  const rated = pairs.filter((p) => p.mine.rating && p.theirs.rating);
+  const gaps = rated.map((p) => Math.abs(p.mine.rating - p.theirs.rating));
+  const meanGap = gaps.length ? gaps.reduce((s, x) => s + x, 0) / gaps.length : null;
+  // how alike: share of shared books you rated at most one star apart
+  const close = gaps.filter((g) => g <= 1).length;
+  const disagreements = rated.filter((p) => Math.abs(p.mine.rating - p.theirs.rating) >= DISAGREE)
+    .sort((a, b) => Math.abs(b.mine.rating - b.theirs.rating) - Math.abs(a.mine.rating - a.theirs.rating));
+  // their favourites you do not know (any shelf of yours counts as known: also "Will ich lesen")
+  const favourites = theirs.filter((b) => isRead(b) && b.rating >= FAVOURITE && !findWork(b, myIndex))
+    .sort((a, b) => (b.dateRead || "").localeCompare(a.dateRead || ""));
+  // both want to read it: idea for reading together
+  const together = mine.filter((b) => b.shelf === TO_READ).map((b) => ({ mine: b, theirs: findWork(b, theirIndex) }))
+    .filter((p) => p.theirs && p.theirs.shelf === TO_READ);
+  return {
+    shared: pairs, rated: rated.length, meanGap,
+    alike: rated.length >= MIN_SHARED ? Math.round((close / rated.length) * 100) : null,
+    disagreements, favourites, together,
+    me: figures(mine, today), them: figures(theirs, today),
+  };
+}
+
+// Side by side: books in the last 12 months, pages per book, average stars, pages per day, share of audiobooks
+export function figures(books, today) {
+  const since = addDays(today, -364);
+  const year = books.filter((b) => isRead(b) && b.dateRead && b.dateRead >= since && b.dateRead <= today);
+  const withPages = year.filter((b) => b.pages);
+  const rated = books.filter((b) => isRead(b) && b.rating);
+  const audio = year.filter((b) => /audio|hörbuch|mp3|cd/i.test(b.binding || ""));
+  return {
+    books: year.length,
+    pages: withPages.length ? Math.round(withPages.reduce((s, b) => s + b.pages, 0) / withPages.length) : null,
+    rating: rated.length ? Math.round((rated.reduce((s, b) => s + b.rating, 0) / rated.length) * 10) / 10 : null,
+    perDay: year.length ? Math.round(pagesPerDay(books, 365, today) || 0) : null,
+    audio: year.length ? Math.round((audio.length / year.length) * 100) : null,
+    total: books.filter(isRead).length,
+  };
+}
+
+// "vor 3 Tagen" etc. for the feed (German; the interface translates)
+export function agoText(date, today) {
+  const days = daysBetween(date, today);
+  if (days <= 0) return "heute";
+  if (days === 1) return "gestern";
+  return `vor ${days} Tagen`;
+}

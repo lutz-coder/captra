@@ -1,4 +1,4 @@
-# Setting up Captra
+# Setting up captra
 
 Everything that is needed rarely: a new installation, secrets, the first login, the iPhone, costs.
 For working on the code: [README.md](README.md).

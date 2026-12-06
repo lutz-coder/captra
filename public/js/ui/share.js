@@ -165,7 +165,7 @@ async function draw(data) {
   ctx.fillStyle = C.muted;
   ctx.font = `24px ${FONT}`;
   const more = data.covers.length > covers.length ? t(` · und ${data.covers.length - covers.length} weitere`) : "";
-  ctx.fillText("Captra" + more, PAD + 30, H - PAD + 16);
+  ctx.fillText("captra" + more, PAD + 30, H - PAD + 16);
 
   return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
 }

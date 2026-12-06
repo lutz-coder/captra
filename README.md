@@ -1,4 +1,4 @@
-# Captra
+# captra
 
 Reading statistics and book suggestions from a Goodreads library: a web app for phone and desktop, a small
 serverless API, and a nightly engine that looks books up and computes suggestions. German and English interface.
@@ -6,12 +6,15 @@ serverless API, and a nightly engine that looks books up and computes suggestion
 **Live:** <https://captra.pages.dev> (sign-in by invitation; a password-protected demo with an invented library
 sits behind "Demo ansehen" on the sign-in page).
 
-![Captra overview: reading goal, pages, pace, books per month and currently reading (demo profile)](docs/overview.png)
+<p>
+  <img src="docs/overview.png" alt="captra on a computer: reading goal, pages, pace, books per month and currently reading (demo profile)" width="74%">
+  <img src="docs/phone.png" alt="captra on a phone: the same overview (demo profile)" width="23%">
+</p>
 
 ## At a glance
 
 - **What it does:** turns a Goodreads export into a reading overview (goal, pace, forecasts, charts, world map of
-  authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …").
+  authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
 - **How it is checked:** about 300 JavaScript tests and 60 Python tests run on every push; the deploy only happens

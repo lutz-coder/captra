@@ -1,35 +1,48 @@
-// Book window: when you tap a cover or a book row anywhere in the app, a
-// window opens with the short info on the book and the blurb.
+// Book page: when you tap a cover or a book row anywhere in the app, the book opens as a page of its own
+// (from the right, "‹ Zurück" at the top; the back gesture and the browser's back button close it).
+// Tapping another book on it (a friend's favourite, another volume) opens that one; back leads to the one before.
 //
 // Every tappable book has the attribute data-book-info="<Book Id>" in the HTML
 // (covers.cover() and dom.bookHtml() set it automatically).
 // The blurb comes from the server (/api/blurb, server/blurb.js), because the Goodreads export has none.
 // For books known only from the Goodreads widget (just started, not in the export yet)
 // the server also delivers publication year and pages, marked "ca.".
-// Once loaded, the app remembers it until the next reload.
 //
-// You can also set things here:
-//   - book or audiobook, German or English (switches, settings.formats / settings.languages)
-//   - for books you are reading: a button for the progress (small sheet, progress_sheet.js)
-// Also for books not in your export (suggestions from the pool, id "pool:…"):
-// the page Vorschläge registers them with addOtherBooks(). Then there is only short info and the blurb.
-// "In der App eintragen" (shelf, stars, date) for every book, also from the search and the lanes.
-// That goes into settings.app_books (stats/app_books.js) and wins over what is in the Goodreads export.
+// From top to bottom:
+//   cover, title, author, small facts (year, pages, language, book or audiobook, Goodreads rating)
+//   what the page Vorschläge adds (setPopupExtra: match, reasons, save)
+//   "Bei dir": shelf, stars (tap a star; tap it again for half a star), read date. Goes into settings.app_books
+//     (stats/app_books.js) and wins over the Goodreads export.
+//   reading progress (books you are reading), blurb (folded after a few lines), your review
+//   Freund:innen: who of the other profiles knows the book (ui/friends.js)
+//   Dein Lesen: when, how long, pages a day compared with your other books
+//   series, more by the author, what the book is like (book DNA)
+//   folded at the bottom: book or audiobook, language, countries for the world map (rarely changed)
+// Also for books not in your export (suggestions, search, friends' books; addOtherBooks()):
+// then there is short info, the blurb and "Bei dir" to add it.
 
-import { READ, READING, isRead } from "../data/books.js";
-import { formatDate, today } from "../data/dates.js";
+import { DNF, READ, READING, TO_READ, isRead, shortTitle } from "../data/books.js";
+import { daysBetween, formatDate, today } from "../data/dates.js";
 import { SHELVES, appKey, setAppBook } from "../stats/app_books.js";
+import { TAG_NAMES } from "../stats/dna.js";
 import { formatOf } from "../stats/formats.js";
+import { whoReadIt } from "../stats/friends.js";
 import { LANGUAGES, SOURCE_TEXT, languageInfo } from "../stats/languages.js";
+import { readingPeriod } from "../stats/pace.js";
 import { placeOf } from "../stats/places.js";
 import { entriesFor, entryText } from "../stats/own_progress.js";
+import { sameSeries, seriesOf } from "../stats/series.js";
+import { median } from "../stats/common.js";
 import { rebuild } from "./book_data.js";
 import { allCountries, countryName, loadWorld, worldLoaded } from "./charts/world_map.js";
 import { cover } from "./covers.js";
-import { el, esc, num, on, setHtml, stars } from "./dom.js";
+import * as dnaData from "./dna.js";
+import { el, esc, num, on, setHtml } from "./dom.js";
+import * as friendData from "./friends.js";
 import * as places from "./places.js";
 import { currentBooks } from "./forecasts.js";
 import { openProgress } from "./progress_sheet.js";
+import { avatarHtml } from "./profiles.js";
 import { renderCurrentPage } from "./router.js";
 import { saveSettings, settings, state } from "./state.js";
 import { LOCALE, DECIMAL } from "../i18n.js";
@@ -37,18 +50,27 @@ import { LOCALE, DECIMAL } from "../i18n.js";
 const details = new Map();   // book id → { text, year, pages } from the server
 const others = new Map();    // books outside your export (id → { id, title, author, year, pages, isbn, origin, hc })
 let openId = null;
+const trail = [];            // books opened before on the page (for "‹ Zurück")
+let pushed = false;          // history entry for the open page (back gesture/back button close it)
+const MORE_BY_AUTHOR = 12;
 
 export function addOtherBooks(books) {
   for (const b of books) others.set(b.id, b);
 }
 
-// Other pages can insert something at the top of the window (the suggestions: match, reasons, save).
-// fn(book) returns HTML or "". If there is something, the blurb becomes expandable.
+// Other pages can insert something at the top of the page (the suggestions: match, reasons, save).
+// fn(book) returns HTML or "".
 let extraFn = () => "";
 export function setPopupExtra(fn) {
   extraFn = fn || (() => "");
 }
-export const closeBook = () => { if (el("book-popup").open) el("book-popup").close(); };
+
+// Close the page completely (also the books opened before it)
+export function closeBook() {
+  trail.length = 0;
+  const dialog = el("book-popup");
+  if (dialog.open) dialog.close();
+}
 
 // Tapping should open nothing here: in the sorting game the card is swiped,
 // and buttons/selects in a book row have their own job.
@@ -66,90 +88,125 @@ const isCurrent = (book) => book.shelf === READING && currentBooks().some((b) =>
 export function openBook(id) {
   const book = find(id);
   if (!book) return;
-  openId = id;
-  setHtml("book-popup-body", content(book));
   const dialog = el("book-popup");
-  if (!dialog.open) dialog.showModal();
-  el("book-popup-body").scrollTop = 0;
+  if (dialog.open && openId && openId !== id) trail.push(openId);
+  openId = id;
+  draw(book);
+  if (!dialog.open) {
+    dialog.showModal();
+    if (!pushed) {
+      history.pushState({ bookPage: true }, "");
+      pushed = true;
+    }
+  }
+  el("book-popup").scrollTop = 0;
   loadBlurb(book);
 }
 
-function content(book) {
-  const form = formatOf(book, settings.formats);
-  const how = { book: "als Buch gelesen", audio: "als Hörbuch gehört" }[form] || "Buch oder Hörbuch: noch offen";
-  const found = details.get(book.id) || {};
-  const year = book.year ? String(book.year) : found.year ? `ca. ${found.year}` : "";
-  const pages = book.pages ? num(book.pages) : found.pages ? `ca. ${num(found.pages)}` : "";
-  const waiting = details.has(book.id) ? "unbekannt" : "…";
-  const facts = [
-    ["Erschienen", esc(year || waiting)],
-    ["Seiten", esc(pages || waiting)],
-  ];
-  if (book.dateStarted) facts.push(["Angefangen", formatDate(book.dateStarted)]);
-  if (book.dateRead) facts.push(["Gelesen am", formatDate(book.dateRead)]);
-  else if (book.shelf === READING) facts.push(["Gelesen", "gerade dabei"]);
-  if (book.rating) facts.push(["Deine Sterne", stars(book.rating)]);
-  if (!isMine(book)) {   // suggestion from the pool
-    if (book.hc && book.hc.rating && book.hc.ratings >= 5) facts.push(["Hardcover", esc(`★ ${String(book.hc.rating.toFixed(1)).replace(".", DECIMAL)} (${book.hc.ratings.toLocaleString(LOCALE)} Bewertungen)`)]);
-    if (book.origin) facts.push(["Gefunden über", esc(book.origin.replace(/^KI: /, "KI-Suche: "))]);
+// "‹ Zurück": the book before, otherwise close
+function back() {
+  const previous = trail.pop();
+  if (previous && find(previous)) {
+    openId = previous;
+    draw(find(previous));
+    el("book-popup").scrollTop = 0;
+    return;
   }
-  const rows = facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("");
-  const current = isCurrent(book);
-  const blurb = details.has(book.id) ? found.text : null;
+  closeBook();
+}
+
+function draw(book) {
+  setHtml("book-popup-body", content(book));
+}
+
+function content(book) {
+  const mine = isMine(book);
   const extra = extraFn(book) || "";
-  const blurbBox = `<div id="book-popup-blurb" class="bp-blurb">${blurbHtml(blurb)}</div>`;
-  return `<div class="bp-head">${cover(book)}<div><h2 id="book-popup-title" translate="no">${esc(book.title)}</h2>`
-    + `<p class="bp-author">${esc(book.author)}</p></div></div>`
+  return heroHtml(book)
     + extra
-    + `<dl class="bp-facts">${rows}</dl>`
-    + (current ? progressHtml(book) : "")
     + appEntryHtml(book)
-    + (isMine(book) ? choicesHtml(book, how) : "")
-    + (isMine(book) && isRead(book) ? placesHtml(book) : "")
-    + (book.review ? `<h3>Deine Rezension</h3><div class="bp-review">${book.review.split(/\n\s*\n/).map((part) => `<p>${esc(part)}</p>`).join("")}</div>` : "")
-    + (extra ? `<details class="bp-blurb-fold"><summary>Klappentext</summary>${blurbBox}</details>` : `<h3>Klappentext</h3>${blurbBox}`);
+    + (isCurrent(book) ? progressHtml(book) : "")
+    + blurbSection(book)
+    + (book.review && mine ? `<section class="bp-section"><h3>Deine Rezension</h3><div class="bp-review">${book.review.split(/\n\s*\n/).map((part) => `<p>${esc(part)}</p>`).join("")}</div></section>` : "")
+    + friendsHtml(book)
+    + (mine ? yourReadingHtml(book) : "")
+    + seriesHtml(book)
+    + moreByAuthorHtml(book)
+    + dnaHtml(book)
+    + (mine ? detailsHtml(book) : "");
 }
 
-// Switches book/audiobook and German/English
-function choicesHtml(book, how) {
-  const form = formatOf(book, settings.formats);
-  const lang = languageInfo(book, settings.languages, state.books);
-  const button = (kind, value, label, active) => `<button type="button" data-bp-${kind}="${value}"${active ? ' class="active"' : ""}>${label}</button>`;
-  const langNote = lang.source === "own" ? SOURCE_TEXT.own : `automatisch: ${SOURCE_TEXT[lang.source]}`;
-  return '<div class="bp-choices">'
-    + `<div class="bp-choice"><span>${esc(how)}</span><div class="segmented">${button("format", "book", "Buch", form === "book")}${button("format", "audio", "Hörbuch", form === "audio")}</div></div>`
-    + `<div class="bp-choice"><span>Sprache <small>${esc(langNote)}</small></span><div class="segmented">${Object.entries(LANGUAGES).map(([key, label]) => button("lang", key, label, lang.lang === key)).join("")}</div></div>`
-    + "</div>";
+// ------------------------------------------------------------ top: cover, title, facts
+
+function heroHtml(book) {
+  const found = details.get(book.id) || {};
+  const year = book.year ? String(book.year < 0 ? `${-book.year} v. Chr.` : book.year) : found.year ? `ca. ${found.year}` : "";
+  const pages = book.pages ? `${num(book.pages)} Seiten` : found.pages ? `ca. ${num(found.pages)} Seiten` : "";
+  const chips = [year, pages];
+  if (isMine(book) && (isRead(book) || book.shelf === READING)) {
+    const lang = languageInfo(book, settings.languages, state.books);
+    if (LANGUAGES[lang.lang]) chips.push(LANGUAGES[lang.lang]);
+    const form = formatOf(book, settings.formats);
+    if (form === "audio") chips.push("Hörbuch");
+    else if (form === "book") chips.push("Buch");
+  }
+  if (book.avgRating) chips.push(`Goodreads ★ ${String(Number(book.avgRating).toFixed(1)).replace(".", DECIMAL)}`);
+  if (!isMine(book)) {
+    if (book.hc && book.hc.rating && book.hc.ratings >= 5) chips.push(`Hardcover ★ ${String(book.hc.rating.toFixed(1)).replace(".", DECIMAL)} (${book.hc.ratings.toLocaleString(LOCALE)})`);
+    if (book.origin) chips.push(`gefunden über ${book.origin.replace(/^KI: /, "KI-Suche: ")}`);
+  }
+  const waiting = !details.has(book.id) && (!book.year || !book.pages) ? '<span class="bp-chip muted">…</span>' : "";
+  return `<header class="bp-hero"><div class="bp-hero-bg" aria-hidden="true">${cover(book)}</div>`
+    + `<div class="bp-hero-main">${cover(book)}<div class="bp-hero-text">`
+    + `<h1 id="book-popup-title" translate="no">${esc(book.title)}</h1>`
+    + (book.author ? `<p class="bp-author" translate="no">${esc(book.author)}</p>` : "")
+    + `<div class="bp-chips">${chips.filter(Boolean).map((c) => `<span class="bp-chip">${esc(c)}</span>`).join("")}${waiting}</div>`
+    + "</div></div></header>";
 }
 
-// Add in the app. Shelf as a switch, stars in quarters (slider), date for "Gelesen".
-// Changes only settings.app_books; the Goodreads export stays as it is.
+// ------------------------------------------------------------ "Bei dir": shelf, stars, date
+
+// Stars to tap: the star you tap is the rating; tapping the same star again gives half a star less.
+function starButtons(rating) {
+  let html = "";
+  for (let k = 1; k <= 5; k += 1) {
+    const fill = Math.max(0, Math.min(1, rating - (k - 1)));
+    html += `<button type="button" class="bp-star" data-bp-star="${k}" aria-label="${k} Sterne" style="--fill:${Math.round(fill * 100)}%">★</button>`;
+  }
+  return html;
+}
+
+const starText = (rating) => (rating ? `${String(rating).replace(".", DECIMAL)} ★` : "noch keine Sterne");
+
 function appEntryHtml(book) {
   const key = appKey(book.title, book.author);
   const entry = (settings.app_books || {})[key];
   const shelf = entry ? entry.shelf : isMine(book) ? book.shelf : "";
-  const rating = entry ? entry.rating || 0 : book.rating || 0;
-  const dateRead = (entry ? entry.dateRead : book.dateRead) || "";
+  const rating = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
+  const dateRead = (entry ? entry.dateRead : isMine(book) ? book.dateRead : "") || "";
   const undated = entry ? !!entry.undated : !!book.undated;
   // Books that exist only in the app (not in the Goodreads export) can be deleted completely
   const onlyApp = !(state.exportBooks || []).some((b) => appKey(b.title, b.author) === key);
   const shelfButtons = SHELVES.map(([value, label]) => `<button type="button" data-bp-shelf="${value}"${shelf === value ? ' class="active"' : ""}>${label}</button>`).join("");
-  const starText = rating ? `${String(rating).replace(".", DECIMAL)} ★` : "keine";
   const reset = onlyApp ? "Eintrag löschen" : "Wieder wie Goodreads";
   const note = entry ? `In der App eingetragen am ${formatDate(entry.changed)}. <button type="button" class="link-button" data-bp-app-reset>${reset}</button>`
     : isMine(book) ? "Aus Goodreads. Was du hier änderst, gilt in der App vor Goodreads." : "Noch nicht bei dir. Tipp ein Regal an, dann ist es in der App eingetragen.";
-  return '<h3>In der App eintragen</h3><div class="bp-choices bp-app">'
-    + `<div class="bp-choice bp-shelves"><div class="segmented">${shelfButtons}</div></div>`
-    + (shelf ? `<label class="bp-choice"><span>Deine Sterne <output id="bp-stars-out">${esc(starText)}</output></span>`
-      + `<input id="bp-stars" type="range" min="0" max="5" step="0.25" value="${rating}" data-bp-stars aria-label="Sterne"></label>` : "")
-    + (shelf === READ ? '<div class="bp-choice"><span>Gelesen am</span><div class="bp-date-row">'
+  const starsRow = shelf === READ || shelf === DNF
+    ? `<div class="bp-row"><span>Deine Sterne</span><div class="bp-stars">${starButtons(rating)}<output id="bp-stars-out">${esc(starText(rating))}</output>`
+      + `${rating ? '<button type="button" class="link-button bp-stars-clear" data-bp-star="0" aria-label="Sterne entfernen">×</button>' : ""}</div></div>`
+    : "";
+  const dateRow = shelf === READ
+    ? '<div class="bp-row"><span>Gelesen am</span><div class="bp-date-row">'
       + `<input type="date" value="${esc(undated ? "" : dateRead)}" max="${today()}" data-bp-date aria-label="Gelesen am">`
-      + `<button type="button" data-bp-undated${undated ? ' class="active"' : ""}>Schon früher</button></div></div>` : "")
-    + (shelf === READ && undated ? '<p class="note">Ohne Datum: zählt als gelesen, aber in keinem Jahr der Statistik.</p>' : "")
-    + `<p class="note">${note}</p></div>`;
+      + `<button type="button" data-bp-undated${undated ? ' class="active"' : ""}>Schon früher</button></div></div>`
+      + (undated ? '<p class="note">Ohne Datum: zählt als gelesen, aber in keinem Jahr der Statistik.</p>' : "")
+    : "";
+  return '<section class="bp-section bp-app"><h3>Bei dir</h3>'
+    + `<div class="segmented bp-shelves">${shelfButtons}</div>${starsRow}${dateRow}`
+    + `<p class="note bp-source">${note}</p></section>`;
 }
 
-// Save the entry and switch the window to the (now own) book
+// Save the entry and switch the page to the (now own) book
 function saveAppEntry(fields) {
   const book = find(openId);
   if (!book) return;
@@ -170,11 +227,147 @@ function saveAppEntry(fields) {
   changed();
 }
 
+// Tap on star k: k stars; the same again: half a star less; "×" (k = 0): none
+function tapStar(k) {
+  const book = find(openId);
+  if (!book) return;
+  const entry = (settings.app_books || {})[appKey(book.title, book.author)];
+  const now = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
+  const next = k === 0 ? null : now === k ? k - 0.5 : k;
+  saveAppEntry({ rating: next || null });
+}
+
+// ------------------------------------------------------------ reading progress, blurb
+
+// Reading progress: only a button, the entry is made in the small sheet (progress_sheet.js)
+function progressHtml(book) {
+  const entries = entriesFor(settings.own_progress, book);
+  const last = entries[entries.length - 1];
+  const lastText = last ? `Zuletzt: ${esc(entryText(last, book.pages))}, ${formatDate(last[0])}` : "Noch nichts eingetragen.";
+  return `<section class="bp-section"><h3>Lesestand</h3><p class="bp-progress-last">${lastText} <button type="button" class="link-button" data-bp-progress="${esc(book.id)}">Eintragen</button></p></section>`;
+}
+
+function blurbSection(book) {
+  const blurb = details.has(book.id) ? (details.get(book.id) || {}).text : null;
+  return `<section class="bp-section"><h3>Klappentext</h3><div id="book-popup-blurb" class="bp-blurb">${blurbHtml(blurb)}</div></section>`;
+}
+
+function blurbHtml(text) {
+  if (text === null || text === undefined) return '<p class="muted">Wird geladen …</p>';
+  if (!text) return '<p class="muted">Kein Klappentext gefunden.</p>';
+  const long = text.length > 420;
+  return `<div class="bp-blurb-text${long ? " folded" : ""}">${text.split("\n\n").map((part) => `<p>${esc(part)}</p>`).join("")}</div>`
+    + (long ? '<button type="button" class="link-button bp-more" data-bp-more>mehr</button>' : "");
+}
+
+// ------------------------------------------------------------ friends, your reading, series, author, DNA
+
+const SHELF_TEXT = { [READ]: "gelesen", [READING]: "liest gerade", [TO_READ]: "will es lesen", [DNF]: "abgebrochen" };
+
+function friendsHtml(book) {
+  const list = whoReadIt(book, friendData.friends());
+  if (!list.length) return "";
+  const rows = list.map(({ profile, book: theirs }) => {
+    const when = isRead(theirs) && theirs.dateRead ? ` · ${formatDate(theirs.dateRead)}` : "";
+    const stars = isRead(theirs) && theirs.rating ? ` <span class="star-icons">${"★".repeat(Math.round(theirs.rating))}</span>` : "";
+    return `<li><span class="avatar">${avatarHtml(profile)}</span><span><strong>${esc(profile.name)}</strong>`
+      + `<small>${esc(SHELF_TEXT[theirs.shelf] || "")}${stars}${esc(when)}</small></span></li>`;
+  }).join("");
+  return `<section class="bp-section"><h3>Freund:innen</h3><ul class="bp-friends">${rows}</ul></section>`;
+}
+
+// How many days and pages a day for one book (only with a reading period of its own: start date or date added)
+function bookPace(b) {
+  if (!isRead(b) || !b.dateRead || !b.pages) return null;
+  const period = readingPeriod(b);
+  if (!period || !(b.dateStarted || (b.dateAdded && b.dateAdded <= b.dateRead))) return null;
+  const days = daysBetween(period[0], period[1]) + 1;
+  return { days, perDay: b.pages / days };
+}
+
+function yourReadingHtml(book) {
+  const facts = [];
+  if (book.dateStarted) facts.push(["Angefangen", formatDate(book.dateStarted)]);
+  if (book.shelf === READING && book.dateStarted) facts.push(["Gerade dran", `seit ${num(daysBetween(book.dateStarted, today()) + 1)} Tagen`]);
+  if (book.dateAdded && !book.dateStarted && book.shelf !== READ) facts.push(["Auf dem Regal seit", formatDate(book.dateAdded)]);
+  if (book.readCount > 1) facts.push(["Gelesen", `${num(book.readCount)}-mal`]);
+  const own = bookPace(book);
+  if (own && book.dateStarted) {
+    facts.push(["Gebraucht", own.days === 1 ? "1 Tag" : `${num(own.days)} Tage`]);
+    const others = state.books.filter((b) => b.id !== book.id && b.dateStarted).map(bookPace).filter(Boolean).map((p) => p.perDay);
+    const usual = others.length >= 5 ? median(others) : null;
+    const compare = usual ? (own.perDay > usual * 1.15 ? "schneller als sonst" : own.perDay < usual / 1.15 ? "langsamer als sonst" : "so schnell wie sonst") : "";
+    facts.push(["Seiten am Tag", `${num(Math.round(own.perDay))}${compare ? ` · ${compare} (${num(Math.round(usual))})` : ""}`]);
+  }
+  if (!facts.length) return "";
+  return `<section class="bp-section"><h3>Dein Lesen</h3><dl class="bp-facts">${facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl></section>`;
+}
+
+// The other volumes of the series that you have (any shelf), in order
+function seriesHtml(book) {
+  const dna = dnaData.known();
+  const series = seriesOf(book, dna[book.id]);
+  if (!series || !series.n) return "";
+  const lastName = (a) => String(a || "").trim().split(/\s+/).pop().toLowerCase();
+  const volumes = state.books.filter((b) => lastName(b.author) === lastName(book.author))
+    .map((b) => ({ b, s: seriesOf(b, dna[b.id]) }))
+    .filter(({ s }) => s && s.n && sameSeries(s, series))
+    .sort((x, y) => x.s.n - y.s.n);
+  if (!volumes.some(({ b }) => b.id !== book.id)) return "";
+  const mark = { [READ]: "✓", [READING]: "…", [DNF]: "×", [TO_READ]: "" };
+  return `<section class="bp-section"><h3>Reihe${series.name ? ` · <span translate="no">${esc(series.name)}</span>` : ""}</h3><ul class="bp-volumes">`
+    + volumes.map(({ b, s }) => `<li${b.id === book.id ? ' class="this"' : ` data-book-info="${esc(b.id)}"`}><span class="bp-vol-n">${esc(String(s.n))}</span>`
+      + `<span translate="no">${esc(shortTitle(b))}</span><span class="bp-vol-mark">${mark[b.shelf] || ""}${b.rating ? ` <span class="star-icons">${"★".repeat(Math.round(b.rating))}</span>` : ""}</span></li>`).join("")
+    + "</ul></section>";
+}
+
+function moreByAuthorHtml(book) {
+  const lastName = (a) => String(a || "").trim().split(/\s+/).pop().toLowerCase();
+  if (!book.author) return "";
+  const rank = { [READ]: 0, [READING]: 1, [TO_READ]: 2, [DNF]: 3 };
+  const more = state.books.filter((b) => b.id !== book.id && b.title !== book.title && lastName(b.author) === lastName(book.author))
+    .sort((a, b) => (rank[a.shelf] ?? 4) - (rank[b.shelf] ?? 4) || (b.dateRead || "").localeCompare(a.dateRead || ""));
+  if (!more.length) return "";
+  return `<section class="bp-section"><h3>Mehr von <span translate="no">${esc(book.author)}</span> bei dir</h3><div class="shelf bp-shelf">`
+    + more.slice(0, MORE_BY_AUTHOR).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
+      + `<span>${esc(SHELF_TEXT[b.shelf] || "")}${b.rating ? ` · ${"★".repeat(Math.round(b.rating))}` : ""}</span></figcaption></figure>`).join("")
+    + "</div></section>";
+}
+
+// What the book is like: the tags of the book DNA (genre, mood, form)
+function dnaHtml(book) {
+  const d = dnaData.known()[book.id];
+  const tags = d && d.known !== false ? (d.tags || []).filter((t) => TAG_NAMES[t]) : [];
+  if (!tags.length) return "";
+  return `<section class="bp-section"><h3>So ist das Buch</h3><div class="bp-chips bp-tags">${tags.map((t) => `<span class="bp-chip">${esc(TAG_NAMES[t])}</span>`).join("")}</div></section>`;
+}
+
+// ------------------------------------------------------------ folded: book/audiobook, language, map
+
+function detailsHtml(book) {
+  const map = isRead(book) ? placesHtml(book) : "";
+  return '<details class="bp-section bp-details"><summary>Details bearbeiten</summary>'
+    + `<p class="note">Buch oder Hörbuch, Sprache${map ? " und Länder für die Weltkarte" : ""}. Meist erkennt die App das selbst.</p>`
+    + choicesHtml(book) + map + "</details>";
+}
+
+// Switches book/audiobook and German/English
+function choicesHtml(book) {
+  const form = formatOf(book, settings.formats);
+  const lang = languageInfo(book, settings.languages, state.books);
+  const button = (kind, value, label, active) => `<button type="button" data-bp-${kind}="${value}"${active ? ' class="active"' : ""}>${label}</button>`;
+  const langNote = lang.source === "own" ? SOURCE_TEXT.own : `automatisch: ${SOURCE_TEXT[lang.source]}`;
+  return '<div class="bp-choices">'
+    + `<div class="bp-choice"><span>Buch oder Hörbuch</span><div class="segmented">${button("format", "book", "Buch", form === "book")}${button("format", "audio", "Hörbuch", form === "audio")}</div></div>`
+    + `<div class="bp-choice"><span>Sprache <small>${esc(langNote)}</small></span><div class="segmented">${Object.entries(LANGUAGES).map(([key, label]) => button("lang", key, label, lang.lang === key)).join("")}</div></div>`
+    + "</div>";
+}
+
 // Countries for the map (only for read books): found automatically or set yourself.
 // Choice "automatisch" = what the server found, "kein Land" = deliberately empty (does not count as missing).
 function placesHtml(book) {
   if (!worldLoaded()) {   // country names come with the map; load once, then redraw
-    loadWorld().then(() => { if (openId === book.id) setHtml("book-popup-body", content(book)); }).catch(() => {});
+    loadWorld().then(() => { if (openId === book.id) draw(book); }).catch(() => {});
     return "";
   }
   const found = places.known()[book.id];
@@ -193,13 +386,13 @@ function placesHtml(book) {
     ? select("bp-place-setting2", place.setting[1] || "", '<option value="">kein zweites Land</option>', "Zweites Land")
     : "";
   const source = (own) => `<small>${own ? "von dir festgelegt" : "automatisch"}</small>`;
-  return '<h3>Auf der Weltkarte</h3><div class="bp-places">'
+  return '<div class="bp-places">'
     + `<label class="bp-place"><span>Herkunft ${source(place.authorOwn)}</span>${author}</label>`
-    + `<label class="bp-place"><span>Handlungsort ${source(place.settingOwn)}</span>${first}${second}</label>`
+    + `<label class="bp-place"><span>Handlungsort ${source(place.settingOwn)}</span><span class="bp-place-selects">${first}${second}</span></label>`
     + "</div>";
 }
 
-// Take the choice in the book window into settings.places
+// Take the choice into settings.places
 function savePlace() {
   const own = { ...(settings.places[openId] || {}) };
   const author = el("bp-place-author").value;
@@ -216,27 +409,15 @@ function savePlace() {
   changed();
 }
 
-// Reading progress: only a button, the entry is made in the small sheet (progress_sheet.js)
-function progressHtml(book) {
-  const entries = entriesFor(settings.own_progress, book);
-  const last = entries[entries.length - 1];
-  const lastText = last ? `Zuletzt: ${esc(entryText(last, book.pages))}, ${formatDate(last[0])}` : "Noch nichts eingetragen.";
-  return `<h3>Lesestand</h3><p class="bp-progress-last">${lastText} <button type="button" class="link-button" data-bp-progress="${esc(book.id)}">Eintragen</button></p>`;
-}
-
-// After a change: recompute the books, redraw page and window
+// After a change: recompute the books, redraw page and book page (the details stay open)
 function changed() {
+  const wasOpen = Boolean(document.querySelector("#book-popup .bp-details[open]"));
   saveSettings();
   rebuild();
   renderCurrentPage();
   const book = openId ? find(openId) : null;
-  if (book) setHtml("book-popup-body", content(book));
-}
-
-function blurbHtml(text) {
-  if (text === null || text === undefined) return '<p class="muted">Wird geladen …</p>';
-  if (!text) return '<p class="muted">Kein Klappentext gefunden.</p>';
-  return text.split("\n\n").map((part) => `<p>${esc(part)}</p>`).join("");
+  if (book) draw(book);
+  if (wasOpen) document.querySelector("#book-popup .bp-details")?.setAttribute("open", "");
 }
 
 async function loadBlurb(book) {
@@ -253,11 +434,15 @@ async function loadBlurb(book) {
     return;
   }
   details.set(book.id, found);
-  if (openId === book.id) setHtml("book-popup-body", content(book));   // no other book opened in the meantime
+  if (openId === book.id) {   // no other book opened in the meantime
+    const scroll = el("book-popup").scrollTop;
+    draw(book);
+    el("book-popup").scrollTop = scroll;
+  }
 }
 
 export function setup() {
-  // choices in the book window
+  // choices on the book page
   on("click", "#book-popup [data-bp-format]", (event, button) => {
     settings.formats[openId] = button.dataset.bpFormat;
     changed();
@@ -267,17 +452,17 @@ export function setup() {
     changed();
   });
   on("click", "#book-popup [data-bp-progress]", (event, button) => {
-    el("book-popup").close();
+    closeBook();
     openProgress(button.dataset.bpProgress);
   });
   on("change", "#book-popup [data-bp-place]", savePlace);
+  on("click", "#book-popup [data-bp-more]", (event, button) => {
+    button.previousElementSibling?.classList.remove("folded");
+    button.remove();
+  });
   // add in the app
   on("click", "#book-popup [data-bp-shelf]", (event, button) => saveAppEntry({ shelf: button.dataset.bpShelf }));
-  on("input", "#book-popup [data-bp-stars]", (event, input) => {
-    const v = Number(input.value);
-    el("bp-stars-out").textContent = v ? `${String(v).replace(".", DECIMAL)} ★` : "keine";
-  });
-  on("change", "#book-popup [data-bp-stars]", (event, input) => saveAppEntry({ rating: Number(input.value) || null }));
+  on("click", "#book-popup [data-bp-star]", (event, button) => tapStar(Number(button.dataset.bpStar)));
   on("change", "#book-popup [data-bp-date]", (event, input) => { if (input.value) saveAppEntry({ dateRead: input.value }); });
   on("click", "#book-popup [data-bp-undated]", () => saveAppEntry({ shelf: READ, undated: true, dateRead: null }));
   on("click", "#book-popup [data-bp-app-reset]", () => saveAppEntry(null));
@@ -285,10 +470,25 @@ export function setup() {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest(IGNORE_INSIDE)) return;
     const item = target.closest("[data-book-info]");
-    if (item) openBook(item.getAttribute("data-book-info"));
+    if (!item) return;
+    const id = item.getAttribute("data-book-info");
+    if (target.closest("#book-popup .bp-hero") || id === openId) return;   // the book itself: already open
+    openBook(id);
   });
-  // Close: via the X or by tapping next to the window (on the darkened edge)
-  el("book-popup").addEventListener("click", (event) => {
-    if (event.target.id === "book-popup" || event.target.closest("#book-popup-close")) el("book-popup").close();
+  el("book-popup-close").addEventListener("click", back);
+  // Escape (or the system closing it): the page is gone, so is its history entry
+  el("book-popup").addEventListener("close", () => {
+    trail.length = 0;
+    openId = null;
+    if (pushed) {
+      pushed = false;
+      if (history.state && history.state.bookPage) history.back();
+    }
+  });
+  // back gesture / back button of the browser
+  window.addEventListener("popstate", () => {
+    if (!pushed) return;
+    pushed = false;
+    if (el("book-popup").open) el("book-popup").close();
   });
 }

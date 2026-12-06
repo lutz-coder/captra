@@ -24,6 +24,7 @@ import { buildRangeOptions } from "../controls.js";
 import { currentBooks, readingNow, yearForecast } from "../forecasts.js";
 import { fetchedText, merged, saved as savedLive } from "../live.js";
 import { renderHighlights } from "../highlights.js";
+import { renderCard as renderFriends } from "./friends.js";
 import { register, renderCurrentPage, safely } from "../router.js";
 import { openSheet, sheetList } from "../sheet.js";
 import { saveSettings, settings, state } from "../state.js";
@@ -101,6 +102,7 @@ register("overview", () => {
   safely("Monate", () => renderMonths(day), page.querySelector(".ov-months"));
   safely("Gerade lese ich", () => renderReadingNow(), el("reading-card"));
   safely("Zuletzt gelesen", () => renderRecent(), el("recent-card"));
+  safely("Freund:innen", () => renderFriends(), el("friends-card"));
   safely("Highlights", () => renderHighlights("ov-highlights", state.books, day), el("ov-highlights"));
   safely("Leseziel", () => renderGoal(day), page.querySelector(".card.goal"));
   safely("Wiederholungen", () => renderRereads(day), el("reread-box"));

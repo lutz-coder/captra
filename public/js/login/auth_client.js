@@ -35,7 +35,7 @@ export function explain(error) {
   if (!error) return "";
   if (error.name === "NotAllowedError" || error.name === "AbortError") return "Abgebrochen. Probier es nochmal.";
   if (error.status === 429) return "Zu viele Versuche. Warte eine Minute.";
-  if (error.status === 401) return error.message === "Wrong password." ? "Das Passwort stimmt nicht." : "Diesen Passkey kennt Captra nicht.";
+  if (error.status === 401) return error.message === "Wrong password." ? "Das Passwort stimmt nicht." : "Diesen Passkey kennt captra nicht.";
   return error.message || String(error);
 }
 

@@ -5,7 +5,7 @@
 // Swiped far enough (a third of the width) or fast enough: back, otherwise the page springs back.
 //
 // What "back" means, in this order:
-//   1. book window open → close
+//   1. book page open → back (the book before, otherwise close)
 //   2. chart page open (ui/sheet.js, "‹ Zurück" at the top) → close
 //   3. list open (pages/lists.js) → back
 //   4. sub page with a "‹ …" button (e.g. Verlauf, Vorschläge) → press this button
@@ -24,7 +24,7 @@ const visible = (node) => Boolean(node && !node.hidden && node.offsetParent !== 
 // What goes back: { node: what is dragged along, go: what happens afterwards } or null
 function target() {
   const popup = document.getElementById("book-popup");
-  if (popup && popup.open) return { node: popup, go: () => popup.close() };
+  if (popup && popup.open) return { node: popup, go: () => document.getElementById("book-popup-close").click() };
   const sheet = document.querySelector(".sheet-back.page-view");
   if (sheet) return { node: sheet, go: () => closeSheet() };
   const listBack = document.getElementById("list-back");

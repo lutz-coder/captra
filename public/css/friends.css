@@ -1,0 +1,61 @@
+/* Friends: card "Freund:innen" on the overview and the page "Du und …" (js/ui/pages/friends.js) */
+
+/* card: one row per person */
+.fr-list { list-style: none; margin: 0; padding: 0; }
+.fr-row + .fr-row { border-top: 1px solid var(--line); }
+.fr-head {
+  width: 100%; display: flex; align-items: center; gap: .8rem; padding: .7rem 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.fr-avatar { flex: none; width: 40px; height: 40px; cursor: inherit; }
+.fr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.fr-text strong { font-weight: 600; }
+.fr-text > span { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-text b { color: var(--text); font-weight: 500; }
+.fr-text .star-icons, .fr-books .star-icons { color: var(--c-stars); }
+.fr-covers { display: flex; flex: none; }
+.fr-covers .cover.small { --w: 30px; margin-left: -8px; box-shadow: 0 1px 4px rgb(0 0 0 / .3); pointer-events: none; }
+.fr-covers .cover.small:first-child { margin-left: 0; }
+.fr-ago { flex: none; width: 5.2rem; text-align: right; color: var(--muted); font-size: .8rem; }
+.fr-books { list-style: none; margin: 0 0 .7rem 52px; padding: 0; display: grid; gap: .55rem; }
+.fr-books li { display: flex; gap: .7rem; align-items: center; }
+.fr-books li > span { display: flex; flex-direction: column; min-width: 0; }
+.fr-books small { color: var(--muted); font-size: .78rem; }
+.fr-books b { font-weight: 500; }
+.fr-books .cover.small { --w: 34px; }
+
+@media (max-width: 760px) {
+  .fr-covers { display: none; }   /* on the phone the row needs the room for the text */
+  .fr-ago { width: auto; }
+  .fr-books { margin-left: 0; }
+}
+
+/* page "Du und …" */
+.fr-chips { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.fr-chips .chip {
+  flex-direction: row; align-items: center; gap: .5rem; padding: .3rem .9rem .3rem .3rem; border-radius: 999px;
+  border: 0; background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; cursor: pointer;
+}
+.fr-chips .chip.active { background: var(--accent); color: var(--on-accent); }
+.fr-chips .chip .avatar { width: 28px; height: 28px; font-size: .75rem; cursor: inherit; }
+.fr-compare { display: grid; gap: 12px; }
+.fr-compare .card { margin: 0; }
+.fc-head { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; }
+.fc-head h2 { margin: 0; }
+.fc-avatar { width: 56px; height: 56px; font-size: 1.2rem; cursor: default; }
+.fc-big { grid-row: span 2; margin: 0; font-family: var(--font-num); font-size: 2.6rem; font-weight: 650; color: var(--c-books); }
+.fc-head > .fc-note:last-child { grid-column: 1 / -1; }
+.fc-note { margin: .15rem 0 0; color: var(--muted); font-size: .9rem; }
+.fc-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fc-table th, .fc-table td { padding: .5rem .25rem; border-top: 1px solid var(--line); text-align: right; }
+.fc-table thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: .85rem; }
+.fc-table tbody th { text-align: left; font-weight: 400; color: var(--muted); }
+.fc-table td { font-family: var(--font-num); font-weight: 600; width: 22%; }
+.fc-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.fc-list li { display: flex; gap: .75rem; align-items: center; cursor: pointer; }
+.fc-list li > span { display: flex; flex-direction: column; min-width: 0; }
+.fc-list b { font-weight: 500; }
+.fc-list small { color: var(--muted); font-size: .82rem; }
+.fc-list .star-icons, .fr-compare .shelf .star-icons { color: var(--c-stars); }
+.fc-shared summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; }
+.fc-shared summary .muted { font-weight: 400; margin-left: .3rem; }

@@ -53,8 +53,9 @@ export function closeSheet({ keepHistory = false } = {}) {
 }
 
 // Back gesture / back button: close the open page
+// (not when only a book page on top of it was closed: then its own entry is the current one again)
 window.addEventListener("popstate", () => {
-  if (current && current.page) closeSheet({ keepHistory: true });
+  if (current && current.page && !(history.state && history.state.pageView)) closeSheet({ keepHistory: true });
 });
 
 // The book list below the chart. items: [{ text, id }] (id: tapping opens the book window)

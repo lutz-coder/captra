@@ -1,6 +1,6 @@
 {
-  "name": "Captra",
-  "short_name": "Captra",
+  "name": "captra",
+  "short_name": "captra",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#e6e6e6",

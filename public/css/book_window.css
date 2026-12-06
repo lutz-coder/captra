@@ -1,45 +1,100 @@
 /* ============================================================
-   Book window: opens when a cover or a book row is tapped.
+   Book page: opens when a cover or a book row is tapped.
    HTML: <dialog id="book-popup"> in index.html, content from js/ui/book_popup.js.
    ============================================================ */
 
 [data-book-info] { cursor: pointer; }
 #game-stack [data-book-info] { cursor: inherit; }   /* the sorting game is swiped, not tapped */
 
+/* a page of its own over the app (like the chart pages, css/charts.css .page-view), sliding in from the right */
 .book-popup {
-  width: min(560px, calc(100vw - 2rem)); max-height: min(85vh, 760px); padding: 0;
-  border: 1px solid var(--line); border-radius: 20px;
-  background: var(--surface); color: var(--text);
-  box-shadow: 0 24px 60px rgb(0 0 0 / .25);
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: var(--bg); color: var(--text); overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
-.book-popup::backdrop { background: rgb(10 14 30 / .45); }
-.book-popup[open] { display: flex; flex-direction: column; animation: card-in .2s ease; }
-.bp-body { overflow-y: auto; padding: 1.5rem 1.5rem 1.75rem; -webkit-overflow-scrolling: touch; }
-.bp-close {
-  position: absolute; top: .6rem; right: .7rem; z-index: 1; width: 2.2rem; height: 2.2rem;
-  border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted);
-  font-size: 1.4rem; line-height: 1; cursor: pointer;
+.book-popup::backdrop { background: var(--bg); }
+.book-popup[open] { display: block; animation: page-push .25s ease-out; }
+.bp-bar {
+  position: sticky; top: 0; z-index: 3; padding: calc(.45rem + env(safe-area-inset-top)) max(1rem, calc((100vw - 760px) / 2 + 1rem)) .45rem;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
 }
+.bp-back { border: 0; background: none; padding: .3rem 0; color: var(--accent-text); font: inherit; font-size: 1.05rem; cursor: pointer; }
+.bp-back:focus:not(:focus-visible) { outline: none; }
+.bp-body { max-width: 760px; margin: 0 auto; padding: .4rem 1rem calc(3rem + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
 
-.bp-head { display: flex; gap: 1.1rem; align-items: flex-start; padding-right: 2rem; }
-.bp-head .cover { --w: 96px; flex: none; cursor: default; }
-.bp-head h2 { margin: .1rem 0 .35rem; font-size: 1.2rem; line-height: 1.3; text-transform: none; letter-spacing: 0; color: var(--text); }
-.bp-author { margin: 0; color: var(--muted); }
+/* top: blurred cover behind, cover, title, author, small facts */
+.bp-hero { position: relative; overflow: hidden; border-radius: var(--radius); background: var(--surface); padding: 1.6rem 1.5rem; }
+.bp-hero-bg { position: absolute; inset: 0; pointer-events: none; }
+.bp-hero-bg .cover { --w: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; filter: blur(42px) saturate(1.5); opacity: .5; transform: scale(1.4); }
+.bp-hero-bg .cover-ph { display: none; }
+.bp-hero-main { position: relative; display: flex; gap: 1.4rem; align-items: flex-end; }
+.bp-hero-main > .cover { --w: 132px; cursor: default; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.bp-hero-text { min-width: 0; }
+.bp-hero h1 { margin: 0 0 .3rem; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.01em; }
+.bp-author { margin: 0 0 .8rem; font-size: 1.05rem; color: var(--text); opacity: .75; }
+.bp-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.bp-chip { padding: .22rem .65rem; border-radius: 999px; background: color-mix(in srgb, var(--surface-2) 80%, transparent); font-size: .8rem; color: var(--text); }
+.bp-chip.muted { color: var(--muted); }
 
-.bp-facts { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; margin: 1.25rem 0 0; font-size: .92rem; }
+/* sections as cards */
+.bp-section { margin: 0; background: var(--surface); border-radius: var(--radius); padding: 1.1rem 1.3rem 1.2rem; }
+.book-popup h3 { margin: 0 0 .7rem; font-size: 1.1rem; font-weight: 650; text-transform: none; letter-spacing: 0; color: var(--text); }
+.bp-facts { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1.2rem; margin: 0; font-size: .95rem; }
 .bp-facts dt { color: var(--muted); }
 .bp-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
-
-.book-popup h3 { margin: 1.5rem 0 .5rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .bp-blurb p, .bp-review p { margin: 0 0 .75rem; line-height: 1.55; font-size: .95rem; }
-.bp-review { border-left: 3px solid var(--accent); padding-left: .8rem; margin-bottom: 1rem; }   /* your review */
+.bp-blurb p:last-child, .bp-review p:last-child { margin-bottom: 0; }
+.bp-blurb-text.folded { max-height: 9.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.bp-more { margin-top: .3rem; }
+.bp-review { border-left: 3px solid var(--accent); padding-left: .8rem; }   /* your review */
 .bp-blurb .muted { color: var(--muted); }
 
-@media (max-width: 760px) {
-  .book-popup { width: 100vw; max-width: 100vw; max-height: 88vh; margin: auto 0 0; border-radius: 20px 20px 0 0; }
-  .bp-body { padding-bottom: calc(1.75rem + env(safe-area-inset-bottom)); }
+/* "Bei dir": shelf, stars, date */
+.bp-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin-top: .9rem; font-size: .95rem; }
+.bp-row > span { color: var(--muted); }
+.bp-stars { display: flex; align-items: center; gap: .1rem; }
+.bp-star {   /* filled to --fill (whole, half or quarter star), the rest grey */
+  --fill: 0%; border: 0; background: none; padding: 0 .08rem; cursor: pointer; font-size: 1.9rem; line-height: 1;
+  background-image: linear-gradient(90deg, var(--c-stars) var(--fill), var(--surface-2) var(--fill));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
 }
-.bp-close:focus:not(:focus-visible) { outline: none; }
+.bp-stars output { margin-left: .6rem; min-width: 3.2rem; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bp-stars-clear { font-size: 1.2rem; padding: 0 .3rem; color: var(--muted); }
+.bp-source { margin: .9rem 0 0; }
+
+/* friends who know the book */
+.bp-friends { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.bp-friends li { display: flex; gap: .7rem; align-items: center; }
+.bp-friends .avatar { width: 34px; height: 34px; cursor: default; }
+.bp-friends li > span:last-child { display: flex; flex-direction: column; }
+.bp-friends small { color: var(--muted); font-size: .85rem; }
+.bp-friends .star-icons, .bp-volumes .star-icons { color: var(--c-stars); }
+
+/* volumes of the series */
+.bp-volumes { list-style: none; margin: 0; padding: 0; }
+.bp-volumes li { display: flex; gap: .7rem; align-items: baseline; padding: .45rem 0; border-top: 1px solid var(--line); }
+.bp-volumes li:first-child { border-top: 0; }
+.bp-volumes li.this { font-weight: 600; }
+.bp-vol-n { width: 1.6rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bp-vol-mark { margin-left: auto; color: var(--muted); }
+.bp-shelf { padding-bottom: .2rem; }
+
+/* folded at the bottom */
+.bp-details > summary { cursor: pointer; font-weight: 650; font-size: 1.1rem; list-style: none; display: flex; align-items: center; }
+.bp-details > summary::-webkit-details-marker { display: none; }
+.bp-details > summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.4rem; transition: transform .2s; }
+.bp-details[open] > summary::after { transform: rotate(90deg); }
+.bp-details .note { margin: .5rem 0 0; }
+
+@media (max-width: 760px) {
+  .bp-body { padding-left: .75rem; padding-right: .75rem; gap: 10px; }
+  .bp-hero { padding: 1.2rem 1.1rem; }
+  .bp-hero-main { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  .bp-hero-main > .cover { --w: 120px; }
+  .bp-hero h1 { font-size: 1.5rem; }
+  .bp-section { padding: 1rem 1.05rem 1.1rem; }
+  .bp-app .bp-shelves button { font-size: .78rem; }
+  .bp-star { font-size: 1.7rem; }
+}
 
 /* ============================================================
    Crop the profile picture (js/ui/photo_crop.js)
@@ -81,7 +136,8 @@
 .bp-place { display: flex; align-items: center; justify-content: space-between; gap: .5rem .75rem; flex-wrap: wrap; }
 .bp-place > span { color: var(--muted); }
 .bp-place small { display: block; font-size: .78rem; }
-.bp-place select { max-width: 14rem; font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.bp-place-selects { display: flex; flex-direction: column; gap: .4rem; align-items: flex-end; min-width: 0; }
+.bp-place select { max-width: min(20rem, 100%); font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 
 /* small progress sheet (ui/progress_sheet.js) */
 .progress-sheet { width: min(440px, calc(100% - 2rem)); }
@@ -98,20 +154,12 @@
 li.current[data-progress] { cursor: pointer; }
 @media (max-width: 700px) { .progress-sheet { width: 100%; } }
 
-/* blurb to expand when suggestion info is shown above */
-.bp-blurb-fold { margin-top: 1rem; }
-.bp-blurb-fold > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: .4rem; }
-.bp-blurb-fold > summary::-webkit-details-marker { display: none; }
-.bp-blurb-fold > summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 1.3rem; transition: transform .2s; }
-.bp-blurb-fold[open] > summary::after { transform: rotate(90deg); }
+
 
 
 /* add in the app (shelf, stars, date) */
-.bp-app .bp-shelves { justify-content: flex-start; }
-.bp-app .bp-shelves .segmented { width: 100%; }
-.bp-app .bp-shelves .segmented button { flex: 1 1 0; font-size: .8rem; padding-left: .2rem; padding-right: .2rem; }
-.bp-app input[type="range"] { flex: 1 1 160px; accent-color: var(--orange); }
-.bp-app output { color: var(--text); font-weight: 600; margin-left: .3rem; }
+.bp-app .bp-shelves { width: 100%; display: flex; }
+.bp-app .bp-shelves button { flex: 1 1 0; font-size: .85rem; padding-left: .2rem; padding-right: .2rem; }
 .bp-app input[type="date"] { font: inherit; padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
 .bp-app .note { margin: 0; }
 

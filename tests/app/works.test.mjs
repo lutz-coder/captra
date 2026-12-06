@@ -76,6 +76,15 @@ test("first publication: the AI's year counts, otherwise Goodreads/pool", () => 
   setSeriesLookup(null);
 });
 
+test("first publication: Goodreads' original year beats a wrong AI year, but not a modern edition year", () => {
+  setSeriesLookup((b) => ({ "Tom Sawyer": { name: "", n: 0, original: "The Adventures of Tom Sawyer", year: 1864, born: 1835 },
+    "Die Glasglocke": { name: "", n: 0, original: "The Bell Jar", year: 1963 } })[b.title] || null);
+  assert.equal(firstYear({ id: "24583", title: "Tom Sawyer", author: "Mark Twain", year: 1876 }), 1876);
+  assert.equal(firstYear({ id: "24583", title: "Die Glasglocke", author: "Sylvia Plath", year: 1997 }), 1963, "edition year from Goodreads");
+  assert.equal(firstYear({ id: "pool:x", title: "Tom Sawyer", author: "Mark Twain", year: 1876 }), 1864, "pool: the AI counts");
+  setSeriesLookup(null);
+});
+
 test("the Odyssey keeps its year even when the AI names a translation", () => {
   setSeriesLookup(() => ({ year: 1781 }));
   assert.equal(firstYear({ title: "Odyssee", author: "Homer", year: -800 }), -800);

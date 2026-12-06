@@ -1,4 +1,4 @@
--- Captra's database (Cloudflare D1, a small SQLite database).
+-- captra's database (Cloudflare D1, a small SQLite database).
 -- Applied on every deploy (.github/workflows/deploy.yml, after server/migrations.js);
 -- running it again does no harm (IF NOT EXISTS).
 

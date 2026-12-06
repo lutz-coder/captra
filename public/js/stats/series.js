@@ -35,8 +35,8 @@ const plainName = (text) => String(text || "").toLowerCase().normalize("NFKD").r
 export const seriesSizeKey = (name, author) => `${plainName(name)}|${String(author || "").trim().split(/\s+/).pop().toLowerCase()}`;
 
 // Year of first publication (always the year of the first edition, never one of a newer
-// edition or translation). The year from the AI lookup counts before everything else; Open Library
-// sometimes names too early years ("New Moon" 2001 instead of 2006).
+// edition or translation). The year from the AI lookup counts before the pool's year; Open Library
+// sometimes names too early years ("New Moon" 2001 instead of 2006). Goodreads' own year mostly counts (trustGoodreads).
 // If the AI does not know it (0), the year from Goodreads or the pool stays. Years before 1000 or in the future do not count.
 // If the book has a year before 1000 (e.g. the Odyssey, about -800), it always counts. The AI cannot deliver
 // such years (it counts from 1000 on) and named the year of a translation instead.
@@ -53,9 +53,20 @@ export function firstYear(book) {
   // The AI names the birth year in the lookup. Impossible years are dropped: better no year than a wrong one.
   const born = Number(asked && asked.born) || 0;
   const plausible = (year) => Boolean(year) && year <= thisYear && (!born || year >= born + MIN_AGE);
-  if (fromAi >= 1000 && plausible(fromAi)) return fromAi;
+  if (fromAi >= 1000 && plausible(fromAi)) {
+    if (plausible(own) && fromGoodreads(book) && trustGoodreads(own, fromAi)) return own;
+    return fromAi;
+  }
   return plausible(own) ? own : null;
 }
+
+// Books from the Goodreads export (numeric Book Id) bring Goodreads' "Original Publication Year". It is usually right
+// and only replaced by the year of the edition when Goodreads has no original year. Then the edition is modern and
+// clearly later than the first edition. So the AI's year counts only in that case: Goodreads' year is from 1950 on and
+// more than EDITION_GAP years after the AI's. Otherwise Goodreads stays ("Tom Sawyer": AI 1864, Goodreads 1876, right is 1876).
+export const EDITION_GAP = 5;
+const fromGoodreads = (book) => /^\d+$/.test(String(book.id || ""));
+export const trustGoodreads = (own, ai) => own < 1950 || own - ai <= EDITION_GAP;
 
 // The same book with the year of first publication (editionYear: what was there before),
 // also when the old year is impossible (then year null)

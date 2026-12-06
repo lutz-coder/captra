@@ -128,7 +128,7 @@ async function fromOthers(title, author, fetchFn) {
   for (const [url, read] of sources) {
     try {
       const response = await fetchFn(url, {
-        headers: { "User-Agent": "Captra (private reading app)" },
+        headers: { "User-Agent": "captra (private reading app)" },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!response.ok) continue;

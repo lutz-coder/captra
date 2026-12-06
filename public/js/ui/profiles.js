@@ -79,8 +79,15 @@ async function fetchLogin() {
   }
 }
 
+// Who is logged in (/api/me, asked once). main.js needs it before the sync starts (ui/sync.js).
+let loginAsked = null;
+export async function checkLogin() {
+  if (!login) login = await (loginAsked || (loginAsked = fetchLogin()));
+  return whoAmI();
+}
+
 export async function boot() {
-  if (!login) login = await fetchLogin();
+  await checkLogin();
   const rows = allProfiles();
   const me = whoAmI();
   document.body.classList.add("ready");   // loading screen away, show the choice or the app

@@ -3,6 +3,11 @@
 All notable changes to Captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.2.5 (December 2026)
+- Sync: the sync state of a browser belongs to one account. After switching accounts (e.g. own account → demo)
+  the browser forgets the old entries and fetches everything again; before, it skipped the new account's entries
+  (demo asked for name and Goodreads, no reading progress bars) and could send entries to the wrong account.
+
 ## 4.2.4 (December 2026)
 - Refined app icon: light-grey C and open book on a blue circle, light-grey tile.
 

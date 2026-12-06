@@ -13,25 +13,19 @@
 // The books themselves do NOT go this way, they live in tables of their own (book_data.js).
 // Only their "state" (books_stand) is synced: when it changes, the device fetches the books again.
 
+import { META_KEY, accountChange, accountKey, synced } from "../data/sync_account.js";
 import { goToLogin, mayUpload } from "./access.js";
 import * as log from "./log.js";
 
-const META_KEY = "lesestatistik_sync";       // what this device knows about the sync
-const LOCAL_ONLY = ["lesestatistik_current_profile", META_KEY];   // stays on the device
 const PUSH_DELAY = 1500;
 const START_WAIT = 6000;
-
-function synced(key) {
-  if (!key || LOCAL_ONLY.includes(key) || key.startsWith("lesestatistik_cache")) return false;
-  return key.startsWith("p:") || key.startsWith("lesestatistik_") || key.startsWith("goodreads_");
-}
 
 function loadMeta() {
   try {
     const meta = JSON.parse(localStorage.getItem(META_KEY) || "{}");
-    return { since: meta.since || 0, times: meta.times || {}, dirty: meta.dirty || {}, last: meta.last || 0 };
+    return { since: meta.since || 0, times: meta.times || {}, dirty: meta.dirty || {}, last: meta.last || 0, account: meta.account || "" };
   } catch {
-    return { since: 0, times: {}, dirty: {}, last: 0 };
+    return { since: 0, times: {}, dirty: {}, last: 0, account: "" };
   }
 }
 
@@ -192,12 +186,32 @@ function markAllLocal() {
   saveMeta();
 }
 
+// Another account than last time on this browser (e.g. the demo after your own account): forget what belongs
+// to the old one, so everything of the new account is fetched (data/sync_account.js)
+function useAccount(account) {
+  const change = accountChange(meta.account, account, Object.keys(meta.dirty).length);
+  if (change === "keep") return;
+  if (change === "switch") {
+    const lost = Object.keys(meta.dirty).length;
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) if (accountKey(localStorage.key(i))) keys.push(localStorage.key(i));
+    for (const key of keys) localStorage.removeItem(key);
+    meta.times = {};
+    meta.dirty = {};
+    if (meta.account) log.info(`Anderes Konto angemeldet: ${keys.length} Einträge dieses Browsers neu vom Server${lost ? ` (${lost} nicht gesendete Änderungen verworfen)` : ""}.`);
+  }
+  meta.since = 0;
+  meta.account = account;
+  saveMeta();
+}
+
 const timeout = (ms) => new Promise((resolve) => setTimeout(() => resolve("timeout"), ms));
 
-// Call once at start. Waits at most 6 seconds for the server.
-export function start() {
+// Call once at start, with the logged-in account (data/sync_account.js, "" = unknown). Waits at most 6 seconds for the server.
+export function start(account = "") {
   if (state.started) return state.started;
   state.started = (async () => {
+    try { useAccount(account); } catch { /* no storage */ }
     try { markAllLocal(); } catch { /* no storage */ }
     await Promise.race([pull(), timeout(START_WAIT)]);
     push();   // keeps running alongside

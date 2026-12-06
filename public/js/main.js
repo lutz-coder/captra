@@ -28,6 +28,7 @@ import { BOOKS_UPDATED_KEY, PROFILES_KEY, SETTINGS_KEY, currentProfile } from ".
 import { DNF, READ, READING, isRead, shortTitle } from "./data/books.js";
 import { loadSettings, state } from "./ui/state.js";
 import * as sync from "./ui/sync.js";
+import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
 import * as dataPage from "./ui/pages/data.js";
 import * as formatsPage from "./ui/pages/formats.js";
@@ -176,7 +177,8 @@ async function start() {
   pullRefresh.setup(refreshNow);   // pull down = refresh
   el("app-version").textContent = VERSION;
 
-  await sync.start();
+  // the account first: the sync state of this browser belongs to one account (data/sync_account.js)
+  await sync.start(accountOf(await profiles.checkLogin()));
   await profiles.boot();
 
   // Back to the app: fetch again (focus and visibility often fire together, pullAndReload takes care)

@@ -11,6 +11,7 @@
 // Storage can be missing or full in private windows, so all functions catch
 // errors instead of letting the app crash.
 
+import { CURRENT_KEY } from "../data/sync_account.js";
 import { changed } from "./sync.js";
 
 export const SETTINGS_KEY = "goodreads_settings";
@@ -25,7 +26,7 @@ export const PROFILE_KEYS = [SETTINGS_KEY, BOOKS_UPDATED_KEY, LIVE_KEY, COVERS_K
   OLD_CSV_SOURCE_KEY, OLD_GDPR_KEY];
 
 export const PROFILES_KEY = "lesestatistik_profiles";          // list of all profiles (JSON)
-export const CURRENT_KEY = "lesestatistik_current_profile";    // id of the active profile (this device only)
+export { CURRENT_KEY };   // id of the active profile (this device only), data/sync_account.js
 
 let current = "";
 

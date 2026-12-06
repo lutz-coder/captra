@@ -3,6 +3,20 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.6.1 (December 2026)
+- Titles in your language: the engine sends the German and English title of each work (your books, pool, lanes,
+  "Will ich lesen"; `server/work_groups.js workTitles`), the app shows the one of the interface language
+  (`public/js/ui/titles.js shownTitle`) and searches that edition's cover (own cover-table entry per language).
+- Friends: one source for their stars. The overview card uses the newer of its own look at their shelf and the live
+  shelf stored when their profile was opened (`newestRated`); "Aktualisieren" asks Goodreads for them right away.
+- Covers: books saved from a suggestion keep the engine's Hardcover image as fallback (they had none since 4.5).
+- Same work only once on "Will ich lesen" and in the report's "Freund:innen lieben" (by work, not by spelling).
+- Hardcover: the writer is the author, not the illustrator or translator (`mainAuthor`); stock entries from Hardcover
+  are checked once and repaired. Several spaces in author names are cleaned up.
+- Star estimate: the model that sorts your books best is chosen (the estimate sorts suggestions), the smallest error
+  only as fallback.
+- Report: no "Hardcover Python" in "Noch offen".
+
 ## 4.6 (December 2026)
 - Stars and reviews live from Goodreads: the shelf "read" now comes through the official Custom Widget, which has
   your stars (quarter stars too), your review and the author. Newer than the export, so they win over it (app entries

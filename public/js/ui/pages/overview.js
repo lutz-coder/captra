@@ -4,7 +4,8 @@
 // ui/forecasts.js computes the two forecasts. Only their texts are here, including the
 // expandable explanations "Wie wird das berechnet?" with your real numbers.
 
-import { isRead, shortTitle } from "../../data/books.js";
+import { isRead } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { MONTHS, addDays, dayNumber, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
 import { LANG } from "../../i18n.js";
 import { NOT_READ_AGAIN, estimateRereadDates, undatedRereads } from "../../stats/corrections.js";
@@ -183,7 +184,7 @@ function monthSheet(day) {
   }
   target.chart.innerHTML = monthBars(months, thisMonth, chosen, currentGoal(day), month.forecast, year);
   const picked = [...months[chosen - 1]].sort((a, b) => (a.dateRead < b.dateRead ? 1 : -1));
-  sheetList(target.list, `${MONTHS[chosen - 1]} ${year}`, picked.map((b) => ({ text: shortTitle(b), id: b.id })));
+  sheetList(target.list, `${MONTHS[chosen - 1]} ${year}`, picked.map((b) => ({ text: shownTitle(b), id: b.id })));
 }
 
 // Books per month in the current year as plain bars, the reading goal below
@@ -212,7 +213,7 @@ function renderRecent() {
   show("recent-card", recent.length > 0);
   setText("recent-count", `alle ${num(read.length)} anzeigen ›`);
   setHtml("recent-shelf", recent.map((b) => `<figure class="shelf-item">${cover(b)}`
-    + `<figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
+    + `<figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
     + `<span class="stars">${starIcons(b.rating) || (b.dateRead ? shortDay(b.dateRead) : "")}</span>`
     + "</figcaption></figure>").join(""));
 }
@@ -411,7 +412,7 @@ function renderRereads(day) {
         const value = `${y}-${String(m).padStart(2, "0")}`;
         return `<option value="${value}"${chosen === value ? " selected" : ""}>${MONTHS[m - 1]} ${y}</option>`;
       })];
-    return `<li><div class="book-info"><strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}</span></div>`
+    return `<li><div class="book-info"><strong translate="no">${esc(shownTitle(b))}</strong><span>${esc(b.author)}</span></div>`
       + `<select data-book-id="${esc(b.id)}"${chosen ? ' class="set"' : ""}>${options.join("")}</select>`
       + `<button type="button" class="reread-check" data-reread-done="${esc(b.id)}" title="Stimmt so, abhaken" aria-label="Stimmt so, abhaken">✓</button></li>`;
   }).join(""));
@@ -459,7 +460,7 @@ function liveHtml(current) {
   if (!current) return "";
   const parts = [];
   if (state.liveError) parts.push(esc(state.liveError));
-  if (current.gone.length) parts.push(`Nicht mehr auf dem Regal: ${current.gone.map((b) => `„${esc(shortTitle(b))}“`).join(", ")}.`);
+  if (current.gone.length) parts.push(`Nicht mehr auf dem Regal: ${current.gone.map((b) => `„${esc(shownTitle(b))}“`).join(", ")}.`);
   return parts.join("<br>");
 }
 
@@ -490,7 +491,7 @@ export function readingItem(item) {
   // Tapping the row opens only the small progress sheet (ui/progress_sheet.js),
   // the cover still the whole book window
   return `<li class="current" data-progress="${esc(b.id)}" title="Lesestand eintragen">${cover(b, "small")}<div>`
-    + `<strong translate="no">${esc(shortTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
+    + `<strong translate="no">${esc(shownTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
 }
 
 // Expected against actual. Striped = roughly where you are today according to the forecast,
@@ -533,7 +534,7 @@ function paceMonteCarloExplain(label, p, n, narrowed = []) {
       : "<span>Das langsame Tempo gibt das späte Datum, das schnelle das frühe, der mittlere Wert das wahrscheinlichste.</span>")
     + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
   if (narrowed.length) {
-    const rows = narrowed.map((i) => `<tr><th>${esc(shortTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
+    const rows = narrowed.map((i) => `<tr><th>${esc(shownTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
       + `<td>${Math.round(i.range.kept * 100)} %</td><td>${num(i.range.low, 1)}–${num(i.range.high, 1)}</td><td>${num(i.range.mid, 1)}</td></tr>`).join("");
     parts.push("<p><span>Pro Buch enger: Wer schon einige Lesetage dran ist und noch nicht fertig, liest nicht im schnellsten Tempo.</span> "
       + "<span>Die Werte, mit denen du schon fertig wärst, fallen weg.</span> "
@@ -564,7 +565,7 @@ function explainReading(rf) {
   const rows = sortedItems(rf).filter((i) => i.remaining !== null).map((i) => {
     const how = !i.started ? "–" : `${num(i.read)}${i.slowEstimate ? " (langsam)" : ""}`;
     const rest = i.overdue ? `${num(i.remaining)} *` : num(i.remaining);
-    return `<tr><th>${esc(shortTitle(i.book))}</th><td>${i.group === "audio" ? "Hörbuch" : "Buch"}</td><td>${num(i.pages)}</td><td>${how}</td><td>${rest}</td><td>${i.daysLeft === null || i.overdue ? "–" : i.daysLeft}</td></tr>`;
+    return `<tr><th>${esc(shownTitle(i.book))}</th><td>${i.group === "audio" ? "Hörbuch" : "Buch"}</td><td>${num(i.pages)}</td><td>${how}</td><td>${rest}</td><td>${i.daysLeft === null || i.overdue ? "–" : i.daysLeft}</td></tr>`;
   }).join("");
   parts.push(`<p><strong>2. Erwartet gelesen</strong> = Tage seit Start (Starttag ½) × Tempo. Dein eigener Lesestand fließt nicht ein, er steht nur daneben.</p>`
     + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>erwartet</th><th>offen</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -600,8 +601,8 @@ function renderTiles() {
   };
   for (const [key, value] of Object.entries(values)) setText(`stat-${key}`, value);
   const extremes = [];
-  if (facts.longest) extremes.push(`Dein längstes Buch: <strong translate="no">${esc(shortTitle(facts.longest))}</strong> (${num(facts.longest.pages)} Seiten)`);
-  if (facts.shortest) extremes.push(`dein kürzestes: <strong translate="no">${esc(shortTitle(facts.shortest))}</strong> (${num(facts.shortest.pages)} Seiten)`);
+  if (facts.longest) extremes.push(`Dein längstes Buch: <strong translate="no">${esc(shownTitle(facts.longest))}</strong> (${num(facts.longest.pages)} Seiten)`);
+  if (facts.shortest) extremes.push(`dein kürzestes: <strong translate="no">${esc(shownTitle(facts.shortest))}</strong> (${num(facts.shortest.pages)} Seiten)`);
   setHtml("extremes", extremes.length ? `${extremes.join(", ")}.` : "");
 }
 

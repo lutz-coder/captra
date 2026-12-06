@@ -197,6 +197,10 @@ class Tests(unittest.TestCase):
         # candidates with lots of humour and the fantastic first
         self.assertGreaterEqual(e["picks"][0]["fit"], e["picks"][-1]["fit"])
         self.assertIn("Python", report([e]))
+        # chosen by how well it sorts (the estimate sorts suggestions): the best order of the real models
+        self.assertEqual(e["chosen_by"], "order")
+        real = [z for z in e["analysis"]["all_items"] if not z["name"].startswith("Durchschnitt") and "ohne" not in z["name"]]
+        self.assertEqual(e["model"], max(real, key=lambda z: z["rank"])["name"])
 
     def test_five_tiers_separate_when_there_is_signal(self):
         a = compute_profile(inp(200))["analysis"]

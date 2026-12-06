@@ -154,13 +154,21 @@ async function seedTheme(env, [name, description], { now, chatFn, fetchFn }) {
 
 // What is read a lot on Hardcover right now, with rating (saves the title search later)
 const TRENDING_BOOKS = `query Stock($ids: [Int!]) {
-  books(where: {id: {_in: $ids}}) { id title slug rating ratings_count users_count release_year pages contributions { author { name } } }
+  books(where: {id: {_in: $ids}}) { id title slug rating ratings_count users_count release_year pages contributions { contribution author { name } } }
 }`;
+
+// The writer, not the illustrator or translator ("Tress of the Emerald Sea" came as by Howard Lyon, the
+// illustrator): Hardcover leaves contribution empty for authors and names the other roles.
+export function mainAuthor(contributions) {
+  const list = (Array.isArray(contributions) ? contributions : []).filter((c) => c && c.author && c.author.name);
+  const writer = list.find((c) => !c.contribution || /^author$/i.test(String(c.contribution).trim()));
+  return (writer || list[0] || {}).author || null;
+}
 
 export function trendingBooks(data, thisYear) {
   const number = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   return ((data && data.books) || []).map((b) => {
-    const author = ((b.contributions || []).find((c) => c && c.author && c.author.name) || {}).author;
+    const author = mainAuthor(b.contributions);
     const year = Math.round(number(b.release_year));
     return {
       title: String(b.title || "").trim(), author: author ? author.name : "", year: year <= thisYear ? year : 0,
@@ -170,6 +178,42 @@ export function trendingBooks(data, thisYear) {
         moods: [], warnings: [], orig: true },
     };
   }).filter((b) => b.title && b.author && b.hc.ratings >= 20);
+}
+
+// Once: books that came from Hardcover before 4.6.1 may carry the illustrator as author (Tress of the Emerald Sea –
+// Howard Lyon). Ask Hardcover again by id and replace the entry with the writer. Done = topic AUTHORS_FIXED.
+const AUTHORS_FIXED = "_authors_checked_4.6.1";
+export async function repairHardcoverAuthors(env, { now, fetchFn }) {
+  const db = env.DB;
+  if (await db.prepare("SELECT 1 AS x FROM catalog_topics WHERE topic = ?").bind(AUTHORS_FIXED).first()) return 0;
+  const { results } = await db.prepare("SELECT c.key, c.title, c.author, c.year, c.source, c.created, h.data FROM catalog c "
+    + "JOIN hardcover_books h ON h.key = c.key WHERE c.source LIKE '%(Hardcover)'").all();
+  const byId = new Map();
+  for (const r of results || []) {
+    let id = 0;
+    try { id = Math.round(Number(JSON.parse(r.data).id) || 0); } catch { /* broken row */ }
+    if (id > 0) byId.set(id, r);
+  }
+  const ids = [...byId.keys()];
+  let fixed = 0;
+  for (let i = 0; i < ids.length; i += 200) {
+    const data = await hardcoverQuery(env, TRENDING_BOOKS, { ids: ids.slice(i, i + 200) }, fetchFn);
+    for (const b of (data && data.books) || []) {
+      const row = byId.get(Math.round(Number(b.id)));
+      const writer = mainAuthor(b.contributions);
+      if (!row || !writer || writer.name === row.author) continue;
+      const key = candidateKey(row.title, writer.name);
+      await db.batch([
+        db.prepare("DELETE FROM catalog WHERE key = ?").bind(row.key),
+        db.prepare("INSERT OR IGNORE INTO catalog (key, title, author, year, source, created) VALUES (?, ?, ?, ?, ?, ?)")
+          .bind(key, row.title, writer.name, row.year || 0, row.source, row.created),
+        db.prepare("INSERT OR IGNORE INTO hardcover_books (key, data, checked) VALUES (?, ?, ?)").bind(key, row.data, now),
+      ]);
+      fixed += 1;
+    }
+  }
+  await db.prepare("INSERT OR REPLACE INTO catalog_topics (topic, asked) VALUES (?, ?)").bind(AUTHORS_FIXED, now).run();
+  return fixed;
 }
 
 async function seedHardcover(env, { now, fetchFn }) {
@@ -233,6 +277,7 @@ export async function seedCatalog(env, { now = Date.now(), chatFn = ask, fetchFn
   if (env.HARDCOVER_TOKEN) {
     try {
       report.hardcover = await seedHardcover(env, { now, fetchFn });
+      report.hardcover.authorsFixed = await repairHardcoverAuthors(env, { now, fetchFn });
     } catch (error) {
       report.hardcover = { added: 0, error: error.message };
     }

@@ -35,6 +35,8 @@ export function makeBook(fields) {
     dateRead: null, dateAdded: null, shelf: "", isbn: "", binding: "", review: "", readCount: 0, pos: 0,
     dateStarted: null, progress: [],
     ...fields,
+    // "Benedict   Wells": Goodreads exports some names with several spaces
+    ...(typeof fields.author === "string" ? { author: fields.author.replace(/\s+/g, " ").trim() } : {}),
   };
 }
 

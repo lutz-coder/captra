@@ -8,7 +8,7 @@
 //
 // Colours and dash style are in css/charts.css (section "Bücher pro Monat").
 
-import { shortTitle } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { MONTHS } from "../../data/dates.js";
 import { esc } from "../dom.js";
 
@@ -43,7 +43,7 @@ export function monthBars(months, currentMonth, chosen, goal, forecast, year) {
         const fh = forecast * scale;
         parts.push(`<rect class="m-forecast" x="${f(x)}" y="${f(BASELINE - fh)}" width="${BAR_WIDTH}" height="${f(fh)}" rx="4"><title>Prognose bis Monatsende: etwa ${forecast}</title></rect>`);
       }
-      const title = esc(`${MONTHS[i]}: ${counts[i]} Bücher\n${monthBooks.slice(0, 15).map((b) => shortTitle(b)).join("\n")}`);
+      const title = esc(`${MONTHS[i]}: ${counts[i]} Bücher\n${monthBooks.slice(0, 15).map((b) => shownTitle(b)).join("\n")}`);
       const cls = month === chosen ? "m-now" : "m-past";
       // invisible area over the full height, so small bars are easy to click too
       parts.push(`<g class="m-click" data-month="${month}"><title>${title}</title>`

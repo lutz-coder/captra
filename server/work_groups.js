@@ -229,3 +229,25 @@ export function fillByWork(values, items, groups, good) {
   }
   return filled;
 }
+
+// German and English title of every work, for the app (it shows titles in the language you chose).
+//   works: rows of the table works, briefs: { key: { known, en, de } }
+// Returns key → { de, en } or null (only the languages that are known).
+export function workTitles(groups, works = [], briefs = {}) {
+  const byGroup = new Map();
+  const add = (group, en, de) => {
+    const t = byGroup.get(group) || {};
+    if (en && !t.en) t.en = String(en).trim();
+    if (de && !t.de) t.de = String(de).trim();
+    byGroup.set(group, t);
+  };
+  for (const w of works) {
+    const title = [w.original, w.title_en, w.title_de].find(usable);
+    if (title) add(groups.of(candidateKey(title, w.author)), w.title_en, w.title_de);
+  }
+  for (const [key, brief] of Object.entries(briefs)) if (brief && brief.known) add(groups.of(key), brief.en, brief.de);
+  return (key) => {
+    const t = byGroup.get(groups.of(key));
+    return t && (t.en || t.de) ? { ...t } : null;
+  };
+}

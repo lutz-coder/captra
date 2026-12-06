@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { makeBook, titleKey } from "../../public/js/data/books.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 import { enjoyment } from "../../public/js/stats/taste.js";
-import { finished, merge, parseWidget, withLiveRatings } from "../../public/js/stats/live_shelf.js";
+import { finished, merge, newestRated, parseWidget, withLiveRatings } from "../../public/js/stats/live_shelf.js";
 
 const readBook = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
@@ -75,4 +75,19 @@ test("custom widget: newer stars and review win over the export, new books bring
   const fresh = finished([], [{ ...items[0], title: "Neu", shortTitle: "Neu" }], {}, "2026-12-06");
   assert.equal(fresh.finished[0].rating, 3.75);
   assert.equal(fresh.finished[0].author, "Eva Muster");
+});
+
+test("friends: the newer look at their shelf wins, stars from opening their profile count too", () => {
+  const seen = { fetched: 100, items: {
+    "finished|1": { kind: "finished", reviewId: "1", title: "Dune", rating: 3 },
+    "finished|2": { kind: "finished", reviewId: "2", title: "Momo" },             // seen before 4.6: no stars
+    "started|3": { kind: "started", reviewId: "3", title: "Emma" },
+  } };
+  const live = { fetched: 200, read: [{ reviewId: "1", title: "Dune", rating: 4.25, review: "gut" }, { reviewId: "2", title: "Momo", rating: 5, review: "" }] };
+  const result = newestRated(seen, live);
+  assert.deepEqual(result.map((x) => [x.reviewId, x.rating]), [["1", 4.25], ["2", 5]]);
+  // own look newer: its stars win, the stored shelf only adds what is missing
+  const older = newestRated({ ...seen, fetched: 300 }, live);
+  assert.deepEqual(older.map((x) => [x.reviewId, x.rating]), [["1", 3], ["2", 5]]);
+  assert.deepEqual(newestRated(null, null), []);
 });

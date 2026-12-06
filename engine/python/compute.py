@@ -24,7 +24,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from features import rated_books_table, table  # noqa: E402
-from analysis import LIKED, analyze  # noqa: E402
+from analysis import LIKED, analyze, choose_by_order  # noqa: E402
 from content import WITHOUT_TEXT, fetch as fetch_content  # noqa: E402
 from time_travel import friends_list, time_travel  # noqa: E402
 from patterns import buttons, mood, tempo  # noqa: E402
@@ -72,7 +72,15 @@ def compute_profile(inp, content=None, people=None):
         return result
     # look-back test: the newest 20 % (books are sorted by date)
     tests = backtest(X, y, ids, ids[int(len(ids) * 0.8):])
-    name = best_model([t for t in tests if not t["name"].startswith("Durchschnitt")] or tests)
+    by_error = best_model([t for t in tests if not t["name"].startswith("Durchschnitt")] or tests)
+    # since 4.6.1: the model that SORTS best wins (the estimate sorts suggestions), the error only as a fallback
+    rows, by_order = None, None
+    try:
+        by_order, rows = choose_by_order(X, y)
+    except Exception as error:
+        result["order_error"] = f"{type(error).__name__}: {error}"[:200]
+    name = by_order or by_error
+    result["chosen_by"] = "order" if by_order else "error"
     learned, params = final(name, X, y)
     stars = clamp(learned.predict(K)) if len(K) else np.array([])
     result.update({
@@ -83,7 +91,7 @@ def compute_profile(inp, content=None, people=None):
     })
     # what the estimate can really do (five tiers, order, features, rating over time)
     try:   # an error in the analysis must not hide the rest (Leute wie du, content)
-        result["analysis"] = analyze(X, y, books, name, params)
+        result["analysis"] = analyze(X, y, books, name, params, rows)
     except Exception as error:
         result["analyse_fehler"] = f"{type(error).__name__}: {error}"[:300]
     result["seconds"] = round(time.time() - start, 1)
@@ -126,6 +134,8 @@ def report(results):
         for t in e["tests"]:
             chosen = " ← gewählt" if t["name"] == e["model"] else ""
             rows.append(f"| Python: {t['name']}{chosen} | {comma(t['mae'])} |")
+        rows += ["", "Gewählt wird die Rechnung, die deine Bücher am besten **sortiert** (Spalte „Reihenfolge“ unten)."
+                 if e.get("chosen_by") == "order" else "Gewählt nach dem kleinsten Fehler (keine Rechnung sortiert besser als der Zufall)."]
         rows.append("")
         rows.append("**Beste Schätzungen (nur zum Vergleich, die App zeigt die Wege):** " + ", ".join(f"{p['title']} ({p['fit']} %){spotify_mark(p)}" for p in e["picks"]))
         rows += spotify_report(e)

@@ -74,7 +74,7 @@ export function readingSamples(books, current, formats, today) {
 }
 
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
-export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [] } = {}) {
+export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
 
   // with everything you are reading right now (for "Passt das zu dir?", which Python computes)
@@ -89,6 +89,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
       read_count: b.readCount || 0, review_length: String(b.review || "").length, tone: tones[b.id] || 0,
       series_number: series ? series.n || 0 : 0, series_name: series ? series.name || "" : "",
       work: workOf(b, briefs, groups),
+      titles: (titlesOf && titlesOf(candidateKey(b.title, b.author))) || null,
       dna: dnaFields(dna), hc: hcFields(hcByKey[candidateKey(b.title, b.author)]),
     };
   });
@@ -112,6 +113,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     const gate = seriesGate(c, dna, mine, dnaById);
     candidates.push({
       key: c.key, title: c.title, author: c.author, source: c.source, origin: c.origin || "", work: workOf(c, briefs, groups), ...seriesFields(c, dna),
+      titles: (titlesOf && titlesOf(c.key)) || null,   // German and English title, for the app (ui/titles.js)
       classic: isClassicSource(c.origin || ""),
       pages: c.pages || 0, year: c.year || 0,
       languages: c.langs || [], series_ok: Boolean(gate.ok), saved: Boolean(fb && fb[0] === "saved"),

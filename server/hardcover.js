@@ -182,7 +182,7 @@ async function save(env, done, now) {
 
 export const LIBRARY_PAGE = 100;
 const MAX_LIBRARY = 2000;
-const BOOK_FIELDS = "id title slug rating ratings_count users_count release_year pages contributions { author { name } }";
+const BOOK_FIELDS = "id title slug rating ratings_count users_count release_year pages contributions { contribution author { name } }";
 const LIBRARY = (withTags) => `query Library($offset: Int!) {
   me { user_books(limit: ${LIBRARY_PAGE}, offset: $offset, order_by: {id: asc}) {
     edition { isbn_13 isbn_10 title }
@@ -194,7 +194,10 @@ function libraryEntry(item) {
   const book = (item && item.book) || {};
   const edition = (item && item.edition) || {};
   const number = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  const authors = (Array.isArray(book.contributions) ? book.contributions : []).map((c) => c && c.author && c.author.name).filter(Boolean);
+  // writers first (contribution empty or "Author"), illustrators and translators after them
+  const list = (Array.isArray(book.contributions) ? book.contributions : []).filter((c) => c && c.author && c.author.name);
+  const writer = (c) => !c.contribution || /^author$/i.test(String(c.contribution).trim());
+  const authors = [...list.filter(writer), ...list.filter((c) => !writer(c))].map((c) => c.author.name);
   return {
     id: Math.round(number(book.id)), title: String(book.title || ""), author: authors[0] || "",
     edition: String(edition.title || ""), isbn: String(edition.isbn_13 || edition.isbn_10 || ""),

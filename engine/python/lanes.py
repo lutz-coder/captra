@@ -179,7 +179,8 @@ def lanes(inp, content=None, friends=None, time_travel=None):
                              "tags": list(e["tags"])[:12], "pages": e["pages"] or None, "online": e["online"],
                              "image": (e["hc"].get("image") or "") if isinstance(e["hc"], dict) else "",
                              "isbn": (e["hc"].get("isbn") or "") if isinstance(e["hc"], dict) else "",
-                             "series_name": e["series_name"], "series_number": e["series_number"] or None}
+                             "series_name": e["series_name"], "series_number": e["series_number"] or None,
+                             "titles": e.get("titles")}
         for e in selection:
             a = _author(e["author"])
             if lane not in ("series", "authors") and author_count.get(a, 0) >= 1:

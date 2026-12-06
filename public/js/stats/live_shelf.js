@@ -91,6 +91,20 @@ export function withLiveRatings(books, readItems) {
   });
 }
 
+// A friend's newest stars and reviews: [{ reviewId, title, shortTitle, rating, review, author }]
+//   seen: what this device saw on their shelves (ui/friends.js) { fetched, items: { key: { kind, reviewId, rating, … } } }
+//   live: their stored live shelf (ui/live.js, when someone opened their profile) { fetched, read: [...] }
+// Both come from the same Goodreads widget; the newer look wins, the older one only adds books the newer lacks.
+// Entries without stars (seen before 4.6) are left out.
+export function newestRated(seen, live) {
+  const own = Object.values((seen && seen.items) || {}).filter((x) => x.kind === "finished" && "rating" in x)
+    .map((x) => ({ reviewId: x.reviewId, title: x.fullTitle || x.title, shortTitle: x.title, rating: x.rating, review: x.review, author: x.author }));
+  const stored = ((live && live.read) || []).filter((x) => "rating" in x || x.review);
+  const [newer, older] = ((live && live.fetched) || 0) > ((seen && seen.fetched) || 0) ? [stored, own] : [own, stored];
+  const ids = new Set(newer.map((x) => x.reviewId));
+  return [...newer, ...older.filter((x) => !ids.has(x.reviewId))];
+}
+
 // Matches the live shelf with the export.
 //   info: { titleKey: { pages, author } } for books not yet in the export (looked up by the server)
 //   firstSeen: { reviewId: "2026-11-06" }, when the app first saw a book in the widget.

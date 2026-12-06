@@ -21,7 +21,7 @@ def _book_from(e, stars, reason_, **more):
     hc = e["hc"] if isinstance(e["hc"], dict) else {}
     return {"key": e["key"], "title": e["title"], "author": e["author"], "year": e["year"] or None, "pages": e["pages"] or None,
             "stars": round(float(stars), 2), "reason": reason_, "online": e["online"], "tags": list(e["tags"])[:12],
-            "image": hc.get("image") or "", "isbn": hc.get("isbn") or "", **more}
+            "image": hc.get("image") or "", "isbn": hc.get("isbn") or "", "titles": e.get("titles"), **more}
 
 
 def _stack_reason(e, before_books, authors):
@@ -40,12 +40,16 @@ below your average (you would probably not like them any more today). No percent
     never = {f.get("key") for f in inp.get("feedback") or [] if f.get("match_kind") == "never"}
     is_series = series_entry_check(inp)
     items = []
+    works = set()   # one entry per work: "Das Lied des Achill" and "Der Gesang des Achilles" are the same book
     for k in inp["candidates"]:
         if k["key"] in never or not (k.get("source") == "tbr" or k.get("saved")):
             continue
         e = _entry(k, content=content, source=k.get("origin") or "")
         if is_series(e):   # only the name of a series (see series_entry_check), not on the wish list either
             continue
+        if e["work"] in works:
+            continue
+        works.add(e["work"])
         items.append(_book_from(e, estimate(e), _stack_reason(e, before_books, authors), saved=bool(k.get("saved")),
                                wishlist=k.get("source") == "tbr", sequel=bool(e["sequel"] and not e["series_ok"])))
     items.sort(key=lambda b: -b["stars"])

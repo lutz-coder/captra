@@ -1,7 +1,8 @@
 // Page "Rückblick": your month or year in numbers, like a small "Wrapped",
 // plus "Als Bild teilen" (ui/share.js) and the AI feedback (server → Gemini, otherwise Groq, functions/api/ai.js).
 
-import { READ, shortTitle } from "../../data/books.js";
+import { READ } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { MONTHS, monthName, today } from "../../data/dates.js";
 import { feedbackMessages } from "../../stats/ai.js";
 import { formatYear, readMonths, readYears } from "../../stats/common.js";
@@ -178,7 +179,7 @@ export function drawTaste() {
 
 function bookLine(b, extra = "") {
   if (!b) return "–";
-  return `<strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}${extra ? ` · ${extra}` : ""}</span>`;
+  return `<strong translate="no">${esc(shownTitle(b))}</strong><span>${esc(b.author)}${extra ? ` · ${extra}` : ""}</span>`;
 }
 
 function headline(r) {
@@ -200,7 +201,7 @@ function recapHtml(r) {
   const hl = r.highlight;
   const what = r.kind === "month" ? "des Monats" : "des Jahres";
   const highlightHtml = hl ? `<div class="recap-highlight">${cover(hl)}<div><small>Dein Highlight ${what}</small>`
-    + `<strong translate="no">${esc(shortTitle(hl))}</strong><span>${esc(hl.author)}</span><em class="stars">${stars(hl.rating)}</em></div></div>` : "";
+    + `<strong translate="no">${esc(shownTitle(hl))}</strong><span>${esc(hl.author)}</span><em class="stars">${stars(hl.rating)}</em></div></div>` : "";
   const grid = r.items.map((b) => `<li title="${esc(b.title)} – ${esc(b.author)}">${cover(b)}${b.rating ? `<span class="badge">${stars(b.rating)}</span>` : ""}</li>`).join("");
   const highlights = [
     ["Dickster Brocken", bookLine(r.longest, r.longest ? `${num(r.longest.pages)} Seiten` : "")],
@@ -218,7 +219,7 @@ function recapHtml(r) {
   if (how) extras.push(how);
   const reviews = r.items.filter((b) => b.review);
   const reviewsHtml = reviews.length ? `<ul class="recap-review-list">${reviews.map((b) =>
-    `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div><strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}${b.rating ? ` · ${stars(b.rating)}` : ""}</span><q>${esc(b.review)}</q></div></li>`).join("")}</ul>` : "";
+    `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div><strong translate="no">${esc(shownTitle(b))}</strong><span>${esc(b.author)}${b.rating ? ` · ${stars(b.rating)}` : ""}</span><q>${esc(b.review)}</q></div></li>`).join("")}</ul>` : "";
   // short at the top, everything else expandable
   const fold = (title, count, body, open = false) => (body ? `<details class="recap-fold"${open ? " open" : ""}><summary>${title}${count !== "" ? ` <span>${count}</span>` : ""}</summary>${body}</details>` : "");
   return `<div class="wrap-head"><span class="wrap-period">${esc(r.label)}</span><h2>${headline(r)}</h2><p>${trend}. Du warst: <strong>${esc(name)}</strong>.</p></div>`
@@ -240,9 +241,9 @@ async function share() {
     title: t(headline(r)),
     subtitle: t(`Du warst: ${r.readerType[0]}`),
     numbers: [[num(r.pages), t("Seiten")], [stars(r.ratingAvg) || "–", t("im Schnitt")], [num(r.newAuthors), t("neue Autor:innen")]],
-    highlight: hl ? { url: shareCoverUrl(hl), title: shortTitle(hl), author: hl.author, rating: stars(hl.rating),
+    highlight: hl ? { url: shareCoverUrl(hl), title: shownTitle(hl), author: hl.author, rating: stars(hl.rating),
       label: t(`Highlight ${r.kind === "month" ? "des Monats" : "des Jahres"}`) } : null,
-    covers: r.items.map((b) => ({ url: shareCoverUrl(b), title: shortTitle(b), rating: stars(b.rating) })),
+    covers: r.items.map((b) => ({ url: shareCoverUrl(b), title: shownTitle(b), rating: stars(b.rating) })),
     file: `rueckblick-${settings.recap_period}.png`,
   };
   const status = el("share-status");

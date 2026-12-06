@@ -168,3 +168,43 @@ test("missing author also for entries from the app", () => {
   assert.equal(n, 1);
   assert.equal(appBook.author, "Ruth-Maria Thomas");
 });
+
+test("German and English title per work, for every spelling of it", async () => {
+  const { workGroups, workTitles } = await import("../../server/work_groups.js");
+  const { candidateKey } = await import("../../public/js/stats/recommend.js");
+  const works = [{ work: "The Song of Achilles|miller", original: "The Song of Achilles", title_en: "The Song of Achilles", title_de: "Das Lied des Achill", author: "Madeline Miller" }];
+  const briefs = { [candidateKey("Der Gesang des Achilles", "Madeline Miller")]: { work: "The Song of Achilles|miller", known: true, en: "", de: "Der Gesang des Achilles" } };
+  const groups = workGroups(briefs, works);
+  const titlesOf = workTitles(groups, works, briefs);
+  assert.deepEqual(titlesOf(candidateKey("Das Lied des Achill", "Madeline Miller")), { en: "The Song of Achilles", de: "Das Lied des Achill" });
+  assert.deepEqual(titlesOf(candidateKey("Der Gesang des Achilles", "Madeline Miller")), { en: "The Song of Achilles", de: "Das Lied des Achill" });
+  assert.equal(titlesOf(candidateKey("Momo", "Michael Ende")), null);
+});
+
+test("Hardcover: the writer counts as author, not the illustrator", async () => {
+  const { mainAuthor, trendingBooks } = await import("../../server/works.js");
+  const contributions = [{ contribution: "Illustrator", author: { name: "Howard Lyon" } }, { contribution: null, author: { name: "Brandon Sanderson" } }];
+  assert.equal(mainAuthor(contributions).name, "Brandon Sanderson");
+  assert.equal(mainAuthor([{ contribution: "Translator", author: { name: "X" } }]).name, "X");   // only one: that one
+  assert.equal(mainAuthor([]), null);
+  const [book] = trendingBooks({ books: [{ id: 1, title: "Tress of the Emerald Sea", ratings_count: 100, release_year: 2023, contributions }] }, 2026);
+  assert.equal(book.author, "Brandon Sanderson");
+});
+
+test("Hardcover books with the illustrator as author are repaired once", async () => {
+  const { repairHardcoverAuthors, ensureTables: ensure } = await import("../../server/works.js");
+  const db = fakeD1();
+  await ensure(db);
+  await db.prepare("INSERT INTO catalog (key, title, author, year, source, created) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind("tressoftheemeraldsea|lyon", "Tress of the Emerald Sea", "Howard Lyon", 2023, "Vorrat: Neu und viel gelesen (Hardcover)", 1).run();
+  await db.prepare("INSERT INTO hardcover_books (key, data, checked) VALUES (?, ?, ?)").bind("tressoftheemeraldsea|lyon", JSON.stringify({ id: 42 }), 1).run();
+  let calls = 0;
+  const fetchFn = async () => { calls += 1; return new Response(JSON.stringify({ data: { books: [{ id: 42, contributions: [
+    { contribution: "Illustrator", author: { name: "Howard Lyon" } }, { contribution: null, author: { name: "Brandon Sanderson" } }] }] } })); };
+  const env = { DB: db, HARDCOVER_TOKEN: "x" };
+  assert.equal(await repairHardcoverAuthors(env, { now: 2, fetchFn }), 1);
+  const { results } = await db.prepare("SELECT key, author FROM catalog").all();
+  assert.deepEqual(results.map((r) => [r.key, r.author]), [["tressoftheemeraldsea|sanderson", "Brandon Sanderson"]]);
+  assert.equal(await repairHardcoverAuthors(env, { now: 3, fetchFn }), 0);   // only once
+  assert.equal(calls, 1);
+});

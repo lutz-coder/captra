@@ -1,7 +1,7 @@
 // Small helpers to write content into the page and listen to clicks.
 
 import { formatNumber } from "../stats/common.js";
-import { shortTitle } from "../data/books.js";
+import { shownTitle } from "./titles.js";
 import { DECIMAL } from "../i18n.js";
 
 export const el = (id) => document.getElementById(id);
@@ -68,7 +68,7 @@ export const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 // A book row: title bold, author and extra info below. Tapping opens the book window.
 export function bookHtml(book, extra = "") {
   const meta = [esc(book.author), extra].filter(Boolean).join(" · ");
-  return `<li class="book" data-book-info="${esc(book.id)}"><strong translate="no">${esc(shortTitle(book))}</strong><span>${meta}</span></li>`;
+  return `<li class="book" data-book-info="${esc(book.id)}"><strong translate="no">${esc(shownTitle(book))}</strong><span>${meta}</span></li>`;
 }
 
 // Download a file (backup, export)

@@ -4,7 +4,7 @@
 //   - the page "Du und …" (tile on Entdecken): you and one other profile side by side.
 // Data: ui/friends.js, calculations: stats/friends.js.
 
-import { shortTitle } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { today } from "../../data/dates.js";
 import { DECIMAL } from "../../i18n.js";
 import { agoText, bundle, compare, events } from "../../stats/friends.js";
@@ -27,7 +27,7 @@ function offer(books) {
   addOtherBooks(books.map((b) => ({ id: b.id, title: b.title, author: b.author, year: b.year, pages: b.pages, isbn: b.isbn, image: b.image || "", shelf: "" })));
 }
 
-const titleHtml = (book) => `<b translate="no">${esc(shortTitle(book))}</b>`;
+const titleHtml = (book) => `<b translate="no">${esc(shownTitle(book))}</b>`;
 const firstName = (profile) => String(profile.name || "").split(/\s+/)[0];
 
 // ============================================================ card on the overview
@@ -128,7 +128,7 @@ function compareHtml(friend) {
 
 function shelfCard(title, books, caption) {
   return `<div class="card"><h2>${esc(title)}</h2><div class="shelf">`
-    + books.slice(0, 24).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
+    + books.slice(0, 24).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
       + `<span class="stars">${caption(b)}</span></figcaption></figure>`).join("")
     + "</div></div>";
 }

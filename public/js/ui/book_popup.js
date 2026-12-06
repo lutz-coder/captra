@@ -21,7 +21,8 @@
 // Also for books not in your export (suggestions, search, friends' books; addOtherBooks()):
 // then there is short info, the blurb and "Bei dir" to add it.
 
-import { DNF, READ, READING, TO_READ, isRead, shortTitle, titleKey } from "../data/books.js";
+import { DNF, READ, READING, TO_READ, isRead, titleKey } from "../data/books.js";
+import { shownTitle, translated } from "./titles.js";
 import { daysBetween, formatDate, today } from "../data/dates.js";
 import { SHELVES, appKey, setAppBook } from "../stats/app_books.js";
 import { TAG_NAMES } from "../stats/dna.js";
@@ -159,7 +160,7 @@ function heroHtml(book) {
   const waiting = !details.has(book.id) && (!book.year || !book.pages) ? '<span class="bp-chip muted">…</span>' : "";
   return `<header class="bp-hero"><div class="bp-hero-bg" aria-hidden="true">${cover(book)}</div>`
     + `<div class="bp-hero-main">${cover(book)}<div class="bp-hero-text">`
-    + `<h1 id="book-popup-title" translate="no">${esc(book.title)}</h1>`
+    + `<h1 id="book-popup-title" translate="no">${esc(translated(book) ? shownTitle(book) : book.title)}</h1>`
     + (book.author ? `<p class="bp-author" translate="no">${esc(book.author)}</p>` : "")
     + `<div class="bp-chips">${chips.filter(Boolean).map((c) => `<span class="bp-chip">${esc(c)}</span>`).join("")}${waiting}</div>`
     + "</div></div></header>";
@@ -337,7 +338,7 @@ function seriesHtml(book) {
   const mark = { [READ]: "✓", [READING]: "…", [DNF]: "×", [TO_READ]: "" };
   return `<section class="bp-section"><h3>Reihe${series.name ? ` · <span translate="no">${esc(series.name)}</span>` : ""}</h3><ul class="bp-volumes">`
     + volumes.map(({ b, s }) => `<li${b.id === book.id ? ' class="this"' : ` data-book-info="${esc(b.id)}"`}><span class="bp-vol-n">${esc(String(s.n))}</span>`
-      + `<span translate="no">${esc(shortTitle(b))}</span><span class="bp-vol-mark">${mark[b.shelf] || ""}${b.rating ? ` <span class="star-icons">${"★".repeat(Math.round(b.rating))}</span>` : ""}</span></li>`).join("")
+      + `<span translate="no">${esc(shownTitle(b))}</span><span class="bp-vol-mark">${mark[b.shelf] || ""}${b.rating ? ` <span class="star-icons">${"★".repeat(Math.round(b.rating))}</span>` : ""}</span></li>`).join("")
     + "</ul></section>";
 }
 
@@ -348,7 +349,7 @@ function moreByAuthorHtml(book) {
     .sort((a, b) => (rank[a.shelf] ?? 4) - (rank[b.shelf] ?? 4) || (b.dateRead || "").localeCompare(a.dateRead || ""));
   if (!more.length) return "";
   return `<section class="bp-section"><h3>Mehr von <span translate="no">${esc(book.author)}</span> bei dir</h3><div class="shelf bp-shelf">`
-    + more.slice(0, MORE_BY_AUTHOR).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shortTitle(b))}</strong>`
+    + more.slice(0, MORE_BY_AUTHOR).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
       + `<span>${esc(SHELF_TEXT[b.shelf] || "")}${b.rating ? ` · ${"★".repeat(Math.round(b.rating))}` : ""}</span></figcaption></figure>`).join("")
     + "</div></section>";
 }

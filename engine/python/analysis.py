@@ -115,6 +115,18 @@ def comparison(X, y, real):
     return sorted(rows, key=lambda z: -z["rank"])
 
 
+def choose_by_order(X, y):
+    """Which model sorts your books best (each book estimated only with earlier ones)? The suggestions and
+"Passt das zu dir?" use the estimate to SORT, so the order counts, not the smallest error: with the error the
+average often wins, and for Person 5 Ridge was chosen although it sorted almost like chance (0.07 vs. 0.24).
+    → (name, rows of comparison) or (None, rows) when no real model beats chance."""
+    index, _ = from_the_past(clone(MODELS["Durchschnitt (zum Vergleich)"][0]), X, y)
+    rows = comparison(X, y, y[index])
+    real = [z for z in rows if z["name"] in MODELS and not z["name"].startswith("Durchschnitt") and z["rank"] == z["rank"]]
+    best = max(real, key=lambda z: z["rank"], default=None)
+    return (best["name"] if best and best["rank"] > 0 else None), rows
+
+
 def people_alone(X, y):
     """How well does "Leute wie du" alone predict your stars? For comparison the online rating on the same books."""
     values = X["people_like_you"].to_numpy(dtype=float)
@@ -160,13 +172,14 @@ def single_features(X, y):
             "nothing": sorted(z[0] for z in rows if abs(z[1]) < SAYS_NOTHING), "checked": len(rows)}
 
 
-def analyze(X, y, books, model_name, params):
-    """Everything for the check report. X, y sorted by date (as from features.table)."""
+def analyze(X, y, books, model_name, params, rows=None):
+    """Everything for the check report. X, y sorted by date (as from features.table).
+    rows: the comparison of all models if already computed (choose_by_order)."""
     model = clone(MODELS[model_name][0]).set_params(**params)
     index, estimation = from_the_past(model, X, y)
     real = y[index]
     result = {"chosen": model_name, "getestet": int(len(index)), "model": metrics(estimation, real)}
-    result["all_items"] = comparison(X, y, real)
+    result["all_items"] = rows if rows is not None else comparison(X, y, real)
 
     # 2. without single feature groups (same model, settings searched again)
     without = []

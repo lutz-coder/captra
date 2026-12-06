@@ -8,7 +8,7 @@ import { register, safely } from "../router.js";
 import { currentRange, filteredReadBooks, rangeNote, settings, state } from "../state.js";
 import { genreMoodStats, seriesProgress, seriesToSize, strictVsOthers } from "../../stats/shelf_stats.js";
 import * as seriesStore from "../series.js";
-import { shortTitle } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { today } from "../../data/dates.js";
 import * as dnaStore from "../dna.js";
 import { cover } from "../covers.js";
@@ -42,7 +42,7 @@ function renderVsOthers(books) {
   const verdict = Math.abs(result.diff) < 0.1 ? "Du bewertest fast genau wie die anderen."
     : result.diff < 0 ? `Du bist strenger als die anderen: im Schnitt ${comma(-result.diff, 2)} Sterne weniger.`
       : `Du bist großzügiger als die anderen: im Schnitt ${comma(result.diff, 2)} Sterne mehr.`;
-  const list = (items) => items.map((p) => `<li data-book-info="${esc(p.book.id)}"><span>${esc(shortTitle(p.book.title))}</span>`
+  const list = (items) => items.map((p) => `<li data-book-info="${esc(p.book.id)}"><span>${esc(shownTitle(p.book.title))}</span>`
     + `<span class="muted">du ${comma(p.mine)} ★ · andere ${comma(p.others, 2)} ★ (${signed(p.diff)})</span></li>`).join("");
   setHtml("vs-others", `<div class="kpis vs-kpis"><div class="kpi"><b>${comma(result.mine, 2)} ★</b><span>du</span></div>`
     + `<div class="kpi"><b>${comma(result.others, 2)} ★</b><span>andere bei Hardcover</span></div></div>`

@@ -2,7 +2,7 @@
 // the comparison book/audiobook and the comparison of languages.
 // At the very bottom: "Deine Bücher einordnen".
 
-import { shortTitle } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { MONTHS, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
 import { formatCounts, formatOf, formatReport, relevantBooks } from "../../stats/formats.js";
 import { LANGUAGES, languageCounts, languageOf, languageReport } from "../../stats/languages.js";
@@ -251,8 +251,8 @@ function renderDurations() {
   const [longDays, longest] = d.longest;
   const parts = [`Meist brauchst du ${daysWord(d.median)} für ein Buch (Median), im Schnitt ${num(d.average, 1)} Tage.`];
   if (d.oneDay) parts.push(`${d.oneDay} ${d.oneDay === 1 ? "Buch" : "Bücher"} hast du an einem einzigen Tag gelesen.`);
-  if (d.fastestPages) parts.push(`Die meisten Seiten pro Tag (ohne Hörbücher): „${shortTitle(d.fastestPages[1])}“ mit ${num(d.fastestPages[0])} Seiten pro Tag.`);
-  parts.push(`Am längsten lag „${shortTitle(longest)}“ bei dir: ${daysWord(longDays)}.`);
+  if (d.fastestPages) parts.push(`Die meisten Seiten pro Tag (ohne Hörbücher): „${shownTitle(d.fastestPages[1])}“ mit ${num(d.fastestPages[0])} Seiten pro Tag.`);
+  parts.push(`Am längsten lag „${shownTitle(longest)}“ bei dir: ${daysWord(longDays)}.`);
   setText("duration-facts", parts.join(" "));
 }
 
@@ -300,7 +300,7 @@ function renderFormatReport() {
   }
   const top = report.topAudioAuthors.filter(([, n]) => n >= 2);
   if (top.length) facts.push(`Am meisten gehört: ${top.map(([name, n]) => `${esc(name)} (${n})`).join(", ")}.`);
-  if (report.bestAudio) facts.push(`Dein Lieblingshörbuch: <strong translate="no">${esc(shortTitle(report.bestAudio))}</strong> von ${esc(report.bestAudio.author)}.`);
+  if (report.bestAudio) facts.push(`Dein Lieblingshörbuch: <strong translate="no">${esc(shownTitle(report.bestAudio))}</strong> von ${esc(report.bestAudio.author)}.`);
   fillCompare({ title: "Gelesen und gehört", left: "gelesen", right: "gehört", leftShare: 100 - report.audioShare,
     total: report.total, totalWord: "sortierten Büchern", a: b, b: a, facts });
 }
@@ -321,7 +321,7 @@ function renderLanguageReport() {
   }
   const top = report.topEnglishAuthors.filter(([, n]) => n >= 2);
   if (top.length) facts.push(`Am meisten auf Englisch: ${top.map(([name, n]) => `${esc(name)} (${n})`).join(", ")}.`);
-  if (report.bestEnglish) facts.push(`Dein liebstes englisches Buch: <strong translate="no">${esc(shortTitle(report.bestEnglish))}</strong> von ${esc(report.bestEnglish.author)}.`);
+  if (report.bestEnglish) facts.push(`Dein liebstes englisches Buch: <strong translate="no">${esc(shownTitle(report.bestEnglish))}</strong> von ${esc(report.bestEnglish.author)}.`);
   fillCompare({ title: "Deutsch und Englisch", left: "Deutsch", right: "Englisch", leftShare: 100 - report.englishShare,
     total: report.total, totalWord: "Büchern mit erkannter Sprache", a: de, b: en, facts });
 }

@@ -10,3 +10,4 @@ engine/list.json
 /wrangler.toml
 __pycache__/
 .venv/
+CLAUDE.md

@@ -31,6 +31,7 @@ import { request } from "../sync.js";
 import { drawTaste } from "./recap.js";
 import { openList } from "./lists.js";
 import { LOCALE, DECIMAL } from "../../i18n.js";
+import { shownTitle } from "../titles.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -80,7 +81,8 @@ const ownBook = (b) => state.books.find((own) => appKey(own.title, own.author) =
 
 function otherBook(b) {
   return { id: laneId(b.key), title: b.title, author: b.author, year: b.year || null, pages: b.pages || null, isbn: b.isbn || "",
-    image: b.image || "", shelf: "", series_name: b.series_name || "", series_number: b.series_number || null };
+    image: b.image || "", shelf: "", series_name: b.series_name || "", series_number: b.series_number || null,
+    titles: b.titles || null };   // German and English title (ui/titles.js)
 }
 
 // ------------------------------------------------------------ lanes
@@ -111,7 +113,7 @@ function onSavedList(b) {
 
 // Tile with a cover (reason and buttons are in the book window)
 function tile(book, extra = "") {
-  return `<li class="recs-tile" title="${esc(`${book.title} von ${book.author}`)}" data-book-info="${esc(book.id)}">${cover(book)}${extra}</li>`;
+  return `<li class="recs-tile" title="${esc(`${shownTitle(book)} von ${book.author}`)}" data-book-info="${esc(book.id)}">${cover(book)}${extra}</li>`;
 }
 
 const spotifyBadge = (b) => (b.spotify && b.spotify.link ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
@@ -158,7 +160,8 @@ function drawLanes(data) {
 
 function stackBook(b) {
   const own = ownBook(b);
-  if (own) return own;
+  // your app entry, but with the engine's Hardcover image for the cover if it has none
+  if (own) return own.image || !b.image ? own : { ...own, image: b.image };
   const other = otherBook(b);
   addOtherBooks([other]);
   return other;
@@ -202,7 +205,7 @@ function checkRow(b) {
   const right = b.finished
     ? `<span class="check-stars ${b.correct ? "ok" : "off"}">${starText(b.your)} <i>${mark}</i></span><small>geschätzt ${starText(b.stars)}</small>`
     : `<span class="check-stars">ca. ${starText(b.stars)}</span>`;
-  return `<li data-book-info="${esc(book.id)}">${cover(book, "small")}<div><strong translate="no">${esc(b.title)}</strong>`
+  return `<li data-book-info="${esc(book.id)}">${cover(book, "small")}<div><strong translate="no">${esc(shownTitle(book))}</strong>`
     + `<span>${esc(b.author)}</span></div><div class="check-right">${right}</div></li>`;
 }
 

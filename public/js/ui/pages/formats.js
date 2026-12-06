@@ -7,7 +7,8 @@
 // Then: left German, right English, stored in settings.languages. The game shows only books whose language
 // the app does not detect itself (stats/languages.js); in the list you can change any language.
 
-import { READING, isRead, shortTitle } from "../../data/books.js";
+import { READING, isRead } from "../../data/books.js";
+import { shownTitle } from "../titles.js";
 import { formatDate, yearOf } from "../../data/dates.js";
 import { FORMATS, OPEN, formatOf, relevantBooks } from "../../stats/formats.js";
 import { LANGUAGES, languageInfo } from "../../stats/languages.js";
@@ -197,7 +198,7 @@ function row(b) {
     `<button class="${chosen === key ? "on" : ""}" data-book="${esc(b.id)}" data-format="${key}" title="${label}">${kind().icons[key]}<span>${label}</span></button>`).join("");
   const rating = b.rating ? ` · <em class="stars">${stars(b.rating)}</em>` : "";
   const review = b.review ? `<q class="review" title="Klicken zum Aufklappen">${esc(b.review)}</q>` : "";
-  return `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div class="format-info"><strong translate="no">${esc(shortTitle(b))}</strong>`
+  return `<li data-book-info="${esc(b.id)}">${cover(b, "small")}<div class="format-info"><strong translate="no">${esc(shownTitle(b))}</strong>`
     + `<span>${esc(b.author)}${rating}</span><small>${whenRead(b)}${binding}</small>${review}</div>`
     + `<div class="format-choice">${buttons}</div></li>`;
 }
@@ -220,7 +221,7 @@ function card(b, top) {
   const facts = [b.dateRead ? `gelesen am ${formatDate(b.dateRead)}` : isRead(b) ? "" : "liest du gerade", b.pages ? `${num(b.pages)} Seiten` : ""];
   return `<div id="swipe-card" class="g-card" data-book="${esc(b.id)}">`
     + `<b class="stamp stamp-book">${esc(Object.values(kind().values)[0])}</b><b class="stamp stamp-audio">${esc(Object.values(kind().values)[1])}</b>`
-    + `${cover(b)}<strong translate="no">${esc(shortTitle(b))}</strong><span>${esc(b.author)}</span>`
+    + `${cover(b)}<strong translate="no">${esc(shownTitle(b))}</strong><span>${esc(b.author)}</span>`
     + `<small>${facts.filter(Boolean).join(" · ")}</small>${b.rating ? `<em class="stars">${stars(b.rating)}</em>` : ""}`
     + `${b.review ? `<q>${esc(b.review)}</q>` : ""}${b.binding ? `<small class="g-binding">Goodreads-Ausgabe: ${esc(b.binding)}</small>` : ""}</div>`;
 }

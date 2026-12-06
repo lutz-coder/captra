@@ -9,6 +9,7 @@ import * as log from "./log.js";
 import * as dnaStore from "./dna.js";
 import * as seriesStore from "./series.js";
 import * as toneStore from "./review_tone.js";
+import * as titleStore from "./titles.js";
 import { currentProfile } from "./storage.js";
 import { request } from "./sync.js";
 import { candidateKey } from "../stats/recommend.js";
@@ -32,6 +33,7 @@ export function load({ again = false } = {}) {
         dnaStore.seed(updated.data.dna);
         seriesStore.seed(updated.data.facts, updated.data.sizes);
         toneStore.seed(updated.data.notes);
+        titleStore.seed(updated.data.titles);   // titles in your language (ui/titles.js)
       }
     } catch (error) {
       log.warning(`Stand vom Rechenwerk nicht geladen: ${error.message}`);

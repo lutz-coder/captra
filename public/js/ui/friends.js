@@ -5,8 +5,11 @@
 //      (the same copy the app uses when you switch to that profile)
 //   2. their settings and live shelf, which the sync brings to every device anyway (p:<profile>:goodreads_…)
 //   3. their Goodreads shelves through the official widget (like your own live shelf, ui/live.js), at most
-//      every FRIENDS_MINUTES and one after the other. What is there and not yet in their export counts from the
-//      day this device first saw it. The very first look at a shelf only takes note (no dates known yet).
+//      every FRIENDS_MINUTES and one after the other ("Aktualisieren" asks right away). What is there and not yet
+//      in their export counts from the day this device first saw it. The very first look at a shelf only takes
+//      note (no dates known yet).
+// Stars and reviews: whichever is newer, this file's own look (3.) or the live shelf the app stored when someone
+// opened that profile (2., ui/live.js). So both show the same stars.
 // The calculations (feed, comparison, who read a book) are in stats/friends.js.
 
 import { READ, READING, TO_READ, makeBook } from "../data/books.js";
@@ -58,15 +61,21 @@ function entries(profile) {
   return result;
 }
 
+// Their newest stars and reviews: [{ reviewId, title, shortTitle, rating, review, author }]
+// From this device's look at their shelf (SEEN_KEY) and from their stored live shelf (ui/live.js, when
+// someone opened their profile): the newer look wins.
+export function ratedItems(profile, live = liveData(entries(profile), profile)) {
+  return liveShelf.newestRated(json(SEEN_KEY, {})[profile], live);
+}
+
 function prepare(profile, data) {
   const e = entries(profile);
   const settings = profileSettings(e, profile);
-  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live: liveData(e, profile), today: today() });
+  const live = liveData(e, profile);
+  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, today: today() });
   const { current } = prepared;
   // their newest stars and reviews from the Goodreads widget win over their export (for "Du und …" too)
-  const rated = Object.values((json(SEEN_KEY, {})[profile] || {}).items || {}).filter((x) => x.kind === "finished")
-    .map((x) => ({ title: x.fullTitle || x.title, shortTitle: x.title, rating: x.rating, review: x.review }));
-  const books = liveShelf.withLiveRatings(prepared.books, rated);
+  const books = liveShelf.withLiveRatings(prepared.books, ratedItems(profile, live));
   loaded.set(profile, { data, books, current, settings, index: byAuthorAll(books) });
 }
 
@@ -88,15 +97,20 @@ export function friends() {
 export function liveEvents(profile) {
   const seen = json(SEEN_KEY, {})[profile];
   if (!seen || !seen.items) return [];
-  return Object.values(seen.items).filter((x) => x.date).map((x) => ({
-    kind: x.kind, date: x.date,
-    book: { ...makeBook({ id: `${liveShelf.NEW_PREFIX}${x.reviewId}`, title: x.title, author: x.author || "", shelf: { started: READING, finished: READ, added: TO_READ }[x.kind],
-      rating: x.rating ?? null, review: x.review || "" }),
-      image: x.cover || "" },
-  }));
+  const rated = new Map(ratedItems(profile).map((x) => [x.reviewId, x]));
+  return Object.values(seen.items).filter((x) => x.date).map((x) => {
+    const r = (x.kind === "finished" && rated.get(x.reviewId)) || x;
+    return {
+      kind: x.kind, date: x.date,
+      book: { ...makeBook({ id: `${liveShelf.NEW_PREFIX}${x.reviewId}`, title: x.title, author: r.author || x.author || "", shelf: { started: READING, finished: READ, added: TO_READ }[x.kind],
+        rating: r.rating ?? null, review: r.review || "" }),
+        image: x.cover || "" },
+    };
+  });
 }
 
 // In the background: newer books from the server, the friends' Goodreads shelves. onChange() when something new came.
+// force ("Aktualisieren"): ask the server and Goodreads right away, without the waiting times.
 export function refresh(onChange = () => {}, force = false) {
   if (running) return running;
   if (!force && Date.now() - lastCheck < CHECK_MINUTES * 60 * 1000) return Promise.resolve(false);
@@ -112,7 +126,7 @@ export function refresh(onChange = () => {}, force = false) {
     }
     for (const p of others()) {
       try {
-        if (await fetchShelves(p.id)) changed = true;
+        if (await fetchShelves(p.id, force)) changed = true;
       } catch (error) {
         log.warning(`Goodreads-Regal von ${p.name || p.id} nicht geladen: ${error.message}`);
       }
@@ -139,13 +153,13 @@ async function fetchBooks(profile) {
 }
 
 // The three shelves of a friend through the Goodreads widget (only with a Goodreads id in their settings)
-async function fetchShelves(profile) {
+async function fetchShelves(profile, force = false) {
   const settings = profileSettings(entries(profile), profile);
   const user = settings.goodreads_id;
   if (!user) return false;
   const all = json(SEEN_KEY, {});
   const mine = all[profile] || { fetched: 0, items: {} };
-  if (Date.now() - mine.fetched < FRIENDS_MINUTES * 60 * 1000) return false;
+  if (!force && Date.now() - mine.fetched < FRIENDS_MINUTES * 60 * 1000) return false;
   const first = !mine.fetched;
   const day = today();
   let changed = false;

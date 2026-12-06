@@ -45,7 +45,7 @@ def _entry(b, read_at=None, stars=None, content=None, source="", friend=None):
         dna = None
     hc = b.get("hc") or {}
     return {
-        "key": b.get("key"), "work": b.get("work") or b.get("key"), "title": clean_title(b["title"]), "author": b.get("author", ""),
+        "key": b.get("key"), "work": b.get("work") or b.get("key"), "title": clean_title(b["title"]), "author": " ".join(str(b.get("author") or "").split()),
         "year": b.get("year") or 0, "pages": b.get("pages") or 0, "tags": (b.get("dna") or {}).get("tags") or [],
         "dna_v": np.asarray(dna, dtype=float) if dna and all(x is not None for x in dna) else None,
         "content": _vector((content or {}).get(b.get("key"))), "hc": hc,
@@ -54,6 +54,7 @@ def _entry(b, read_at=None, stars=None, content=None, source="", friend=None):
         "sequel": (b.get("series_number") or 0) > 1 or _sequel(b["title"]),
         "series_ok": b.get("series_ok", True), "klassiker": bool(b.get("klassiker")) or "klassiker" in ((b.get("dna") or {}).get("tags") or []),
         "read_at": read_at, "stars": stars, "source": source, "friend": friend, "source": b.get("source", ""),
+        "titles": b.get("titles") or None,   # German and English title (the app shows the one of your language)
     }
 
 

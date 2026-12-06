@@ -14,6 +14,7 @@ import { formatDate, today } from "../../data/dates.js";
 import { userId } from "../../stats/live_shelf.js";
 import { forGoodreads, goodreadsCsv } from "../../stats/app_books.js";
 import * as bookData from "../book_data.js";
+import * as friendData from "../friends.js";
 import { download, el, esc, num, on, setHtml, setText } from "../dom.js";
 import * as live from "../live.js";
 import * as log from "../log.js";
@@ -168,6 +169,7 @@ async function refreshLive() {
     await live.refresh(true, () => bookData.rebuild());
     bookData.rebuild();
   }
+  await friendData.refresh(() => {}, true);   // the friends' shelves too
   renderLive();
 }
 

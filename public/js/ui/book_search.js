@@ -10,7 +10,7 @@
 //     search field shows them: tap searches again, x removes. A search is remembered when you press Enter
 //     or tap a hit.
 
-import { shortTitle } from "../data/books.js";
+import { shownTitle } from "./titles.js";
 import { appKey } from "../stats/app_books.js";
 import { findMine, remember } from "../stats/search_mine.js";
 import { addOtherBooks } from "./book_popup.js";
@@ -42,7 +42,7 @@ function showMine(books) {
   el("book-search-mine-head").hidden = !books.length;
   list.hidden = !books.length;
   list.innerHTML = books.map((b) => `<li class="recs-tile" title="${esc(`${b.title} von ${b.author}`)}" data-book-info="${esc(b.id)}">${cover(b)}`
-    + `<span class="search-caption" translate="no">${esc(shortTitle(b))}<small>${esc(b.author || "")}</small></span></li>`).join("");
+    + `<span class="search-caption" translate="no">${esc(shownTitle(b))}<small>${esc(b.author || "")}</small></span></li>`).join("");
 }
 
 function show(note, books) {

@@ -14,7 +14,7 @@ import { poolId } from "./python_input.mjs";
 // the app keeps reviews under "id|stars|text length" (ui/review_tone.js stamp)
 export const reviewStamp = (b) => `${b.id}|${b.rating}|${String(b.review || "").length}`;
 
-export function appData(p, { pool, dna, facts, tone, notes, sizes }) {
+export function appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf = null }) {
   const ids = new Set([...p.books.map((b) => String(b.id)), ...p.current.map((b) => String(b.id)), ...pool.map((b) => poolId(b.key))]);
   const keys = new Set([...p.books, ...p.current].map((b) => candidateKey(b.title, b.author)));
   for (const b of pool) keys.add(b.key);
@@ -25,7 +25,10 @@ export function appData(p, { pool, dna, facts, tone, notes, sizes }) {
     const n = notes[b.id] || {};
     reviewNotes[reviewStamp(b)] = { t: tone[b.id], p: n.p || [], k: n.k || [] };
   }
-  return { pool, dna: pick(dna, ids), facts: pick(facts, keys), notes: reviewNotes, sizes: sizes || {} };
+  // German and English title of your books and the pool (ui/titles.js): key → { de, en }
+  const titles = {};
+  if (titlesOf) for (const key of keys) { const t = titlesOf(key); if (t) titles[key] = t; }
+  return { pool, dna: pick(dna, ids), facts: pick(facts, keys), notes: reviewNotes, sizes: sizes || {}, titles };
 }
 
 // ============================================================
@@ -128,7 +131,8 @@ export function summary(report) {
     `Dauer: ${report.minutes} Minuten · KI: ${report.ai ? "ja" : "nein"} · Hardcover: ${report.hardcover ? "ja" : "nein"} · Pool: ${report.pool} Bücher`, "",
     "**Noch offen** (kommt beim nächsten Lauf dran): " + [["Reihen/Originaltitel", report.factsOpen], ["Buch-DNA", report.dnaOpen],
       ["Rezensionen", report.reviewsOpen], ["Hardcover", report.hardcoverOpen], ["Bände der Reihen", report.volumesOpen]]
-      .map(([name, n]) => `${name} ${n || 0}`).join(" · "), ""];
+      // Hardcover is looked up in Python (see "Nachschlagen (Python)" above): no number here
+      .filter(([, n]) => n === undefined || n === null || typeof n === "number").map(([name, n]) => `${name} ${n || 0}`).join(" · "), ""];
   if (report.hardcoverError) lines.push(`Hardcover-Fehler: ${report.hardcoverError}`, "");
   // what was filled in from the work (other spelling or language), without AI
   const w = report.work;

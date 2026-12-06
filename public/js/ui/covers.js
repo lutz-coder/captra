@@ -7,15 +7,23 @@
 // If there is no image (or the device is offline), the <img> disappears and the placeholder stays.
 
 import { shortTitle } from "../data/books.js";
+import { LANG } from "../i18n.js";
 import { esc } from "./dom.js";
 import { coverFor } from "./live.js";
 import { originalOf } from "../stats/series.js";
+import { hardcoverOf } from "./engine_state.js";
+import { shownTitle, translated } from "./titles.js";
 
 // Books without an ISBN (mostly from the suggestion pool) also send the original title the AI named.
 // If the server finds nothing under the German title, it searches Hardcover with it (missing covers in the pool).
+// With the title in your language (ui/titles.js) the server searches the cover of that edition: no ISBN (that is
+// the edition you have) and its own entry in the cover table (id with the language).
 export function coverUrl(book) {
-  const params = { id: book.id, isbn: book.isbn || "", title: shortTitle(book), author: book.author || "" };
-  const original = book.isbn ? "" : originalOf(book);
+  const other = translated(book);
+  const params = other
+    ? { id: `${book.id}:${LANG}`, isbn: "", title: shownTitle(book), author: book.author || "" }
+    : { id: book.id, isbn: book.isbn || "", title: shortTitle(book), author: book.author || "" };
+  const original = book.isbn && !other ? "" : originalOf(book);
   if (original && original.toLowerCase() !== params.title.toLowerCase()) params.orig = original;
   return `/api/cover?${new URLSearchParams(params)}`;
 }
@@ -49,12 +57,19 @@ export function cover(book, size = "") {
   // Hardcover is searched with the original title and therefore often has the English cover. So the server
   // first searches with your (German) title and the ISBN; the Hardcover image is only the fallback when it finds nothing
   // (then no cover is missing either).
-  const extra = typeof book.image === "string" && book.image.startsWith("https://") ? book.image : "";
-  const img = goodreads
+  // Books saved from a suggestion ("Will ich lesen", since 4.5 an app entry) lost that image: then the one the
+  // engine found on Hardcover for the book (Alte Sorten, Der Medicus had no cover at all)
+  const image = book.image || (hardcoverOf(book) || {}).image || "";
+  const extra = typeof image === "string" && image.startsWith("https://") ? image : "";
+  // Title in the other language: that edition's cover first (Hardcover's image is often the English one),
+  // the cover of your own edition only as the fallback
+  const img = translated(book)
+    ? `<img src="${esc(LANG === "en" && extra ? extra : server)}" data-fallback="${esc(LANG === "en" && extra ? server : extra || goodreads)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : goodreads
     ? `<img src="${esc(goodreads)}" data-fallback="${esc(server)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : extra
       ? `<img src="${esc(server)}" data-fallback="${esc(extra)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
       : `<img src="${esc(server)}" alt="" loading="lazy">`;
   // data-book-info: tapping opens the book window (book_popup.js)
-  return `<span class="${css}" data-book-info="${esc(book.id)}"><span class="cover-ph" translate="no">${esc(shortTitle(book))}</span>${img}</span>`;
+  return `<span class="${css}" data-book-info="${esc(book.id)}"><span class="cover-ph" translate="no">${esc(shownTitle(book))}</span>${img}</span>`;
 }

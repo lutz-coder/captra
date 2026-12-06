@@ -37,7 +37,7 @@ import { cachedSizes } from "../server/series_sizes.js";
 import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, seedCatalog } from "../server/works.js";
-import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, workGroups } from "../server/work_groups.js";
+import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
@@ -147,7 +147,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
 
   // all spellings and languages of a book = one work (server/work_groups.js)
   const knownBriefs = await readBriefs(db, keyed.map((b) => b.key));
-  const groups = workGroups(knownBriefs, await readWorks(db));
+  const worksRows = await readWorks(db);
+  const groups = workGroups(knownBriefs, worksRows);
   linkSubtitles(groups, keyed);
   // almost identical titles by the same author ("Der zerbrochne Krug" = "Der zerbrochene Krug")
   const similarLinked = linkSimilarTitles(groups, keyed);
@@ -338,6 +339,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // Hardcover from the same work (Hardcover often only knows the English edition)
   report.work.hardcover = fillByWork(hcInfo, hcList.map((b) => ({ id: b.key, key: b.key })), groups, (h) => Boolean(h && (h.rating || h.id))).length;
   if (hcResult.error) report.hardcoverError = hcResult.error;
+  // German and English title per work (the app shows titles in the language you chose). After all linking above.
+  const titlesOf = workTitles(groups, worksRows, knownBriefs);
   // your Hardcover library (exact entries instead of a title search; as in ui/pages/recs.js loadLibrary)
   let library = [];
   if (env.HARDCOVER_TOKEN && lookups) {
@@ -411,9 +414,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (outputDir) {
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
-        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly })));
+        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly, titlesOf })));
       }
-      profileReport.data = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes }) });
+      profileReport.data = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf }) });
       log(`Profile prepared (${profileReport.withDna} books with book DNA), ${profileReport.seconds} s`);   // no profile name: the log is public
     } catch (error) {
       profileReport.error = error.stack || error.message;

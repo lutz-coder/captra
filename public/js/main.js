@@ -32,6 +32,7 @@ import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
 import * as dataPage from "./ui/pages/data.js";
 import * as formatsPage from "./ui/pages/formats.js";
+import * as friendData from "./ui/friends.js";
 import * as friendsPage from "./ui/pages/friends.js";
 import * as listsPage from "./ui/pages/lists.js";
 import * as overviewPage from "./ui/pages/overview.js";
@@ -145,6 +146,7 @@ async function refreshNow() {
     const books = await bookData.fetchBooks();
     if (books) redraw();
     await refreshLive(true);
+    await friendData.refresh(() => {}, true);   // the friends' shelves too, without waiting time
     label.textContent = fromDevice || books ? "Neues geholt" : "Aktuell";
     router.renderCurrentPage();
   } finally {

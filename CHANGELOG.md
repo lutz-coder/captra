@@ -3,6 +3,9 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.3.1 (December 2026)
+- "Du und …": audiobook share from the format chosen in the app (Buch/Hörbuch), not from the Goodreads edition.
+
 ## 4.3 (December 2026)
 - Overview: new "Freund:innen" card under "Zuletzt gelesen": what the other profiles finished, started or saved in
   the last 14 days, one row per person (avatar, up to 3 covers, counts; tap to expand). Includes their live

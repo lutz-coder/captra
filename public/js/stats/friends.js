@@ -10,6 +10,7 @@
 
 import { DNF, READ, READING, TO_READ, isRead } from "../data/books.js";
 import { addDays, daysBetween } from "../data/dates.js";
+import { formatOf } from "./formats.js";
 import { pagesPerDay } from "./pace.js";
 import { findWork, readByAuthor } from "./recommend.js";
 
@@ -95,8 +96,9 @@ export const MIN_SHARED = 3;     // below this many books rated by both, no "how
 export const DISAGREE = 2;       // a disagreement: at least this many stars apart
 export const FAVOURITE = 4.5;    // their favourites: at least this many stars (whole stars on Goodreads: 5)
 
-// "Du und …": me and them, both { books }. today for the last-12-months figures.
-export function compare(mine, theirs, today) {
+// "Du und …": me and them, both { books }. today for the last-12-months figures,
+// formats = each one's settings.formats (Buch/Hörbuch chosen in the app).
+export function compare(mine, theirs, today, myFormats = {}, theirFormats = {}) {
   const theirIndex = byAuthorAll(theirs);
   const myIndex = byAuthorAll(mine);
   const pairs = [];
@@ -122,23 +124,28 @@ export function compare(mine, theirs, today) {
     shared: pairs, rated: rated.length, meanGap,
     alike: rated.length >= MIN_SHARED ? Math.round((close / rated.length) * 100) : null,
     disagreements, favourites, together,
-    me: figures(mine, today), them: figures(theirs, today),
+    me: figures(mine, today, myFormats), them: figures(theirs, today, theirFormats),
   };
 }
 
 // Side by side: books in the last 12 months, pages per book, average stars, pages per day, share of audiobooks
-export function figures(books, today) {
+// Audiobook share: of the books with a chosen format (settings.formats); without any choice, from the
+// Goodreads edition ("Binding"), which is often not the one really read.
+export function figures(books, today, formats = {}) {
   const since = addDays(today, -364);
   const year = books.filter((b) => isRead(b) && b.dateRead && b.dateRead >= since && b.dateRead <= today);
   const withPages = year.filter((b) => b.pages);
   const rated = books.filter((b) => isRead(b) && b.rating);
-  const audio = year.filter((b) => /audio|hörbuch|mp3|cd/i.test(b.binding || ""));
+  const chosen = year.filter((b) => formatOf(b, formats) !== "open");
+  const audioShare = chosen.length
+    ? chosen.filter((b) => formatOf(b, formats) === "audio").length / chosen.length
+    : year.length ? year.filter((b) => /audio|hörbuch|mp3|cd/i.test(b.binding || "")).length / year.length : null;
   return {
     books: year.length,
     pages: withPages.length ? Math.round(withPages.reduce((s, b) => s + b.pages, 0) / withPages.length) : null,
     rating: rated.length ? Math.round((rated.reduce((s, b) => s + b.rating, 0) / rated.length) * 10) / 10 : null,
     perDay: year.length ? Math.round(pagesPerDay(books, 365, today) || 0) : null,
-    audio: year.length ? Math.round((audio.length / year.length) * 100) : null,
+    audio: audioShare === null ? null : Math.round(audioShare * 100),
     total: books.filter(isRead).length,
   };
 }

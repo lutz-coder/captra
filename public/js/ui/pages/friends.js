@@ -14,7 +14,7 @@ import { el, esc, num, on, setHtml, show, starIcons } from "../dom.js";
 import * as friendData from "../friends.js";
 import { avatarHtml } from "../profiles.js";
 import { register, renderCurrentPage, showPage } from "../router.js";
-import { state } from "../state.js";
+import { settings, state } from "../state.js";
 
 const KIND = { finished: "beendet", started: "angefangen", added: "gemerkt" };
 const MAX_LIST = 8;       // books per section on "Du und …" (the rest behind "alle")
@@ -87,7 +87,7 @@ register("friends", () => {
 
 function compareHtml(friend) {
   const day = today();
-  const c = compare(state.books, friend.books, day);
+  const c = compare(state.books, friend.books, day, settings.formats, (friend.settings || {}).formats);
   const name = firstName(friend.profile);
   offer([...c.favourites, ...c.together.map((p) => p.theirs), ...c.shared.map((p) => p.theirs)]);
   const parts = [];

@@ -414,6 +414,7 @@ export const EN = {
   "{t1} Autor:innen · {n2} % mit nur einem Buch": "{t1} authors · {n2} % with only one book",
   // data.js
   "und {n1} weitere": "and {n1} more",
+  "und {n1} weitere gemerkt": "and {n1} more saved",
   "{n1} Bücher übernommen.": "{n1} books taken over.",
   "Geändert: {n1} (z. B. Sterne, Regal oder Lesedatum).": "Changed: {n1} (e.g. stars, shelf or date read).",
   "Nichts hat sich geändert.": "Nothing has changed.",

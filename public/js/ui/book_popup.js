@@ -27,7 +27,7 @@ import { daysBetween, formatDate, today } from "../data/dates.js";
 import { SHELVES, appKey, setAppBook } from "../stats/app_books.js";
 import { TAG_NAMES } from "../stats/dna.js";
 import { formatOf } from "../stats/formats.js";
-import { whoReadIt } from "../stats/friends.js";
+import { byAuthorAll, ownCopy, whoReadIt } from "../stats/friends.js";
 import { LANGUAGES, SOURCE_TEXT, languageInfo } from "../stats/languages.js";
 import { readingPeriod } from "../stats/pace.js";
 import { placeOf } from "../stats/places.js";
@@ -78,9 +78,18 @@ export function closeBook() {
 // and buttons/selects in a book row have their own job.
 const IGNORE_INSIDE = "#game-stack, button, select, input, a, .review";
 
-// The book for the id: what you are reading (with progress), otherwise from the export
+// The book for the id: what you are reading (with progress), otherwise from the export. A book of someone else
+// (friend, suggestion) that you have too opens as YOUR book: "Bei dir" shows your shelf and stars, "Freund:innen"
+// still lists them.
+let ownIndex = { books: null, index: null };
 function find(id) {
-  return currentBooks().find((b) => b.id === id) || state.books.find((b) => b.id === id) || others.get(id) || null;
+  const mine = currentBooks().find((b) => b.id === id) || state.books.find((b) => b.id === id);
+  if (mine) return mine;
+  const other = others.get(id);
+  if (!other) return null;
+  if (ownIndex.books !== state.books) ownIndex = { books: state.books, index: byAuthorAll(state.books) };
+  const own = ownCopy(other, state.books, ownIndex.index);
+  return (own && (currentBooks().find((b) => b.id === own.id) || own)) || other;
 }
 
 const isMine = (book) => !others.has(book.id) || state.books.some((b) => b.id === book.id);
@@ -91,8 +100,8 @@ export function openBook(id) {
   const book = find(id);
   if (!book) return;
   const dialog = el("book-popup");
-  if (dialog.open && openId && openId !== id) trail.push(openId);
-  openId = id;
+  if (dialog.open && openId && openId !== book.id) trail.push(openId);
+  openId = book.id;   // your own copy, if the id was someone else's (find)
   draw(book);
   if (!dialog.open) {
     dialog.showModal();

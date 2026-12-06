@@ -12,11 +12,12 @@ import { DNF, READ, READING, TO_READ, isRead } from "../data/books.js";
 import { addDays, daysBetween } from "../data/dates.js";
 import { formatOf } from "./formats.js";
 import { pagesPerDay } from "./pace.js";
-import { findWork, readByAuthor } from "./recommend.js";
+import { findWork, readByAuthor, sameAuthor } from "./recommend.js";
 
 export const FEED_DAYS = 14;        // the card shows what happened in the last two weeks
 export const COVERS_PER_ROW = 3;    // small covers per person
 export const MAX_ROWS = 5;          // people on the card (the most recent first)
+export const MAX_ADDED = 3;         // "gemerkt" books listed per person (someone who saves 20 books does not fill the card)
 
 // What one person did in the last `days` days, newest first: [{ kind: "finished" | "started" | "added", date, book }]
 //   books:   the person's books (export with all additions, stats/profile_books.js)
@@ -48,7 +49,8 @@ export function events(books, { current = null, live = [], today, days = FEED_DA
   return list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : order[a.kind] - order[b.kind]));
 }
 
-// One row per person: { profile, latest, counts: { finished, started, added }, single, books }
+// One row per person: { profile, latest, counts: { finished, started, added }, events, moreAdded, single, books }
+//   events: everything finished/started, but only the newest MAX_ADDED "gemerkt" (moreAdded: how many more)
 //   single: the only event if there is exactly one finished/started book (then the row names its title)
 //   books:  up to COVERS_PER_ROW books for small covers: finished first, then started, then added
 // Persons without anything new are left out; the most recent comes first.
@@ -58,10 +60,13 @@ export function bundle(people) {
     if (!list.length) continue;
     const counts = { finished: 0, started: 0, added: 0 };
     for (const e of list) counts[e.kind] += 1;
-    const shown = [...list].sort((a, b) => rank(a) - rank(b));
+    // the count stays complete ("12 gemerkt"), only the newest MAX_ADDED are listed
+    let added = 0;
+    const listed = list.filter((e) => e.kind !== "added" || ++added <= MAX_ADDED);
+    const shown = [...listed].sort((a, b) => rank(a) - rank(b));
     const main = list.filter((e) => e.kind !== "added");
     rows.push({
-      profile, latest: list[0].date, counts, events: list,
+      profile, latest: list[0].date, counts, events: listed, moreAdded: counts.added - Math.min(counts.added, MAX_ADDED),
       single: main.length === 1 ? main[0] : null,
       books: shown.slice(0, COVERS_PER_ROW).map((e) => e.book),
     });
@@ -79,6 +84,15 @@ export function byAuthorAll(books) {
     map.get(key).push(b);
   }
   return map;
+}
+
+// Your own entry of a book someone else has (a friend's book, a suggestion): the same work in your books, or null.
+// "Die schönste Version" opened from Person 6's list should show your shelf and stars under "Bei dir".
+// index: byAuthorAll(yourBooks), if already at hand
+export function ownCopy(book, yourBooks, index = null) {
+  if (!book || !book.author) return null;
+  const mine = findWork(book, index || byAuthorAll(yourBooks || []));
+  return mine && sameAuthor(mine.author, book.author) ? mine : null;
 }
 
 // Who of the others knows the book: [{ profile, book }] (their entry: shelf, stars, date)

@@ -18,3 +18,26 @@ test("without any chosen format the Goodreads edition counts", () => {
   assert.equal(figures(books, TODAY, {}).audio, 50);
   assert.equal(figures([], TODAY, {}).audio, null);
 });
+
+test("a friend's book you have too is your own copy (book page 'Bei dir')", async () => {
+  const { ownCopy } = await import("../../public/js/stats/friends.js");
+  const { makeBook: mk } = await import("../../public/js/data/books.js");
+  const mine = [mk({ id: "1", title: "Die schönste Version: Roman", author: "Ruth-Maria Thomas", shelf: "read", rating: 4 }),
+    mk({ id: "2", title: "Alice im Wunderland", author: "Lewis Carroll", shelf: "read" })];
+  const tills = mk({ id: "t9", title: "Die schönste Version", author: "Ruth-Maria  Thomas", shelf: "read" });
+  assert.equal(ownCopy(tills, mine).id, "1");
+  assert.equal(ownCopy(mk({ id: "x", title: "Alice im Wunderland", author: "Jonathan Carroll" }), mine), null);   // another Carroll
+  assert.equal(ownCopy(mk({ id: "y", title: "Momo", author: "Michael Ende" }), mine), null);
+});
+
+test("friends card: many saved books count fully but only the newest few are listed", async () => {
+  const { bundle, MAX_ADDED } = await import("../../public/js/stats/friends.js");
+  const { makeBook: mk } = await import("../../public/js/data/books.js");
+  const events = [{ kind: "finished", date: "2026-12-06", book: mk({ id: "f", title: "Dune" }) },
+    ...Array.from({ length: 12 }, (_, i) => ({ kind: "added", date: `2026-12-0${5 - Math.floor(i / 4)}`, book: mk({ id: `a${i}`, title: `Buch ${i}` }) }))];
+  const [row] = bundle([{ profile: { id: "person7" }, events }]);
+  assert.equal(row.counts.added, 12);
+  assert.equal(row.events.filter((e) => e.kind === "added").length, MAX_ADDED);
+  assert.equal(row.moreAdded, 12 - MAX_ADDED);
+  assert.equal(row.events[0].kind, "finished");
+});

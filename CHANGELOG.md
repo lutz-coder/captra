@@ -3,6 +3,12 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.6.2 (December 2026)
+- Book page: a friend's book (or any other book) that you have too opens as your own copy, so "Bei dir" shows your
+  shelf and stars ("Die schönste Version" from Person 6's list). Same work by `findWork` + `sameAuthor` (`ownCopy`).
+- Friends card: someone who saves many books shows only the newest three "gemerkt" ones, plus "und N weitere gemerkt"
+  (the count stays complete).
+
 ## 4.6.1 (December 2026)
 - Titles in your language: the engine sends the German and English title of each work (your books, pool, lanes,
   "Will ich lesen"; `server/work_groups.js workTitles`), the app shows the one of the interface language

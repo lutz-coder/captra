@@ -57,7 +57,8 @@ function rowHtml(row, day) {
   const expanded = open.has(id);
   const covers = row.books.map((b) => cover(b, "small")).join("");
   const books = row.events.map((e) => `<li>${cover(e.book, "small")}<span><small>${esc(KIND[e.kind])} · ${esc(agoText(e.date, day))}</small>`
-    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span></li>`).join("");
+    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span></li>`).join("")
+    + (row.moreAdded ? `<li class="note">und ${num(row.moreAdded)} weitere gemerkt</li>` : "");
   return `<li class="fr-row${expanded ? " open" : ""}">`
     + `<button type="button" class="fr-head" data-friend-row="${esc(id)}" aria-expanded="${expanded}">`
     + `<span class="avatar fr-avatar">${avatarHtml(row.profile)}</span>`

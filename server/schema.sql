@@ -368,3 +368,19 @@ CREATE TABLE IF NOT EXISTS reactions (
 );
 CREATE INDEX IF NOT EXISTS reactions_created ON reactions (created);
 CREATE UNIQUE INDEX IF NOT EXISTS reactions_one_like ON reactions (owner, target, author) WHERE kind = 'like';
+
+-- Books from the Goodreads widgets, a source of each person's book data (server/widget_books.js creates them on first use too)
+CREATE TABLE IF NOT EXISTS widget_books (
+  profile    TEXT    NOT NULL,
+  kind       TEXT    NOT NULL,              -- started (currently-reading), finished (read), added (to-read)
+  review_id  TEXT    NOT NULL,
+  data       TEXT    NOT NULL,              -- JSON: title, author, cover, rating, review, date (first seen, "" = not fresh), position, gone
+  updated    INTEGER NOT NULL,
+  PRIMARY KEY (profile, kind, review_id)
+);
+CREATE TABLE IF NOT EXISTS widget_shelves (
+  profile    TEXT    NOT NULL,
+  kind       TEXT    NOT NULL,
+  checked    INTEGER NOT NULL,              -- last report (no row yet = the next report is the first look)
+  PRIMARY KEY (profile, kind)
+);

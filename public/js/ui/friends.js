@@ -5,16 +5,17 @@
 //      (the same copy the app uses when you switch to that profile)
 //   2. their settings and live shelf, which the sync brings to every device anyway (p:<profile>:goodreads_…)
 //   3. their Goodreads shelves through the official widget (like your own live shelf, ui/live.js), at most
-//      every FRIENDS_MINUTES and one after the other ("Aktualisieren" asks right away). What is there and not yet
-//      in their export counts from the day this device first saw it. The very first look at a shelf only takes
-//      note (no dates known yet).
+//      every FRIENDS_MINUTES and one after the other ("Aktualisieren" asks right away). Since 4.10 a source of
+//      their book data on the server (server/widget_books.js, /api/widget): every device reports what it sees,
+//      the server decides what is new. What is there and not yet in their export counts from the day a device
+//      first saw it; the very first look at a shelf only takes note (no dates known yet).
 // Stars and reviews: whichever is newer, this file's own look (3.) or the live shelf the app stored when someone
 // opened that profile (2., ui/live.js). So both show the same stars.
 // The calculations (feed, comparison, who read a book) are in stats/friends.js.
 
 import { READ, READING, TO_READ, makeBook } from "../data/books.js";
 import { today } from "../data/dates.js";
-import { byAuthorAll, markGone, seenShelf } from "../stats/friends.js";
+import { byAuthorAll } from "../stats/friends.js";
 import * as liveShelf from "../stats/live_shelf.js";
 import { LIVE_KEY, SETTINGS_KEY, liveData, prepareBooks, profileSettings } from "../stats/profile_books.js";
 import { loadShelf } from "./goodreads_widget.js";
@@ -25,9 +26,8 @@ import { request } from "./sync.js";
 const FRIENDS_MINUTES = 60;    // ask Goodreads for a friend's shelves at most this often
 const CHECK_MINUTES = 10;      // ask the server for newer books at most this often
 const WIDGET_BOOKS = 10;       // newest books per shelf
-const MAX_GONE = 200;          // remembered books that left a friend's shelves (so they are not new when they come back)
 const RATED_BOOKS = 30;        // "read": this many, for their newest stars (the export may be older)
-const SEEN_KEY = "captra_friends_live";   // this device only: what it saw on the friends' shelves, and when
+const SEEN_KEY = "captra_friends_live";   // copy of the widget books from the server (server/widget_books.js), per profile
 const SHELVES = [["currently-reading", "started", "date_added"], ["read", "finished", "date_read"], ["to-read", "added", "date_added"]];
 
 const cacheKey = (profile) => `lesestatistik_cache:${profile}`;
@@ -73,7 +73,8 @@ function prepare(profile, data) {
   const e = entries(profile);
   const settings = profileSettings(e, profile);
   const live = liveData(e, profile);
-  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, today: today() });
+  const widget = (json(SEEN_KEY, {})[profile] || {}).items || null;
+  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, widget, today: today() });
   const { current } = prepared;
   // their newest stars and reviews from the Goodreads widget win over their export (for "Du und …" too)
   const books = liveShelf.withLiveRatings(prepared.books, ratedItems(profile, live));
@@ -125,6 +126,11 @@ export function refresh(onChange = () => {}, force = false) {
         log.warning(`Bücher von ${p.name || p.id} nicht geladen: ${error.message}`);
       }
     }
+    try {
+      if (await fetchWidgetBooks()) changed = true;
+    } catch (error) {
+      log.warning(`Widget-Bücher nicht geladen: ${error.message}`);
+    }
     for (const p of others()) {
       try {
         if (await fetchShelves(p.id, force)) changed = true;
@@ -153,7 +159,9 @@ async function fetchBooks(profile) {
   return true;
 }
 
-// The three shelves of a friend through the Goodreads widget (only with a Goodreads id in their settings)
+// The three shelves of a friend through the Goodreads widget. Since 4.10 the widget is a source of their book data
+// on the server (server/widget_books.js): this device reports what it sees, the server decides what is new (the
+// same for every device) and answers with all their widget books. This device keeps a copy (SEEN_KEY).
 async function fetchShelves(profile, force = false) {
   const settings = profileSettings(entries(profile), profile);
   const user = settings.goodreads_id;
@@ -161,30 +169,49 @@ async function fetchShelves(profile, force = false) {
   const all = json(SEEN_KEY, {});
   const mine = all[profile] || { fetched: 0, items: {} };
   if (!force && Date.now() - mine.fetched < FRIENDS_MINUTES * 60 * 1000) return false;
-  const first = !mine.fetched;
-  const day = today();
-  let changed = false;
-  let rated = false;   // new or changed stars: their books are prepared again
-  const stillThere = new Set();
+  const before = JSON.stringify(mine.items);
   for (const [shelf, kind, sort] of SHELVES) {
     // "read" through the Custom Widget: with their stars and review
     const custom = shelf === "read";
     const html = await loadShelf(user, shelf, custom ? RATED_BOOKS : WIDGET_BOOKS, sort, { custom });
-    if (!html.includes(custom ? "gr_custom" : "gr_grid")) {   // not loaded or unknown format: keep the old state
-      for (const key of Object.keys(mine.items)) if (mine.items[key].kind === kind) stillThere.add(key);
-      continue;
-    }
-    const r = seenShelf(mine.items, liveShelf.parseWidget(html), { kind, custom, first, day, recentCount: WIDGET_BOOKS });
-    for (const key of r.keys) stillThere.add(key);
-    changed = changed || r.changed;
-    rated = rated || r.rated;
+    if (!html.includes(custom ? "gr_custom" : "gr_grid")) continue;   // not loaded or unknown format: keep the old state
+    const items = await reportShelf(profile, shelf, liveShelf.parseWidget(html), mine.items, kind);
+    if (items) mine.items = items;
   }
-  // what is no longer on the shelves (the export has it by now, it moved to another shelf, or the widget left it
-  // out once) is only marked: should it come back, it is not new. The oldest marks are dropped after MAX_GONE.
-  markGone(mine.items, stillThere, Date.now(), MAX_GONE);
   mine.fetched = Date.now();
   all[profile] = mine;
   saveLocal(SEEN_KEY, JSON.stringify(all));
-  if (rated || changed) loaded.delete(profile);
-  return changed || rated;
+  const changed = JSON.stringify(mine.items) !== before;
+  if (changed) loaded.delete(profile);
+  return changed;
+}
+
+// Reports one shelf (the days this device saw before 4.10 go along; the server only uses them the very first time)
+// → all widget books of the profile, or null (offline: the old state stays)
+export async function reportShelf(profile, shelf, list, known = {}, kind = "") {
+  const items = list.map((item) => ({ ...item, date: (known[`${kind}|${item.reviewId}`] || {}).date || "" }));
+  try {
+    const result = await request("POST", "api/widget", { profile, shelf, items, day: today() });
+    return result && result.items ? result.items : null;
+  } catch (error) {
+    log.warning(`Goodreads-Regal nicht gespeichert: ${error.message}`);
+    return null;
+  }
+}
+
+// What the other devices reported (all profiles at once): → true when something changed
+async function fetchWidgetBooks() {
+  const { books } = await request("GET", "api/widget");
+  if (!books || typeof books !== "object") return false;
+  const all = json(SEEN_KEY, {});
+  let changed = false;
+  for (const [profile, items] of Object.entries(books)) {
+    const mine = all[profile] || { fetched: 0, items: {} };
+    if (JSON.stringify(mine.items) === JSON.stringify(items)) continue;
+    all[profile] = { ...mine, items };
+    loaded.delete(profile);
+    changed = true;
+  }
+  if (changed) saveLocal(SEEN_KEY, JSON.stringify(all));
+  return changed;
 }

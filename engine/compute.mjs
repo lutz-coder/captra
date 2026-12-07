@@ -37,6 +37,7 @@ import { cachedSizes } from "../server/series_sizes.js";
 import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
+import { readWidget } from "../server/widget_books.js";
 import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
@@ -120,10 +121,11 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
 
   // raw data of all profiles (the lookups share them, the tables are for everyone)
   const raw = [];
+  const widget = await readWidget(db);   // books from the Goodreads widgets (server/widget_books.js)
   for (const profile of profiles) {
     const data = await readAll(db, profile);
     const settings = profileSettings(entries, profile);
-    raw.push({ profile, data, settings, live: liveData(entries, profile) });
+    raw.push({ profile, data, settings, live: liveData(entries, profile), widget: widget[profile] || null });
   }
   // If a book has no author, take it from the same title in another profile, the pool or the catalog, when
   // there is exactly one author for it. Only for the computation. Also for books entered only in the app (app_books).
@@ -219,7 +221,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   setSeriesLookup((b) => (b && b.title && b.author ? facts[candidateKey(b.title, b.author)] || null : null));
 
   // 2. Prepare the books (now with first publication)
-  const prepared = raw.map((r) => ({ ...r, ...prepareBooks({ exportBooks: r.data.books, gdpr: r.data.gdpr, settings: r.settings, live: r.live, today }) }));
+  const prepared = raw.map((r) => ({ ...r, ...prepareBooks({ exportBooks: r.data.books, gdpr: r.data.gdpr, settings: r.settings, live: r.live, widget: r.widget, today }) }));
   // Books that only appear while preparing (e.g. only in the Goodreads widget, from the GDPR copy or with a
   // differently spelled title) were not on the list for briefs and never got book DNA
   const addition = [];

@@ -15,6 +15,7 @@ import { READING, titleKey } from "../data/books.js";
 import { addDays, today } from "../data/dates.js";
 import { applyStartDates } from "../stats/corrections.js";
 import * as liveShelf from "../stats/live_shelf.js";
+import { reportShelf } from "./friends.js";
 import { loadShelf } from "./goodreads_widget.js";
 import * as log from "./log.js";
 import { COVERS_KEY, LIVE_KEY, currentProfile, loadJson, remove, saveJson } from "./storage.js";
@@ -141,6 +142,9 @@ async function doRefresh(user, force, onChange) {
   }
   state.liveError = "";
   saveJson(LIVE_KEY, { fetched: now, items, read });
+  // the widget is a source of your book data on the server too (server/widget_books.js), like for the others
+  const known = Object.fromEntries(Object.entries(settings.live_read_seen || {}).map(([id, date]) => [`finished|${id}`, { date }]));
+  reportShelf(currentProfile(), "currently-reading", items).then(() => reportShelf(currentProfile(), "read", read, known, "finished"));
   const day = today();
   // first fetch: for older profiles the earliest day the app has already remembered
   if (!settings.live_since) settings.live_since = [day, ...Object.values(settings.live_seen)].sort()[0];

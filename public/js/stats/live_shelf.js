@@ -122,8 +122,9 @@ export function merge(books, live, firstSeen, today, info = {}) {
   const added = [];
   const used = new Set();
   for (const item of live) {
-    if (!firstSeen[item.reviewId]) firstSeen[item.reviewId] = today;
-    const seen = firstSeen[item.reviewId];
+    // "" = known as not fresh (widget source, server/widget_books.js): read, but without a date ("früher gelesen")
+    if (!(item.reviewId in firstSeen) || firstSeen[item.reviewId] == null) firstSeen[item.reviewId] = today;
+    const seen = firstSeen[item.reviewId] || null;
     const candidates = byKey.get(titleKey(item.shortTitle)) || byKey.get(titleKey(item.title)) || [];
     // preferably the book that is also on "currently-reading" in the export
     const match = candidates.find((b) => b.shelf === READING) || candidates[0];
@@ -153,6 +154,7 @@ export function merge(books, live, firstSeen, today, info = {}) {
 // Books you finished on Goodreads that are not yet read in the export.
 //   readItems: the shelf "read" from the widget, most recently read first
 //   firstSeen: { reviewId: "2026-11-06" }: this day counts as the read date until the next export arrives
+//              ("" = read, but not fresh: no date)
 // Safety rule: we go through the shelf from the top and stop at the first book the
 // export already knows as read. Everything below is older. So nothing is counted twice.
 // Result: { books: the whole list with the additions, finished: only the newly finished ones }
@@ -166,8 +168,9 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
   for (const item of readItems) {
     const keys = [titleKey(item.title), titleKey(item.shortTitle)];
     if (keys.some((k) => readKeys.has(k))) break;
-    if (!firstSeen[item.reviewId]) firstSeen[item.reviewId] = today;
-    const seen = firstSeen[item.reviewId];
+    // "" = known as not fresh (widget source, server/widget_books.js): read, but without a date ("früher gelesen")
+    if (!(item.reviewId in firstSeen) || firstSeen[item.reviewId] == null) firstSeen[item.reviewId] = today;
+    const seen = firstSeen[item.reviewId] || null;
     const match = keys.map((k) => byKey.get(k)).find(Boolean);
     let book;
     if (match && !changed.has(match.id)) {

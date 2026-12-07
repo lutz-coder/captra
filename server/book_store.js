@@ -12,6 +12,7 @@ export const STORE_TABLES = {
   book_lookup: { columns: ["key", "pages", "author", "year", "checked"], about: "Seitenzahl, Autor:in und Jahr für Bücher ohne Export (ab 3.10)" },
   book_facts: { columns: ["key", "original", "year", "born", "series", "n", "checked"], about: "Originaltitel, Erstveröffentlichung, Geburtsjahr der Autor:in, Reihe und Band, von der KI nachgefragt (ab 3.12.4)" },
   covers: { columns: ["id", "url", "checked"], about: "Gefundene Cover" },
+  widget_books: { columns: ["profile", "kind", "review_id", "data", "updated"], about: "Bücher aus den Goodreads-Widgets, pro Person (ab 4.10)" },
 };
 
 export const PAGE_SIZE = 50;

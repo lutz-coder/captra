@@ -3,6 +3,18 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.10 (December 2026)
+- The Goodreads widgets are a source of each person's book data on the server, next to the export and the GDPR
+  copy (`server/widget_books.js`, tables `widget_books` + `widget_shelves`, created on first use; `/api/widget`).
+  Every device that loads someone's widget (their own in `ui/live.js`, a friend's in `ui/friends.js`) reports the
+  shelf; the server decides what is new (`seenShelf`), so all devices agree and a new phone does not start from
+  zero. Each device keeps a copy (`captra_friends_live`) and fetches what the others reported.
+- The widget has no read date: a book counts as read from the day a device first saw it on "read", until an export
+  knows it. Books that were already there at the first look, or stand below books seen earlier, count as read
+  without a date ("früher gelesen"). The app (friends) and the engine use these books like the own live shelf
+  (`prepareBooks({ widget })`, `widgetRead`), so friends' books from the widget are part of their data everywhere.
+- "Über die App" names the widget and the book stock sources; "Gespeicherte Buchdaten" shows `widget_books`.
+
 ## 4.9 (December 2026)
 - "Erschienen": the scatter chart (publication year against read date) became a time line "Wie alt waren deine
   Bücher beim Lesen?" (`ui/charts/age_timeline.js`, SVG). On the phone the read date runs down (newest at the top),

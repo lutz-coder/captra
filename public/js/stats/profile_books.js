@@ -31,15 +31,31 @@ export function liveData(entries, profile) {
   } catch { return null; }
 }
 
+// The "read" shelf from the widget source (server/widget_books.js), newest first, as liveShelf.finished() wants it:
+// → { read: [...], seen: { reviewId: day or "" } }
+export function widgetRead(widget) {
+  const items = Object.values(widget || {}).filter((x) => x && x.kind === "finished" && !x.gone)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  return {
+    read: items.map((x) => ({ reviewId: x.reviewId, title: x.fullTitle || x.title, shortTitle: x.title, author: x.author || "",
+      rating: x.rating ?? null, review: x.review || "", cover: x.cover || "" })),
+    seen: Object.fromEntries(items.map((x) => [x.reviewId, x.date || ""])),
+  };
+}
+
+// widget: the books the widgets showed (server/widget_books.js readWidget, one profile), a source like live
 // → { books, current }
-export function prepareBooks({ exportBooks, gdpr, settings, live, today }) {
+export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null, today }) {
   let books = applyGdpr(exportBooks, gdpr);
   // start dates: yours from the book page, otherwise the ones the app has seen itself (ui/live.js applyStarts)
   books = applyStartDates(books, settings.start_dates, settings.started_seen);
   books = applyReadDates(books, settings.read_dates);
   // finished on Goodreads but not in the export yet (ui/live.js applyFinished)
-  if (books.length && settings.goodreads_id && live && (live.read || []).length) {
-    books = liveShelf.finished(books, live.read, { ...(settings.live_read_seen || {}) }, today, settings.live_info).books;
+  // The widget source and the own device's live shelf say the same; the device's own first-seen days win.
+  const shared = widgetRead(widget);
+  const read = live && (live.read || []).length ? live.read : shared.read;
+  if (books.length && settings.goodreads_id && read.length) {
+    books = liveShelf.finished(books, read, { ...shared.seen, ...(settings.live_read_seen || {}) }, today, settings.live_info).books;
   }
   books = applyAppBooks(books, settings.app_books);   // entries made in the app win over Goodreads (as in ui/book_data.js)
   books = books.map(withFirstYear).map(withoutEdition);

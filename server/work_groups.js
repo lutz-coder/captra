@@ -11,7 +11,7 @@
 // If a book lacks something (book DNA, Hardcover, series), it gets it from another book of the same group.
 // That costs no AI request and repairs old cases too.
 
-import { candidateKey, coreTitle } from "../public/js/stats/recommend.js";
+import { candidateKey, coreTitle, matchKey } from "../public/js/stats/recommend.js";
 import { shortTitle, titleKey } from "../public/js/data/books.js";
 
 const K = (key) => `k:${key}`;
@@ -40,6 +40,13 @@ export class WorkGroups {
   // two keys belong to the same work
   sameKeys(a, b) { if (a && b) this.#join(K(a), K(b)); }
 
+  // a title of a key, compared across spellings: "Around the World in 80 Days" = "… in Eighty Days",
+  // "Noughts & Crosses" = "Noughts and Crosses" (recommend.js matchKey). author: the key's last name part.
+  sameTitle(key, title, author) {
+    const m = matchKey(title);
+    if (key && author && m.length >= 4) this.#join(K(key), `m:${m}|${author}`);
+  }
+
   // key belongs to a work
   keyToWork(key, work) { if (key && work) this.#join(K(key), W(work)); }
 
@@ -60,11 +67,17 @@ export function workGroups(briefs = {}, works = []) {
     // ("The Collini Case" was missing because titel_en stayed empty in werke)
     if (brief.known) {
       const author = key.split("|")[1] || "";
-      for (const t of [brief.original, brief.en, brief.de]) if (usable(t)) g.sameKeys(key, `${titleKey(t)}|${author}`);
+      for (const t of [brief.original, brief.en, brief.de]) {
+        if (usable(t)) g.sameKeys(key, `${titleKey(t)}|${author}`);
+        g.sameTitle(key, t, author);
+      }
     }
   }
   for (const w of works) {
-    for (const t of [w.original, w.title_en, w.title_de]) g.titleToWork(t, w.author, w.work);
+    for (const t of [w.original, w.title_en, w.title_de]) {
+      g.titleToWork(t, w.author, w.work);
+      if (usable(t)) g.sameTitle(candidateKey(t, w.author), t, candidateKey("", w.author).slice(1));
+    }
   }
   return g;
 }
@@ -250,4 +263,32 @@ export function workTitles(groups, works = [], briefs = {}) {
     const t = byGroup.get(groups.of(key));
     return t && (t.en || t.de) ? { ...t } : null;
   };
+}
+
+// For the app: which keys of all profiles are one work (only works with more than one spelling; key → number).
+// The app compares books of different people with it ("Du und …", who read a book): "In 80 Tagen um die Welt"
+// (you) = "Reise um die Welt in 80 Tagen" (Person 6). keysByProfile: { profile: [keys] }
+// → { works: { key: n }, acrossProfiles: works whose spellings come from at least two people }
+export function sharedWorks(groups, keysByProfile) {
+  const byRoot = new Map();
+  for (const [profile, keys] of Object.entries(keysByProfile)) {
+    for (const key of keys) {
+      const root = groups.of(key);
+      if (!byRoot.has(root)) byRoot.set(root, { keys: new Set(), profiles: new Map() });
+      const g = byRoot.get(root);
+      g.keys.add(key);
+      if (!g.profiles.has(profile)) g.profiles.set(profile, new Set());
+      g.profiles.get(profile).add(key);
+    }
+  }
+  const works = {};
+  let n = 0, acrossProfiles = 0;
+  for (const g of byRoot.values()) {
+    if (g.keys.size < 2) continue;
+    n += 1;
+    for (const key of g.keys) works[key] = n;
+    const spellings = new Set([...g.profiles.values()].map((keys) => [...keys].sort().join(",")));
+    if (g.profiles.size >= 2 && spellings.size >= 2) acrossProfiles += 1;
+  }
+  return { works, acrossProfiles };
 }

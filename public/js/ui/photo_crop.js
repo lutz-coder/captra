@@ -122,12 +122,18 @@ export async function cropPhoto(file) {
 
   const answer = await new Promise((resolve) => {
     const finish = (value) => {
-      el("crop-ok").onclick = el("crop-cancel").onclick = dialog.oncancel = null;
+      el("crop-ok").onclick = el("crop-cancel").onclick = dialog.oncancel = dialog.onclick = null;
       resolve(value);
     };
     el("crop-ok").onclick = () => finish(true);
     el("crop-cancel").onclick = () => finish(false);
     dialog.oncancel = () => finish(false);   // Esc-Taste
+    // a tap outside the window (on the dark backdrop) cancels too
+    dialog.onclick = (event) => {
+      const r = dialog.getBoundingClientRect();
+      const outside = event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+      if (event.target === dialog && outside) finish(false);
+    };
   });
 
   canvas.removeEventListener("pointerdown", onDown);

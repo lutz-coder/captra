@@ -22,7 +22,7 @@
 import { READ, DNF, READING, TO_READ, shortTitle, titleKey, withoutEdition } from "../public/js/data/books.js";
 import { publicLine, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
-import { candidateKey } from "../public/js/stats/recommend.js";
+import { candidateKey, setWorkLookup } from "../public/js/stats/recommend.js";
 import { originalOf, setSeriesLookup } from "../public/js/stats/series.js";
 import { seriesToSize } from "../public/js/stats/shelf_stats.js";
 import { readAll } from "../server/books.js";
@@ -38,7 +38,7 @@ import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
 import { readWidget } from "../server/widget_books.js";
-import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, workGroups, workTitles } from "../server/work_groups.js";
+import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
@@ -344,6 +344,11 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   if (hcResult.error) report.hardcoverError = hcResult.error;
   // German and English title per work (the app shows titles in the language you chose). After all linking above.
   const titlesOf = workTitles(groups, worksRows, knownBriefs);
+  // which books of all profiles are one work, for the app ("Du und …", who read a book) and findWork here
+  setWorkLookup((key) => groups.of(key));
+  const shared = sharedWorks(groups, Object.fromEntries(prepared.map((p) => [p.profile,
+    [...p.books, ...p.current].map((b) => candidateKey(b.title, b.author))])));
+  report.work.acrossProfiles = shared.acrossProfiles;
   // your Hardcover library (exact entries instead of a title search; as in ui/pages/recs.js loadLibrary)
   let library = [];
   if (env.HARDCOVER_TOKEN && lookups) {
@@ -419,7 +424,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
         await mkdir(outputDir, { recursive: true });
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly, titlesOf, trending })));
       }
-      const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf }) });
+      const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;
       profileReport.dataParts = saved.parts;   // more than 1: bigger than one D1 row, saved in parts
       log(`Profile prepared (${profileReport.withDna} books with book DNA), ${profileReport.seconds} s`);   // no profile name: the log is public

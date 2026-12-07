@@ -14,7 +14,7 @@ import { poolId } from "./python_input.mjs";
 // the app keeps reviews under "id|stars|text length" (ui/review_tone.js stamp)
 export const reviewStamp = (b) => `${b.id}|${b.rating}|${String(b.review || "").length}`;
 
-export function appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf = null }) {
+export function appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf = null, works = {} }) {
   const ids = new Set([...p.books.map((b) => String(b.id)), ...p.current.map((b) => String(b.id)), ...pool.map((b) => poolId(b.key))]);
   const keys = new Set([...p.books, ...p.current].map((b) => candidateKey(b.title, b.author)));
   for (const b of pool) keys.add(b.key);
@@ -28,7 +28,8 @@ export function appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf = nu
   // German and English title of your books and the pool (ui/titles.js): key → { de, en }
   const titles = {};
   if (titlesOf) for (const key of keys) { const t = titlesOf(key); if (t) titles[key] = t; }
-  return { pool, dna: pick(dna, ids), facts: pick(facts, keys), notes: reviewNotes, sizes: sizes || {}, titles };
+  // one work in several spellings, across all profiles (server/work_groups.js sharedWorks; ui/works.js)
+  return { pool, dna: pick(dna, ids), facts: pick(facts, keys), notes: reviewNotes, sizes: sizes || {}, titles, works: works || {} };
 }
 
 // ============================================================
@@ -141,7 +142,8 @@ export function summary(report) {
     lines.push(`**Gleiches Werk, andere Schreibweise/Sprache:** Buch-DNA übernommen ${w.dna} · Buch-DNA aus dem Steckbrief ${w.dnaFromBrief || 0} · Reihe/Originaltitel ${w.facts} · `
       + `Hardcover ${w.hardcover} · Werk zugeordnet ${w.book_brief} · Steckbrief-Anfragen gespart ${w.saved_requests}` + (w.filled ? ` · Bücher für Steckbriefe nachgetragen ${w.filled}` : "")
       + (w.similar ? ` · fast gleiche Titel verbunden ${w.similar}` : "")
-      + (w.hardcoverId ? ` · über die Hardcover-Nummer verbunden ${w.hardcoverId}` : ""), "");
+      + (w.hardcoverId ? ` · über die Hardcover-Nummer verbunden ${w.hardcoverId}` : "")
+      + (w.acrossProfiles ? ` · Übersetzungen zwischen Profilen erkannt ${w.acrossProfiles}` : ""), "");
   }
   if (report.authorsFilled) lines.push(`**Autor:in nachgetragen** (vom selben Titel in einem anderen Profil, Pool oder Vorrat): ${report.authorsFilled} Bücher`, "");
   lines.push(...catalogLines(report));

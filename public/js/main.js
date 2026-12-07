@@ -21,6 +21,7 @@ import * as profiles from "./ui/profiles.js";
 import * as pullRefresh from "./ui/pull_refresh.js";
 import * as router from "./ui/router.js";
 import * as origins from "./ui/series.js";
+import * as workStore from "./ui/works.js";
 import * as engineState from "./ui/engine_state.js";
 import { currentBooks } from "./ui/forecasts.js";
 import { candidateKey } from "./stats/recommend.js";
@@ -163,6 +164,7 @@ async function refreshNow() {
 
 async function start() {
   origins.install();
+  workStore.install();   // same work across translations, from the engine (ui/works.js)
   router.setup();
   controls.setup();
   bookPopup.setup();

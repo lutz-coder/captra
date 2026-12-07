@@ -124,3 +124,12 @@ export function eraLegend() {
   return Object.entries(ERA_NAMES).map(([era, name]) => `<span class="at-legend-item"><i class="at-key era-${era}"></i>${esc(name)}</span>`).join("")
     + `<span class="at-legend-item"><i class="at-key at-five"></i>5 ★</span>`;
 }
+
+// A tap anywhere outside the card closes it (not only inside the chart)
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (event) => {
+    if (event.target.closest(".at-card, circle.at-dot")) return;
+    for (const card of document.querySelectorAll(".at-card:not([hidden])")) card.hidden = true;
+    for (const dot of document.querySelectorAll("circle.at-dot.picked")) dot.classList.remove("picked");
+  });
+}

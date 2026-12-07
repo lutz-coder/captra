@@ -13,7 +13,7 @@ import { originalOf } from "../stats/series.js";
 import { hardcoverOf } from "./engine_state.js";
 import { shownTitle, titleLanguage, translated } from "./titles.js";
 
-// Books without an ISBN (mostly from the suggestion pool) also send the original title the AI named.
+// Books also send the original title the AI named (since 4.11 also with an ISBN).
 // If the server finds nothing under the German title, it searches Hardcover with it (missing covers in the pool).
 // With the title in your language (ui/titles.js) the server searches the cover of that edition: no ISBN (that is
 // the edition you have) and its own entry in the cover table (id with the language).
@@ -22,7 +22,8 @@ export function coverUrl(book) {
   const params = other
     ? { id: `${book.id}:${titleLanguage(book)}`, isbn: "", title: shownTitle(book), author: book.author || "" }
     : { id: book.id, isbn: book.isbn || "", title: shortTitle(book), author: book.author || "" };
-  const original = book.isbn && !other ? "" : originalOf(book);
+  // also with an ISBN: the server uses it only when nothing is found under your title ("Der Medicus" → "The Physician")
+  const original = other ? "" : originalOf(book);
   if (original && original.toLowerCase() !== params.title.toLowerCase()) params.orig = original;
   return `/api/cover?${new URLSearchParams(params)}`;
 }

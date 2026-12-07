@@ -149,3 +149,38 @@ test("same author: full names, initials fit, different first names do not (two C
   assert.equal(sameAuthor("Gabriel García Márquez", "Gabriel Garcia Marquez"), true);
   assert.equal(sameAuthor("", "Carroll"), false);
 });
+
+test("translations: number words, '&', the engine's work number (Verne, Blackman)", async () => {
+  const { matchKey, findWork, readByAuthor, setWorkLookup, candidateKey } = await import("../../public/js/stats/recommend.js");
+  const { makeBook, READ } = await import("../../public/js/data/books.js");
+  const { workGroups, sharedWorks } = await import("../../server/work_groups.js");
+  assert.equal(matchKey("Around the World in Eighty Days"), matchKey("Around the World in 80 Days"));
+  assert.equal(matchKey("Noughts & Crosses"), matchKey("Noughts and Crosses"));
+  assert.equal(matchKey("Zwanzigtausend Meilen unter dem Meer"), matchKey("20.000 Meilen unter dem Meer"));
+  assert.notEqual(matchKey("Dune"), matchKey("Dune Messiah"));
+  // the engine: both German titles have a brief whose English title differs only in spelling → one work
+  const a = candidateKey("In 80 Tagen um die Welt", "Jules Verne");
+  const b = candidateKey("Reise um die Welt in 80 Tagen", "Jules Verne");
+  const c = candidateKey("Himmel und Hölle (Noughts & Crosses, #1)", "Malorie Blackman");
+  const d = candidateKey("Noughts and Crosses", "Malorie Blackman");
+  const briefs = {
+    [a]: { work: "w1", known: true, original: "Le Tour du monde en quatre-vingts jours", en: "Around the World in Eighty Days", de: "" },
+    [b]: { work: "w2", known: true, original: "Le tour du monde en 80 jours", en: "Around the World in 80 Days", de: "" },
+    [c]: { work: "w3", known: true, original: "Noughts & Crosses", en: "Noughts & Crosses", de: "Himmel und Hölle" },
+    [d]: { work: "w4", known: true, original: "Noughts and Crosses", en: "", de: "" },
+  };
+  const groups = workGroups(briefs, []);
+  assert.equal(groups.of(a), groups.of(b));
+  assert.equal(groups.of(c), groups.of(d));
+  assert.notEqual(groups.of(a), groups.of(c));
+  const shared = sharedWorks(groups, { person5: [a, c], person6: [b, d] });
+  assert.equal(shared.acrossProfiles, 2);
+  assert.equal(shared.works[a], shared.works[b]);
+  // the app: Person 6's copy is found for yours through the work number
+  setWorkLookup((key) => shared.works[key] || "");
+  const person6 = [makeBook({ id: "t1", title: "Reise um die Welt in 80 Tagen", author: "Jules Verne", shelf: READ })];
+  const mine = makeBook({ id: "m1", title: "In 80 Tagen um die Welt", author: "Jules Verne", shelf: READ });
+  assert.equal(findWork(mine, readByAuthor(person6))?.id, "t1");
+  setWorkLookup(null);
+  assert.equal(findWork(mine, readByAuthor(person6)), null, "without the engine's knowledge the titles alone do not say it");
+});

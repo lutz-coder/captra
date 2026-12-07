@@ -167,16 +167,28 @@ test("cover search: bilingual titles shortened, pool books again after 3 days", 
   const { searchTitle, openlibraryQueryUrl } = await import("../../server/cover_sources.js");
   assert.equal(searchTitle("Der Hund der Baskervilles / The Hound of the Baskervilles"), "Der Hund der Baskervilles");
   assert.match(openlibraryQueryUrl("Der Medicus", "Noah Gordon"), /q=Der\+Medicus\+Gordon/);
-  const { coverResponse } = await import("../../server/cover_cache.js");
+  const { coverResponse, SEARCH_SINCE } = await import("../../server/cover_cache.js");
   const db = fakeD1();
   const DAY = 86_400_000;
+  const T = SEARCH_SINCE;
   const { cacheName } = await import("../../server/cover_sources.js");
-  await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)").bind(cacheName("pool:der medicus|gordon"), "", 0).run();
+  await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)").bind(cacheName("pool:der medicus|gordon"), "", T).run();
   let asked = 0;
   const fetchFn = async () => { asked++; return new Response("", { status: 404 }); };
   const params = new URLSearchParams({ id: "pool:der medicus|gordon", title: "Der Medicus", author: "Noah Gordon" });
-  await coverResponse(params, db, fetchFn, 2 * DAY);
+  await coverResponse(params, db, fetchFn, T + 2 * DAY);
   assert.equal(asked, 0);            // not yet after 2 days
-  await coverResponse(params, db, fetchFn, 4 * DAY);
+  await coverResponse(params, db, fetchFn, T + 4 * DAY);
   assert.ok(asked > 0);              // searched again after 4 days
+  // your own books: after a week; "no cover" from before 4.11 is searched again right away (now with the original title)
+  await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)").bind(cacheName("42"), "", T - DAY).run();
+  asked = 0;
+  const own = new URLSearchParams({ id: "42", isbn: "9783426", title: "Der Medicus", author: "Noah Gordon", orig: "The Physician" });
+  await coverResponse(own, db, fetchFn, T + DAY);
+  assert.ok(asked > 0, "old 'no cover': again");
+  asked = 0;
+  await coverResponse(own, db, fetchFn, T + 3 * DAY);
+  assert.equal(asked, 0, "just searched: not again within a week");
+  await coverResponse(own, db, fetchFn, T + 9 * DAY);
+  assert.ok(asked > 0, "after a week");
 });

@@ -6,7 +6,7 @@
 //   - knownWork / findWork / sameWorkByDna / readByAuthor: is a book one you already know?
 //   - GENRES: the classic genres from the book DNA tags (filter on the page Vorschläge)
 
-import { DNF, READ, READING, titleKey } from "../data/books.js";
+import { DNF, READ, READING, shortTitle, titleKey } from "../data/books.js";
 import { hasTag } from "./dna.js";
 import { originalOf, seriesOf } from "./series.js";
 
@@ -34,6 +34,47 @@ export function sameAuthor(a, b) {
   return true;
 }
 
+// ============================================================
+// Comparing titles across translations (only for matching; keys stay candidateKey)
+// ============================================================
+// "In 80 Tagen um die Welt" / "Around the World in Eighty Days" / "Le Tour du monde en quatre-vingts jours":
+// number words become digits, "&"/"and"/"und"/"et" are left out ("Noughts & Crosses" = "Noughts and Crosses").
+const UNITS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  eins: 1, ein: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12,
+  dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19,
+  zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90,
+  hundred: 100, hundert: 100, thousand: 1000, tausend: 1000,
+};
+const CONNECTORS = new Set(["and", "und", "et"]);
+
+function numberWord(word) {
+  if (word in UNITS && word !== "ein") return String(UNITS[word]);
+  // German compounds: "zwanzigtausend", "dreihundert"
+  const m = word.match(/^(.+?)(hundert|tausend)$/);
+  if (m && m[1] in UNITS) return String(UNITS[m[1]] * UNITS[m[2]]);
+  return word;
+}
+
+// Full title (without series addition) for comparing translations
+export function matchKey(title) {
+  const t = shortTitle(String(title || "")).toLocaleLowerCase("de").normalize("NFC")
+    .replace(/quatre[- ]vingts?/g, " 80 ").replace(/&/g, " and ")
+    .replace(/(\d)[.,'’ ](?=\d{3}(?!\d))/g, "$1");   // "20.000" = "20000"
+  return t.split(/[^\p{L}\p{N}]+/u).filter((w) => w && !CONNECTORS.has(w)).map(numberWord).join("");
+}
+
+// The same for the core (without subtitle)
+export const matchCore = (title) => matchKey(String(title || "").split(/\s*[:;(]\s*|\s+[-–—]\s+|,?\s+(?:oder|or)[\s,]/i)[0]);
+
+// The engine knows which spellings and languages are one work (server/work_groups.js) and sends that along
+// (app data "works": key → number; ui/works.js). "" = not known.
+let workLookup = () => "";
+export function setWorkLookup(fn) { workLookup = fn || (() => ""); }
+export const workIdOf = (book) => (book && book.title && book.author ? String(workLookup(candidateKey(book.title, book.author)) || "") : "");
+
 // Core of the title: without subtitle and additions like "oder Der Wal", "; or, The Whale", "(Roman)"
 export function coreTitle(title) {
   const main = String(title || "").split(/\s*[:;(]\s*|\s+[-–—]\s+|,?\s+(?:oder|or)[\s,]/i)[0];
@@ -52,9 +93,13 @@ export function findWork(candidate, byAuthor) {
   if (!mine) return null;
   const core = coreTitle(candidate.title);
   const original = coreTitle(originalOf(candidate));   // original title according to the AI
+  const work = workIdOf(candidate);
+  const matched = [matchCore(candidate.title), matchCore(originalOf(candidate))].filter((t) => t.length >= 3);
   return mine.find((b) => {
+    if (work && work === workIdOf(b)) return true;   // the engine says: same work (translations too)
     const other = coreTitle(b.title);
     if (core && core === other) return true;
+    if (matched.length && [matchCore(b.title), matchCore(originalOf(b))].some((t) => matched.includes(t))) return true;
     const otherOriginal = coreTitle(originalOf(b));
     if (original && (original === other || original === otherOriginal)) return true;
     if (otherOriginal && otherOriginal === core) return true;

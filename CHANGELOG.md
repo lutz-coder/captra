@@ -3,6 +3,19 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.11 (December 2026)
+- Translations are recognised as one book between people: "In 80 Tagen um die Welt" (you) = "Reise um die Welt in
+  80 Tagen" (Person 6), "Himmel und Hölle (Noughts & Crosses, #1)" = "Noughts and Crosses". The engine sends which
+  spellings of all profiles are one work (`sharedWorks` in `server/work_groups.js`, app data `works`,
+  `ui/works.js`); `findWork` compares that work number first, so "Du und …", the book page ("Freund:innen") and
+  the search find the other edition. Titles are also compared with number words as digits (eighty = achtzig =
+  quatre-vingts = 80, "20.000" = "Zwanzigtausend") and without "&"/"and"/"und" (`matchKey`); the engine joins
+  works by these spellings too. Report: "Übersetzungen zwischen Profilen erkannt".
+- Covers: the original title goes along for books with an ISBN too, so the Hardcover fallback finds "The
+  Physician" for "Der Medicus". "No cover" is searched again after 7 days (was 30), and right away for every
+  "no cover" from before this version.
+- A tap outside a window closes it: the card in the time line "Erschienen", the picture crop window.
+
 ## 4.10 (December 2026)
 - The Goodreads widgets are a source of each person's book data on the server, next to the export and the GDPR
   copy (`server/widget_books.js`, tables `widget_books` + `widget_shelves`, created on first use; `/api/widget`).

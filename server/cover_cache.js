@@ -7,7 +7,11 @@ import { CoverSearchIncomplete, findCover } from "./cover_search.js";
 import { searchHardcover } from "./hardcover.js";
 
 export const RETRY_DAYS = 30;
-export const POOL_RETRY_DAYS = 3;   // search books from the suggestion pool again sooner (the search gets better)
+export const POOL_RETRY_DAYS = 3;
+export const MISSING_RETRY_DAYS = 7;   // "no cover" of your own books: search again after a week (sources and the search improve)
+// "No cover" found before this day is searched again right away: since 4.11 the search also tries the original title
+// for books with an ISBN ("Der Medicus" stayed without cover)
+export const SEARCH_SINCE = Date.parse("2026-12-07T00:00:00Z");   // search books from the suggestion pool again sooner (the search gets better)
 const DAY = 86_400_000;
 
 function imageResponse(found) {
@@ -74,7 +78,7 @@ export async function coverResponse(params, db, fetchFn = fetch, now = Date.now(
     const cached = await fetchImage(row.url, fetchFn);
     if (cached) return imageResponse(cached);
     // image is gone: search again
-  } else if (row && now - row.checked < (String(params.get("id") || "").startsWith("pool:") ? POOL_RETRY_DAYS : RETRY_DAYS) * DAY) {
+  } else if (row && row.checked >= SEARCH_SINCE && now - row.checked < (String(params.get("id") || "").startsWith("pool:") ? POOL_RETRY_DAYS : MISSING_RETRY_DAYS) * DAY) {
     return notFound();
   }
 

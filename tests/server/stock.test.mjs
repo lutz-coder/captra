@@ -10,7 +10,8 @@ import { fakeD1 } from "./fake_d1.mjs";
 import { ask, forgetGeminiModel } from "../../server/llm.js";
 import { bookKey } from "../../server/places.js";
 import { missingBriefs, parseBrief, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../../server/briefs.js";
-import { isClassicSource, nextThemes, parseCatalog, readCatalog, seedCatalog, TOPICS, trendingBooks, workKey, OPENLIBRARY_SOURCE, openlibraryTrending } from "../../server/works.js";
+import { isClassicSource, nextThemes, parseCatalog, readCatalog, seedCatalog, TOPICS, trendingBooks, workKey, OPENLIBRARY_SOURCE, openlibraryTrending,
+  readTrending, isTrending, NEW_POPULAR_SOURCE } from "../../server/works.js";
 import { workOf } from "../../engine/python_input.mjs";
 
 const jsonAnswer = (data) => ({ ok: true, status: 200, json: async () => data });
@@ -116,4 +117,34 @@ test("Open Library: one request per night, no key, errors go into the report", a
   assert.equal(again.openlibrary.added, 0, "schon im Vorrat");
   const failed = await seedCatalog({ DB: db }, { fetchFn: async () => ({ ok: false, status: 503 }), now: Date.now() });
   assert.equal(failed.openlibrary.error, "Open Library antwortet mit 503");
+});
+
+test("stock: trending is what the lists named in the last 30 days, new popular books from Hardcover", async () => {
+  const db = fakeD1();
+  const queries = [];
+  const fetchFn = async (url, init) => {
+    if (!init || !init.body) return { ok: true, json: async () => trending };   // Open Library
+    const body = JSON.parse(init.body);
+    queries.push(body);
+    if (body.query.includes("books_trending")) return { ok: true, json: async () => ({ data: { books_trending: { ids: [7] } } }) };
+    if (body.query.includes("NewPopular")) return { ok: true, json: async () => ({ data: { books: [
+      { id: 8, title: "Neu und beliebt", rating: 4.1, ratings_count: 200, users_count: 5000, release_year: 2026, contributions: [{ author: { name: "C" } }] },
+    ] } }) };
+    return { ok: true, json: async () => ({ data: { books: [
+      { id: 7, title: "Trendbuch", rating: 4, ratings_count: 100, users_count: 800, release_year: 2015, contributions: [{ author: { name: "T" } }] },
+    ] } }) };
+  };
+  const day = Date.parse("2026-12-07");
+  const report = await seedCatalog({ DB: db, HARDCOVER_TOKEN: "t" }, { fetchFn, now: day });
+  assert.deepEqual([report.hardcover.named, report.hardcover.added], [1, 1]);
+  assert.deepEqual(report.hardcoverNew, { named: 1, added: 1 });
+  assert.deepEqual(queries.find((q) => q.query.includes("NewPopular")).variables, { from: 2025, to: 2026 });
+  assert.equal((await readCatalog(db)).find((b) => b.title === "Neu und beliebt").source, NEW_POPULAR_SOURCE);
+  const now = isTrending(await readTrending(db, day + 864e5));
+  assert.ok(now({ key: workKey("Trendbuch", "T") }), "Hardcover trending");
+  assert.ok(now({ key: "anders|geschrieben", hc: { id: 7 } }), "same book under another key, by Hardcover id");
+  assert.ok(now({ key: workKey("James", "Percival Everett") }), "Open Library trending");
+  assert.ok(!now({ key: workKey("Neu und beliebt", "C") }), "new and popular is not 'right now'");
+  const later = isTrending(await readTrending(db, day + 31 * 864e5));
+  assert.ok(!later({ key: workKey("Trendbuch", "T") }), "no longer named for 30 days");
 });

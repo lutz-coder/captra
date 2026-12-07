@@ -29,7 +29,6 @@ from datetime import date
 import numpy as np
 
 from time_travel import LIKED, FAVORITES, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase
-from reasons import TRENDING_SOURCES
 from candidates import AXES, _earlier_volumes, _entry, _name, _previous_volume, _stars, clean_title, fresh_sequels, series_entry_check, series_fresh, series_names, shelf  # noqa: F401 (also used from here)
 from reasons import estimator, buttons, button_effect, author_info, reason
 from wishlist import stack, fit_check, reading_profile
@@ -111,8 +110,8 @@ def _calculation(lane, before_books, shelf_, today):
         return fits_you(before_books, shelf_)
     if lane == "phase":
         return phase(before_books, shelf_, None)
-    if lane == "new":   # what is read a lot right now gets a bonus (stock sources, server/works.js)
-        trending = {e["key"] for e in shelf_ if e.get("origin", "") in TRENDING_SOURCES}
+    if lane == "new":   # what Hardcover/Open Library named as read a lot in the last 30 days gets a bonus (server/works.js)
+        trending = {e["key"] for e in shelf_ if e.get("trending")}
         return popular_new(before_books, shelf_, None, day=today, trending=trending)
     if lane == "klassiker":   # tag "klassiker" only for books at least 10 years old; classic stock topics always
         year = int(today[:4])

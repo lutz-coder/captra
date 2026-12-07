@@ -3,6 +3,15 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.8.3 (December 2026)
+- "Neu erschienen": "gerade viel gelesen" (and the trending bonus) now means named by Hardcover or Open Library in
+  the last 30 days. Every night all books of both trending lists are remembered (table `catalog_trending`, by key and
+  by Hardcover id), not only the new ones; before, a book kept the label forever once it came in through a trending
+  list, and a trending book that came in through another topic never got it.
+- New stock source "Neu und beliebt (Hardcover)": the most read books of this and last year (official API, one
+  request per night, at most 40 new books), so the lane has well-known new books, not mostly the friends' new books.
+- Report: Hardcover now says how many books it named ("N genannt, M neu"), plus a line for the new source.
+
 ## 4.8.2 (December 2026)
 - Friends card: books a friend finished months ago no longer show as "freshly finished". Since 4.6 the "read" widget
   lists 30 books (for the stars) instead of 10; the 20 older ones were new to this device and got today as date. Now

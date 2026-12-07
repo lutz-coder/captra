@@ -699,3 +699,12 @@ class FamousFirst(unittest.TestCase):
         from candidates import _entry
         e = _entry({"key": "k", "title": "T", "author": "A", "source": "catalog", "classic": True}, source="Vorrat: Klassiker der Moderne")
         self.assertEqual((e["source"], e["origin"], e["classic"], e["klassiker"]), ("catalog", "Vorrat: Klassiker der Moderne", True, True))
+
+    def test_trending_reason_only_when_named_lately(self):
+        from candidates import _entry
+        from reasons import reason
+        old = _entry({"key": "a", "title": "A", "author": "X", "year": 2025}, source="Vorrat: Gerade gefragt (Open Library)")
+        now = _entry({"key": "b", "title": "B", "author": "Y", "year": 2025, "trending": True}, source="Vorrat: Neu und gelobt")
+        self.assertFalse(old["trending"])
+        self.assertNotIn("gerade viel gelesen", reason("new", old, [], {}, []))
+        self.assertTrue(reason("new", now, [], {}, []).startswith("gerade viel gelesen · erschienen 2025"))

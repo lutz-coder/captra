@@ -13,8 +13,9 @@ LATER_DAYS = 30     # "Später": do not show for this long
 BUTTON_NEAR = 1.5       # book DNA distance below which a book is "similar" to a book you pressed a button on
 OPENLIBRARY_SOURCE = "Vorrat: Gerade gefragt (Open Library)"   # like OPENLIBRARY_SOURCE in server/works.js
 # stock sources of books that are read a lot right now (server/works.js trendingBooks, seedOpenlibrary, TOPICS)
+# (only to keep their names out of the "Klassiker" reason; "read a lot right now" is the candidate's "trending")
 TRENDING_SOURCES = {OPENLIBRARY_SOURCE, "Vorrat: Neu und viel gelesen (Hardcover)", "Vorrat: Gerade viel gelesen (Hardcover)",
-                    "Vorrat: Neu und gelobt"}
+                    "Vorrat: Neu und gelobt", "Vorrat: Neu und beliebt (Hardcover)"}
 
 
 # ------------------------------------------------------------ Estimate and buttons
@@ -101,7 +102,7 @@ def reason(lane, e, before_books, authors, last):
         return f"wie {_how([near])}, das du zuletzt gelesen hast"
     near = _next_favorites(before_books, e)
     if lane == "new":
-        asked = "gerade viel gelesen · " if e.get("origin", "") in TRENDING_SOURCES else ""   # Open Library trending (server/works.js)
+        asked = "gerade viel gelesen · " if e.get("trending") else ""   # named by a trending list lately (server/works.js)
         return asked + f"erschienen {e['year']}" + (f", ähnlich wie {_how(near[:1])}" if near else "")
     if lane == "klassiker":
         origin = e.get("origin", "")

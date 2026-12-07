@@ -36,7 +36,7 @@ import { cachedSeries } from "../server/series_check.js";
 import { cachedSizes } from "../server/series_sizes.js";
 import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
-import { readCatalog, seedCatalog } from "../server/works.js";
+import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
 import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
@@ -115,6 +115,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // for the list only extend the catalog, everything else is asked by Python or the second run
   if (items) lookups = false;
   const catalog = await readCatalog(db);
+  const trending = isTrending(await readTrending(db));   // named as read a lot in the last 30 days
   report.catalogTotal = catalog.length;
 
   // raw data of all profiles (the lookups share them, the tables are for everyone)
@@ -414,7 +415,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (outputDir) {
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
-        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly, titlesOf })));
+        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly, titlesOf, trending })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf }) });
       profileReport.data = true;

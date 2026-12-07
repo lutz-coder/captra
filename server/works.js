@@ -27,6 +27,7 @@ export const TOPICS_PER_NIGHT = 2;
 export const PER_TOPIC = 30;
 const HARDCOVER_NEW = 40;   // this many much-read books from Hardcover per night
 export const OPENLIBRARY_SOURCE = "Vorrat: Gerade gefragt (Open Library)";
+export const NEW_POPULAR_SOURCE = "Vorrat: Neu und beliebt (Hardcover)";
 const OPENLIBRARY_NEW = 40;   // at most this many new books from Open Library per night
 
 // [name, description for the AI, classic?]
@@ -70,7 +71,13 @@ export const TABLES = [
   `CREATE TABLE IF NOT EXISTS catalog_topics (
     topic   TEXT    PRIMARY KEY,
     asked INTEGER NOT NULL)`,
+  // what Hardcover and Open Library named as read a lot, and when last: "k:<catalog key>" or "hc:<Hardcover id>"
+  `CREATE TABLE IF NOT EXISTS catalog_trending (
+    id   TEXT    PRIMARY KEY,
+    seen INTEGER NOT NULL)`,
 ];
+
+export const TRENDING_DAYS = 30;   // a book counts as "read a lot right now" this many days after it was last named
 
 export async function ensureTables(db) {
   for (const sql of TABLES) await db.prepare(sql).run();
@@ -129,6 +136,37 @@ export async function readCatalog(db) {
   const { results } = await db.prepare("SELECT key, title, author, year, source, created FROM catalog ORDER BY created").all();
   return (results || []).map((r) => ({ key: r.key, title: r.title, author: r.author, year: r.year || null, source: r.source, created: r.created }));
 }
+
+// Remember every book a trending list named tonight (not only the new ones): the lanes give their bonus only to
+// books named in the last TRENDING_DAYS, also when the book came into the stock by another topic.
+export async function markTrending(db, books, now) {
+  const ids = new Set();
+  for (const b of books) {
+    ids.add(`k:${candidateKey(b.title, b.author)}`);
+    if (b.hc && b.hc.id > 0) ids.add(`hc:${b.hc.id}`);
+  }
+  const list = [...ids];
+  for (let i = 0; i < list.length; i += 100) {
+    await db.batch(list.slice(i, i + 100).map((id) => db.prepare("INSERT OR REPLACE INTO catalog_trending (id, seen) VALUES (?, ?)").bind(id, now)));
+  }
+  return list.length;
+}
+
+// → { keys: Set(catalog keys), ids: Set(Hardcover ids) } named as trending in the last TRENDING_DAYS
+export async function readTrending(db, now = Date.now()) {
+  await ensureTables(db);
+  const { results } = await db.prepare("SELECT id FROM catalog_trending WHERE seen >= ?").bind(now - TRENDING_DAYS * 864e5).all();
+  const keys = new Set(), ids = new Set();
+  for (const { id } of results || []) {
+    if (id.startsWith("k:")) keys.add(id.slice(2));
+    else if (id.startsWith("hc:")) ids.add(Number(id.slice(3)));
+  }
+  return { keys, ids };
+}
+
+// trending → (candidate) => true when it was named as read a lot lately (by key or by its Hardcover id)
+export const isTrending = (trending) => (c) => Boolean(trending && (trending.keys.has(c.key)
+  || (c.hc && c.hc.id > 0 && trending.ids.has(Number(c.hc.id)))));
 
 async function insert(db, books, source, now) {
   if (!books.length) return 0;
@@ -220,19 +258,41 @@ export async function repairHardcoverAuthors(env, { now, fetchFn }) {
 async function seedHardcover(env, { now, fetchFn }) {
   const db = env.DB;
   const { ids, error } = await hardcoverTrending(env, fetchFn, now);
-  if (error) return { added: 0, error };
+  if (error) return { named: 0, added: 0, error };
   const data = await hardcoverQuery(env, TRENDING_BOOKS, { ids: ids.slice(0, 200) }, fetchFn);
   const books = trendingBooks(data, new Date(now).getUTCFullYear());
+  await markTrending(db, books, now);
+  return { named: books.length, added: await insertHardcover(db, books, HARDCOVER_NEW, now) };
+}
+
+// New books and Hardcover data together (saves the title search later)
+async function insertHardcover(db, books, max, now) {
   const { results } = await db.prepare("SELECT key FROM catalog").all();
   const have = new Set((results || []).map((r) => r.key));
-  const fresh = books.filter((b) => !have.has(candidateKey(b.title, b.author))).slice(0, HARDCOVER_NEW);
+  const fresh = books.filter((b) => !have.has(candidateKey(b.title, b.author))).slice(0, max);
   const added = await insert(db, fresh, "", now);
   // Remember the Hardcover data right away (key as in the search, server/hardcover.js)
   if (fresh.length) {
     await db.batch(fresh.map((b) => db.prepare("INSERT OR IGNORE INTO hardcover_books (key, data, checked) VALUES (?, ?, ?)")
       .bind(candidateKey(b.title, b.author), JSON.stringify(b.hc), now)));
   }
-  return { added };
+  return added;
+}
+
+// The most read books of this and last year on Hardcover (so "Neu erschienen" has well-known new books, not
+// mostly the new books of your friends). Official API, one request per night.
+const NEW_POPULAR = `query NewPopular($from: Int!, $to: Int!) {
+  books(where: {release_year: {_gte: $from, _lte: $to}, users_count: {_gte: 50}}, order_by: {users_count: desc}, limit: 100) {
+    id title slug rating ratings_count users_count release_year pages contributions { contribution author { name } }
+  }
+}`;
+const HARDCOVER_NEW_POPULAR = 40;   // at most this many new books per night
+
+async function seedHardcoverNew(env, { now, fetchFn }) {
+  const year = new Date(now).getUTCFullYear();
+  const data = await hardcoverQuery(env, NEW_POPULAR, { from: year - 1, to: year }, fetchFn);
+  const books = trendingBooks(data, year).map((b) => ({ ...b, source: NEW_POPULAR_SOURCE }));
+  return { named: books.length, added: await insertHardcover(env.DB, books, HARDCOVER_NEW_POPULAR, now) };
 }
 
 // Open Library trending (/trending/monthly.json): { works: [{ title, author_name: [...], first_publish_year }] }
@@ -255,6 +315,7 @@ async function seedOpenlibrary(env, { now, fetchFn }) {
     { headers: { accept: "application/json", "User-Agent": "captra (private reading app)" } });
   if (!response.ok) return { named: 0, added: 0, error: `Open Library antwortet mit ${response.status}` };
   const books = openlibraryTrending(await response.json(), new Date(now).getUTCFullYear());
+  await markTrending(env.DB, books, now);
   const { results } = await env.DB.prepare("SELECT key FROM catalog").all();
   const have = new Set((results || []).map((r) => r.key));
   const fresh = books.filter((b) => !have.has(candidateKey(b.title, b.author))).slice(0, OPENLIBRARY_NEW);
@@ -281,6 +342,11 @@ export async function seedCatalog(env, { now = Date.now(), chatFn = ask, fetchFn
       report.hardcover.authorsFixed = await repairHardcoverAuthors(env, { now, fetchFn });
     } catch (error) {
       report.hardcover = { added: 0, error: error.message };
+    }
+    try {
+      report.hardcoverNew = await seedHardcoverNew(env, { now, fetchFn });
+    } catch (error) {
+      report.hardcoverNew = { named: 0, added: 0, error: error.message };
     }
   }
   try {

@@ -92,7 +92,7 @@ export function openNow(books, current, settings, today) {
 }
 
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
-export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null } = {}) {
+export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null, trending = null } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
 
   // with everything you are reading right now (for "Passt das zu dir?", which Python computes)
@@ -133,6 +133,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
       key: c.key, title: c.title, author: c.author, source: c.source, origin: c.origin || "", work: workOf(c, briefs, groups), ...seriesFields(c, dna),
       titles: (titlesOf && titlesOf(c.key)) || null,   // German and English title, for the app (ui/titles.js)
       classic: isClassicSource(c.origin || ""),
+      trending: Boolean(trending && trending({ ...c, hc: c.hc || hcByKey[c.key] })),   // read a lot right now (server/works.js)
       pages: c.pages || 0, year: c.year || 0,
       languages: c.langs || [], series_ok: Boolean(gate.ok), saved: Boolean(fb && fb[0] === "saved"),
       dna: dnaFields(dna), hc: hcFields(c.hc || hcByKey[c.key]),

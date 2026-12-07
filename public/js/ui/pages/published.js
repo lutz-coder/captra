@@ -1,15 +1,16 @@
 // Page "Erschienen": when the books you read were first published.
 //   world map: where the authors come from or where the books are set (at the very top,
 //   with all countries in the list and the books without a country to fill in)
-//   then: scatter chart publication year against read date (both axes even, charts/scatter.js)
+//   then: time line "how old was each book when you read it" (charts/age_timeline.js, since 4.9;
+//   before a scatter chart publication year against read date, hard to use on the phone)
 //   below: books per publication year, decade or century
 
 import { formatDate } from "../../data/dates.js";
 import { formatYear } from "../../stats/common.js";
 import { KINDS, countryCounts } from "../../stats/places.js";
-import { ageWhenRead, publicationGroups, publicationTitles, publicationVsRead, scatterAxes, splitOutliers } from "../../stats/publication.js";
+import { ageTimeline, ageWhenRead, publicationGroups, publicationTitles, splitOutliers } from "../../stats/publication.js";
+import { ageTimeline as drawTimeline, eraLegend } from "../charts/age_timeline.js";
 import { barChart } from "../charts/bars.js";
-import { publicationScatter } from "../charts/scatter.js";
 import { countryName, loadWorld, worldMapSvg } from "../charts/world_map.js";
 import { el, esc, isPhone, on, setHtml, setText } from "../dom.js";
 import * as places from "../places.js";
@@ -21,7 +22,8 @@ const PUB_UNIT_NAMES = { year: "Jahr", decade: "Jahrzehnt", century: "Jahrhunder
 register("published", () => {
   const books = filteredReadBooks();
   const [inChart, outliers] = settings.split_outliers ? splitOutliers(books) : [books.filter((b) => b.year !== null && b.year !== undefined), []];
-  safely("Punktdiagramm", () => renderScatter(books, inChart), el("chart-pub-vs-read"));
+  // the time line always shows every book (its age axis is compressed); the outliers only leave the bars
+  safely("Zeitleiste", () => renderTimeline(books), el("pub-timeline"));
   safely("Erscheinungsjahre", () => renderGroups(inChart), el("chart-published"));
   safely("Weltkarte", () => renderMap(books), el("map-card"));
   setText("published-note", rangeNote());
@@ -30,17 +32,26 @@ register("published", () => {
     : "");
 });
 
-function renderScatter(all, inChart) {
-  const points = publicationVsRead(inChart);
-  const axes = scatterAxes(points);
-  el("published-empty").hidden = points.length > 0;
+let lastTimeline = null;   // redraw when the width changes (phone turned, window resized)
+
+function renderTimeline(books) {
+  const data = ageTimeline(books);
+  el("published-empty").hidden = data.points.length > 0;
+  const age = ageWhenRead(books);
+  const chips = [];
+  if (age) {
+    chips.push(`<span class="at-chip"><b>${age.median}</b> Jahre alt im Median</span>`);
+    chips.push(`<span class="at-chip"><b>${age.newShare} %</b> im ersten Jahr gelesen</span>`);
+  }
+  if (data.oldest) chips.push(`<span class="at-chip" data-book-info="${esc(data.oldest.id)}">Ältestes: <b translate="no">${esc(data.oldest.title)}</b> (${esc(data.oldest.publishedText)})</span>`);
+  setHtml("pub-chips", chips.join(""));
+  setHtml("pub-legend", eraLegend());
   setText("pub-scatter-sub", isPhone()
-    ? "x: erschienen · y: gelesen"
-    : "x: gelesen · y: erschienen");
-  // Tapping a point shows only the title, no book window
-  if (axes) publicationScatter("chart-pub-vs-read", points, axes);
-  const age = ageWhenRead(all);
-  setText("age-summary", age ? `Alter beim Lesen (Median): ${age.median} Jahre · ${age.newShare} % im ersten Jahr gelesen` : "");
+    ? "Nach unten: wann gelesen (Neuestes oben) · nach rechts: wie alt das Buch da war"
+    : "Nach rechts: wann gelesen · nach oben: wie alt das Buch da war");
+  const box = el("pub-timeline");
+  lastTimeline = () => drawTimeline(box, data, new Map(books.map((b) => [b.id, b])));
+  lastTimeline();
 }
 
 function renderGroups(books) {
@@ -97,6 +108,13 @@ function drawMap(books) {
 }
 
 export function setup() {
+  let width = 0;
+  window.addEventListener("resize", () => {
+    const box = el("pub-timeline");
+    if (!box || !lastTimeline || !box.offsetParent || box.clientWidth === width) return;
+    width = box.clientWidth;
+    lastTimeline();
+  });
   on("click", "#map-box [data-country], #map-top [data-country]", (event, item) => {
     picked = picked === item.dataset.country ? "" : item.dataset.country;
     drawMap(filteredReadBooks());

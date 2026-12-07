@@ -3,6 +3,21 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.9 (December 2026)
+- "Erschienen": the scatter chart (publication year against read date) became a time line "Wie alt waren deine
+  Bücher beim Lesen?" (`ui/charts/age_timeline.js`, SVG). On the phone the read date runs down (newest at the top),
+  the age of the book when read runs across on a compressed axis (0, 1, 5, 10, 25, 50, 100, 250+ years); on wide
+  screens the same lies on its side. One point per book, coloured by era, a ring for 5 stars; points that would
+  cover each other move a little along the time axis. A band per month shows the middle half of the ages and their
+  median. Tapping a point shows a card (cover → book page, published, read, age, stars). Chips: median age, share
+  read in the first year, oldest book. Every book is shown, very old ones too (the outlier option only affects the
+  bars). `stats/publication.js`: `ageTimeline`, `agePosition`, `eraOf`, `spread`; `charts/scatter.js` removed.
+- Friends card: books a friend finished months ago no longer come back as "freshly finished". The widget has no
+  read date, so freshness comes from the order of the newest-first lists: a book below one this device saw earlier
+  is not fresh, and wrong dates of that kind are repaired. Books that drop out of a list (or a widget that does not
+  load) are only marked, not forgotten, so they are not new when they come back (`stats/friends.js` `seenShelf`,
+  `markGone`).
+
 ## 4.8.3 (December 2026)
 - "Neu erschienen": "gerade viel gelesen" (and the trending bonus) now means named by Hardcover or Open Library in
   the last 30 days. Every night all books of both trending lists are remembered (table `catalog_trending`, by key and

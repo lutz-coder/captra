@@ -347,3 +347,37 @@ body.page-view-open { overflow: hidden; }
 .ser-row .ser-count { display: block; font-size: .8rem; margin-top: .3rem; font-weight: 600; white-space: normal; }
 .ser-next { display: block; font-size: .8rem; margin-top: .3rem; color: var(--muted); }
 .ser-next strong { color: var(--text, inherit); font-weight: 600; }
+
+/* Time line "Wie alt waren deine Bücher beim Lesen?" (js/ui/charts/age_timeline.js) */
+.at-box { position: relative; margin-top: 8px; }
+.at-svg { display: block; overflow: visible; -webkit-tap-highlight-color: transparent; }
+.at-grid { stroke: var(--line); stroke-width: 1; }
+.at-year-line { stroke: var(--muted); stroke-opacity: .5; }
+.at-age, .at-month { fill: var(--muted); font-size: 11px; }
+.at-year { fill: var(--text); font-weight: 600; }
+.at-band { fill: var(--c-books-soft); fill-opacity: .2; }
+.at-mid { fill: none; stroke: var(--c-books-soft); stroke-opacity: .8; stroke-width: 2; stroke-linejoin: round; }
+.at-dot { fill-opacity: .85; cursor: pointer; transition: r .15s; }
+.at-dot.picked { r: 8; fill-opacity: 1; stroke: var(--text); stroke-width: 2; }
+.era-old { fill: var(--c-stars); background: var(--c-stars); }
+.era-early { fill: var(--c-pages); background: var(--c-pages); }
+.era-mid { fill: var(--c-pace); background: var(--c-pace); }
+.era-late { fill: var(--c-en); background: var(--c-en); }
+.era-new { fill: var(--c-books); background: var(--c-books); }
+.at-dot.at-five { stroke: var(--c-stars); stroke-width: 2; }
+.at-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.at-chip { padding: 5px 10px; border-radius: 999px; background: var(--surface-2); font-size: 13px; color: var(--muted); }
+.at-chip b { color: var(--text); font-weight: 600; }
+.at-chip[data-book-info] { cursor: pointer; }
+.at-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
+.at-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.at-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.at-key.at-five { background: transparent; border: 2px solid var(--c-stars); width: 7px; height: 7px; }
+.at-card { position: absolute; z-index: 3; display: flex; gap: 10px; align-items: flex-start; padding: 10px;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 13px; }
+.at-card[hidden] { display: none; }
+.at-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.at-card-text strong { font-size: 14px; }
+.at-card-text span { color: var(--muted); }
+.at-card-text .star-icons { color: var(--c-stars); }

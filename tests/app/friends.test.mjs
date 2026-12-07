@@ -1,7 +1,7 @@
 // Friends: "Du und …" figures.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { events, figures } from "../../public/js/stats/friends.js";
+import { events, figures, markGone, seenShelf } from "../../public/js/stats/friends.js";
 import { makeBook } from "../../public/js/data/books.js";
 
 const TODAY = "2026-12-06";
@@ -52,4 +52,35 @@ test("events: a book from the live shelf that the export already has as read is 
   ];
   const list = events(books, { current: [], live, today: "2026-12-07" });
   assert.deepEqual(list.map((e) => e.book.title), ["Der Wüstenplanet", "Circe"]);
+});
+
+test("friends live shelves: only books above everything seen before are fresh, gaps do not make books new", () => {
+  const item = (id, rating = null) => ({ reviewId: id, title: `T${id}`, cover: "", rating, review: "", author: "A" });
+  const items = {};
+  seenShelf(items, [item(1), item(2), item(3)], { kind: "finished", custom: true, first: true, day: "2026-06-01" });
+  assert.deepEqual(Object.values(items).map((x) => x.date), ["", "", ""], "first look: nothing is fresh");
+  // a new book on top is fresh; one that turns up below known books (finished earlier) is not
+  const r = seenShelf(items, [item(9), item(1), item(8), item(2), item(3)], { kind: "finished", custom: true, day: "2026-12-07" });
+  assert.equal(r.changed, true);
+  assert.equal(items["finished|9"].date, "2026-12-07");
+  assert.equal(items["finished|8"].date, "", "below a book seen in June: not fresh");
+  // the widget leaves books out once (Person 7, 2026-12-07): they are only marked, and not new when they come back
+  markGone(items, new Set(["finished|9"]), 1);
+  assert.equal(items["finished|1"].gone, 1);
+  seenShelf(items, [item(9), item(1), item(2)], { kind: "finished", custom: true, day: "2026-12-08" });
+  assert.deepEqual([items["finished|1"].date, items["finished|1"].gone], ["", undefined]);
+  // a book dated "today" by mistake below one seen earlier is repaired
+  items["finished|2"].date = "2026-12-08";
+  seenShelf(items, [item(9), item(1), item(2)], { kind: "finished", custom: true, day: "2026-12-08" });
+  assert.equal(items["finished|2"].date, "");
+  assert.equal(items["finished|9"].date, "2026-12-07", "the really new one keeps its day");
+  // only the newest 10 of the long "read" list can be fresh
+  const long = Array.from({ length: 12 }, (_, i) => item(100 + i));
+  seenShelf(items, long, { kind: "finished", custom: true, day: "2026-12-09", recentCount: 10 });
+  assert.equal(items["finished|111"].date, "");
+  // marks are limited
+  const many = {};
+  for (let i = 0; i < 5; i += 1) many[`added|${i}`] = { kind: "added", gone: i + 1 };
+  markGone(many, new Set(), 10, 3);
+  assert.deepEqual(Object.keys(many).sort(), ["added|2", "added|3", "added|4"]);
 });

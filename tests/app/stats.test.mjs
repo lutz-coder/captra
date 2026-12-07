@@ -120,15 +120,37 @@ test("history: months without gaps, split by format", () => {
   assert.deepEqual(timeline.cumulative([2, 0, 3]), [2, 2, 5]);
 });
 
-test("publication year: outliers, decades, linear axis", () => {
+test("publication year: outliers, decades", () => {
   const read = common.readBooks(sampleBooks());
   const [normal, outliers] = publication.splitOutliers(read);
   assert.deepEqual(outliers.map((b) => b.title), ["Odyssee"]);
   assert.deepEqual(publication.publicationGroups(normal), [["1990er", 1], ["2000er", 1], ["2010er", 0], ["2020er", 2]]);
-  const axes = publication.scatterAxes(publication.publicationVsRead(normal));
-  assert.equal(axes.yearMin, 1995);
-  assert.equal(axes.yearMax, 2025);
-  assert.deepEqual(axes.yearTicks, [1995, 2000, 2005, 2010, 2015, 2020, 2025]);   // equal gaps
+});
+
+test("publication year: time line keeps every book, compressed age, monthly band", () => {
+  const read = common.readBooks(sampleBooks());
+  const data = publication.ageTimeline(read);
+  assert.equal(data.points.length, read.filter((b) => b.dateRead && b.year != null).length, "no book left out, also the Odyssey");
+  assert.equal(data.oldest.title, "Odyssee");
+  assert.deepEqual(data.points.map((p) => p.t), [...data.points.map((p) => p.t)].sort((a, b) => a - b));
+  assert.equal(publication.agePosition(0), 0);
+  assert.equal(publication.agePosition(250), 1);
+  assert.equal(publication.agePosition(2800), 1, "older than 250 years: at the edge");
+  assert.ok(publication.agePosition(1) > 0.1 && publication.agePosition(10) < 0.5, "new books get room");
+  assert.deepEqual([publication.eraOf(2026, 0), publication.eraOf(1780, 246), publication.eraOf(1925, 100), publication.eraOf(1985, 40), publication.eraOf(2015, 11)],
+    ["new", "old", "early", "mid", "late"]);
+  const month = (n, pos) => Array.from({ length: n }, (_, i) => ({ id: `${pos}${i}`, title: "x", author: "y", year: 2026 - pos, dateRead: "2026-03-1" + i }));
+  const band = publication.ageTimeline([...month(3, 0), ...month(1, 50)]).months;
+  assert.equal(band.length, 1);
+  assert.deepEqual([band[0].key, band[0].low, band[0].mid], ["2026-03", 0, 0]);
+  assert.equal(publication.ageTimeline(month(2, 0)).months.length, 0, "fewer than 3 books in a month: no band");
+});
+
+test("publication year: points that would cover each other move along the time axis", () => {
+  const moved = publication.spread([{ a: 10, b: 5 }, { a: 10, b: 5 }, { a: 10, b: 50 }], 4, 12);
+  assert.equal(moved[0], 10);
+  assert.ok(Math.abs(moved[1] - 10) >= 8 && Math.abs(moved[1] - 10) <= 12, "second one moved by at least one diameter");
+  assert.equal(moved[2], 10, "far away on the age axis: stays");
 });
 
 test("rereads without a date: estimate and choose yourself", () => {

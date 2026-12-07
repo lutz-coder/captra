@@ -94,6 +94,8 @@ const GONE_4_0 = new Set("email-ask email-ask-text email-remember profile-email 
 // 4.1.1 removed the "Buchcover" area (the app searches missing covers again every 30 days anyway)
 // and the goal bar under "Bücher pro Monat" (the ring at the top shows the same):
 const GONE_4_1_1 = new Set("dm-covers retry-covers covers-status ov-goal ov-goal-done ov-goal-forecast ov-goal-legend ov-goal-text".split(" "));
+// 4.9: the scatter chart became the time line (pub-timeline), its median line the chips (pub-chips)
+const GONE_4_9 = new Set(["chart-pub-vs-read", "age-summary"]);
 
 const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 
@@ -166,7 +168,7 @@ test("no leftovers: no empty folders, no _old files, Python only in the engine",
 });
 
 test("no card, chart or setting got lost", () => {
-  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id));
+  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id) && !GONE_4_9.has(id));
   assert.deepEqual(missing, [], `fehlt in index.html: ${missing.join(", ")}`);
 });
 

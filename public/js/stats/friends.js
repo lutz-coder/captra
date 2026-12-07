@@ -176,3 +176,50 @@ export function agoText(date, today) {
   if (days === 1) return "gestern";
   return `vor ${days} Tagen`;
 }
+
+// ============================================================
+// What this device saw on a friend's Goodreads shelves (ui/friends.js fetchShelves)
+// ============================================================
+// items: { "<kind>|<reviewId>": { kind, reviewId, title, cover, date, rating?, review?, author?, fullTitle?, gone? } }
+// date = the day this device first saw the book there ("" = not fresh: seen at the first look, or older).
+// The widget has no read date, so freshness comes from the order: the lists are newest first, and a book below one
+// this device saw earlier was finished before that one (Person 7's summer books showed up as "today" after they had
+// dropped out of a list for a moment, 2026-12-07). Only the newest recentCount of the "read" list can be fresh: it
+// shows more books (for the stars), and the ones further down only appear because the list got longer.
+// list: parseWidget() of one shelf. Changes items. → { keys, changed, rated }
+export function seenShelf(items, list, { kind, custom = false, first = false, day, recentCount = 10 }) {
+  const keys = [];
+  let changed = false, rated = false;
+  let seenAbove = null;   // the earliest day a book above was first seen ("" = at the very first look)
+  list.forEach((item, position) => {
+    const key = `${kind}|${item.reviewId}`;
+    keys.push(key);
+    const old = items[key];
+    const recent = (!custom || position < recentCount) && (seenAbove === null || seenAbove >= day);
+    if (old) {
+      delete old.gone;   // back on the shelf after a gap: keeps its state, is not new
+      if (old.date && (!recent || (seenAbove !== null && seenAbove < old.date))) old.date = "";   // repairs wrong "fresh" days
+      seenAbove = seenAbove === null ? old.date || "" : [seenAbove, old.date || ""].sort()[0];
+      // stars and review may come or change later
+      if (custom && (old.rating !== item.rating || old.review !== item.review)) {
+        Object.assign(old, { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title });
+        rated = true;
+      }
+      return;
+    }
+    if (custom && item.rating != null) rated = true;
+    // the very first look: no date (it may have been there for months)
+    items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first || !recent ? "" : day,
+      ...(custom ? { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title } : {}) };
+    if (!first && recent) changed = true;
+  });
+  return { keys, changed, rated };
+}
+
+// What is no longer on the shelves (the export has it by now, it moved to another shelf, or the widget left it out
+// once) is only marked, so it is not new when it comes back. Only the newest max marks are kept.
+export function markGone(items, stillThere, now, max = 200) {
+  for (const key of Object.keys(items)) if (!stillThere.has(key)) items[key].gone = items[key].gone || now;
+  const gone = Object.entries(items).filter(([, x]) => x.gone).sort((a, b) => b[1].gone - a[1].gone);
+  for (const [key] of gone.slice(max)) delete items[key];
+}

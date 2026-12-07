@@ -1,8 +1,7 @@
 // Publication year of the read books (page "Erschienen").
 //
-// The year axis in the scatter chart is even (linear): every year gets the same
-// space. Very old single books (e.g. the Odyssey) can be shown separately below,
-// so they do not blow up the axis (splitOutliers).
+// Very old single books (e.g. the Odyssey) can be left out of the bars and listed below, so they do not
+// blow up the axis (splitOutliers). The time line (ageTimeline) always shows every book.
 
 import { shortTitle } from "../data/books.js";
 import { decimalYear, formatDate, yearOf } from "../data/dates.js";
@@ -65,18 +64,6 @@ export function publicationTitles(books, unit = "decade") {
 
 // One point per book with read date and publication year:
 //   read: read date as a fraction (2025.5 = middle of 2025), published: publication year
-export function publicationVsRead(books) {
-  return books.filter((b) => b.dateRead && b.year !== null && b.year !== undefined).map((b) => ({
-    read: Math.round(decimalYear(b.dateRead) * 10000) / 10000,
-    published: b.year,
-    title: b.title,
-    author: b.author,
-    readText: formatDate(b.dateRead),
-    publishedText: formatYear(b.year),
-    id: b.id,
-  }));
-}
-
 // How old were the books when you read them? (in years)
 export function ageWhenRead(books) {
   const ages = books.filter((b) => b.dateRead && b.year !== null && b.year !== undefined)
@@ -89,31 +76,83 @@ export function ageWhenRead(books) {
   };
 }
 
-// Axes for the scatter chart, even:
-//   read date: from the first to the last read date (some margin), ticks every quarter (or less often)
-//   publication year: from the oldest to the newest book, ticks at round years
-export const YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];   // possible distances of the year ticks
-export const MAX_YEAR_TICKS = 9;   // at most this many years on the axis
+// ============================================================
+// Time line "Wie alt waren deine Bücher?" (ui/charts/age_timeline.js)
+// ============================================================
+// One point per book: read date along the time axis, age of the book when you read it on a compressed
+// axis (0, 1, 5, 10, 25, 50, 100, 250 years: the many new books spread out, the Odyssey still fits).
+// Books older than AGE_MAX sit at the edge; their exact year is on the card. No book is left out.
 
-export function scatterAxes(points) {
-  if (!points.length) return null;
-  const reads = points.map((p) => p.read);
-  const years = points.map((p) => p.published);
-  const readMin = Math.min(...reads) - 0.03;
-  const readMax = Math.max(...reads) + 0.03;
-  // ticks every quarter; when you have used the app longer, every half or whole year
-  const readSpan = readMax - readMin;
-  const readStep = readSpan <= 2.5 ? 0.25 : readSpan <= 5 ? 0.5 : 1;
-  const readTicks = [];
-  for (let t = Math.ceil(readMin / readStep) * readStep; t <= readMax + 1e-9; t += readStep) readTicks.push(Math.round(t * 10000) / 10000);
+export const AGE_TICKS = [0, 1, 5, 10, 25, 50, 100, 250];
+export const AGE_MAX = 250;
 
-  const oldest = Math.min(...years);
-  const newest = Math.max(...years);
-  const span = Math.max(1, newest - oldest);
-  const step = YEAR_STEPS.find((s) => span / s <= MAX_YEAR_TICKS - 1) || 1000;
-  const yearMin = Math.floor(oldest / step) * step;
-  const yearMax = Math.ceil((newest + 0.5) / step) * step;
-  const yearTicks = [];
-  for (let y = yearMin; y <= yearMax; y += step) yearTicks.push(y);
-  return { readMin, readMax, readTicks, yearMin, yearMax, yearTicks };
+// age in years → 0 (new) … 1 (AGE_MAX and older)
+export function agePosition(age) {
+  return Math.min(1, Math.log1p(Math.max(0, age)) / Math.log1p(AGE_MAX));
+}
+
+// Eras by publication year (colour of the point); "new" = at most 1 year old when read
+export const ERAS = ["old", "early", "mid", "late", "new"];
+export function eraOf(published, age) {
+  if (age <= 1) return "new";
+  if (published < 1900) return "old";
+  if (published < 1950) return "early";
+  if (published < 2000) return "mid";
+  return "late";
+}
+
+const quantile = (sorted, q) => {
+  const i = (sorted.length - 1) * q;
+  const lo = Math.floor(i);
+  return sorted[lo] + (sorted[Math.min(sorted.length - 1, lo + 1)] - sorted[lo]) * (i - lo);
+};
+
+export const BAND_MIN = 3;   // a month needs this many books for the band (middle half of the ages)
+
+// books → { points: [...] (oldest read first), months: [{key, t, low, mid, high}], oldest }
+export function ageTimeline(books) {
+  const points = books.filter((b) => b.dateRead && b.year !== null && b.year !== undefined).map((b) => {
+    const age = Math.max(0, yearOf(b.dateRead) - b.year);
+    return {
+      id: b.id, title: b.title, author: b.author, stars: b.rating || null,
+      date: b.dateRead, t: decimalYear(b.dateRead), published: b.year, age,
+      pos: agePosition(age), era: eraOf(b.year, age),
+      readText: formatDate(b.dateRead), publishedText: formatYear(b.year),
+    };
+  }).sort((a, b) => a.t - b.t || a.pos - b.pos);
+  const byMonth = new Map();
+  for (const p of points) {
+    const key = p.date.slice(0, 7);
+    if (!byMonth.has(key)) byMonth.set(key, []);
+    byMonth.get(key).push(p.pos);
+  }
+  const months = [...byMonth].filter(([, list]) => list.length >= BAND_MIN).map(([key, list]) => {
+    const sorted = [...list].sort((a, b) => a - b);
+    const [y, m] = key.split("-").map(Number);
+    return { key, t: y + (m - 0.5) / 12, low: quantile(sorted, 0.25), mid: quantile(sorted, 0.5), high: quantile(sorted, 0.75) };
+  });
+  const oldest = points.reduce((o, p) => (!o || p.published < o.published ? p : o), null);
+  return { points, months, oldest };
+}
+
+// Points that would cover each other move a little along the time axis (at most maxShift),
+// alternately earlier and later. positions: [{a: time px, b: age px}] in drawing order → new a values.
+export function spread(positions, radius, maxShift) {
+  const placed = [];   // in time order, so only the last ones can be near
+  const reach = maxShift * 2 + radius * 2;
+  const free = (a, b) => {
+    for (let i = placed.length - 1; i >= 0 && Math.abs(placed[i].a - a) <= reach; i -= 1) {
+      if ((placed[i].a - a) ** 2 + (placed[i].b - b) ** 2 < (2 * radius) ** 2) return false;
+    }
+    return true;
+  };
+  return positions.map(({ a, b }) => {
+    let best = a;
+    for (let k = 0; k <= maxShift / radius * 2; k += 1) {
+      const shift = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * radius;
+      if (free(a + shift, b)) { best = a + shift; break; }
+    }
+    placed.push({ a: best, b });
+    return best;
+  });
 }

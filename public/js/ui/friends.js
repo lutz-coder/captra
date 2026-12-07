@@ -14,7 +14,7 @@
 
 import { READ, READING, TO_READ, makeBook } from "../data/books.js";
 import { today } from "../data/dates.js";
-import { byAuthorAll } from "../stats/friends.js";
+import { byAuthorAll, markGone, seenShelf } from "../stats/friends.js";
 import * as liveShelf from "../stats/live_shelf.js";
 import { LIVE_KEY, SETTINGS_KEY, liveData, prepareBooks, profileSettings } from "../stats/profile_books.js";
 import { loadShelf } from "./goodreads_widget.js";
@@ -25,6 +25,7 @@ import { request } from "./sync.js";
 const FRIENDS_MINUTES = 60;    // ask Goodreads for a friend's shelves at most this often
 const CHECK_MINUTES = 10;      // ask the server for newer books at most this often
 const WIDGET_BOOKS = 10;       // newest books per shelf
+const MAX_GONE = 200;          // remembered books that left a friend's shelves (so they are not new when they come back)
 const RATED_BOOKS = 30;        // "read": this many, for their newest stars (the export may be older)
 const SEEN_KEY = "captra_friends_live";   // this device only: what it saw on the friends' shelves, and when
 const SHELVES = [["currently-reading", "started", "date_added"], ["read", "finished", "date_read"], ["to-read", "added", "date_added"]];
@@ -98,7 +99,7 @@ export function liveEvents(profile) {
   const seen = json(SEEN_KEY, {})[profile];
   if (!seen || !seen.items) return [];
   const rated = new Map(ratedItems(profile).map((x) => [x.reviewId, x]));
-  return Object.values(seen.items).filter((x) => x.date).map((x) => {
+  return Object.values(seen.items).filter((x) => x.date && !x.gone).map((x) => {
     const r = (x.kind === "finished" && rated.get(x.reviewId)) || x;
     return {
       kind: x.kind, date: x.date,
@@ -169,32 +170,18 @@ async function fetchShelves(profile, force = false) {
     // "read" through the Custom Widget: with their stars and review
     const custom = shelf === "read";
     const html = await loadShelf(user, shelf, custom ? RATED_BOOKS : WIDGET_BOOKS, sort, { custom });
-    if (!html.includes(custom ? "gr_custom" : "gr_grid")) continue;   // unknown format: keep the old state
-    liveShelf.parseWidget(html).forEach((item, position) => {
-      const key = `${kind}|${item.reviewId}`;
-      stillThere.add(key);
-      // "read" shows RATED_BOOKS for the stars, newest first. Only the newest WIDGET_BOOKS can be freshly finished:
-      // a book further down only appears because the list got longer (4.6: 10 → 30), so it gets no date.
-      const recent = !custom || position < WIDGET_BOOKS;
-      const old = mine.items[key];
-      if (old && !recent) old.date = "";   // repairs books dated by mistake since 4.6
-      if (old) {
-        // stars and review may come or change later
-        if (custom && (old.rating !== item.rating || old.review !== item.review)) {
-          Object.assign(old, { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title });
-          rated = true;
-        }
-        return;
-      }
-      // the very first look: no date (it may have been there for months)
-      if (custom && item.rating != null) rated = true;
-      mine.items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first || !recent ? "" : day,
-        ...(custom ? { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title } : {}) };
-      if (!first && recent) changed = true;
-    });
+    if (!html.includes(custom ? "gr_custom" : "gr_grid")) {   // not loaded or unknown format: keep the old state
+      for (const key of Object.keys(mine.items)) if (mine.items[key].kind === kind) stillThere.add(key);
+      continue;
+    }
+    const r = seenShelf(mine.items, liveShelf.parseWidget(html), { kind, custom, first, day, recentCount: WIDGET_BOOKS });
+    for (const key of r.keys) stillThere.add(key);
+    changed = changed || r.changed;
+    rated = rated || r.rated;
   }
-  // forget what is no longer on the shelves (the export has it by now, or it moved to another shelf)
-  for (const key of Object.keys(mine.items)) if (!stillThere.has(key)) delete mine.items[key];
+  // what is no longer on the shelves (the export has it by now, it moved to another shelf, or the widget left it
+  // out once) is only marked: should it come back, it is not new. The oldest marks are dropped after MAX_GONE.
+  markGone(mine.items, stillThere, Date.now(), MAX_GONE);
   mine.fetched = Date.now();
   all[profile] = mine;
   saveLocal(SEEN_KEY, JSON.stringify(all));

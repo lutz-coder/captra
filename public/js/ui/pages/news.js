@@ -41,7 +41,7 @@ register("news", () => {
     const who = [...new Set(t.items.map((i) => i.reaction.author))].map((id) => `<span class="avatar rx-avatar">${avatarHtml(rx.profileOf(id))}</span>`).join("");
     return `<li class="card news-item${unseen ? " unseen" : ""}"><div class="news-head">${who}`
       + `<span><strong translate="no">${esc(t.title || "")}</strong><small><span>${whose}</span> · <span>${esc(KIND[kindOf(t.target)] || "")}</span> · <span>${esc(dateText(latest.created))}</span></small></span></div>`
-      + rx.threadHtml(t.owner, t.target, t.title, { alwaysOpen: true }) + "</li>";
+      + rx.threadHtml(t.owner, t.target, t.title) + "</li>";
   }).join(""));
   rx.markSeen();
   rx.load();

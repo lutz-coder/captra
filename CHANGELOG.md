@@ -3,6 +3,12 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.8.1 (December 2026)
+- Friends card: heart on the far right of each book (speech bubble next to it, counts beside the icons), a double tap on
+  the row likes it with a big heart over the cover (only likes, never takes a like back). The speech bubble opens the
+  input field right away; the newest two comments always show under the book, the rest behind "alle N Kommentare".
+  Input font 16 px so iOS does not zoom in.
+
 ## 4.8 (December 2026)
 - Likes and comments on what the others read: heart and speech bubble under each book on the friends card (expanded
   row), comments as a small thread with your own answers. One like per person; you can answer on your own books but

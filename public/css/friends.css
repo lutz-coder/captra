@@ -60,26 +60,43 @@
 .fc-shared summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; }
 .fc-shared summary .muted { font-weight: 400; margin-left: .3rem; }
 
-/* Likes and comments (ui/reactions.js, since 4.8) */
-.rx { margin-top: .25rem; }
-.rx-bar { display: flex; gap: .4rem; align-items: center; }
-.rx-like, .rx-talk {
-  border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-size: .8rem;
-  padding: .2rem .6rem; border-radius: 999px; cursor: pointer; line-height: 1.4;
+/* Likes and comments (ui/reactions.js, since 4.8): heart and speech bubble on the right, double tap likes */
+.fr-books li.fr-event { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .7rem; align-items: center; position: relative; touch-action: manipulation; }
+.fr-event-text { display: flex; flex-direction: column; min-width: 0; }
+.fr-event > .rx { grid-column: 2 / -1; }
+.fr-books li > .rx-side, .rx-side { display: flex; flex-direction: row; gap: 0; align-items: center; }
+.rx-btn small:empty { display: none; }
+.rx-side .rx-btn { min-width: 2.7rem; justify-content: flex-start; }
+.rx-btn {
+  border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: .3rem .35rem;
+  display: inline-flex; align-items: center; gap: .15rem; border-radius: 999px; -webkit-tap-highlight-color: transparent;
 }
-.rx-like.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
-.rx-likes { color: var(--error); font-size: .8rem; }
-.rx-comments { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .35rem; }
-.rx-comment { display: flex !important; gap: .45rem; align-items: flex-start !important; font-size: .85rem; }
+.rx-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.rx-btn small { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.rx-heart.on { color: var(--error); }
+.rx-heart.on svg { fill: currentColor; }
+.rx-heart:active svg { transform: scale(.85); }
+.rx-pop {
+  position: absolute; left: 0; top: 50%; width: 40px; height: 40px; margin-top: -20px; color: #fff; pointer-events: none;
+  filter: drop-shadow(0 1px 4px rgb(0 0 0 / .35)); animation: rx-pop .8s ease-out forwards;
+}
+.rx-pop svg { width: 100%; height: 100%; fill: var(--error); stroke: #fff; stroke-width: 1.2; }
+@keyframes rx-pop { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.15); opacity: 1; } 60% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+.rx { margin-top: .3rem; }
+.rx-likes { display: flex; align-items: center; gap: .3rem; margin: 0 0 .3rem; color: var(--muted); font-size: .8rem; }
+.rx-likes svg { width: 14px; height: 14px; fill: var(--error); stroke: none; }
+.rx-more { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: .8rem; cursor: pointer; }
+.rx-comments { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.fr-books .rx-comment, .rx-comment { display: flex; gap: .45rem; align-items: flex-start; font-size: .85rem; }
 .rx-comment > span:not(.avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rx-avatar { width: 22px; height: 22px; font-size: .6rem; cursor: default; flex: none; }
 .rx-delete { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 0 .2rem; }
 .rx-form { display: flex; gap: .35rem; margin-top: .4rem; }
 .rx-form input {
-  flex: 1; min-width: 0; font: inherit; font-size: .85rem; padding: .35rem .6rem;
-  border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--surface); color: var(--text);
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: .35rem .7rem;   /* 16px: iOS does not zoom in */
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text);
 }
-.rx-form button { border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: .8rem; padding: .3rem .7rem; border-radius: 999px; cursor: pointer; }
+.rx-form button { border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: .8rem; padding: .3rem .8rem; border-radius: 999px; cursor: pointer; }
 
 /* dot on the profile picture and "Neuigkeiten" */
 .news-badge {

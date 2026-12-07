@@ -59,9 +59,11 @@ function rowHtml(row, day) {
   const id = row.profile.id;
   const expanded = open.has(id);
   const covers = row.books.map((b) => cover(b, "small")).join("");
-  const books = row.events.map((e) => `<li>${cover(e.book, "small")}<span><small>${esc(KIND[e.kind])} · ${esc(agoText(e.date, day))}</small>`
-    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}`
-    + `${rx.threadHtml(id, targetOf(e), e.book.title)}</span></li>`).join("")
+  // heart and speech bubble on the right, double tap on the row likes, comments below (ui/reactions.js)
+  const books = row.events.map((e) => `<li class="fr-event"${rx.rowAttrs(id, targetOf(e), e.book.title)}>${cover(e.book, "small")}`
+    + `<span class="fr-event-text"><small>${esc(KIND[e.kind])} · ${esc(agoText(e.date, day))}</small>`
+    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span>`
+    + `${rx.sideHtml(id, targetOf(e), e.book.title)}${rx.commentsHtml(id, targetOf(e), e.book.title)}</li>`).join("")
     + (row.moreAdded ? `<li class="note">und ${num(row.moreAdded)} weitere gemerkt</li>` : "");
   return `<li class="fr-row${expanded ? " open" : ""}">`
     + `<button type="button" class="fr-head" data-friend-row="${esc(id)}" aria-expanded="${expanded}">`

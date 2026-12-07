@@ -16,7 +16,7 @@ let list = [];
 let lastCheck = 0;
 let running = null;
 const openThreads = new Set();   // "owner\ntarget" with the comments shown
-let redraw = () => {};
+let redraw = () => {};   // set in setup()
 
 // You: your own profile (also when the admin looks at another one)
 export const me = () => whoAmI().profile || currentProfile();
@@ -65,28 +65,72 @@ export function markSeen() {
 export const seenAt = () => Number(settings.news_seen) || 0;
 export const newsItems = (since = seenAt()) => news(list, me(), since);
 
-// Heart, speech bubble and (opened) the thread under one event of `owner`.
-// event: { target, title }. Your own events: only what others wrote, no buttons for yourself.
-export function threadHtml(owner, target, title, { alwaysOpen = false } = {}) {
+// Icons (outline / filled heart, speech bubble)
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
+const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7 0 0 1-10.6 6.4L4.5 19.5l1.4-4A7.5 7 0 1 1 20 11.5z"/></svg>';
+export const SHOWN_COMMENTS = 2;   // on the card: the newest two, the rest behind "alle N Kommentare"
+
+const dataOf = (owner, target, title) => `data-owner="${esc(owner)}" data-target="${esc(target)}" data-title="${esc(title)}"`;
+
+// Attributes for a row that can be liked with a double tap (not your own)
+export function rowAttrs(owner, target, title) {
+  return owner === me() ? "" : ` data-dbl-like ${dataOf(owner, target, title)}`;
+}
+
+// Heart and speech bubble on the right of a row. Your own books: only the counts.
+export function sideHtml(owner, target, title) {
+  const self = me();
+  const r = onEvent(list, owner, target, self);
+  const data = dataOf(owner, target, title);
+  const names = r.likes.map(firstName).join(", ");
+  const count = (n) => (n ? `<small>${num(n)}</small>` : "");
+  const heart = owner === self
+    ? (r.likes.length ? `<span class="rx-btn rx-heart on" title="${esc(names)}">${HEART}${count(r.likes.length)}</span>` : "")
+    : `<button type="button" class="rx-btn rx-heart${r.liked ? " on" : ""}" ${data} data-like-id="${esc(r.likeId)}" aria-pressed="${r.liked}" `
+      + `title="${esc(names || "Gefällt mir")}" aria-label="Gefällt mir">${HEART}${count(r.likes.length)}</button>`;
+  const talk = `<button type="button" class="rx-btn rx-talk" ${data} aria-label="Kommentieren">${BUBBLE}${count(r.comments.length)}</button>`;
+  return `<span class="rx-side">${talk}${heart}</span>`;   // the heart on the far right
+}
+
+// Below a row: who liked it, the comments (on the card the newest SHOWN_COMMENTS) and, when opened, the input field.
+// all: every comment and the field always open ("Neuigkeiten")
+export function commentsHtml(owner, target, title, { all = false } = {}) {
   const self = me();
   const r = onEvent(list, owner, target, self);
   const key = `${owner}\n${target}`;
-  const opened = alwaysOpen || openThreads.has(key);
-  const mine = owner === self;
-  const likeNames = r.likes.map(firstName).join(", ");
-  const data = `data-owner="${esc(owner)}" data-target="${esc(target)}" data-title="${esc(title)}"`;
-  const buttons = mine
-    ? (r.likes.length ? `<span class="rx-likes" title="${esc(likeNames)}">♥ ${esc(likeNames)}</span>` : "")
-    : `<button type="button" class="rx-like${r.liked ? " on" : ""}" ${data} data-like-id="${esc(r.likeId)}" aria-pressed="${r.liked}" title="${esc(likeNames || "Gefällt mir")}">`
-      + `${r.liked ? "♥" : "♡"}${r.likes.length ? ` ${num(r.likes.length)}` : ""}</button>`;
-  const talk = alwaysOpen ? "" : `<button type="button" class="rx-talk" ${data} aria-expanded="${opened}">💬${r.comments.length ? ` ${num(r.comments.length)}` : ""}</button>`;
-  const comments = r.comments.map((c) => `<li class="rx-comment"><span class="avatar rx-avatar">${avatarHtml(profileOf(c.author))}</span>`
+  const opened = all || openThreads.has(key);
+  const shown = opened ? r.comments : r.comments.slice(-SHOWN_COMMENTS);
+  const hidden = r.comments.length - shown.length;
+  const likes = all && r.likes.length ? `<p class="rx-likes">${HEART}<span>${esc(r.likes.map(firstName).join(", "))}</span></p>` : "";
+  const more = hidden ? `<button type="button" class="rx-more" ${dataOf(owner, target, title)}>alle ${num(r.comments.length)} Kommentare</button>` : "";
+  const comments = shown.map((c) => `<li class="rx-comment"><span class="avatar rx-avatar">${avatarHtml(profileOf(c.author))}</span>`
     + `<span><strong>${esc(firstName(c.author))}</strong> ${esc(c.text)}</span>`
-    + (c.author === self ? `<button type="button" class="rx-delete" data-reaction="${esc(c.id)}" title="Löschen">×</button>` : "") + "</li>").join("");
-  const form = `<form class="rx-form" ${data}><input type="text" maxlength="500" placeholder="${mine ? "Antworten …" : "Kommentieren …"}" aria-label="Kommentar">`
-    + "<button type=\"submit\">Senden</button></form>";
-  return `<div class="rx">${buttons || talk ? `<div class="rx-bar">${buttons}${talk}</div>` : ""}`
-    + (opened ? `<ul class="rx-comments">${comments}</ul>${form}` : "") + "</div>";
+    + (c.author === self ? `<button type="button" class="rx-delete" data-reaction="${esc(c.id)}" title="Löschen" aria-label="Löschen">×</button>` : "") + "</li>").join("");
+  const form = opened ? `<form class="rx-form" ${dataOf(owner, target, title)}><input type="text" maxlength="500" enterkeyhint="send" `
+    + `placeholder="${owner === self ? "Antworten …" : "Kommentieren …"}" aria-label="Kommentar"><button type="submit">Senden</button></form>` : "";
+  if (!likes && !more && !comments && !form) return "";
+  return `<div class="rx">${likes}${more}${comments ? `<ul class="rx-comments">${comments}</ul>` : ""}${form}</div>`;
+}
+
+// "Neuigkeiten": likes, all comments and the field
+export const threadHtml = (owner, target, title) => commentsHtml(owner, target, title, { all: true });
+
+let focusNext = "";   // the field to focus after the redraw (opened with the speech bubble)
+
+function heartPop(row) {
+  const pop = document.createElement("span");
+  pop.className = "rx-pop";
+  pop.innerHTML = HEART;
+  row.appendChild(pop);
+  setTimeout(() => pop.remove(), 800);
+}
+
+async function like(button, { onlyLike = false } = {}) {
+  const { owner, target, title, likeId } = button.dataset;
+  if (likeId && onlyLike) return;   // a double tap only likes (as on Instagram), it never takes a like back
+  button.classList.toggle("on", !likeId);   // at once, the server follows
+  if (likeId) await send("DELETE", { id: likeId });
+  else await send("POST", { owner, target, title, kind: "like" });
 }
 
 async function send(method, body) {
@@ -102,19 +146,25 @@ async function send(method, body) {
 
 // draw: redraws the page that shows reactions (card or "Neuigkeiten")
 export function setup(draw) {
-  redraw = draw;
-  on("click", ".rx-like", async (event, button) => {
+  redraw = () => {
+    draw();
+    if (!focusNext) return;
+    const form = [...document.querySelectorAll(".rx-form")].find((f) => `${f.dataset.owner}\n${f.dataset.target}` === focusNext);
+    focusNext = "";
+    if (form) form.querySelector("input").focus();
+  };
+  on("click", ".rx-heart", async (event, button) => {
     event.stopPropagation();
-    const { owner, target, title, likeId } = button.dataset;
-    button.disabled = true;
-    if (likeId) await send("DELETE", { id: likeId });
-    else await send("POST", { owner, target, title, kind: "like" });
+    if (button.tagName === "BUTTON") await like(button);
   });
-  on("click", ".rx-talk", (event, button) => {
+  on("click", ".rx-talk, .rx-more", (event, button) => {
     event.stopPropagation();
     const key = `${button.dataset.owner}\n${button.dataset.target}`;
-    if (openThreads.has(key)) openThreads.delete(key);
-    else openThreads.add(key);
+    if (openThreads.has(key) && button.classList.contains("rx-talk")) openThreads.delete(key);
+    else {
+      openThreads.add(key);
+      if (button.classList.contains("rx-talk")) focusNext = key;
+    }
     redraw();
     load();
   });
@@ -122,6 +172,30 @@ export function setup(draw) {
     event.stopPropagation();
     button.disabled = true;
     await send("DELETE", { id: button.dataset.reaction });
+  });
+  // Double tap on a row = like (touch: two taps within DOUBLE_TAP ms; mouse: dblclick)
+  const DOUBLE_TAP = 300;
+  let lastTap = { row: null, at: 0 };
+  const onDouble = (row) => {
+    const heart = row.querySelector("button.rx-heart");
+    heartPop(row);
+    if (heart) like(heart, { onlyLike: true });
+  };
+  document.addEventListener("touchend", (event) => {
+    const row = event.target instanceof Element ? event.target.closest("[data-dbl-like]") : null;
+    if (!row || event.target.closest("button, input, form, a")) return;
+    const now = Date.now();
+    if (lastTap.row === row && now - lastTap.at < DOUBLE_TAP) {
+      event.preventDefault();   // no zoom, no click
+      lastTap = { row: null, at: 0 };
+      onDouble(row);
+    } else lastTap = { row, at: now };
+  }, { passive: false });
+  document.addEventListener("dblclick", (event) => {
+    const row = event.target instanceof Element ? event.target.closest("[data-dbl-like]") : null;
+    if (!row || event.target.closest("button, input, form, a")) return;
+    window.getSelection()?.removeAllRanges();
+    onDouble(row);
   });
   document.addEventListener("submit", async (event) => {
     const form = event.target instanceof Element ? event.target.closest(".rx-form") : null;

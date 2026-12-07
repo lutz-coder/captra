@@ -1343,4 +1343,6 @@ export const EN = {
   "Kommentar": "Comment",
   "Senden": "Send",
   "Löschen": "Delete",
+  "alle {n1} Kommentare": "all {n1} comments",
+  "Kommentieren": "Comment",
 };

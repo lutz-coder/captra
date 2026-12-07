@@ -257,9 +257,10 @@ export function withMonteCarlo(fc, mc, today, goal = 0) {
       keepApp: Boolean(mc.keep_app_range),
       method: mc.method, coverage: mc.coverage ?? null, tests: mc.tests || 0, nominal: mc.nominal || 0.8,
       horizon: mc.horizon, chance, scaled: scale < 1, engineDay: mc.today, paceTotal: Math.round(pace),
+      withOpen: Boolean(mc.with_open), openNow: mc.open_now || 0,   // with the books you are reading (forecast_open.py)
       p10: mc.p10 * scale, p50: mc.p50 * scale, p90: mc.p90 * scale,
       // the chosen variant, the app's old range and the best of the rest, for "Wie wird das berechnet?"
-      calibration: rows.filter((r, i) => i < 3 || r.name === mc.method || !r.block),
+      calibration: rows.filter((r, i) => i < 3 || r.name === mc.method || !r.block || r.open),
     },
   };
 }

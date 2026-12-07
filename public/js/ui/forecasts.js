@@ -6,6 +6,7 @@
 import { READING, isRead } from "../data/books.js";
 import { today, yearOf } from "../data/dates.js";
 import { median } from "../stats/common.js";
+import { entriesFor } from "../stats/own_progress.js";
 import { forecast, withMonteCarlo } from "../stats/forecast.js";
 import { yearNumbers } from "../stats/overview.js";
 import { readingForecast } from "../stats/reading_forecast.js";
@@ -49,14 +50,15 @@ export function currentBooks() {
 export function readingNow() {
   yearForecast();   // resets memo when something changed
   const current = currentBooks();
-  const key = JSON.stringify([current.map((b) => [b.id, b.dateStarted, b.pages, b.progress]), settings.formats]);
+  const key = JSON.stringify([current.map((b) => [b.id, b.dateStarted, b.pages, b.progress, entriesFor(settings.own_progress, b)]), settings.formats]);
   if (!memo.reading || memo.readingKey !== key) {
     const day = today();
     const pages = state.books.filter((b) => isRead(b) && b.pages).map((b) => b.pages);
     const typical = pages.length ? Math.round(median(pages)) : null;
     const thisYear = yearNumbers(state.books, yearOf(day), day).pagesPerDay || null;
     // range from the engine's Monte Carlo when it is fresh and won its calibration (engine/python/reading_pace.py)
-    memo.reading = readingForecast(state.books, current, settings.formats, day, typical, thisYear, (memo.engine || {}).reading || null);
+    memo.reading = readingForecast(state.books, current, settings.formats, day, typical, thisYear, (memo.engine || {}).reading || null,
+      settings.own_progress || null);
     memo.readingKey = key;
   }
   return memo.reading;

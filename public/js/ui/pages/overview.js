@@ -324,6 +324,7 @@ const STRETCHES = { 1: "einzelne Tage", 7: "Wochen", 28: "4-Wochen-Blöcke" };
 function variantName(r) {
   if (!r.block) return "<span>Bisher: Tempo + Spanne aus alten Fehlern</span>";
   const weight = r.half_life ? `Halbwertszeit ${num(r.half_life)} Tage` : "alle Tage gleich";
+  if (r.open) return `<span>Angefangene Bücher + neue</span>, <span>${weight}</span>`;
   return `<span>${esc(STRETCHES[r.block] || `${r.block} Tage`)}</span>, <span>${weight}</span>`;
 }
 
@@ -334,6 +335,9 @@ function monteCarloExplain(fc) {
   const chosenRow = m.calibration.find((r) => r.name === m.method) || {};
   const parts = [`<p><strong>${n}. Monte Carlo</strong> (${variantName(chosenRow)}): `
     + `<span>Die Engine spielt die ${fc.daysLeft} Tage bis Silvester 4000-mal durch, jedes Mal mit zufällig gezogenen Abschnitten aus deinen echten Lesetagen.</span> `
+    + (m.withOpen
+      ? `<span>Deine ${num(m.openNow)} angefangenen Bücher bekommen dabei jedes ein eigenes Tempo (wie bei „Gerade lese ich“), aus der Vergangenheit zählen nur Bücher, die in so einem Abschnitt angefangen und beendet wurden.</span> `
+      : "")
     + `<span>Noch ${num(m.p10, 0)} bis ${num(m.p90, 0)} Bücher, Mitte ${num(m.p50, 0)}.</span> `
     + (m.keepApp
       ? "<span>Im Test unten war die bisherige Spanne besser, deshalb bleibt sie. Monte Carlo gibt hier nur die Chance fürs Ziel.</span>"
@@ -535,11 +539,14 @@ function paceMonteCarloExplain(label, p, n, narrowed = []) {
     + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
   if (narrowed.length) {
     const rows = narrowed.map((i) => `<tr><th>${esc(shownTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
+      + `<td>${i.range.floor ? num(i.range.floor, 1) : "–"}</td>`
       + `<td>${Math.round(i.range.kept * 100)} %</td><td>${num(i.range.low, 1)}–${num(i.range.high, 1)}</td><td>${num(i.range.mid, 1)}</td></tr>`).join("");
     parts.push("<p><span>Pro Buch enger: Wer schon einige Lesetage dran ist und noch nicht fertig, liest nicht im schnellsten Tempo.</span> "
       + "<span>Die Werte, mit denen du schon fertig wärst, fallen weg.</span> "
+      + "<span>Dein eingetragener Lesestand zählt als „mindestens“: Werte, die zu langsam wären, um bis dahin zu kommen, fallen auch weg (Spalte „mind.“).</span> "
+      + "<span>Ein alter Eintrag macht dich also nie langsamer, als du warst.</span> "
       + "<span>Aus dem Rest kommen Spanne und Mitte für dieses Buch, auch das „erwartet“ beim Lesestand.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>mind.</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   const rows = (m.calibration || []).filter((r, i) => i < 6 || !r.window || chosen(r)).map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${paceVariant(r)}</th>`
     + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 2)}</td></tr>`).join("");

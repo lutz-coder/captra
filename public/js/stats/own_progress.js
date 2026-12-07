@@ -6,8 +6,10 @@
 // that are only on the live shelf and have no Book Id from the export yet.
 // Per day the last entry counts. You can enter pages or percent.
 //
-// The entries do NOT change the forecast. "Gerade lese ich" only shows next to it how far
-// you should be according to the forecast (expected) and how far you are according to your entry (actual).
+// The entries count for the forecast only as "at least" (stats/reading_forecast.js, 6.): paces too slow to reach
+// them drop out, and the pages read so far are never below your entry. An old entry never makes you slower.
+// "Gerade lese ich" also shows how far you should be according to the forecast (expected) and how far you are
+// according to your entry (actual).
 // All intermediate states stay stored.
 
 import { titleKey } from "../data/books.js";

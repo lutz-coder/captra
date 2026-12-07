@@ -3,6 +3,20 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.7 (December 2026)
+- Year forecast with the books you are reading: a new variant in the engine's calibration (`forecast_open.py`). Each
+  open book draws its own pace (as in "Gerade lese ich", without paces at which it would already be done), plus only
+  the books started and finished within a past stretch, so started books are not counted twice. It competes with the
+  other variants at the same past test points (interval score) and is only used when it wins.
+- "Gerade lese ich": your entered progress counts as "at least" (`entryBounds`). Paces too slow to reach an entry drop
+  out of the engine's distribution, and the pages read so far are never below your last entry. An old entry never
+  makes you slower, so you are not "behind" just because you entered less often than you read. Explain table: "mind.".
+- Klassiker lane: well-known classics first (Hardcover ratings/readers 60 %, closeness to your favourites 40 %,
+  `known_classic`). Neu erschienen: what many read (50 %) and what fits you (50 %), plus a bonus for books read a lot
+  right now (Hardcover/Open Library trending, "Neu und gelobt"; `popular_new`). Both are in the time-travel test.
+- Fix: the stock topic of a candidate ("Vorrat: Klassiker der Moderne") was overwritten by "catalog" (`origin`), so
+  classic stock topics, the topic in the reason and "gerade gefragt" never applied.
+
 ## 4.6.4 (December 2026)
 - Titles follow the language you set for a book on its page ("Details bearbeiten" → Deutsch/Englisch): the title and
   cover of the edition you read (`titleLanguage`). Books without that setting keep following the interface language.

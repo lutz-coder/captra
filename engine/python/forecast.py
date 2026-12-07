@@ -10,7 +10,9 @@ of its past errors. Here the engine plays the rest of the year through many time
   2. Calibration: is an "80 % range" really right 8 times out of 10? The engine goes back to weekly points in your
      past, knows only the days before, computes the range for the same number of days as now, and checks whether
      what you really read afterwards lay inside. Like calibrating a measuring device against known reference values.
-  3. Choice: every variant (block length × weighting) and the app's old error range are scored with the interval
+  3. Since 4.7 also with the books you are reading now (forecast_open.py): open books with their own pace, plus only
+     the books started and finished within a past stretch. It takes part in the calibration like the others.
+  4. Choice: every variant (block length × weighting) and the app's old error range are scored with the interval
      score (width of the range plus a penalty for every book outside of it; Gneiting & Raftery 2007). The best one
      goes to the app; if the app's old range wins, it stays and the Monte Carlo only gives the chance for the goal.
      Coverage is reported next to it, so you can see whether it is honest.
@@ -21,6 +23,8 @@ The test points overlap (each one looks a few weeks ahead), so the coverage is a
 from datetime import date
 
 import numpy as np
+
+from forecast_open import calibrate_open, pace_config, simulate_open
 
 DRAWS = 4000
 QUANTILES = (0.1, 0.5, 0.9)      # the range is 10 % to 90 %: nominally 80 % of the outcomes inside
@@ -158,8 +162,9 @@ def calibrate(counts, horizon, rng):
     return sorted(rows, key=lambda r: r["score"])
 
 
-def year_forecast(inp, goal=0):
-    """The forecast until New Year's Eve for one profile (engine input, python_input.mjs) → dict or {"note": …}"""
+def year_forecast(inp, goal=0, reading=None):
+    """The forecast until New Year's Eve for one profile (engine input, python_input.mjs) → dict or {"note": …}
+    reading: reading_pace.py's result (its chosen pace variant draws the paces of the open books)"""
     today = inp["today"]
     series = daily_counts(inp["books"], today)
     if not series:
@@ -174,11 +179,18 @@ def year_forecast(inp, goal=0):
     horizon = min(MAX_HORIZON, max(MIN_HORIZON, days_left))
     rng = np.random.default_rng(SEED)
     tests = calibrate(counts, horizon, rng)
+    config = pace_config(reading)
+    if tests:   # the variants with the books you are reading (forecast_open.py), at the same test points
+        tests = sorted(tests + calibrate_open(inp, counts, first, horizon, _cutoffs(len(counts), horizon), config, rng), key=lambda r: r["score"])
     mc = [r for r in tests if r["block"]]
     chosen = mc[0] if mc else {"name": method_name(7, 180), "block": 7, "half_life": 180, "tests": 0}
     # was the app's own range better in the test? Then it stays; the Monte Carlo only gives the chance for the goal
     keep_app = bool(tests) and not tests[0]["block"]
-    sims = simulate(counts, days_left, chosen["block"], chosen["half_life"], np.random.default_rng(SEED))
+    open_now = 0
+    if chosen.get("open"):
+        sims, open_now = simulate_open(inp, counts, first, days_left, chosen["half_life"], config, np.random.default_rng(SEED), DRAWS)
+    else:
+        sims = simulate(counts, days_left, chosen["block"], chosen["half_life"], np.random.default_rng(SEED))
     low, mid, high = (float(v) for v in np.quantile(sims, QUANTILES))
     more = np.rint(sims).astype(int)
     histogram = np.bincount(more) / len(more)   # chance for 0, 1, 2 … more books
@@ -188,6 +200,7 @@ def year_forecast(inp, goal=0):
         "p10": round(low, 1), "p50": round(mid, 1), "p90": round(high, 1),
         "histogram": [round(float(p), 4) for p in histogram],
         "coverage": chosen.get("coverage"), "tests": chosen.get("tests", 0), "nominal": NOMINAL, "keep_app_range": keep_app,
+        "with_open": bool(chosen.get("open")), "open_now": open_now,
         "calibration": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()} for r in tests],
     }
     if goal:
@@ -209,6 +222,7 @@ def report(f):
     rows = ["#### Prognose bis Silvester (Monte Carlo)", "",
             f"{f['done']} gelesen, noch {f['days_left']} Tage. {f['method']}: noch {c(f['p10'], 0)} bis {c(f['p90'], 0)} Bücher "
             f"(Mitte {c(f['p50'], 0)}), also {f['done'] + round(f['p10'])}–{f['done'] + round(f['p90'])} bis Silvester."
+            + (f" Mit {f['open_now']} angefangenen Büchern, jedes mit eigenem Tempo." if f.get("with_open") else "")
             + (" Im Test war die bisherige Spanne der App besser: sie bleibt, Monte Carlo gibt nur die Chance fürs Ziel." if f.get("keep_app_range") else "")
             + (f" Ziel {f['goal']} erreicht in {pct(f.get('goal_chance'))} der Durchläufe." if f.get("goal") else ""), ""]
     if f.get("calibration"):

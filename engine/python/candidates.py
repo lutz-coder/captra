@@ -52,8 +52,11 @@ def _entry(b, read_at=None, stars=None, content=None, source="", friend=None):
         "online": hc.get("rating") if (hc.get("ratings") or 0) >= 10 else None, "count": hc.get("ratings") or 0,
         "series_name": b.get("series_name") or "", "series_number": b.get("series_number") or 0,
         "sequel": (b.get("series_number") or 0) > 1 or _sequel(b["title"]),
-        "series_ok": b.get("series_ok", True), "klassiker": bool(b.get("klassiker")) or "klassiker" in ((b.get("dna") or {}).get("tags") or []),
-        "read_at": read_at, "stars": stars, "source": source, "friend": friend, "source": b.get("source", ""),
+        "series_ok": b.get("series_ok", True), "classic": bool(b.get("classic")),   # from a classics topic of the stock (server/works.js isClassicSource)
+        "klassiker": bool(b.get("klassiker") or b.get("classic")) or "klassiker" in ((b.get("dna") or {}).get("tags") or []),
+        # source: where the candidate comes from for the app ("tbr", "pool", "catalog"); origin: the stock topic
+        # ("Vorrat: Klassiker 19. Jahrhundert", server/works.js). Before 4.8 both were "source" and origin was lost.
+        "read_at": read_at, "stars": stars, "friend": friend, "source": b.get("source", ""), "origin": source or b.get("origin", ""),
         "titles": b.get("titles") or None,   # German and English title (the app shows the one of your language)
     }
 

@@ -28,7 +28,8 @@ from datetime import date
 
 import numpy as np
 
-from time_travel import LIKED, FAVORITES, _similar_to_favorites, _author, _rank, authors_new, classic, newly_published, phase
+from time_travel import LIKED, FAVORITES, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase
+from reasons import TRENDING_SOURCES
 from candidates import AXES, _earlier_volumes, _entry, _name, _previous_volume, _stars, clean_title, fresh_sequels, series_entry_check, series_fresh, series_names, shelf  # noqa: F401 (also used from here)
 from reasons import estimator, buttons, button_effect, author_info, reason
 from wishlist import stack, fit_check, reading_profile
@@ -46,9 +47,10 @@ LANES = [
     ("similar", "Passt zu dir", "Nah an deinen Lieblingsbüchern (Buch-DNA und Inhalt).", "Buch-DNA nah an deinen Lieblingen"),
     ("phase", "Passt zu deiner Phase gerade", "Wie deine letzten Bücher: Du bleibst gern eine Weile bei einer Art Buch.",
      "Wie deine letzten Bücher (Phase)"),
-    ("new", "Neu erschienen", "Aus den letzten zwei Jahren, passend zu dir.", "Neu erschienen, passend zu dir"),
-    ("klassiker", "Klassiker für dich", "Bücher, die man gelesen haben sollte, passend zu deinen Lieblingen.",
-     "Klassiker, passend zu dir"),
+    ("new", "Neu erschienen", "Aus den letzten zwei Jahren: was gerade viel gelesen wird, passend zu dir.",
+     "Neu erschienen, beliebt und passend"),
+    ("klassiker", "Klassiker für dich", "Bücher, die man gelesen haben sollte: die bekannten zuerst, passend zu deinen Lieblingen.",
+     "Klassiker, bekannt und passend"),
 ]
 
 
@@ -109,12 +111,14 @@ def _calculation(lane, before_books, shelf_, today):
         return fits_you(before_books, shelf_)
     if lane == "phase":
         return phase(before_books, shelf_, None)
-    if lane == "new":
-        return newly_published(before_books, shelf_, None, day=today)
-    if lane == "klassiker":   # tag "klassiker" only for books at least 10 years old
+    if lane == "new":   # what is read a lot right now gets a bonus (stock sources, server/works.js)
+        trending = {e["key"] for e in shelf_ if e.get("origin", "") in TRENDING_SOURCES}
+        return popular_new(before_books, shelf_, None, day=today, trending=trending)
+    if lane == "klassiker":   # tag "klassiker" only for books at least 10 years old; classic stock topics always
         year = int(today[:4])
-        p = classic(before_books, shelf_, None)
-        return np.array([w if e["source"].startswith("Vorrat: ") or (e["year"] and e["year"] <= year - 10) else np.nan for w, e in zip(p, shelf_)])
+        listed = [bool(e.get("classic")) for e in shelf_]
+        p = known_classic(before_books, shelf_, None)
+        return np.array([w if c or (e["year"] and e["year"] <= year - 10) else np.nan for w, e, c in zip(p, shelf_, listed)])
     return None
 
 

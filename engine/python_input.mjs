@@ -10,7 +10,7 @@ import { AXES, TAGS } from "../public/js/stats/dna.js";
 import { formatOf } from "../public/js/stats/formats.js";
 import { languageOf } from "../public/js/stats/languages.js";
 import { addDays } from "../public/js/data/dates.js";
-import { soloPaces } from "../public/js/stats/reading_forecast.js";
+import { openBooks, soloPaces } from "../public/js/stats/reading_forecast.js";
 import { candidateKey, knownWork, readByAuthor, sameWorkByDna } from "../public/js/stats/recommend.js";
 import { originalOf, seriesGate, seriesOf, withFirstYear } from "../public/js/stats/series.js";
 import { isClassicSource } from "../server/works.js";
@@ -73,6 +73,24 @@ export function readingSamples(books, current, formats, today) {
   }));
 }
 
+// Every finished book with a date: when it was finished and from when you read it (as soloPaces counts it; without
+// pages or period: started = finished), for the year forecast with open books (engine/python/forecast_open.py)
+export function readPeriods(books, current, formats, today) {
+  const byId = new Map(soloPaces(books, current || [], formats, today).map((s) => [s.book.id, s]));
+  return books.filter((b) => b.shelf === READ && b.dateRead && b.dateRead <= today).map((b) => {
+    const s = byId.get(b.id);
+    return s ? { end: b.dateRead, start: addDays(b.dateRead, -(s.days - 1)), group: s.group, eff_days: s.effDays, real_start: s.realStart }
+      : { end: b.dateRead, start: b.dateRead, group: "book", eff_days: 1, real_start: false };
+  });
+}
+
+// What you are reading now (stats/reading_forecast.js openBooks), with a typical page count when it is missing
+export function openNow(books, current, settings, today) {
+  const pages = books.filter((b) => b.shelf === READ && b.pages).map((b) => b.pages).sort((a, b) => a - b);
+  const typical = pages.length ? pages[Math.floor(pages.length / 2)] : 0;
+  return openBooks(books, current || [], settings.formats, today, typical, settings.own_progress || null);
+}
+
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
 export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
@@ -127,6 +145,9 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     goal: Number(settings.goal_year) === Number(String(today).slice(0, 4)) ? Number(settings.goal) || 0 : 0,
     books: ownBooks.filter((b) => [READ, DNF, TO_READ, READING].includes(b.shelf)),
     reading_samples: readingSamples(books, input.current, settings.formats, today),
+    // for the year forecast with the books you are reading (engine/python/forecast_open.py)
+    read_periods: readPeriods(books, input.current, settings.formats, today),
+    open_books: openNow(books, input.current, settings, today),
     candidates,
     // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal
     feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),

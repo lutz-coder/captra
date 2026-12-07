@@ -619,3 +619,83 @@ class ReadingPace(unittest.TestCase):
         samples, _ = self.samples(n=20)
         for t, before in _tests(_prepare(samples)):
             self.assertTrue(all(s["end"] < t["start"] for s in before))
+
+
+class ForecastOpen(unittest.TestCase):
+    """Year forecast with the books you are reading (forecast_open.py)"""
+
+    def test_new_books_count_only_started_and_finished_inside(self):
+        from forecast_open import new_counts
+        # book A day 10–12, book B day 14–20; windows of 5 days
+        periods = [(10, 12, "book", 3), (14, 20, "book", 7)]
+        starts, counts = new_counts(periods, 0, 25, 5)
+        by_start = dict(zip(starts.tolist(), counts.tolist()))
+        self.assertEqual(by_start[9], 1)    # (9, 14]: A inside, B ends later
+        self.assertEqual(by_start[10], 0)   # A started on day 10 = before the window (open, not new)
+        self.assertEqual(by_start[15], 0)   # B started on 14
+        self.assertEqual(by_start[13], 0)   # B needs 7 days
+
+    def test_open_books_nearly_done_finish_soon(self):
+        import numpy as np
+        from forecast_open import finished_open
+        rng = np.random.default_rng(1)
+        pools = {"book": np.exp(rng.normal(np.log(40), 0.5, 4000))}
+        nearly = {"group": "book", "pages": 400, "units": 9, "floor": 0, "entered": 360}
+        fresh = {"group": "book", "pages": 800, "units": 0, "floor": 0, "entered": 0}
+        self.assertGreater(finished_open([nearly], pools, 3, rng, 1000).mean(), 0.95)
+        self.assertLess(finished_open([fresh], pools, 3, rng, 1000).mean(), 0.05)
+        both = finished_open([nearly, fresh], pools, 60, rng, 1000)
+        self.assertGreater(both.mean(), 1.5)   # in two months both are done
+        # a faster entry than every pace so far: the entry's pace
+        fast = {"group": "book", "pages": 400, "units": 2, "floor": 150, "entered": 300}
+        self.assertEqual(finished_open([fast], pools, 1, rng, 100).mean(), 1)
+
+    def test_year_forecast_tests_the_open_variant(self):
+        import forecast
+        from datetime import date
+        samples, today = ReadingPace.samples(n=80, seed=3)
+        books = [{"shelf": "read", "date_read": s["end"]} for s in samples]
+        periods = [{"start": s["start"], "end": s["end"], "group": "book", "eff_days": s["eff_days"], "real_start": True} for s in samples]
+        today = date(date.fromisoformat(today).year, 12, 6).isoformat() if today < "2026-12-06" else today
+        inp = {"today": today, "books": books, "reading_samples": samples, "read_periods": periods,
+               "open_books": [{"group": "book", "pages": 300, "start": today, "units": 0.0, "floor": 0, "entered": 0}]}
+        f = forecast.year_forecast(inp, goal=0, reading=None)
+        opened = [r for r in f["calibration"] if r.get("open")]
+        self.assertEqual(len(opened), 3)
+        self.assertTrue(all(0 <= r["coverage"] <= 1 and r["tests"] > 0 for r in opened))
+        self.assertIn("with_open", f)
+
+
+class FamousFirst(unittest.TestCase):
+    """Klassiker and Neu erschienen: well-known first, then close to your favourites (time_travel.py, since 4.8)"""
+
+    @staticmethod
+    def entry(key, ratings, dna, year=1900, klassiker=True):
+        import numpy as np
+        return {"key": key, "year": year, "klassiker": klassiker, "hc": {"ratings": ratings, "readers": 0}, "dna_v": np.array(dna, dtype=float)}
+
+    def test_known_classic_beats_an_unknown_close_one(self):
+        import numpy as np
+        from time_travel import known_classic
+        fav = [{"dna_v": np.array([3.0, 3.0]), "stars": 5}]
+        shelf = [self.entry("unknown", 15, [3, 3]), self.entry("famous", 90000, [3.5, 3]), self.entry("other", 50000, [1, 5], klassiker=False)]
+        p = known_classic(fav, shelf, None)
+        self.assertGreater(p[1], p[0])
+        self.assertTrue(np.isnan(p[2]))
+
+    def test_popular_new_with_trending_bonus(self):
+        import numpy as np
+        from time_travel import popular_new
+        fav = [{"dna_v": np.array([3.0, 3.0]), "stars": 5}]
+        shelf = [self.entry("friend", 30, [3, 3], year=2026), self.entry("hit", 40000, [3.4, 3], year=2025),
+                 self.entry("trend", 200, [3.6, 3], year=2026), self.entry("old", 90000, [3, 3], year=2010)]
+        p = popular_new(fav, shelf, None, day="2026-12-07")
+        self.assertGreater(p[1], p[0])
+        self.assertTrue(np.isnan(p[3]))
+        q = popular_new(fav, shelf, None, day="2026-12-07", trending={"trend"})
+        self.assertGreater(q[2], q[0])
+
+    def test_candidates_keep_their_stock_origin(self):
+        from candidates import _entry
+        e = _entry({"key": "k", "title": "T", "author": "A", "source": "catalog", "classic": True}, source="Vorrat: Klassiker der Moderne")
+        self.assertEqual((e["source"], e["origin"], e["classic"], e["klassiker"]), ("catalog", "Vorrat: Klassiker der Moderne", True, True))

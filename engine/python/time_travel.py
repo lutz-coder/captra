@@ -67,7 +67,7 @@ def build_shelf(inp, content):
                           "tags": (k.get("dna") or {}).get("tags") or [], "sequel": _sequel(k["title"]),
                           "dna": (k.get("dna") or {}).get("axes"), "hc": k.get("hc") or {},
                           "pages": k.get("pages") or 0, "read_at": None, "stars": None, "work": k.get("work") or k.get("key"),
-                          "klassiker": bool(k.get("klassiker")) or "klassiker" in ((k.get("dna") or {}).get("tags") or [])})
+                          "klassiker": bool(k.get("klassiker") or k.get("classic")) or "klassiker" in ((k.get("dna") or {}).get("tags") or [])})
     for e in entries:
         e["content"] = _vector(content.get(e["key"]))
         e["dna_v"] = np.asarray(e["dna"], dtype=float) if e["dna"] and all(x is not None for x in e["dna"]) else None
@@ -238,6 +238,49 @@ def newly_published(before_books, shelf, _, day=None):
     return np.array([a if e["year"] and year - NEW_YEARS <= e["year"] <= year else np.nan for a, e in zip(similar, shelf)])
 
 
+def fame(e):
+    """How well known a book is: Hardcover ratings or readers (whichever is larger), on a log scale"""
+    hc = e.get("hc") or {}
+    return float(np.log1p(max(hc.get("ratings") or 0, hc.get("readers") or 0)))
+
+
+def _ranks_among(values, mask):
+    """Rank 0 (lowest) … 1 (highest) among the books in mask, nan for the others"""
+    idx = np.flatnonzero(mask)
+    out = np.full(len(values), np.nan)
+    if len(idx):
+        out[idx] = _rank(np.asarray(values, dtype=float)[idx])
+    return out
+
+
+FAME_WEIGHT = 0.6   # "books one should have read": how well known counts more than how close to your favourites
+
+
+def known_classic(before_books, shelf, _):
+    """Classics everybody knows first (Person 5 2026-12-07: many unknown ones before), among them the ones that fit you:
+    rank of fame 60 %, rank of similarity to your favourites 40 %. Only books tagged or listed as classics."""
+    mask = np.array([bool(e.get("klassiker")) for e in shelf])
+    similar = _similar_to_favorites(before_books, shelf, "dna_v")
+    known = _ranks_among([fame(e) for e in shelf], mask)
+    close = _ranks_among(similar, mask)
+    return FAME_WEIGHT * known + (1 - FAME_WEIGHT) * close
+
+
+TREND_BONUS = 0.3   # read a lot right now (Hardcover / Open Library trending, "Neu und gelobt")
+
+
+def popular_new(before_books, shelf, _, day=None, trending=None):
+    """Newly published (up to 2 years), the ones many read first, then the ones close to your favourites (50/50).
+    trending: set of keys that are read a lot right now; only known today, so the time-travel test leaves it out."""
+    year = int((day or "0000")[:4])
+    mask = np.array([bool(e["year"]) and year - NEW_YEARS <= e["year"] <= year for e in shelf])
+    similar = _similar_to_favorites(before_books, shelf, "dna_v")
+    p = 0.5 * _ranks_among([fame(e) for e in shelf], mask) + 0.5 * _ranks_among(similar, mask)
+    if trending:
+        p = p + np.array([TREND_BONUS if e["key"] in trending else 0 for e in shelf])
+    return p
+
+
 PHASE = 3   # this many last books make up "your phase right now" (you stay with it for a while)
 
 
@@ -288,6 +331,9 @@ METHODS = {
     "Freund:innen lieben": friend_profiles,
     "Wie deine letzten Bücher (Phase)": phase,
     "Klassiker, passend zu dir": classic,
+    # since 4.8: well-known first (Person 5: too many unknown classics, new books not the ones read a lot right now)
+    "Klassiker, bekannt und passend": known_classic,
+    "Neu erschienen, beliebt und passend": popular_new,
 }
 
 
@@ -319,7 +365,7 @@ def time_travel(inp, content=None, ratings=None, friends=None):
         for name, method in METHODS.items():
             if name.startswith("Inhalt") and with_content < 0.6:
                 continue   # too few fingerprints yet
-            if method is newly_published:
+            if method is newly_published or method is popular_new:
                 p = method(before_books, shelf, ratings, day=day)
             elif method is friend_profiles:
                 p = method(before_books, shelf, ratings, friends=friends, day=day)

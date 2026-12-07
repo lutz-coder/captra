@@ -437,14 +437,14 @@ def main(folder):
                     result["spotify"] = True
             except Exception as error:
                 result["spotify"] = f"Fehler: {error}"[:200]
-            try:   # books until New Year's Eve as a distribution, with calibration (forecast.py)
-                result["forecast"] = year_forecast(inp, inp.get("goal") or 0)
-            except Exception as error:
-                result["forecast"] = {"error": f"{type(error).__name__}: {error}"[:300]}
             try:   # pace range for the books you are reading, with calibration (reading_pace.py)
                 result["reading"] = reading_pace(inp)
             except Exception as error:
                 result["reading"] = {"error": f"{type(error).__name__}: {error}"[:300]}
+            try:   # books until New Year's Eve as a distribution, with calibration (forecast.py, forecast_open.py)
+                result["forecast"] = year_forecast(inp, inp.get("goal") or 0, result["reading"])
+            except Exception as error:
+                result["forecast"] = {"error": f"{type(error).__name__}: {error}"[:300]}
             if isinstance(result.get("lanes"), dict) and not result["lanes"].get("error"):
                 result["lanes"]["forecast"] = result["forecast"]   # goes to the app with the lanes (table rec_lanes)
                 result["lanes"]["reading"] = result["reading"]

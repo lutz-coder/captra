@@ -28,8 +28,8 @@
 //
 // 4. How far are you already?
 //    With the same pace the app calculates roughly how much you have read since starting.
-//    That is pure expectation: the forecast deliberately does NOT take your entered progress (or the
-//    progress from the data copy), it is only compared with it (expectedOn, see
+//    Your entered progress only counts as "at least": "on 3 Dec at least on page 120" (you often read
+//    more than you enter). See 6. It is also compared with the expectation (expectedOn, see
 //    "Gerade lese ich": expected against actually read).
 //    The start day counts only half (you usually start a book some time during the day).
 //    If a book would already be finished by this estimate, the app calculates again with the pace
@@ -44,9 +44,17 @@
 //    The longer you read a book without finishing it, the narrower its range: the paces at which you would
 //    already be done drop out of the engine's distribution (conditionalRange). If none are left, the book
 //    takes "länger als üblich".
+//
+// 6. Your entered progress as "at least" (since 4.7)
+//    An entry "page 120 on 3 Dec" says: by the end of that day you had read AT LEAST 120 pages (you may have
+//    read on without entering it). So every pace too slow to get there drops out of the engine's distribution
+//    (the counterpart to 5., which drops the paces that are too fast). Statistically: interval-censored data.
+//    An old entry can never make you slower than you were, so you are not "behind the forecast" only
+//    because you entered less often than you read. The pages read so far are never below your last entry.
 
 import { isRead } from "../data/books.js";
 import { addDays, dayNumber, daysBetween } from "../data/dates.js";
+import { entriesFor, shareOf } from "./own_progress.js";
 import { readingPeriod } from "./pace.js";
 
 // ── Stellschrauben ──────────────────────────────────────────────────────────────────────────
@@ -189,10 +197,14 @@ export function withPaceRange(paces, mc, today) {
 // pages ÷ units is impossible. grid: the engine's 1 % … 99 % values of the pace (reading_pace.py).
 // Returns { low, mid, high, kept } or null (too few draws left: then the book takes longer than usual).
 export const MIN_KEPT = 10;   // at least this many of the 99 values must remain
-export function conditionalRange(grid, cap) {
+export function conditionalRange(grid, cap, floor = 0) {
   if (!Array.isArray(grid) || grid.length < MIN_KEPT) return null;
-  const kept = grid.filter((v) => v < cap);
-  if (kept.length < MIN_KEPT) return null;
+  const kept = grid.filter((v) => v < cap && v >= floor);
+  if (kept.length < MIN_KEPT) {
+    // faster than almost all your books (your entry says so): then your entry's pace is the best guess
+    if (floor > 0 && floor < cap) return { low: floor, mid: floor, high: floor, kept: kept.length / grid.length, fromEntry: true };
+    return null;
+  }
   const at = (q) => {
     const x = q * (kept.length - 1);
     const i = Math.floor(x);
@@ -200,6 +212,24 @@ export function conditionalRange(grid, cap) {
     return kept[i] + (next - kept[i]) * (x - i);
   };
   return { low: at(0.1), mid: at(0.5), high: at(0.9), kept: kept.length / grid.length };
+}
+
+// Your entries for one book as "at least" (see 6.): entries: [[day, value, unit], …] (stats/own_progress.js).
+// → { pages: most pages entered, floor: slowest pace that still reaches every entry (pages per reading unit) }
+export function entryBounds(c, pages, entries, load, group, today) {
+  let most = 0;
+  let floor = 0;
+  for (const [day, value, unit] of entries || []) {
+    if (!day || day > today || (c.dateStarted && day < c.dateStarted)) continue;
+    const share = shareOf(Number(value), unit, pages);
+    if (share === null || share <= 0) continue;
+    const read = share * pages;
+    most = Math.max(most, read);
+    // reading units from the start until the end of that day (as alreadyRead counts them)
+    const units = c.dateStarted ? alreadyRead(c, pages, 1, load, group, addDays(day, 1)).read : 0;
+    if (units > 0) floor = Math.max(floor, read / units);
+  }
+  return { pages: Math.min(most, pages), floor };
 }
 
 // Pages you have probably read already (until yesterday): only from start date and pace
@@ -212,6 +242,20 @@ function alreadyRead(c, pages, pace, load, group, today) {
     read += (part * pace) / Math.max(1, (load.get(d) || {})[group] || 1);
   }
   return { read, started: true };
+}
+
+// The books you are reading, for the engine's year forecast (engine/python/forecast_open.py): per book its kind,
+// pages, start, reading units so far (alreadyRead with a pace of 1, until yesterday) and your entries as "at least".
+export function openBooks(books, current, formats, today, typicalPages, progress = null) {
+  const load = openBooksPerDay(books, current, formats, today);
+  return current.map((c) => {
+    const group = groupOf(c, formats);
+    const pages = c.pages || typicalPages || 0;
+    if (!pages) return null;
+    const entered = entryBounds(c, pages, entriesFor(progress, c), load, group, today);
+    return { group, pages, start: c.dateStarted || "", units: alreadyRead(c, pages, 1, load, group, today).read,
+      floor: entered.floor, entered: entered.pages };
+  }).filter(Boolean);
 }
 
 // Calculate ahead day by day: when is each book finished? remaining: { id: pages }
@@ -235,7 +279,8 @@ export function simulate(items, pace) {
 //   books: all books (with data copy), current: what you are reading (live shelf or export)
 //   typicalPages: page count when it is missing; fallbackPace: pages per day this year
 //   mc: the engine's pace range (lanes().reading, engine/python/reading_pace.py) or null
-export function readingForecast(books, current, formats, today, typicalPages, fallbackPace, mc = null) {
+//   progress: your entries (settings.own_progress, stats/own_progress.js), as "at least" (see 6.)
+export function readingForecast(books, current, formats, today, typicalPages, fallbackPace, mc = null, progress = null) {
   const samples = soloPaces(books, current, formats, today);
   const paces = withPaceRange(groupPaces(samples, fallbackPace), mc, today);
   const load = openBooksPerDay(books, current, formats, today);
@@ -253,7 +298,10 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
     // finished. Then its middle and range come from there.
     const engine = pace.mc && !pace.mc.keepApp && Array.isArray(pace.mc.grid);
     const units = engine ? alreadyRead(c, pages, 1, load, group, today).read : 0;
-    const cond = engine ? conditionalRange(pace.mc.grid, units > 0 ? (pages * (1 - NEARLY_DONE)) / units : Infinity) : null;
+    const entered = entryBounds(c, pages, entriesFor(progress, c), load, group, today);
+    const cond = engine ? conditionalRange(pace.mc.grid, units > 0 ? (pages * (1 - NEARLY_DONE)) / units : Infinity, entered.floor) : null;
+    // never less than you entered (see 6.)
+    const atLeast = (r) => ({ ...r, read: Math.max(r.read, entered.pages) });
     let sofar;
     let slowEstimate = false;
     let usedPace;
@@ -261,9 +309,9 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
     let range = null;
     if (cond) {
       usedPace = cond.mid;
-      sofar = alreadyRead(c, pages, usedPace, load, group, today);
+      sofar = atLeast(alreadyRead(c, pages, usedPace, load, group, today));
       overdue = false;
-      range = { low: cond.low, mid: cond.mid, high: cond.high, kept: cond.kept, days: units };
+      range = { low: cond.low, mid: cond.mid, high: cond.high, kept: cond.kept, days: units, floor: entered.floor, fromEntry: Boolean(cond.fromEntry) };
     } else {
       sofar = alreadyRead(c, pages, pace.pace, load, group, today);
       if (sofar.read >= pages * (1 - NEARLY_DONE) && pace.low < pace.pace) {
@@ -274,18 +322,20 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
       // with the engine: even its slowest paces would have finished it → longer than usual
       overdue = engine || sofar.read >= pages * (1 - NEARLY_DONE);   // engine: not even its slowest paces fit
       usedPace = slowEstimate ? pace.low : pace.pace;
+      sofar = atLeast(sofar);
     }
     return {
       ...base,
       range,
       read: Math.min(sofar.read, pages),
+      entered: entered.pages,
       // expected share (0–1) at the end of a day, to compare with your entry
       expectedOn: (day) => Math.min(1, alreadyRead(c, pages, usedPace, load, group, addDays(day, 1)).read / pages),
       slowEstimate,
       overdue,
       // reading longer than your pace suggests: by roughly how many days
       daysOver: overdue ? Math.round((sofar.read - pages * (1 - NEARLY_DONE)) / (pace.pace / Math.max(1, current.filter((x) => groupOf(x, formats) === group).length))) : 0,
-      remaining: overdue ? pages * NEARLY_DONE : pages - sofar.read,
+      remaining: overdue ? pages * NEARLY_DONE : Math.max(pages * NEARLY_DONE, pages - sofar.read),
     };
   });
 
@@ -299,7 +349,7 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
     const slow = run(pace.rangeLow);
     // a book with its own range: everything once more with that pace, also what is read so far
     const left = (i, p) => (i.started && !i.overdue
-      ? Math.max(i.pages * NEARLY_DONE, i.pages - alreadyRead(i.book, i.pages, p, load, group, today).read) : i.remaining);
+      ? Math.max(i.pages * NEARLY_DONE, i.pages - Math.max(i.entered, alreadyRead(i.book, i.pages, p, load, group, today).read)) : i.remaining);
     const runAt = (p) => simulate(mine.map((i) => ({ id: i.book.id, remaining: left(i, p) })), p);
     for (const i of mine) {
       i.daysLeft = i.range ? runAt(i.range.mid)[i.book.id] : mid[i.book.id];

@@ -34,6 +34,8 @@ import * as dataPage from "./ui/pages/data.js";
 import * as formatsPage from "./ui/pages/formats.js";
 import * as friendData from "./ui/friends.js";
 import * as friendsPage from "./ui/pages/friends.js";
+import "./ui/pages/news.js";   // page "Neuigkeiten" (registers itself)
+import * as reactions from "./ui/reactions.js";
 import * as listsPage from "./ui/pages/lists.js";
 import * as overviewPage from "./ui/pages/overview.js";
 import * as publishedPage from "./ui/pages/published.js";
@@ -81,6 +83,8 @@ async function openApp() {
   controls.buildRangeOptions();
   controls.applySettingsToControls();
   profiles.renderAvatar();
+  reactions.renderBadge();
+  reactions.load(true);   // likes and comments for the dot on the profile picture
   router.showPage(state.books.length ? "overview" : "data");
   const fresh = await bookData.fetchBooks();
   if (fresh) {
@@ -147,6 +151,7 @@ async function refreshNow() {
     if (books) redraw();
     await refreshLive(true);
     await friendData.refresh(() => {}, true);   // the friends' shelves too, without waiting time
+    await reactions.load(true);
     label.textContent = fromDevice || books ? "Neues geholt" : "Aktuell";
     router.renderCurrentPage();
   } finally {
@@ -168,6 +173,7 @@ async function start() {
   accessPage.setup();     // Settings → Access, sign-out
   overviewPage.setup();
   friendsPage.setup();     // card "Freund:innen" and page "Du und …"
+  reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture
   listsPage.setup();
   formatsPage.setup();
   recapPage.setup();
@@ -193,6 +199,7 @@ async function start() {
     await pullAndReload();
     if (await bookData.fetchBooks()) redraw();
     refreshLive(false);
+    reactions.load();
   });
   window.addEventListener("online", () => pullAndReload());
 

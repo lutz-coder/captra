@@ -3,6 +3,15 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.8 (December 2026)
+- Likes and comments on what the others read: heart and speech bubble under each book on the friends card (expanded
+  row), comments as a small thread with your own answers. One like per person; you can answer on your own books but
+  not like them. Delete your own comments with ×. Server: table `reactions` (created on first use), `/api/reactions`;
+  you write only as your own profile (`canEditProfile`).
+- "Neuigkeiten" in the profile menu, with a red dot on the profile picture: likes and comments on your books and
+  answers in threads you wrote in, as far back as they go (not only 14 days). Opening it counts as seen
+  (`settings.news_seen`).
+
 ## 4.7 (December 2026)
 - Year forecast with the books you are reading: a new variant in the engine's calibration (`forecast_open.py`). Each
   open book draws its own pace (as in "Gerade lese ich", without paces at which it would already be done), plus only

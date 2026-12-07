@@ -59,3 +59,39 @@
 .fc-list .star-icons, .fr-compare .shelf .star-icons { color: var(--c-stars); }
 .fc-shared summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; }
 .fc-shared summary .muted { font-weight: 400; margin-left: .3rem; }
+
+/* Likes and comments (ui/reactions.js, since 4.8) */
+.rx { margin-top: .25rem; }
+.rx-bar { display: flex; gap: .4rem; align-items: center; }
+.rx-like, .rx-talk {
+  border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-size: .8rem;
+  padding: .2rem .6rem; border-radius: 999px; cursor: pointer; line-height: 1.4;
+}
+.rx-like.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.rx-likes { color: var(--error); font-size: .8rem; }
+.rx-comments { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.rx-comment { display: flex !important; gap: .45rem; align-items: flex-start !important; font-size: .85rem; }
+.rx-comment > span:not(.avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rx-avatar { width: 22px; height: 22px; font-size: .6rem; cursor: default; flex: none; }
+.rx-delete { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 0 .2rem; }
+.rx-form { display: flex; gap: .35rem; margin-top: .4rem; }
+.rx-form input {
+  flex: 1; min-width: 0; font: inherit; font-size: .85rem; padding: .35rem .6rem;
+  border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--surface); color: var(--text);
+}
+.rx-form button { border: 0; background: var(--accent); color: var(--on-accent); font: inherit; font-size: .8rem; padding: .3rem .7rem; border-radius: 999px; cursor: pointer; }
+
+/* dot on the profile picture and "Neuigkeiten" */
+.news-badge {
+  position: absolute; top: -3px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+  background: var(--error); color: #fff; font-size: .66rem; font-weight: 700; display: grid; place-items: center; pointer-events: none;
+}
+.news-badge[hidden] { display: none; }
+.news-count:not(:empty) { margin-left: .3rem; color: var(--error); font-weight: 600; }
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+.news-item { padding: 1rem 1.1rem; }
+.news-item.unseen { box-shadow: 0 0 0 2px var(--accent); }
+.news-head { display: flex; gap: .55rem; align-items: center; margin-bottom: .3rem; }
+.news-head > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.news-head small { color: var(--muted); font-size: .78rem; }
+.news-head .rx-avatar { width: 30px; height: 30px; font-size: .7rem; }

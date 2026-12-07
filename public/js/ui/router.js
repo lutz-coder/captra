@@ -24,10 +24,10 @@ export const VIEWS = {
 };
 // Which tab at the bottom lights up: pages reached via "Entdecken" belong to "Entdecken".
 // Changeable: the list page belongs to "Vorschläge" when it was opened from there (pages/lists.js)
-export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", data: "" };
+export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", data: "", news: "" };
 // Where "‹ Zurück" at the top leads (page, view).
 // "formats:language" = sort languages (pages/formats.js), back to "Sprachen"
-const BACK_TO = { "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
+const BACK_TO = { news: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
 
 export function register(name, render) {
   renderers.set(name, render);

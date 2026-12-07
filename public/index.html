@@ -131,12 +131,14 @@
       <div class="topbar-right">
         <div class="profile-menu">
           <button id="avatar" class="avatar" title="Profil und Daten">?</button>
+          <span id="news-badge" class="news-badge" hidden></span>
           <div id="profile-dropdown" class="dropdown" hidden>
             <div class="dropdown-head"><strong id="menu-name"></strong><span id="menu-books"></span></div>
             <!-- refresh in the menu instead of a round button. On the iPhone pulling down is enough. -->
             <button id="refresh-now" class="menu-refresh needs-data" title="Mit deinen Geräten abgleichen und Goodreads abfragen">
               <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Aktualisieren</span>
             </button>
+            <button data-page="news">Neuigkeiten <span id="news-count" class="news-count"></span></button>
             <button data-page="data">Einstellungen</button>
             <button id="switch-profile">Profil wechseln</button>
             <button id="sign-out">Abmelden</button>
@@ -347,6 +349,15 @@
         <div id="friends-chips" class="fr-chips"></div>
         <p id="friends-empty" class="note" hidden>Noch keine anderen Profile. Wer eingeladen ist, erscheint hier.</p>
         <div id="friends-compare" class="fr-compare"></div>
+      </section>
+
+      <!-- ===================== Neuigkeiten: likes and comments (ui/pages/news.js) ===================== -->
+      <section id="page-news" class="page">
+        <button class="view-back" type="button" hidden>‹ <span>Übersicht</span></button>
+        <h1>Neuigkeiten</h1>
+        <p class="note">Likes und Kommentare zu deinen Büchern und Antworten, wo du mitgeschrieben hast.</p>
+        <p id="news-empty" class="note" hidden>Noch nichts. Wenn jemand eins deiner Bücher liked oder kommentiert, steht es hier.</p>
+        <ul id="news-list" class="news-list"></ul>
       </section>
 
       <!-- ===================== list ("alle anzeigen") ===================== -->

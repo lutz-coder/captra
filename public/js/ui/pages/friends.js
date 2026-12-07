@@ -8,10 +8,12 @@ import { shownTitle } from "../titles.js";
 import { today } from "../../data/dates.js";
 import { DECIMAL } from "../../i18n.js";
 import { agoText, bundle, compare, events } from "../../stats/friends.js";
+import { targetOf } from "../../stats/reactions.js";
 import { addOtherBooks } from "../book_popup.js";
 import { cover } from "../covers.js";
 import { el, esc, num, on, setHtml, show, starIcons } from "../dom.js";
 import * as friendData from "../friends.js";
+import * as rx from "../reactions.js";
 import { avatarHtml } from "../profiles.js";
 import { register, renderCurrentPage, showPage } from "../router.js";
 import { settings, state } from "../state.js";
@@ -42,6 +44,7 @@ export function renderCard() {
     setHtml("friends-list", rows.length ? rows.map((r) => rowHtml(r, day)).join("") : '<li class="note">Die letzten zwei Wochen nichts Neues.</li>');
   }
   friendData.refresh(() => renderCurrentPage());   // in the background, redraws when something new came
+  rx.load();                                        // likes and comments (ui/reactions.js)
 }
 
 function summary(row) {
@@ -57,7 +60,8 @@ function rowHtml(row, day) {
   const expanded = open.has(id);
   const covers = row.books.map((b) => cover(b, "small")).join("");
   const books = row.events.map((e) => `<li>${cover(e.book, "small")}<span><small>${esc(KIND[e.kind])} · ${esc(agoText(e.date, day))}</small>`
-    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span></li>`).join("")
+    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}`
+    + `${rx.threadHtml(id, targetOf(e), e.book.title)}</span></li>`).join("")
     + (row.moreAdded ? `<li class="note">und ${num(row.moreAdded)} weitere gemerkt</li>` : "");
   return `<li class="fr-row${expanded ? " open" : ""}">`
     + `<button type="button" class="fr-head" data-friend-row="${esc(id)}" aria-expanded="${expanded}">`

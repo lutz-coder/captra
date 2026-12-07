@@ -24,7 +24,7 @@ register("news", () => {
   if (Date.now() - lastDrawn > 60_000) since = rx.seenAt();   // a fresh visit, not a redraw while you are here
   lastDrawn = Date.now();
   const items = rx.newsItems(since);
-  const self = rx.me();
+  const self = rx.viewer();
   // one card per thread (owner + event), in the order of its newest news
   const threads = new Map();
   for (const item of items) {
@@ -37,7 +37,7 @@ register("news", () => {
   setHtml("news-list", [...threads.values()].slice(0, MAX_THREADS).map((t) => {
     const unseen = t.items.some((i) => i.unseen);
     const latest = t.items[0].reaction;
-    const whose = t.owner === self ? "Dein Buch" : `Buch von ${esc(firstName(t.owner))}`;
+    const whose = t.owner === self ? (self === rx.me() ? "Dein Buch" : `Buch von ${esc(firstName(self))}`) : `Buch von ${esc(firstName(t.owner))}`;
     const who = [...new Set(t.items.map((i) => i.reaction.author))].map((id) => `<span class="avatar rx-avatar">${avatarHtml(rx.profileOf(id))}</span>`).join("");
     return `<li class="card news-item${unseen ? " unseen" : ""}"><div class="news-head">${who}`
       + `<span><strong translate="no">${esc(t.title || "")}</strong><small><span>${whose}</span> · <span>${esc(KIND[kindOf(t.target)] || "")}</span> · <span>${esc(dateText(latest.created))}</span></small></span></div>`

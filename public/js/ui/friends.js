@@ -170,24 +170,28 @@ async function fetchShelves(profile, force = false) {
     const custom = shelf === "read";
     const html = await loadShelf(user, shelf, custom ? RATED_BOOKS : WIDGET_BOOKS, sort, { custom });
     if (!html.includes(custom ? "gr_custom" : "gr_grid")) continue;   // unknown format: keep the old state
-    for (const item of liveShelf.parseWidget(html)) {
+    liveShelf.parseWidget(html).forEach((item, position) => {
       const key = `${kind}|${item.reviewId}`;
       stillThere.add(key);
+      // "read" shows RATED_BOOKS for the stars, newest first. Only the newest WIDGET_BOOKS can be freshly finished:
+      // a book further down only appears because the list got longer (4.6: 10 → 30), so it gets no date.
+      const recent = !custom || position < WIDGET_BOOKS;
       const old = mine.items[key];
+      if (old && !recent) old.date = "";   // repairs books dated by mistake since 4.6
       if (old) {
         // stars and review may come or change later
         if (custom && (old.rating !== item.rating || old.review !== item.review)) {
           Object.assign(old, { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title });
           rated = true;
         }
-        continue;
+        return;
       }
       // the very first look: no date (it may have been there for months)
       if (custom && item.rating != null) rated = true;
-      mine.items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first ? "" : day,
+      mine.items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first || !recent ? "" : day,
         ...(custom ? { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title } : {}) };
-      if (!first) changed = true;
-    }
+      if (!first && recent) changed = true;
+    });
   }
   // forget what is no longer on the shelves (the export has it by now, or it moved to another shelf)
   for (const key of Object.keys(mine.items)) if (!stillThere.has(key)) delete mine.items[key];

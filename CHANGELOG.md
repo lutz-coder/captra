@@ -3,6 +3,14 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.8.2 (December 2026)
+- Friends card: books a friend finished months ago no longer show as "freshly finished". Since 4.6 the "read" widget
+  lists 30 books (for the stars) instead of 10; the 20 older ones were new to this device and got today as date. Now
+  only the newest 10 can be fresh (older dates are repaired on the next look), and a live book counts as known when
+  the export has it by simplified title or as the same work ("Dune (Dune, #1)" = "Dune").
+- "Neuigkeiten" and the dot always show your own news, also while you look at another profile. When you last
+  looked is kept per person on the device (`captra_news_seen:<profile>`), no longer in the profile settings.
+
 ## 4.8.1 (December 2026)
 - Friends card: heart on the far right of each book (speech bubble next to it, counts beside the icons), a double tap on
   the row likes it with a big heart over the cover (only likes, never takes a like back). The speech bubble opens the

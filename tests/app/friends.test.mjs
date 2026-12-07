@@ -1,7 +1,8 @@
 // Friends: "Du und …" figures.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { figures } from "../../public/js/stats/friends.js";
+import { events, figures } from "../../public/js/stats/friends.js";
+import { makeBook } from "../../public/js/data/books.js";
 
 const TODAY = "2026-12-06";
 const book = (id, dateRead, extra = {}) => ({ id, title: `Buch ${id}`, author: "A", shelf: "read", dateRead, pages: 300, rating: 4, ...extra });
@@ -40,4 +41,15 @@ test("friends card: many saved books count fully but only the newest few are lis
   assert.equal(row.events.filter((e) => e.kind === "added").length, MAX_ADDED);
   assert.equal(row.moreAdded, 12 - MAX_ADDED);
   assert.equal(row.events[0].kind, "finished");
+});
+
+test("events: a book from the live shelf that the export already has as read is not 'freshly finished'", () => {
+  const books = [makeBook({ id: "1", title: "Dune", author: "Frank Herbert", shelf: "read", dateRead: "2026-07-14" })];
+  const live = [
+    { kind: "finished", date: "2026-12-06", book: makeBook({ id: "new:9", title: "Dune (Dune, #1)", author: "Frank Herbert", shelf: "read" }) },
+    { kind: "finished", date: "2026-12-06", book: makeBook({ id: "new:8", title: "Der Wüstenplanet", author: "Frank Herbert", shelf: "read", year: 0 }) },
+    { kind: "finished", date: "2026-12-06", book: makeBook({ id: "new:7", title: "Circe", author: "Madeline Miller", shelf: "read" }) },
+  ];
+  const list = events(books, { current: [], live, today: "2026-12-07" });
+  assert.deepEqual(list.map((e) => e.book.title), ["Der Wüstenplanet", "Circe"]);
 });

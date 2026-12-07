@@ -73,7 +73,6 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   rec_history: {},       // which books were suggested: {key: [day, percent, title, author]} (stats/hit_list.js)
   search_recent: [],    // your recent searches (ui/book_search.js), the same on all devices
   app_books: {},         // books you add in the app (stats/app_books.js), win over Goodreads
-  news_seen: 0,          // when you last opened "Neuigkeiten" (ms), for the dot on the profile picture (ui/reactions.js)
   estimate_log: {},      // estimate for books you start: {key: [day, percent, title, author, "v2"]} (stats/hit_list.js)
 };
 

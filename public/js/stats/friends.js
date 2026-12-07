@@ -8,7 +8,7 @@
 // Books of two people are the same work when ui/stats/recommend.js findWork says so (same author and title core,
 // also across languages via the original title).
 
-import { DNF, READ, READING, TO_READ, isRead } from "../data/books.js";
+import { DNF, READ, READING, TO_READ, isRead, titleKey } from "../data/books.js";
 import { addDays, daysBetween } from "../data/dates.js";
 import { formatOf } from "./formats.js";
 import { pagesPerDay } from "./pace.js";
@@ -36,13 +36,18 @@ export function events(books, { current = null, live = [], today, days = FEED_DA
     const start = b.dateStarted || b.dateAdded;
     if (inWindow(start)) list.push({ kind: "started", date: start, book: b });
   }
-  // from the live shelf: only what the export does not know yet in that state
-  const known = new Set(list.map((e) => `${e.kind}|${e.book.title}`));
+  // from the live shelf: only what the export does not know yet in that state. Compared by simplified title and by
+  // work: the widget's title often differs ("Dune (Dune, #1)", other edition), and a book finished in the summer that
+  // only now shows up on the widget must not appear as freshly finished (Person 7, 2026-12-07)
+  const index = byAuthorAll(books);
+  const has = (list_, book, test = () => true) => list_.some((b) => test(b) && titleKey(b.title) === titleKey(book.title))
+    || Boolean(book.author && list_ === books && (() => { const w = findWork(book, index); return w && test(w); })());
+  const known = new Set(list.map((e) => `${e.kind}|${titleKey(e.book.title)}`));
   for (const e of live) {
-    if (!inWindow(e.date) || known.has(`${e.kind}|${e.book.title}`)) continue;
-    if (e.kind === "finished" && books.some((b) => isRead(b) && b.title === e.book.title)) continue;
-    if (e.kind === "added" && books.some((b) => b.title === e.book.title)) continue;
-    if (e.kind === "started" && (current || []).some((b) => b.title === e.book.title)) continue;
+    if (!inWindow(e.date) || known.has(`${e.kind}|${titleKey(e.book.title)}`)) continue;
+    if (e.kind === "finished" && has(books, e.book, isRead)) continue;
+    if (e.kind === "added" && has(books, e.book)) continue;
+    if (e.kind === "started" && has(current || [], e.book)) continue;
     list.push(e);
   }
   const order = { finished: 0, started: 1, added: 2 };

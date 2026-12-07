@@ -7,8 +7,7 @@ import { whoAmI } from "./access.js";
 import { el, esc, num, on } from "./dom.js";
 import * as log from "./log.js";
 import { allProfiles, avatarHtml } from "./profiles.js";
-import { saveSettings, settings } from "./state.js";
-import { currentProfile } from "./storage.js";
+import { currentProfile, loadGlobal, saveLocal } from "./storage.js";
 import { request } from "./sync.js";
 
 const CHECK_MINUTES = 2;    // ask the server for new reactions at most this often
@@ -20,6 +19,8 @@ let redraw = () => {};   // set in setup()
 
 // You: your own profile (also when the admin looks at another one)
 export const me = () => whoAmI().profile || currentProfile();
+// Whose news: always yours, also when you look at another profile (Person 5 2026-12-07: news belong to your own profile)
+export const viewer = () => me();
 export const reactions = () => list;
 export const profileOf = (id) => allProfiles().find((p) => p.id === id) || { id, name: id };
 const firstName = (id) => String(profileOf(id).name || "").split(/\s+/)[0];
@@ -46,7 +47,7 @@ export async function load(force = false) {
 
 // The dot on the profile picture and the count in the menu: new likes and comments for you
 export function renderBadge() {
-  const n = unseenCount(list, me(), Number(settings.news_seen) || 0);
+  const n = unseenCount(list, viewer(), seenAt());
   const badge = el("news-badge");
   if (badge) {
     badge.hidden = n === 0;
@@ -57,13 +58,15 @@ export function renderBadge() {
 }
 
 export function markSeen() {
-  settings.news_seen = Date.now();
-  saveSettings();
+  saveLocal(SEEN_KEY(), String(Date.now()));
   renderBadge();
 }
 
-export const seenAt = () => Number(settings.news_seen) || 0;
-export const newsItems = (since = seenAt()) => news(list, me(), since);
+// When you last opened "Neuigkeiten": on this device, per person (not in the profile settings, which belong to the
+// profile you look at)
+const SEEN_KEY = () => `captra_news_seen:${me()}`;
+export const seenAt = () => Number(loadGlobal(SEEN_KEY())) || 0;
+export const newsItems = (since = seenAt()) => news(list, viewer(), since);
 
 // Icons (outline / filled heart, speech bubble)
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';

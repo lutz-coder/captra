@@ -17,12 +17,12 @@ import { wake } from "../../wakeup/index.js";
 
 const key = candidateKey;
 
-const fakeGitHub = (lastStarted) => {
+const fakeGitHub = (lastStarted, { status = "completed", conclusion = "success" } = {}) => {
   const calls = [];
   const fetchFn = async (url, init = {}) => {
     calls.push([init.method || "GET", url]);
     if (url.endsWith("/runs?per_page=1")) {
-      const runs = lastStarted ? [{ status: "completed", conclusion: "success", created_at: new Date(lastStarted).toISOString(), updated_at: new Date(lastStarted).toISOString() }] : [];
+      const runs = lastStarted ? [{ status, conclusion, created_at: new Date(lastStarted).toISOString(), updated_at: new Date(lastStarted).toISOString() }] : [];
       return new Response(JSON.stringify({ workflow_runs: runs }), { status: 200 });
     }
     return new Response(null, { status: 204 });
@@ -40,12 +40,26 @@ test("wake-up: starts the engine when GitHub skipped the nightly run", async () 
   assert.ok(gh.calls.some(([m, u]) => m === "POST" && u.endsWith("/dispatches")));
 });
 
-test("wake-up: does nothing when the engine ran in the last 6 hours", async () => {
+test("wake-up: does nothing when the engine already ran this night", async () => {
   const now = Date.parse("2026-12-04T02:37:00Z");
   const gh = fakeGitHub(now - 80 * 60_000);
   const r = await wake(env, { now, fetchFn: gh.fetchFn, log: () => {} });
   assert.equal(r.started, false);
   assert.ok(!gh.calls.some(([m]) => m === "POST"));
+});
+
+test("wake-up: a run the evening before (after a push) does not count", async () => {
+  const now = Date.parse("2026-12-07T02:37:00Z");
+  const gh = fakeGitHub(Date.parse("2026-12-06T21:59:39Z"));
+  assert.equal((await wake(env, { now, fetchFn: gh.fetchFn, log: () => {} })).started, true);
+});
+
+test("wake-up: starts again when the recent run failed, waits while one is running", async () => {
+  const now = Date.parse("2026-12-07T02:37:00Z");
+  const failed = fakeGitHub(now - 1 * 3600_000, { conclusion: "failure" });
+  assert.equal((await wake(env, { now, fetchFn: failed.fetchFn, log: () => {} })).started, true);
+  const running = fakeGitHub(now - 10 * 60_000, { status: "in_progress", conclusion: null });
+  assert.equal((await wake(env, { now, fetchFn: running.fetchFn, log: () => {} })).started, false);
 });
 
 test("wake-up: nothing without a token (and no crash)", async () => {

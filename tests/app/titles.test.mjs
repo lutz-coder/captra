@@ -18,3 +18,16 @@ test("unknown other title: the book keeps its own", () => {
   assert.equal(shownTitle({ ...wing, titles: { en: "Fourth Wing" } }, "de"), "Fourth Wing");
   assert.equal(shownTitle("Die Mitternachtsbibliothek (German Edition)"), "Die Mitternachtsbibliothek");
 });
+
+test("one of your books shows the title of the language you set for it (the edition you read)", async () => {
+  const { settings } = await import("../../public/js/ui/state.js");
+  const { titleLanguage } = await import("../../public/js/ui/titles.js");
+  const mine = { ...wing, id: "77" };
+  settings.languages = { 77: "en" };
+  assert.equal(titleLanguage(mine), "en");
+  assert.equal(shownTitle(mine), "Fourth Wing");
+  settings.languages = { 77: "de" };
+  assert.equal(shownTitle(mine), "Flammengeküsst");
+  assert.equal(translated(mine), true);
+  settings.languages = {};
+});

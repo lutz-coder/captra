@@ -3,6 +3,15 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.6.4 (December 2026)
+- Titles follow the language you set for a book on its page ("Details bearbeiten" → Deutsch/Englisch): the title and
+  cover of the edition you read (`titleLanguage`). Books without that setting keep following the interface language.
+- Book page on the phone: a long "Mehr von …" row (Narnia) made the whole page wider than the screen; now only that
+  row scrolls (`.bp-body` grid column `minmax(0, 1fr)`).
+- Wake-up worker: only a run of the same night (since 0:00 UTC) that is running or succeeded counts. A run the evening
+  before (after a push) or a failed run no longer keeps it from starting the engine (GitHub skipped both nightly
+  schedules on 2026-12-07).
+
 ## 4.6.3 (December 2026)
 - Titles in your language now arrive: the app data got bigger than one D1 row (2 MB) with the titles and was not
   saved at all, so the app kept the old state. Bigger data is now saved in parts (`saveData`), the report says so.

@@ -10,7 +10,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - A profile works with only a Goodreads link: the newest 100 read books come from the widget, until an export arrives.
 - The app opens right away from the copy on the device, with a small loading sign instead of a loading screen.
 - 4.14.1: no personal names in the code (test profiles are `person-1` …), credit from the setting `APP_CREDIT`,
-  shorter changelog and README, license.
+  shorter changelog and README, license. 4.14.2: the repository is public, so the engine runs after every deploy
+  again (the demo stays weekly).
 
 ## 4.13 (December 2026)
 - Audiobook progress from Spotify: an audiobook saved as your own playlist, with heard chapters deleted, shows how far

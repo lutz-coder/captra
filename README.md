@@ -6,7 +6,7 @@ serverless API, and a nightly engine that looks books up and computes suggestion
 **Live:** <https://captra.pages.dev> (sign-in by invitation; a password-protected demo with an invented library
 sits behind "Demo ansehen" on the sign-in page).
 
-The engine runs every night (and by hand); a push only deploys the website.
+The engine runs every night and after every deploy.
 
 <p>
   <img src="docs/overview.png" alt="captra on a computer: reading goal, pages, pace, books per month and currently reading (demo profile)" width="74%">

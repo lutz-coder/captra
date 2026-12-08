@@ -498,8 +498,8 @@ export function readingItem(item) {
     + `<strong translate="no">${esc(shownTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
 }
 
-// Expected against actual. Striped = roughly where you are today according to the forecast,
-// solid = your last entered state. Your entry does not change the forecast itself.
+// Expected against actual. Striped = roughly where you would be today by the forecast without your entries,
+// solid = your last entered state (reading faster than usual puts you ahead).
 function progressBar(item) {
   const c = compareProgress(item, entriesFor(settings.own_progress, item.book));
   if (c.expected === null && c.actual === null) return "";
@@ -539,14 +539,14 @@ function paceMonteCarloExplain(label, p, n, narrowed = []) {
     + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
   if (narrowed.length) {
     const rows = narrowed.map((i) => `<tr><th>${esc(shownTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
-      + `<td>${i.range.floor ? num(i.range.floor, 1) : "–"}</td>`
+      + `<td>${i.range.entryPace ? num(i.range.entryPace, 1) : "–"}</td>`
       + `<td>${Math.round(i.range.kept * 100)} %</td><td>${num(i.range.low, 1)}–${num(i.range.high, 1)}</td><td>${num(i.range.mid, 1)}</td></tr>`).join("");
     parts.push("<p><span>Pro Buch enger: Wer schon einige Lesetage dran ist und noch nicht fertig, liest nicht im schnellsten Tempo.</span> "
       + "<span>Die Werte, mit denen du schon fertig wärst, fallen weg.</span> "
-      + "<span>Dein eingetragener Lesestand zählt als „mindestens“: Werte, die zu langsam wären, um bis dahin zu kommen, fallen auch weg (Spalte „mind.“).</span> "
-      + "<span>Ein alter Eintrag macht dich also nie langsamer, als du warst.</span> "
-      + "<span>Aus dem Rest kommen Spanne und Mitte für dieses Buch, auch das „erwartet“ beim Lesestand.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>mind.</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+      + "<span>Dein eingetragener Lesestand zeigt, ob dieses Buch schnell oder langsam läuft (Spalte „dein Tempo“): Werte nahe daran zählen mehr, je mehr Lesetage, desto mehr.</span> "
+      + "<span>Aus dem Rest kommen Spanne und Mitte für dieses Buch.</span> "
+      + "<span>Das „erwartet“ beim Lesestand rechnet ohne deine Einträge: Liest du schneller als üblich, liegst du davor.</span></p>"
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>dein Tempo</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   const rows = (m.calibration || []).filter((r, i) => i < 6 || !r.window || chosen(r)).map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${paceVariant(r)}</th>`
     + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 2)}</td></tr>`).join("");
@@ -574,7 +574,7 @@ function explainReading(rf) {
     const rest = i.overdue ? `${num(i.remaining)} *` : num(i.remaining);
     return `<tr><th>${esc(shownTitle(i.book))}</th><td>${i.group === "audio" ? "Hörbuch" : "Buch"}</td><td>${num(i.pages)}</td><td>${how}</td><td>${rest}</td><td>${i.daysLeft === null || i.overdue ? "–" : i.daysLeft}</td></tr>`;
   }).join("");
-  parts.push(`<p><strong>2. Erwartet gelesen</strong> = Tage seit Start (Starttag ½) × Tempo. Dein eigener Lesestand fließt nicht ein, er steht nur daneben.</p>`
+  parts.push(`<p><strong>2. Erwartet gelesen</strong> = Tage seit Start (Starttag ½) × Tempo. Mit Eintrag: dein letzter Stand plus Tempo × Lesetage danach.</p>`
     + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>erwartet</th><th>offen</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`
     + `<p class="note">* länger dran als üblich: mit ${num(NEARLY_DONE * 100)} % Rest gerechnet</p>`);
   parts.push("<p><strong>3. Vorausrechnen</strong> Tag für Tag: offene Bücher teilen sich das Tempo; ist eins fertig, bekommen die anderen mehr.</p>");

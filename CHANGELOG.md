@@ -3,6 +3,19 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.12 (December 2026)
+- "Gerade lese ich": your entered progress is where you are, and it shows whether this book is going fast or slow.
+  4.7 counted an entry only as "at least" (it dropped the slow paces), so the forecast always ran ahead of you and
+  every entry pushed it further. Now the last entry is the state of that evening, plus pace × reading days after
+  it; the entry's pace weights the engine's pace distribution with a log-normal bell that narrows with more reading
+  days (`entryRange`, `lastEntry` in `stats/reading_forecast.js`). "erwartet" is the forecast without your entries,
+  so reading faster than usual puts you ahead of it.
+- The year forecast with open books (`forecast_open.py`) uses the same: entry as state, its pace weights the draws.
+- New engine test `engine/python/entry_progress.py`: from an earlier entry it predicts the later one (or the
+  finishing day), only with the books finished before; it chooses the bell's width for the app and compares with
+  the 4.7 way and with "without entry". Report: "Was dein eingetragener Lesestand sagt" (with "Tendenz": + = forecast
+  too far).
+
 ## 4.11 (December 2026)
 - Translations are recognised as one book between people: "In 80 Tagen um die Welt" (you) = "Reise um die Welt in
   80 Tagen" (Person 6), "Himmel und Hölle (Noughts & Crosses, #1)" = "Noughts and Crosses". The engine sends which

@@ -187,7 +187,12 @@ def reading_pace(inp):
         result = group_pace([s for s in samples if s["group"] == group], inp["today"])
         if result:
             groups[group] = result
-    return {"today": inp["today"], "groups": groups}
+    from entry_progress import entry_progress   # noqa: PLC0415 (entry_progress imports this file)
+    try:   # how much your entered progress tells (sigma for the app's entryRange)
+        entry = entry_progress(inp.get("progress_checkpoints"), samples, groups, inp["today"])
+    except Exception as error:   # the pace range must not fail because of it
+        entry = {"sigma": None, "error": f"{type(error).__name__}: {error}"[:200]}
+    return {"today": inp["today"], "groups": groups, "entry": entry}
 
 
 def report(r):
@@ -215,4 +220,7 @@ def report(r):
             chosen = (not row["window"]) if g.get("keep_app_range") else row["name"] == g["method"]
             rows.append(f"| {row['name']}{' ← gewählt' if chosen else ''} | {pct(row['coverage'])} | {c(row['width'])} | {c(row['score'], 2)} |")
         rows.append("")
+    from entry_progress import report as entry_report   # noqa: PLC0415
+    entry = r.get("entry") or {}
+    rows += [f"**Eingetragener Lesestand:** Fehler: {entry['error']}", ""] if entry.get("error") else entry_report(entry)
     return rows

@@ -7,8 +7,8 @@ you are at 80 % of a book now. Simply adding your open books on top would count 
 Here the two parts are split cleanly:
 
   1. Open books: in every one of the 4000 runs each book you are reading gets a pace, drawn from the engine's pace
-     distribution of your finished books (reading_pace.py), without the paces at which you would already be done and
-     without the ones too slow for your entered progress ("at least", stats/reading_forecast.js 6.). Then the days are
+     distribution of your finished books (reading_pace.py), without the paces at which you would already be done. Your
+     last entry is where you were, and its pace weights the draws (stats/reading_forecast.js 6.). Then the days are
      played through, open books of a kind share your reading time (like the app's "Gerade lese ich"). Counted: the
      books finished before New Year's Eve.
   2. New books: only what you started AND finished within a past stretch of the same length. Drawn from all past
@@ -22,6 +22,7 @@ from datetime import date
 
 import numpy as np
 
+from entry_progress import DEFAULT_SIGMA
 from reading_pace import _history, _prepare, draw
 
 HALF_LIVES = (60, 180, None)
@@ -31,10 +32,22 @@ DEFAULT_PACE = {"window": 20, "half_life": None, "smooth": True}
 
 
 def pace_config(reading):
-    """The pace variant reading_pace.py chose for books (or audiobooks), else a default"""
+    """The pace variant reading_pace.py chose for books (or audiobooks), else a default; plus the entry width"""
     groups = (reading or {}).get("groups") or {}
     g = groups.get("book") or groups.get("audio") or {}
-    return {k: g[k] for k in DEFAULT_PACE} if all(k in g for k in DEFAULT_PACE) and g.get("window") else dict(DEFAULT_PACE)
+    config = {k: g[k] for k in DEFAULT_PACE} if all(k in g for k in DEFAULT_PACE) and g.get("window") else dict(DEFAULT_PACE)
+    config["entry_sigma"] = ((reading or {}).get("entry") or {}).get("sigma") or DEFAULT_SIGMA
+    return config
+
+
+def entry_weights(values, pace, days, sigma):
+    """Weights of the drawn paces from your entry (like entryRange in reading_forecast.js), None without entry"""
+    if not (pace > 0 and days > 0 and sigma):
+        return None
+    width = sigma / np.sqrt(days)
+    logs = -((np.log(values) - np.log(pace)) ** 2) / (2 * width * width)
+    w = np.exp(logs - logs.max())
+    return w / w.sum()
 
 
 def _ordinal(text):
@@ -100,23 +113,28 @@ def pace_pool(samples, at, config, rng, draws=POOL):
     return pools
 
 
-def finished_open(books, pools, horizon, rng, draws):
-    """books: [{group, pages, units, floor, entered}] → how many of them are finished within `horizon` days, `draws`
-    times. Each book draws its own pace (conditioned on what is known), open books of a kind share the day."""
+def finished_open(books, pools, horizon, rng, draws, sigma=DEFAULT_SIGMA):
+    """books: [{group, pages, units, entered, entry_units}] → how many of them are finished within `horizon` days,
+    `draws` times. Each book draws its own pace (conditioned on what is known), open books of a kind share the day.
+    entered/entry_units: your last entry (pages, reading units until then): where you were, and how fast."""
     books = [b for b in books if b["group"] in pools and b["pages"] > 0]
     if not books:
         return np.zeros(draws)
     paces, left = [], []
     for b in books:
         pool = pools[b["group"]]
-        cap = b["pages"] * (1 - NEARLY_DONE) / b["units"] if b["units"] > 0 else np.inf
-        kept = pool[(pool < cap) & (pool >= b["floor"])]
+        entered, entry_units = b.get("entered", 0.0), b.get("entry_units", 0.0)
+        after = max(0.0, b["units"] - entry_units) if entered > 0 else b["units"]
+        nearly = b["pages"] * (1 - NEARLY_DONE)
+        cap = (nearly - entered) / after if after > 0 and entered < nearly else np.inf
+        kept = pool[(pool > 0) & (pool < cap)]
         if len(kept) < 10:
-            # faster than all your books (your entry says so): its pace. Open longer than any pace allows: nearly done.
-            kept = np.array([b["floor"] if 0 < b["floor"] < cap else min(cap * 0.999, float(pool.min()))])
-        p = rng.choice(kept, size=draws)
+            # open longer than any pace allows: nearly done
+            kept = np.array([min(cap * 0.999, float(pool.min()))])
+        weights = entry_weights(kept, entered / entry_units, entry_units, sigma) if entered > 0 and entry_units > 0 else None
+        p = rng.choice(kept, size=draws, p=weights)
         paces.append(p)
-        left.append(np.maximum(b["pages"] * NEARLY_DONE, b["pages"] - np.maximum(b["entered"], p * b["units"])))
+        left.append(np.maximum(b["pages"] * NEARLY_DONE, b["pages"] - entered - p * after))
     paces, left = np.array(paces).T, np.array(left).T          # (draws, books)
     groups = np.array([b["group"] for b in books])
     done = np.zeros(draws)
@@ -144,13 +162,13 @@ def open_at(periods, current, cut, today):
     for start, end, group, eff in periods:
         if start <= cut < end:
             days = end - start + 1
-            books.append({"group": group, "pages": 0, "units": eff * (cut - start + 0.5) / days, "floor": 0.0, "entered": 0.0,
+            books.append({"group": group, "pages": 0, "units": eff * (cut - start + 0.5) / days, "entered": 0.0, "entry_units": 0.0,
                           "_end": end, "_days": days, "_eff": eff})
     for c in current:
         start = _ordinal(c.get("start"))
         if start is not None and start <= cut:
             share = (cut - start + 0.5) / max(0.5, today - start + 0.5)
-            books.append({"group": c["group"], "pages": c["pages"], "units": c["units"] * share, "floor": 0.0, "entered": 0.0})
+            books.append({"group": c["group"], "pages": c["pages"], "units": c["units"] * share, "entered": 0.0, "entry_units": 0.0})
     return books
 
 
@@ -201,7 +219,9 @@ def simulate_open(inp, counts, first, days_left, half_life, pace_config, rng, dr
     today = _ordinal(inp["today"])
     pools = pace_pool(samples, today + 1, pace_config, rng, POOL)
     books = [{"group": b.get("group") or "book", "pages": float(b.get("pages") or 0), "units": float(b.get("units") or 0),
-              "floor": float(b.get("floor") or 0), "entered": float(b.get("entered") or 0)} for b in inp.get("open_books") or []]
-    opened = finished_open(books, pools, days_left, rng, draws) if pools else np.zeros(draws)
+              "entered": float(b.get("entered") or 0), "entry_units": float(b.get("entry_units") or 0)}
+             for b in inp.get("open_books") or []]
+    sigma = pace_config.get("entry_sigma") or DEFAULT_SIGMA
+    opened = finished_open(books, pools, days_left, rng, draws, sigma) if pools else np.zeros(draws)
     starts, news = new_counts(periods_of(inp), first, today, days_left)
     return opened + draw_new(starts, news, today, half_life, rng, draws), len(books)

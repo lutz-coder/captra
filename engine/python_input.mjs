@@ -10,7 +10,7 @@ import { AXES, TAGS } from "../public/js/stats/dna.js";
 import { formatOf } from "../public/js/stats/formats.js";
 import { languageOf } from "../public/js/stats/languages.js";
 import { addDays } from "../public/js/data/dates.js";
-import { openBooks, soloPaces } from "../public/js/stats/reading_forecast.js";
+import { openBooks, progressCheckpoints, soloPaces } from "../public/js/stats/reading_forecast.js";
 import { candidateKey, knownWork, readByAuthor, sameWorkByDna } from "../public/js/stats/recommend.js";
 import { originalOf, seriesGate, seriesOf, withFirstYear } from "../public/js/stats/series.js";
 import { isClassicSource } from "../server/works.js";
@@ -149,6 +149,8 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     // for the year forecast with the books you are reading (engine/python/forecast_open.py)
     read_periods: readPeriods(books, input.current, settings.formats, today),
     open_books: openNow(books, input.current, settings, today),
+    // your entered progress as points, to test how much an entry tells (engine/python/entry_progress.py)
+    progress_checkpoints: progressCheckpoints(books, input.current || [], settings.formats, today, settings.own_progress || null),
     candidates,
     // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal
     feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),

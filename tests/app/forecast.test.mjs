@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
 import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
-import { conditionalRange, openBooks, readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
+import { conditionalRange, entryRange, openBooks, progressCheckpoints, readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
 import { readPeriods, readingSamples } from "../../engine/python_input.mjs";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
@@ -264,12 +264,18 @@ test("reading now: the longer a book is open without being finished, the narrowe
   assert.ok(b.daysLeftLow >= 1);
 });
 
-test("reading now: your entered progress counts as 'at least' and only drops the too slow paces", () => {
+test("reading now: your entry is where you are, and its pace picks the fast or slow part of the range", () => {
   const grid = Array.from({ length: 99 }, (_, i) => 5 + i);   // paces 5 … 103 pages/day
-  const slowCut = conditionalRange(grid, Infinity, 50);
-  assert.ok(slowCut.low >= 50 && slowCut.high > 90);
-  const fast = conditionalRange(grid, 120, 110);   // faster than every book so far: the entry's pace
-  assert.deepEqual([fast.low, fast.mid, fast.high, fast.fromEntry], [110, 110, 110, true]);
+  // no entry: the same as the plain range
+  assert.deepEqual(entryRange(grid, Infinity, 0, 0), conditionalRange(grid, Infinity));
+  // an entry pulls the middle towards its pace, more days pull harder and narrow the range
+  const oneDay = entryRange(grid, Infinity, 20, 1);
+  const tenDays = entryRange(grid, Infinity, 20, 10);
+  const plainMid = conditionalRange(grid, Infinity).mid;
+  assert.ok(oneDay.mid < plainMid && tenDays.mid < oneDay.mid && Math.abs(tenDays.mid - 20) <= 2);
+  assert.ok(tenDays.high - tenDays.low < oneDay.high - oneDay.low);
+  // faster than every book: the fastest values, never an error
+  assert.ok(entryRange(grid, Infinity, 500, 5).mid >= 95);
   const books = [];
   for (let i = 0; i < 8; i++) {
     const start = addDays("2026-09-01", i * 10);
@@ -277,18 +283,29 @@ test("reading now: your entered progress counts as 'at least' and only drops the
   }
   const mc = { today: "2026-12-06", groups: { book: { p10: 10, p50: 30, p90: 100, grid, keep_app_range: false } } };
   const book = makeBook({ id: "n", title: "Now", author: "A", shelf: "currently-reading", pages: 1000, dateStarted: "2026-11-30", dateAdded: "2026-11-30" });
-  const plain = readingForecast(books, [book], {}, "2026-12-06", 300, 30, mc).items[0];
-  // page 150 on 4 Dec (4.5 reading units since 30 Nov): at least ~33 pages/day
-  const progress = { now: [["2026-12-04", 150, "page"]] };
-  const withEntry = readingForecast(books, [book], {}, "2026-12-06", 300, 30, mc, progress).items[0];
-  assert.ok(withEntry.range.low > plain.range.low);
-  assert.ok(withEntry.range.high - withEntry.range.low < plain.range.high - plain.range.low);   // narrower
-  assert.ok(withEntry.read >= 150);
-  // never behind an old entry: the expectation for that day is at least the entry
-  assert.ok(withEntry.expectedOn("2026-12-04") * 1000 >= 150 - 1e-6);
-  // an entry above the expected pages raises what is read so far, never lowers it
-  const ahead = readingForecast(books, [book], {}, "2026-12-06", 300, 30, mc, { now: [["2026-12-05", 600, "page"]] }).items[0];
-  assert.ok(ahead.read >= 600 && ahead.daysLeft <= withEntry.daysLeft);
+  const run = (progress) => readingForecast(books, [book], {}, "2026-12-06", 300, 30, mc, progress).items[0];
+  const plain = run(null);
+  // page 60 on 4 Dec (4.5 reading days since 30 Nov): a slow book. Page 450: a fast one.
+  const slow = run({ now: [["2026-12-04", 60, "page"]] });
+  const fast = run({ now: [["2026-12-04", 450, "page"]] });
+  assert.ok(slow.range.mid < plain.range.mid && fast.range.mid > plain.range.mid);
+  assert.ok(Math.abs(slow.range.entryPace - 60 / 4.5) < 1e-9 && slow.range.entryDays === 4.5);
+  // read so far = your entry + the middle pace × the one reading day after it (5 Dec)
+  assert.ok(Math.abs(slow.read - (60 + slow.range.mid)) < 1e-9);
+  assert.ok(Math.abs(fast.read - (450 + fast.range.mid)) < 1e-9);
+  // the slow entry lowers what is read so far: the forecast no longer runs ahead of you
+  assert.ok(slow.read < plain.read && slow.daysLeft > plain.daysLeft && fast.daysLeft < plain.daysLeft);
+  // "erwartet" does not move with your entries: faster than usual = ahead of it
+  assert.equal(slow.expectedOn("2026-12-05"), plain.expectedOn("2026-12-05"));
+  assert.equal(fast.expectedOn("2026-12-05"), plain.expectedOn("2026-12-05"));
+  assert.ok(fast.read / 1000 > fast.expectedOn("2026-12-05"));
+  // an entry today: nothing added on top
+  const todayEntry = run({ now: [["2026-12-06", 300, "page"]] });
+  assert.equal(todayEntry.read, 300);
+  // almost at the end: not "longer than usual", just the rest
+  const end = run({ now: [["2026-12-05", 990, "page"]] });
+  assert.equal(end.overdue, false);
+  assert.ok(end.remaining <= 50 && end.daysLeft <= 1);
 });
 
 test("engine input for the year forecast: open books with reading units and entries, periods of read books", () => {
@@ -299,7 +316,19 @@ test("engine input for the year forecast: open books with reading units and entr
   assert.equal(o.group, "book");
   assert.equal(o.units, 4.5);   // 1 Dec half, 2–5 Dec whole
   assert.equal(o.entered, 100);
-  assert.ok(Math.abs(o.floor - 100 / 2.5) < 1e-9);
+  assert.equal(o.entry_units, 2.5);   // 1 Dec half, 2–3 Dec whole
   const periods = readPeriods([read, noPages, now], [now], {}, "2026-12-06");
   assert.deepEqual(periods.map((p) => [p.start, p.end]), [["2026-11-01", "2026-11-10"], ["2026-11-20", "2026-11-20"]]);
+});
+
+test("engine input for the entry test: points per book (reading days, pages), the finishing day with all pages", () => {
+  const read = makeBook({ id: "r", title: "R", author: "A", shelf: "read", pages: 300, dateStarted: "2026-11-01", dateRead: "2026-11-10", dateAdded: "2026-11-01" });
+  const now = makeBook({ id: "n", title: "Now", author: "A", shelf: "currently-reading", pages: 400, dateStarted: "2026-12-01", dateAdded: "2026-12-01" });
+  const progress = { r: [["2026-11-03", 50, "percent"], ["2026-10-01", 10, "percent"]], now: [["2026-12-03", 100, "page"]] };
+  const points = progressCheckpoints([read, now], [now], {}, "2026-12-06", progress);
+  const byStart = Object.fromEntries(points.map((p) => [p.start, p]));
+  assert.deepEqual(byStart["2026-12-01"].points, [[2.5, 100]]);
+  assert.deepEqual(byStart["2026-11-01"].points, [[2.5, 150], [9.5, 300]]);   // entry before the start left out
+  assert.ok(points.every((p) => !("title" in p)));
+  assert.deepEqual(progressCheckpoints([read], [], {}, "2026-12-06", null), []);
 });

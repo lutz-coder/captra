@@ -640,15 +640,17 @@ class ForecastOpen(unittest.TestCase):
         from forecast_open import finished_open
         rng = np.random.default_rng(1)
         pools = {"book": np.exp(rng.normal(np.log(40), 0.5, 4000))}
-        nearly = {"group": "book", "pages": 400, "units": 9, "floor": 0, "entered": 360}
-        fresh = {"group": "book", "pages": 800, "units": 0, "floor": 0, "entered": 0}
+        nearly = {"group": "book", "pages": 400, "units": 9, "entered": 360, "entry_units": 8}
+        fresh = {"group": "book", "pages": 800, "units": 0, "entered": 0, "entry_units": 0}
         self.assertGreater(finished_open([nearly], pools, 3, rng, 1000).mean(), 0.95)
         self.assertLess(finished_open([fresh], pools, 3, rng, 1000).mean(), 0.05)
         both = finished_open([nearly, fresh], pools, 60, rng, 1000)
         self.assertGreater(both.mean(), 1.5)   # in two months both are done
-        # a faster entry than every pace so far: the entry's pace
-        fast = {"group": "book", "pages": 400, "units": 2, "floor": 150, "entered": 300}
-        self.assertEqual(finished_open([fast], pools, 1, rng, 100).mean(), 1)
+        # your entry's pace picks the part of the pool: a slow entry finishes later than a fast one
+        slow = {"group": "book", "pages": 400, "units": 10, "entered": 100, "entry_units": 10}    # 10 pages/day
+        quick = {"group": "book", "pages": 400, "units": 3, "entered": 270, "entry_units": 3}     # 90 pages/day
+        self.assertLess(finished_open([slow], pools, 5, rng, 1000).mean(), 0.1)
+        self.assertGreater(finished_open([quick], pools, 3, rng, 1000).mean(), 0.5)
 
     def test_year_forecast_tests_the_open_variant(self):
         import forecast
@@ -658,12 +660,53 @@ class ForecastOpen(unittest.TestCase):
         periods = [{"start": s["start"], "end": s["end"], "group": "book", "eff_days": s["eff_days"], "real_start": True} for s in samples]
         today = date(date.fromisoformat(today).year, 12, 6).isoformat() if today < "2026-12-06" else today
         inp = {"today": today, "books": books, "reading_samples": samples, "read_periods": periods,
-               "open_books": [{"group": "book", "pages": 300, "start": today, "units": 0.0, "floor": 0, "entered": 0}]}
+               "open_books": [{"group": "book", "pages": 300, "start": today, "units": 0.0, "entered": 0, "entry_units": 0}]}
         f = forecast.year_forecast(inp, goal=0, reading=None)
         opened = [r for r in f["calibration"] if r.get("open")]
         self.assertEqual(len(opened), 3)
         self.assertTrue(all(0 <= r["coverage"] <= 1 and r["tests"] > 0 for r in opened))
         self.assertIn("with_open", f)
+
+
+class EntryProgress(unittest.TestCase):
+    """What your entered progress tells (entry_progress.py, since 4.12)"""
+
+    def test_entry_pulls_the_middle_and_old_way_runs_ahead(self):
+        import numpy as np
+        from entry_progress import old_mid, predict, weighted_mid
+        grid = np.arange(5, 104, dtype=float)   # like the JS test: 5 … 103 pages/day
+        plain = weighted_mid(grid, np.inf, 0, 0, None)
+        self.assertLess(weighted_mid(grid, np.inf, 20, 10, 0.8), weighted_mid(grid, np.inf, 20, 1, 0.8))
+        self.assertLess(weighted_mid(grid, np.inf, 20, 1, 0.8), plain)
+        self.assertGreaterEqual(old_mid(grid, np.inf, 20), 20)
+        # page 60 after 4 reading days (15/day), predicted 4 days later: the old way runs far ahead
+        old = predict("old", grid, 1000, 4, 60, 8)
+        new = predict(0.3, grid, 1000, 4, 60, 8)
+        self.assertGreater(old, 300)
+        self.assertLess(new, 200)
+
+    def test_chooses_the_width_that_fits_your_entries(self):
+        import numpy as np
+        from entry_progress import entry_progress
+        rng = np.random.default_rng(5)
+        samples = [{"group": "book", "solo": float(v), "eff_days": 10.0, "pages": 300.0, "start": 700000 + 20 * i,
+                    "end": 700009 + 20 * i, "real": True} for i, v in enumerate(np.exp(rng.normal(np.log(30), 0.8, 30)))]
+        from datetime import date
+        start = date.fromordinal(701000).isoformat()
+        # every book runs at its own steady pace: the entry tells a lot
+        checkpoints = []
+        for pace in np.exp(rng.normal(np.log(30), 0.8, 12)):
+            pages = 600.0
+            pts = [[d, min(pages * 0.9, pace * d)] for d in (2.0, 5.0)] + [[pages / pace, pages]]
+            checkpoints.append({"group": "book", "pages": pages, "start": start, "points": pts})
+        e = entry_progress(checkpoints, samples[::-1], {}, date.fromordinal(701100).isoformat())
+        self.assertGreaterEqual(e["pairs"], 6)
+        self.assertLessEqual(e["sigma"], 0.5)
+        old = next(r for r in e["rows"] if r["name"].startswith("4.7"))
+        best = e["rows"][0]
+        self.assertLess(best["error"], old["error"])
+        self.assertGreaterEqual(old["bias"], 0)   # the old way ran ahead
+        self.assertEqual(entry_progress([], samples, {}, "2026-12-08")["sigma"], 0.8)   # too few: the default
 
 
 class FamousFirst(unittest.TestCase):

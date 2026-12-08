@@ -1,11 +1,11 @@
-# Demo: every night the demo database is rebuilt (scripts/demo_reset.mjs), so what visitors changed during the
-# day is gone. The engine computes the demo profile only when its code changed or once a week
+# Demo: once a week (Monday) the demo database is rebuilt (scripts/demo_reset.mjs), so what visitors changed is
+# gone. Weekly since 4.13.6: a run takes about 13 of the account's Actions minutes. The engine computes the demo profile only when its code changed or once a week
 # (scripts/demo_check.mjs); otherwise the results of the last run stay.
 name: Demo
 
 on:
   schedule:
-    - cron: "37 8 * * *"   # 8:37 UTC: just after the free Gemini quota resets (midnight Pacific), so the demo does not get
+    - cron: "37 8 * * 1"   # Mondays 8:37 UTC: just after the free Gemini quota resets (midnight Pacific), so the demo does not get
                            # only what the nightly engine left over (then Groq answers, and its book DNA was unusable)
   workflow_dispatch:
 

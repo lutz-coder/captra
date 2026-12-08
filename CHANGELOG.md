@@ -3,6 +3,9 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.7 (December 2026)
+- The demo is rebuilt once a week (Mondays) instead of every day: a run takes about 13 Actions minutes.
+
 ## 4.13.6 (December 2026)
 - The engine no longer runs after every push (Deploy), only at night or by hand: a run takes about 20 of the
   2,000 Actions minutes a month of a private repository.

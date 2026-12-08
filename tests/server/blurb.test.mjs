@@ -28,6 +28,9 @@ test("turns HTML into plain text and cuts long texts at the end of a sentence", 
   const long = cleanText("Ein Satz. ".repeat(400));
   assert.ok(long.length < 2100);
   assert.ok(long.endsWith(". …"));
+  // Nested tags leave no tag behind, and "&amp;lt;" is decoded once only (CodeQL: incomplete sanitization)
+  assert.equal(cleanText("A<scr<b>ipt>B</scr</b>ipt>C"), "ABC");
+  assert.equal(cleanText("&amp;lt;b&amp;gt; &lt;i&gt; &#228; &#x2014; &nbsp;x"), "&lt;b&gt; <i> ä — x");
 });
 
 test("only the same book counts: title and author must match", () => {

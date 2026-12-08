@@ -13,6 +13,7 @@
 // shown in the settings; nothing else changes. The tables are created on first use.
 
 import { titleKey } from "../public/js/data/books.js";
+import { decodeEntities, stripTags } from "../public/js/data/text.js";
 import { PROFILES_KEY } from "./permissions.js";
 import { addReaction } from "./reactions.js";
 import { readEntry } from "./store.js";
@@ -49,15 +50,8 @@ export async function ensureTables(db) {
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-function unescape(text) {
-  return String(text || "").replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (all, code) => {
-    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-    if (named[code.toLowerCase()]) return named[code.toLowerCase()];
-    const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-    return Number.isFinite(n) ? String.fromCodePoint(n) : all;
-  });
-}
-const plain = (html) => unescape(String(html || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+// Tags become spaces so words from neighbouring elements do not run together
+const plain = (html) => decodeEntities(stripTags(String(html || "").replace(/<[^<>]*>/g, " "))).replace(/\s+/g, " ").trim();
 const pad = (n) => String(n).padStart(2, "0");
 
 // "December 08" has no year: the latest such day that is not after tomorrow (time zones)
@@ -89,7 +83,7 @@ function starsOf(html) {
 // The first book link with text: { bookId, title }
 function bookOf(html) {
   for (const m of html.matchAll(/<a\b[^>]*href="(?:https?:\/\/www\.goodreads\.com)?\/book\/show\/(\d+)[^"]*"[^>]*>([^<]+)<\/a>/g)) {
-    const title = unescape(m[2]).trim().replace(/:$/, "");
+    const title = decodeEntities(m[2]).trim().replace(/:$/, "");
     if (title) return { bookId: m[1], title };
   }
   return { bookId: "", title: "" };
@@ -97,9 +91,9 @@ function bookOf(html) {
 
 function authorOf(html) {
   const a = /class="authorName"[^>]*>([^<]+)</.exec(html);
-  if (a) return unescape(a[1]).trim();
+  if (a) return decodeEntities(a[1]).trim();
   const alt = /alt="[^"]* by ([^"]+)"/.exec(html);
-  return alt ? unescape(alt[1]).trim() : "";
+  return alt ? decodeEntities(alt[1]).trim() : "";
 }
 
 // What a status says. → { kind, page?, pages?, percent? } or null
@@ -127,7 +121,7 @@ export function parseUpdates(html, user, today) {
   let day = "";
   for (const block of String(html || "").split(/<div class="update\b[^"]*"/).slice(1)) {
     const header = /^[^<]*>\s*<p>([^<]+)<\/p>/.exec(block);
-    if (header) day = dayOf(unescape(header[1]), today) || day;
+    if (header) day = dayOf(decodeEntities(header[1]), today) || day;
     const liked = LIKED.exec(block);
     let entry;
     if (liked) {
@@ -137,7 +131,7 @@ export function parseUpdates(html, user, today) {
       const status = review ? { kind: "finished" } : statusOf(plain(after));
       if (!status) continue;
       const { bookId, title } = bookOf(review ? block : after);
-      const name = /^(.+?)[’']s\b/.exec(unescape(liked[4]).trim());
+      const name = /^(.+?)[’']s\b/.exec(decodeEntities(liked[4]).trim());
       entry = {
         id: `like:${liked[2].split("/")[0]}:${liked[3]}`, day, who: owner ? owner[1] : "", ownerName: name ? name[1] : "",
         likedBy: liked[1], ...status, bookId, title, author: authorOf(review ? block : after),

@@ -61,6 +61,12 @@ test("custom widget: stars (also quarter stars), review and author per book", ()
   assert.equal(items[1].review, "");
 });
 
+test("custom widget: review HTML is removed completely, entities decoded once", () => {
+  const html = CUSTOM.replace("paar Kapitel fand ich richtig cool &amp; manche langweilig<br>zweite Zeile",
+    "gut<scr<i>ipt>x</scr</i>ipt> &amp;lt;b&amp;gt; &#252;<br>zweite Zeile");
+  assert.equal(parseWidget(html)[0].review, "gutx &lt;b&gt; ü\nzweite Zeile");
+});
+
 test("custom widget: newer stars and review win over the export, new books bring them along", () => {
   const books = [
     makeBook({ id: "1", title: "Der Fluss", author: "Eva Muster", shelf: "read", rating: 3, dateRead: "2026-11-01", review: "" }),

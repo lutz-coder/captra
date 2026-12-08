@@ -14,6 +14,7 @@
 // Remembered in the table review_notes, but without the book and without the text: the key is a
 // checksum of stars and text. If the review changes, it is read again.
 
+import { htmlToText } from "../public/js/data/text.js";
 import { ask, hasAi } from "./llm.js";
 
 const split = (text) => String(text || "").split(",").filter(Boolean);
@@ -52,9 +53,8 @@ export function toneKey(rating, text) {
   return fnv(2166136261) + fnv(84696351);
 }
 
-// Goodreads-Rezensionen enthalten manchmal HTML (<br />, <i>)
-export const plainText = (text) => String(text || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "")
-  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+// Goodreads reviews sometimes contain HTML (<br />, <i>); the prompt wants one line of plain text
+export const plainText = (text) => htmlToText(text || "").replace(/\s+/g, " ").trim();
 
 export function tonePrompt(reviews) {
   const list = reviews.map((r, i) => `${i + 1}. ${r.rating} Sterne: "${r.text.slice(0, MAX_TEXT)}"`).join("\n");

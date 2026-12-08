@@ -6,6 +6,7 @@
 // A result counts only if title and author match (sameBook). A German text
 // is preferred. Results stay in the database (table book_texts),
 // "nothing found" only for a few days.
+import { htmlToText } from "../public/js/data/text.js";
 import { googleQueryUrl, lastName, searchTitle } from "./cover_sources.js";
 
 const TIMEOUT_MS = 6000;
@@ -18,12 +19,7 @@ const STUDY_GUIDE = /lekt(u|ü)re|interpretation|erl(ä|ae)uterung|summary|study
 // HTML (Google delivers <p>, <br>, <b> …) to plain text, paragraphs stay as an empty line
 export function cleanText(text) {
   if (!text) return "";
-  let clean = String(text)
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/p>\s*/gi, "\n\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  let clean = htmlToText(text)
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

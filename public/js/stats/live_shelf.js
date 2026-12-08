@@ -7,21 +7,12 @@
 // The grid widget knows neither author nor page count. Those still come from the export.
 // For the shelf "read" the app uses the "Custom Widget" (since 4.6): it also has author, your stars and your review.
 
+import { decodeEntities, htmlToText } from "../data/text.js";
 import { DNF, READ, READING, TO_READ, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
 
 export const NEW_PREFIX = "gr-review-";   // Book Id for books that exist only in the widget
 
 const ITEM = /<a[^>]*\btitle="([^"]*)"[^>]*href="[^"]*\/review\/show\/(\d+)[^"]*"[^>]*>\s*<img[^>]*\balt="([^"]*)"[^>]*\bsrc="([^"]*)"/gi;
-
-// Turn HTML entities like &amp; back
-function unescape(text) {
-  return text.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|#39);/gi, (_, code) => {
-    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-    if (named[code.toLowerCase()]) return named[code.toLowerCase()];
-    const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-    return Number.isFinite(n) ? String.fromCodePoint(n) : _;
-  });
-}
 
 // Books from the widget's HTML, in Goodreads' order: [{ title, shortTitle, reviewId, cover }]
 // The "Custom Widget" (since 4.6 for the shelf "read") also has stars and the review: then rating and review too.
@@ -33,8 +24,8 @@ export function parseWidget(html) {
   for (const m of text.matchAll(ITEM)) {
     if (seen.has(m[2])) continue;
     seen.add(m[2]);
-    const title = unescape(m[1]).trim();
-    items.push({ title, shortTitle: unescape(m[3]).trim() || title, reviewId: m[2], cover: unescape(m[4]) });
+    const title = decodeEntities(m[1]).trim();
+    items.push({ title, shortTitle: decodeEntities(m[3]).trim() || title, reviewId: m[2], cover: decodeEntities(m[4]) });
   }
   return items;
 }
@@ -59,14 +50,14 @@ function parseCustom(html) {
     const m = new RegExp(ITEM.source, "i").exec(block);
     if (!m || seen.has(m[2])) continue;
     seen.add(m[2]);
-    const title = unescape(m[1]).trim();
+    const title = decodeEntities(m[1]).trim();
     const author = /gr_custom_author_[^"]*">[\s\S]*?<a[^>]*>([^<]*)<\/a>/.exec(block);
     const review = /gr_custom_review_[^"]*">([\s\S]*?)<\/div>/.exec(block);
     items.push({
-      title, shortTitle: unescape(m[3]).trim() || title, reviewId: m[2], cover: unescape(m[4]),
-      author: author ? unescape(author[1]).trim() : "",
+      title, shortTitle: decodeEntities(m[3]).trim() || title, reviewId: m[2], cover: decodeEntities(m[4]),
+      author: author ? decodeEntities(author[1]).trim() : "",
       rating: starsOf(block),
-      review: review ? unescape(review[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).trim() : "",
+      review: review ? htmlToText(review[1]).trim() : "",
     });
   }
   return items;

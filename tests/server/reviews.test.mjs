@@ -22,6 +22,7 @@ test("reviews: checksum, HTML removed, reading the answer", () => {
   assert.notEqual(toneKey(4, "Toll"), toneKey(5, "Toll"));
   assert.equal(toneKey(4, "Toll").length, 16);
   assert.equal(plainText("Eins<br />meiner <i>liebsten</i> &amp; besten"), "Eins meiner liebsten & besten");
+  assert.equal(plainText("a<<i>br>b &amp;quot;"), "ab &quot;", "nested tags leave nothing behind");
   assert.deepEqual(parseTone('Hier: [{"n":1,"t":2},{"n":2,"t":-5},{"n":9,"t":1}]', 2), { 1: 2, 2: -2 });
 });
 

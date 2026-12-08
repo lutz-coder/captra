@@ -3,7 +3,9 @@
 // shows or forecasts progress reads it from here instead of settings.own_progress.
 
 import * as log from "./log.js";
-import { settings } from "./state.js";
+import { whoAmI } from "./access.js";
+import { settings, state } from "./state.js";
+import { today } from "../data/dates.js";
 import { currentProfile } from "./storage.js";
 import { request } from "./sync.js";
 import { mergeProgress, spotifyEntries } from "../stats/spotify_progress.js";
@@ -29,6 +31,21 @@ export async function load({ again = false } = {}) {
 
 export const all = () => playlists;
 
+// "Aktualisieren": the server reads your Spotify playlists now (server/spotify_read.js refreshMine), like the engine
+// at night, then the app loads them. Only your own profile, only once Spotify has playlists for it.
+export async function refresh() {
+  const profile = currentProfile();
+  if (profile && profile === whoAmI().profile && playlists.length) {
+    try {
+      await request("POST", "api/spotify", { action: "refresh", today: today(), links: settings.spotify_links || {},
+        books: state.books.map((b) => [b.title, b.author || "", b.shelf || ""]) });
+    } catch (error) {
+      log.warning(`Spotify nicht neu gelesen: ${error.message}`);
+    }
+  }
+  return load({ again: true });
+}
+
 // The playlist that belongs to a book (your choice in the settings wins over the engine's match)
 export function playlistOf(key) {
   const links = settings.spotify_links || {};
@@ -39,7 +56,11 @@ export function playlistOf(key) {
 export function linkBook(key, id) {
   const links = { ...(settings.spotify_links || {}) };
   const before = playlistOf(key);
-  if (before && before.id !== id) links[before.id] = "";
+  // the playlist this book had: "kein Hörbuch" if the engine would match it to the book again, else automatic
+  if (before && before.id !== id) {
+    if (before.book_key === key) links[before.id] = "";
+    else delete links[before.id];
+  }
   if (id) links[id] = key;
   settings.spotify_links = links;
 }

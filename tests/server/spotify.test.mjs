@@ -9,7 +9,7 @@ import * as callbackApi from "../../functions/api/spotify/callback.js";
 import * as playlistsApi from "../../functions/api/spotify/playlists.js";
 import * as adminApi from "../../functions/api/admin/spotify.js";
 import { challengeOf } from "../../server/spotify.js";
-import { readAccount, spotifyStep } from "../../engine/spotify.mjs";
+import { readAccount, reportLines, spotifyStep } from "../../engine/spotify.mjs";
 import { account, ORIGIN, setup } from "./login_helpers.mjs";
 
 const MIN = 60_000;
@@ -163,4 +163,57 @@ test("engine: the author at the tracks counts (album artist is only the narrator
   assert.equal(rows[0].book_key, "momo");
   assert.deepEqual(rows[0].albums[0].artists, ["Gert Westphal", "Michael Ende"]);
   assert.equal(rows[0].albums[0].tracks, 48, "the album's number of tracks (isAudiobook)");
+});
+
+test("engine: an audiobook that is no book of yours yet gets its progress already; your book takes it over later", async () => {
+  const saeulen = (ms) => ({ type: "track", duration_ms: ms, artists: [{ name: "Ken Follett" }],
+    album: { id: "s1", name: "Die Säulen der Erde (Ungekürzt)", total_tracks: 80, artists: [{ name: "Ken Follett" }] } });
+  const playlists = [{ id: "p", name: "Die Säulen der Erde (Ungekürzt)", snapshot_id: "1", owner: { id: "me" } }];
+  const items = { p: [saeulen(20 * MIN), saeulen(20 * MIN)] };
+  const fake = fakeSpotify({ playlists, items, albums: { s1: [20 * MIN, 20 * MIN, 20 * MIN, 20 * MIN] } });
+  const api = { get: async (path) => (await fake.fetchFn(`https://api.spotify.com/v1${path}`)).json(), all: async (path) => (await (await fake.fetchFn(path.startsWith("http") ? path : `https://api.spotify.com/v1${path}`)).json()).items };
+  const rows = await readAccount({ api, books: [], today: "2026-12-08", now: 1 });
+  assert.equal(rows[0].book_key, "diesäulendererde");
+  assert.deepEqual(rows[0].history, [["2026-12-08", 40 * MIN]], "half heard");
+  const lines = reportLines(rows, [], {}, []);
+  assert.match(lines[0], /→ diesäulendererde \(Hörbuch, noch auf keinem Regal\), 50 %/);
+
+  // you put it on "Will ich lesen": same key, kept; chosen "kein Hörbuch" by hand: none, and the report says so
+  const books = [{ title: "Die Säulen der Erde", author: "Ken Follett", shelf: "to-read" }];
+  const next = await readAccount({ api, books, old: rows, today: "2026-12-09", now: 2 });
+  assert.equal(next[0].book_key, "diesäulendererde");
+  const none = await readAccount({ api, books, links: { p: "" }, old: rows, today: "2026-12-09", now: 2 });
+  assert.equal(none[0].book_key, "");
+  assert.match(reportLines(none, books, { p: "" }, [])[0], /kein Hörbuch \(von Hand/);
+});
+
+test("engine: with a request budget a playlist that needs more requests keeps its stored row", async () => {
+  const playlists = [{ id: "p1", name: "Der Schwarm", snapshot_id: "s1", owner: { id: "me" } }];
+  const fake = fakeSpotify({ playlists, items: { p1: [track("a1", 15 * MIN), track("a2", 15 * MIN)] }, albums: { a1: [15 * MIN], a2: [15 * MIN] } });
+  const books = [{ title: "Der Schwarm", author: "Frank Schätzing", shelf: "currently-reading" }];
+  const { client } = await import("../../server/spotify_read.js");
+  const rows = await readAccount({ api: client("acc", fake.fetchFn), books, today: "2026-12-08", now: 1, budget: 3 });
+  assert.deepEqual(rows, [], "/me, playlists, items = 3; two album lengths would be too many");
+  assert.ok(!fake.asked.some((p) => p.startsWith("/v1/albums/")));
+});
+
+test("Aktualisieren: reads your own account now, at most every 30 s", async () => {
+  const env = setup();
+  const db = env.DB;
+  await db.prepare(`INSERT INTO spotify_links (user_id, profile, state, refresh_token) VALUES ('u1', 'anna', 'connected', 'ref1')`).run();
+  const fake = fakeSpotify({
+    playlists: [{ id: "p1", name: "Der Schwarm", snapshot_id: "s1", owner: { id: "me" } }],
+    items: { p1: [track("a1", 15 * MIN)] }, albums: { a1: [15 * MIN, 15 * MIN] },
+  });
+  const { refreshMine } = await import("../../server/spotify_read.js");
+  const body = { books: [["Der Schwarm", "Frank Schätzing", "currently-reading"]], links: {}, today: "2026-12-08" };
+  const first = await refreshMine(db, { id: "u1" }, { SPOTIFY_CLIENT_ID: "c" }, body, { fetchFn: fake.fetchFn, now: 100_000 });
+  assert.deepEqual(first, { ok: true, playlists: 1 });
+  const row = await db.prepare("SELECT book_key, history FROM spotify_playlists WHERE profile = 'anna'").first();
+  assert.deepEqual([row.book_key, JSON.parse(row.history)], ["derschwarm", [["2026-12-08", 15 * MIN]]]);
+  fake.asked.length = 0;
+  const again = await refreshMine(db, { id: "u1" }, { SPOTIFY_CLIENT_ID: "c" }, body, { fetchFn: fake.fetchFn, now: 110_000 });
+  assert.equal(again.waited, true);
+  assert.equal(fake.asked.length, 0);
+  assert.match((await refreshMine(db, { id: "u2" }, { SPOTIFY_CLIENT_ID: "c" }, body, { fetchFn: fake.fetchFn })).error, /nicht verbunden/);
 });

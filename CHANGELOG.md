@@ -3,6 +3,20 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.4 (December 2026)
+- Spotify audiobooks that are no book of yours yet already get their progress: the engine gives such a playlist
+  (at most 3 albums, one with 30+ tracks) the key of its clean title (`keyOf` in `server/spotify_read.js`). Once you
+  put the book on "Will ich lesen" or "Lese ich" (Vorschläge, "Auf deinen Spotify-Playlists"), the progress is there.
+  Settings show them with "noch auf keinem Regal".
+- "Aktualisieren" reads your Spotify playlists right away (`POST /api/spotify` action `refresh`, at most every 30 s
+  and 40 requests to Spotify per call), not only at night. Reading an account moved from `engine/spotify.mjs` to
+  `server/spotify_read.js`, used by both.
+- Settings → Hörbuch-Playlists: "automatisch: …" (what the engine found) and "kein Hörbuch" (your choice, never
+  matched again) are two separate entries. Choosing another playlist on a book page sets the old one back to
+  automatic unless the engine would match it to that book again.
+- Settings: playlists of books you have read are marked "gelesen ✓" and come last.
+- The report also lists playlists you set to "kein Hörbuch" and audiobooks that are on none of your shelves yet.
+
 ## 4.13.3 (December 2026)
 - Spotify matching is more robust (`explainMatch` in `stats/spotify_progress.js`): the author also comes from the
   artists of the tracks (the album artist is often only the narrator), and a playlist is tried against "Gerade lese

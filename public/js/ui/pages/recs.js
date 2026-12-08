@@ -13,7 +13,7 @@
 // The app used to learn and estimate here itself (percent suggestions, reading kinds, hit record).
 // That is gone: the time travel test showed that the lanes hit better.
 
-import { READ, TO_READ } from "../../data/books.js";
+import { READ, TO_READ, titleKey } from "../../data/books.js";
 import { formatDate, today } from "../../data/dates.js";
 import { appId, appKey, setAppBook } from "../../stats/app_books.js";
 import { TAG_NAMES, hasTag } from "../../stats/dna.js";
@@ -35,7 +35,7 @@ import { shownTitle } from "../titles.js";
 import { whoAmI } from "../access.js";
 import * as spotify from "../spotify.js";
 import { currentProfile } from "../storage.js";
-import { bookTitleOf, isAudiobook } from "../../stats/spotify_progress.js";
+import { bookTitleOf, isAudiobook, percentOf, totalMs } from "../../stats/spotify_progress.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -175,18 +175,21 @@ function authorOf(albums) {
   return (all[0] || []).find((name) => all.every((list) => list.includes(name))) || (all[0] || [])[0] || "";
 }
 
-// Your audiobook playlists that are no book of yours yet: tap → book window → "Will ich lesen"; from the next
-// engine run the playlist counts for that book (engine/spotify.mjs matches it). Only in your own profile.
+// Your audiobook playlists that are no book of yours yet: tap → book window → "Will ich lesen". Their progress
+// is already counted (server/spotify_read.js keyOf), so it is there once the book is yours. Only in your own profile.
 export function spotifyBooks(playlists, links, books) {
+  const own = new Set(books.map((b) => titleKey(b.title)));
   const out = [];
   for (const p of playlists) {
-    if (p.id in links || p.book_key || !isAudiobook(p.albums)) continue;
-    const title = bookTitleOf(p.name) || bookTitleOf(p.albums[0].name);
+    const key = p.id in links ? links[p.id] : p.book_key;
+    if ((p.id in links && !key) || (key && own.has(key)) || (!key && !isAudiobook(p.albums))) continue;
+    const title = bookTitleOf(p.name) || bookTitleOf((p.albums[0] || {}).name);
     const author = authorOf(p.albums);
-    if (!title) continue;
-    const key = appKey(title, author);
-    if (books.some((b) => appKey(b.title, b.author) === key)) continue;
-    out.push({ key, title, author, source: "", reason: `als Playlist „${p.name}“ bei Spotify gespeichert` });
+    if (!title || own.has(titleKey(title))) continue;
+    const last = (p.history || [])[(p.history || []).length - 1];
+    const pct = last ? percentOf(totalMs(p), last[1]) : null;
+    out.push({ key: appKey(title, author), title, author, source: "",
+      reason: `als Playlist „${p.name}“ bei Spotify gespeichert${pct ? `, ${pct} % gehört` : ""}` });
   }
   return out;
 }

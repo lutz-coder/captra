@@ -9,9 +9,9 @@ import * as spotify from "./spotify.js";
 import { saveSettings, settings, state } from "./state.js";
 import { currentProfile } from "./storage.js";
 import { request } from "./sync.js";
-import { TO_READ, titleKey } from "../data/books.js";
+import { READ, TO_READ, titleKey } from "../data/books.js";
 import { formatDate } from "../data/dates.js";
-import { percentOf, totalMs } from "../stats/spotify_progress.js";
+import { bookTitleOf, percentOf, totalMs } from "../stats/spotify_progress.js";
 import { LOCALE } from "../i18n.js";
 
 const STATE_NAMES = { requested: "angefragt", allowed: "freigegeben", connected: "verbunden" };
@@ -33,19 +33,30 @@ function statusText(st) {
   return "Für Spotify braucht es eine Freigabe (die App ist im Spotify-Entwicklermodus).";
 }
 
-// the books a playlist can be: what you are reading, "Will ich lesen" and the one chosen now
-function bookOptions(chosen) {
+const AUTO = "__auto";   // no choice of yours: the engine matches (stats/spotify_progress.js, server/spotify_read.js keyOf)
+
+const ownKeys = () => new Set(state.books.map((b) => titleKey(b.title)));
+const isRead = (key) => Boolean(key) && state.books.some((b) => b.shelf === READ && titleKey(b.title) === key);
+// a book the engine found on your playlists that is on none of your shelves yet: its title from the playlist
+const shelfless = (p) => bookTitleOf(p.name) || bookTitleOf(((p.albums || [])[0] || {}).name) || p.name;
+
+// the books a playlist can be: what you are reading, "Will ich lesen" and the one chosen now.
+// First "automatisch" (with what was found), then "kein Hörbuch" (your choice: never match it).
+function bookOptions(p, chosen) {
   const books = [...currentBooks().map((b) => [b, ""]), ...state.books.filter((b) => b.shelf === TO_READ).map((b) => [b, " (Will ich lesen)"])];
   const seen = new Set();
   const options = [];
+  const titleOf = (key) => { const b = state.books.find((x) => titleKey(x.title) === key); return b ? b.title : `${shelfless(p)} (noch auf keinem Regal)`; };
   for (const [b, note] of books) {
     const key = titleKey(b.title);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     options.push([key, b.title + note]);
   }
-  if (chosen && !seen.has(chosen)) options.unshift([chosen, chosen]);
-  return `<option value="">kein Hörbuch</option>${options.map(([k, t]) => `<option value="${esc(k)}"${k === chosen ? " selected" : ""}>${esc(t)}</option>`).join("")}`;
+  if (chosen && chosen !== AUTO && !seen.has(chosen)) options.unshift([chosen, titleOf(chosen)]);
+  const auto = `automatisch: ${p.book_key ? titleOf(p.book_key) : "nichts gefunden"}`;
+  return [[AUTO, auto], ["", "kein Hörbuch"], ...options]
+    .map(([k, t]) => `<option value="${esc(k)}"${k === chosen ? " selected" : ""}>${esc(t)}</option>`).join("");
 }
 
 function playlistRow(p) {
@@ -54,8 +65,10 @@ function playlistRow(p) {
   const left = (p.history || []).length ? p.history[p.history.length - 1][1] : null;
   const pct = left === null ? null : percentOf(totalMs(p), left);
   const info = pct === null ? "noch kein Stand" : `${pct} % gehört (${esc(formatDate(p.history[p.history.length - 1][0]))})`;
-  return `<li><span><strong>${esc(p.name)}</strong><small>${key ? info : "kein Buch"}</small></span>`
-    + `<select data-spotify-link="${esc(p.id)}" aria-label="Buch">${bookOptions(key)}</select></li>`;
+  const where = key && !ownKeys().has(key) ? " · noch auf keinem Regal" : isRead(key) ? " · gelesen ✓" : "";
+  const none = p.id in links ? "kein Hörbuch (von dir gewählt)" : "kein Buch gefunden";
+  return `<li><span><strong>${esc(p.name)}</strong><small>${key ? info + where : none}</small></span>`
+    + `<select data-spotify-link="${esc(p.id)}" aria-label="Buch">${bookOptions(p, p.id in links ? links[p.id] : AUTO)}</select></li>`;
 }
 
 function renderLists(own) {
@@ -63,7 +76,9 @@ function renderLists(own) {
   const links = settings.spotify_links || {};
   const isBook = (p) => Boolean(p.id in links ? links[p.id] : p.book_key);
   show("spotify-lists-card", lists.length > 0);
-  setHtml("spotify-lists", lists.filter(isBook).map(playlistRow).join("") || '<li class="muted">Noch keine Playlist einem Buch zugeordnet.</li>');
+  const keyOf = (p) => (p.id in links ? links[p.id] : p.book_key);
+  const books = lists.filter(isBook).sort((a, b) => isRead(keyOf(a)) - isRead(keyOf(b)));   // read books at the end
+  setHtml("spotify-lists", books.map(playlistRow).join("") || '<li class="muted">Noch keine Playlist einem Buch zugeordnet.</li>');
   const other = lists.filter((p) => !isBook(p));
   show("spotify-other-box", other.length > 0);
   setHtml("spotify-other", other.map(playlistRow).join(""));
@@ -162,7 +177,10 @@ export function setup() {
     renderCurrentPage();
   });
   on("change", "[data-spotify-link]", (event, select) => {
-    settings.spotify_links = { ...(settings.spotify_links || {}), [select.dataset.spotifyLink]: select.value };
+    const links = { ...(settings.spotify_links || {}) };
+    if (select.value === AUTO) delete links[select.dataset.spotifyLink];
+    else links[select.dataset.spotifyLink] = select.value;
+    settings.spotify_links = links;
     saveSettings();
     renderLists(true);
   });

@@ -74,6 +74,7 @@ jobs:
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           GITHUB_ENGINE_TOKEN: ${{ secrets.ENGINE_TOKEN }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}   # optional: audiobook progress from Spotify playlists
+          APP_CREDIT: ${{ secrets.APP_CREDIT }}   # optional: who made the app, shown under the version
         run: node scripts/sync_secrets.mjs captra
       - name: Website
         run: npx wrangler pages deploy public --project-name captra --branch main --commit-hash "$GITHUB_SHA" > /dev/null

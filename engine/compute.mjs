@@ -198,7 +198,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (r.unavailable) {
         if (size > BRIEFS_PER_CALL_SMALL) { size = BRIEFS_PER_CALL_SMALL; await pause(BRIEF_PAUSE_MS); continue; }
         if (++failures >= 2) { log("Briefs: AI not reachable, the rest next run"); break; }
-        await pause(60_000);   // Minuten-Limit abwarten
+        await pause(60_000);   // wait out the per-minute limit
         continue;
       }
       failures = 0;

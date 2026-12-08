@@ -8,9 +8,9 @@ on:
       name:
         description: "Name"
         required: true
-        default: "Anna"
+        default: "Person 1"
       profile:
-        description: "Profile id (Settings → Profile in the old app, e.g. anna-1a2b3c)"
+        description: "Profile id (Settings → Profile in the old app, e.g. person-1-1a2b3c)"
         required: false
         default: ""
       role:

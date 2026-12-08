@@ -65,7 +65,7 @@ DROP TABLE IF EXISTS blurbs;
 -- Every new export is matched: new books are added, changed ones updated,
 -- books no longer in the export (deleted on Goodreads) are dropped.
 CREATE TABLE IF NOT EXISTS books (
-  profile      TEXT    NOT NULL,   -- which profile the book belongs to (e.g. "anna-a1b2")
+  profile      TEXT    NOT NULL,   -- which profile the book belongs to (e.g. "person-1-a1b2")
   id           TEXT    NOT NULL,   -- Book Id von Goodreads
   pos          INTEGER NOT NULL,   -- order in the export (needed by the estimate for rereads)
   title        TEXT    NOT NULL,

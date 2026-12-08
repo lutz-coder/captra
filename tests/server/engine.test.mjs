@@ -27,7 +27,7 @@ import { codeHash, decide } from "../../scripts/demo_check.mjs";
 
 const jsonAnswer = (data) => ({ ok: true, status: 200, json: async () => data });
 
-const PROFILE = "anna-a1b2";
+const PROFILE = "person-1-a1b2";
 
 function library() {
   const books = [];
@@ -92,7 +92,7 @@ async function filledDbWithBriefs() {
     books.push(makeBook({ id: String(i + 1), title: `Buch ${i}`, author: `Autorin Nr${i}`, shelf: "read", rating: (i % 5) + 1, pages: 300,
       dateRead: `2024-${String((i % 12) + 1).padStart(2, "0")}-10` }));
   }
-  await importBooks(db, "anna-a1b2", books, { file: "export.csv", today: "2026-12-01" });
+  await importBooks(db, "person-1-a1b2", books, { file: "export.csv", today: "2026-12-01" });
   return db;
 }
 
@@ -347,7 +347,7 @@ test("second run with the Python lookup: no brief requests, no stock, Hardcover 
   assert.ok(!asked.some((a) => a.includes("Steckbrief") || a.includes("Nenne 30")), asked.join(" | "));
   assert.equal(report.hardcoverOpen, "Python");
   assert.equal(report.book_brief, undefined);
-  assert.equal(report.profiles["anna-a1b2"].error, undefined);
+  assert.equal(report.profiles["person-1-a1b2"].error, undefined);
 });
 
 test("readEngineState delivers the lanes too", async () => {
@@ -360,7 +360,7 @@ test("readEngineState delivers the lanes too", async () => {
     const table = sql.match(/FROM (\w+)/)[1];
     return rows[table];
   } }) }) };
-  const updated = await readEngineState(db, "anna");
+  const updated = await readEngineState(db, "person-1");
   assert.equal(updated.lanes.computed, 7);
   assert.equal(updated.lanes.lanes[0].name, "Reihe weiterlesen");
   assert.equal(updated.lanes.candidates, 3);
@@ -368,10 +368,10 @@ test("readEngineState delivers the lanes too", async () => {
 
 test("engine: \"A Little Life\" in one profile gets the book DNA of \"Ein wenig Leben\" in another (same work)", async () => {
   const db = fakeD1();
-  const anna = [makeBook({ id: "1", title: "Ein wenig Leben", author: "Hanya Yanagihara", shelf: "read", rating: 5, pages: 960, dateRead: "2026-05-01" })];
-  const ben = [makeBook({ id: "2", title: "A Little Life", author: "Hanya Yanagihara", shelf: "read", rating: 4, pages: 720, dateRead: "2026-06-01" })];
-  await importBooks(db, "anna-a1b2", anna, { file: "export.csv", today: "2026-12-01" });
-  await importBooks(db, "ben-c3d4", ben, { file: "export.csv", today: "2026-12-01" });
+  const person1 = [makeBook({ id: "1", title: "Ein wenig Leben", author: "Hanya Yanagihara", shelf: "read", rating: 5, pages: 960, dateRead: "2026-05-01" })];
+  const person2 = [makeBook({ id: "2", title: "A Little Life", author: "Hanya Yanagihara", shelf: "read", rating: 4, pages: 720, dateRead: "2026-06-01" })];
+  await importBooks(db, "person-1-a1b2", person1, { file: "export.csv", today: "2026-12-01" });
+  await importBooks(db, "person-2-c3d4", person2, { file: "export.csv", today: "2026-12-01" });
   const dna = { known: true, axes: [5, 2, 4, 4, 1, 1, 1, 4], tags: ["schwere-themen"] };
   await db.prepare("INSERT OR REPLACE INTO book_dna (key, dna, checked) VALUES (?, ?, ?)").bind(bookKey("Ein wenig Leben", "Hanya Yanagihara"), JSON.stringify(dna), Date.now()).run();
   await ensureTables(db);
@@ -379,10 +379,10 @@ test("engine: \"A Little Life\" in one profile gets the book DNA of \"Ein wenig 
     await db.prepare("INSERT INTO book_briefs (key, work, data, tries, checked) VALUES (?, ?, ?, ?, ?)")
       .bind(candidateKey(t, "Hanya Yanagihara"), "alittlelife|yanagihara", JSON.stringify({ known: true }), 1, Date.now()).run();
   }
-  for (const p of ["anna-a1b2", "ben-c3d4"]) await writeEntries(db, [{ key: `p:${p}:goodreads_settings`, value: JSON.stringify({ formats: {} }), t: 1 }]);
+  for (const p of ["person-1-a1b2", "person-2-c3d4"]) await writeEntries(db, [{ key: `p:${p}:goodreads_settings`, value: JSON.stringify({ formats: {} }), t: 1 }]);
   const outputDir = await mkdtemp(join(tmpdir(), "engine-"));
   const report = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {}, outputDir });
-  const data = JSON.parse(await readFile(join(outputDir, "ben-c3d4.json"), "utf8"));
+  const data = JSON.parse(await readFile(join(outputDir, "person-2-c3d4.json"), "utf8"));
   assert.deepEqual(data.books[0].dna.axes, dna.axes);
   assert.equal(report.work.dna, 1);
   const saved = await db.prepare("SELECT dna FROM book_dna WHERE key = ?").bind(bookKey("A Little Life", "Hanya Yanagihara")).first();
@@ -402,13 +402,13 @@ test("report: says why a read book has no book DNA", () => {
 
 test("engine: book DNA comes from the brief even when book_dna is empty (100 books of a friend profile)", async () => {
   const db = fakeD1();
-  const ben = [makeBook({ id: "1", title: "Müdigkeitsgesellschaft", author: "Byung-Chul Han", shelf: "read", rating: 4, pages: 100, dateRead: "2026-06-01" })];
-  await importBooks(db, "ben-c3d4", ben, { file: "export.csv", today: "2026-12-01" });
+  const person2 = [makeBook({ id: "1", title: "Müdigkeitsgesellschaft", author: "Byung-Chul Han", shelf: "read", rating: 4, pages: 100, dateRead: "2026-06-01" })];
+  await importBooks(db, "person-2-c3d4", person2, { file: "export.csv", today: "2026-12-01" });
   await book_brief(db, "Müdigkeitsgesellschaft", "Byung-Chul Han", { known: true, dna: DNA, series: null });
-  await writeEntries(db, [{ key: "p:ben-c3d4:goodreads_settings", value: JSON.stringify({ formats: {} }), t: 1 }]);
+  await writeEntries(db, [{ key: "p:person-2-c3d4:goodreads_settings", value: JSON.stringify({ formats: {} }), t: 1 }]);
   const outputDir = await mkdtemp(join(tmpdir(), "engine-"));
   const report = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {}, outputDir });
-  const data = JSON.parse(await readFile(join(outputDir, "ben-c3d4.json"), "utf8"));
+  const data = JSON.parse(await readFile(join(outputDir, "person-2-c3d4.json"), "utf8"));
   assert.deepEqual(data.books[0].dna.axes, DNA.axes);
   assert.equal(report.work.dnaFromBrief, 1);
   const saved = await db.prepare("SELECT dna FROM book_dna WHERE key = ?").bind(bookKey("Müdigkeitsgesellschaft", "Byung-Chul Han")).first();

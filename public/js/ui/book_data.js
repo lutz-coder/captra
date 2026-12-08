@@ -99,7 +99,7 @@ export async function fetchBooks(force = false) {
       }
     }
     const data = await request("GET", `api/books?profile=${encodeURIComponent(profile)}`);
-    if (profile !== currentProfile()) return false;   // inzwischen Profil gewechselt
+    if (profile !== currentProfile()) return false;   // profile switched meanwhile
     state.booksError = "";
     if (!data.updated && await migrate(profile)) return true;
     const changed = data.updated !== state.updated;

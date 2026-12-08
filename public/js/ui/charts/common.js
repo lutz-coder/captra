@@ -28,7 +28,7 @@ const Chart = window.Chart;
 if (Chart) Chart.register(stickyAxis);
 
 const charts = new Map();   // charts already drawn, so we can replace them when redrawing
-export const ROW_HEIGHT = 26;   // Handy, liegende Balken: so viel Platz pro Balken (Pixel)
+export const ROW_HEIGHT = 26;   // phone, horizontal bars: room per bar (pixels)
 
 export function css(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();

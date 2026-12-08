@@ -13,11 +13,11 @@ const book = (id, title, extra = {}) => ({
 
 test("importing an export and reading it back", async () => {
   const db = fakeD1();
-  const result = await importBooks(db, "anna-1", [book("1", "Eins"), book("2", "Zwei", { rating: null, dateRead: null })],
+  const result = await importBooks(db, "person-1-1", [book("1", "Eins"), book("2", "Zwei", { rating: null, dateRead: null })],
     { file: "export.csv", csv: "Book Id\n1", now: 1000, today: "2026-11-23" });
   assert.equal(result.count, 2);
   assert.deepEqual(result.added, ["Eins", "Zwei"]);
-  const all = await readAll(db, "anna-1");
+  const all = await readAll(db, "person-1-1");
   assert.equal(all.updated, 1000);
   assert.equal(all.exportFile, "export.csv");
   assert.deepEqual(all.books.map((b) => b.title), ["Eins", "Zwei"]);

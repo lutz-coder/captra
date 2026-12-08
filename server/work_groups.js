@@ -267,7 +267,7 @@ export function workTitles(groups, works = [], briefs = {}) {
 
 // For the app: which keys of all profiles are one work (only works with more than one spelling; key → number).
 // The app compares books of different people with it ("Du und …", who read a book): "In 80 Tagen um die Welt"
-// (you) = "Reise um die Welt in 80 Tagen" (Person 6). keysByProfile: { profile: [keys] }
+// (you) = "Reise um die Welt in 80 Tagen" (a friend). keysByProfile: { profile: [keys] }
 // → { works: { key: n }, acrossProfiles: works whose spellings come from at least two people }
 export function sharedWorks(groups, keysByProfile) {
   const byRoot = new Map();

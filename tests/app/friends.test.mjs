@@ -25,8 +25,8 @@ test("a friend's book you have too is your own copy (book page 'Bei dir')", asyn
   const { makeBook: mk } = await import("../../public/js/data/books.js");
   const mine = [mk({ id: "1", title: "Die schönste Version: Roman", author: "Ruth-Maria Thomas", shelf: "read", rating: 4 }),
     mk({ id: "2", title: "Alice im Wunderland", author: "Lewis Carroll", shelf: "read" })];
-  const tills = mk({ id: "t9", title: "Die schönste Version", author: "Ruth-Maria  Thomas", shelf: "read" });
-  assert.equal(ownCopy(tills, mine).id, "1");
+  const theirs = mk({ id: "t9", title: "Die schönste Version", author: "Ruth-Maria  Thomas", shelf: "read" });
+  assert.equal(ownCopy(theirs, mine).id, "1");
   assert.equal(ownCopy(mk({ id: "x", title: "Alice im Wunderland", author: "Jonathan Carroll" }), mine), null);   // another Carroll
   assert.equal(ownCopy(mk({ id: "y", title: "Momo", author: "Michael Ende" }), mine), null);
 });
@@ -36,7 +36,7 @@ test("friends card: many saved books count fully but only the newest few are lis
   const { makeBook: mk } = await import("../../public/js/data/books.js");
   const events = [{ kind: "finished", date: "2026-12-06", book: mk({ id: "f", title: "Dune" }) },
     ...Array.from({ length: 12 }, (_, i) => ({ kind: "added", date: `2026-12-0${5 - Math.floor(i / 4)}`, book: mk({ id: `a${i}`, title: `Buch ${i}` }) }))];
-  const [row] = bundle([{ profile: { id: "person7" }, events }]);
+  const [row] = bundle([{ profile: { id: "person-7" }, events }]);
   assert.equal(row.counts.added, 12);
   assert.equal(row.events.filter((e) => e.kind === "added").length, MAX_ADDED);
   assert.equal(row.moreAdded, 12 - MAX_ADDED);
@@ -64,7 +64,7 @@ test("friends live shelves: only books above everything seen before are fresh, g
   assert.equal(r.changed, true);
   assert.equal(items["finished|9"].date, "2026-12-07");
   assert.equal(items["finished|8"].date, "", "below a book seen in June: not fresh");
-  // the widget leaves books out once (Person 7, 2026-12-07): they are only marked, and not new when they come back
+  // the widget leaves books out once: they are only marked, and not new when they come back
   markGone(items, new Set(["finished|9"]), 1);
   assert.equal(items["finished|1"].gone, 1);
   seenShelf(items, [item(9), item(1), item(2)], { kind: "finished", custom: true, day: "2026-12-08" });

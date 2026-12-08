@@ -10,23 +10,23 @@ import { browser, logIn, ORIGIN, register, setup } from "./login_helpers.mjs";
 
 test("an invite creates the account with its role and profile, the passkey logs in again later", async () => {
   const env = setup();
-  const { token } = await createInvite(env.DB, { name: "Anna", profile: "anna-1", role: "admin" });
+  const { token } = await createInvite(env.DB, { name: "Person 1", profile: "person-1-1", role: "admin" });
   const key = fakeAuthenticator(ORIGIN);
   const phone = browser(env);
   const created = await register(env, phone, key, token);
   assert.equal(created.status, 200, JSON.stringify(created.json));
-  assert.deepEqual(await phone.user().then((u) => ({ role: u.role, profile: u.profile, name: u.name })), { role: "admin", profile: "anna-1", name: "Anna" });
+  assert.deepEqual(await phone.user().then((u) => ({ role: u.role, profile: u.profile, name: u.name })), { role: "admin", profile: "person-1-1", name: "Person 1" });
 
   const laptop = browser(env);
   assert.equal(await laptop.user(), null);
   const login = await logIn(laptop, key);
   assert.equal(login.status, 200, JSON.stringify(login.json));
-  assert.equal((await laptop.user()).profile, "anna-1");
+  assert.equal((await laptop.user()).profile, "person-1-1");
 });
 
 test("an invite link works only once", async () => {
   const env = setup();
-  const { token } = await createInvite(env.DB, { name: "Ben", profile: "ben-1" });
+  const { token } = await createInvite(env.DB, { name: "Person 2", profile: "person-2-1" });
   assert.equal((await register(env, browser(env), fakeAuthenticator(ORIGIN), token)).status, 200);
   const again = await browser(env).call("GET", `/api/auth/passkey/generate-register-options?context=${token}`);
   assert.equal(again.status, 400);
@@ -52,7 +52,7 @@ test("an expired invite does not work", async () => {
 
 test("an invite for an existing user adds a second passkey to that user", async () => {
   const env = setup();
-  const first = await createInvite(env.DB, { name: "Clara", profile: "clara" });
+  const first = await createInvite(env.DB, { name: "Person 3", profile: "person-3" });
   const client = browser(env);
   await register(env, client, fakeAuthenticator(ORIGIN), first.token);
   const id = (await client.user()).id;

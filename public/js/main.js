@@ -220,6 +220,7 @@ async function start() {
   el("refresh-now").addEventListener("click", refreshNow);
   pullRefresh.setup(refreshNow);   // pull down = refresh
   el("app-version").textContent = VERSION;
+  profiles.showCredit();   // from this device, until the login answers
 
   quickStart();
   // the account first: the sync state of this browser belongs to one account (data/sync_account.js)

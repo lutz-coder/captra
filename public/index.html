@@ -867,7 +867,7 @@
             <h2>Gerade lese ich: live von Goodreads</h2>
             <p class="card-sub">Neue Bücher ohne Export. Profil muss öffentlich sein.</p>
             <div class="profile-actions">
-              <label class="field"><span>Goodreads-Profil (Link oder Nummer)</span><input id="goodreads-id" type="text" placeholder="z. B. https://www.goodreads.com/user/show/12345678-anna"></label>
+              <label class="field"><span>Goodreads-Profil (Link oder Nummer)</span><input id="goodreads-id" type="text" placeholder="z. B. https://www.goodreads.com/user/show/12345678-name"></label>
               <button id="live-refresh" class="pill">Jetzt abrufen</button>
             </div>
             <p id="live-status" class="note"></p>
@@ -1009,7 +1009,7 @@
             <h3 class="sub-head">Wie es läuft</h3>
             <p>Die App zeigt nur an. Gerechnet wird nachts im Rechenwerk; dort entstehen Schätzungen und Vorschläge.</p>
             <p id="about-engine" class="note"></p>
-            <p class="note">Von A. Author · 2026</p>
+            <p id="about-credit" class="note" hidden></p>
           </div>
         </div>
 
@@ -1027,7 +1027,7 @@
           </div>
         </div>
 
-        <p class="app-credit">captra <span id="app-version">4.0</span> · von A. Author · 2026</p>
+        <p class="app-credit">captra <span id="app-version">4.0</span><span id="app-credit"></span></p>
       </section>
 
     </main>

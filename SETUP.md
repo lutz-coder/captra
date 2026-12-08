@@ -42,6 +42,7 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `GOOGLE_BOOKS_KEY` | Google Cloud → Books API key (blurbs, covers); without it the shared daily limit is often used up | optional |
 | `DISCORD_WEBHOOK_BERICHT` | Discord webhook for engine reports and invite links | recommended |
 | `DISCORD_WEBHOOK_FEHLER` | Discord webhook for failed runs | recommended |
+| `APP_CREDIT` | who made the app, shown under the version and in "Über captra" (e.g. `von Vorname Nachname`); kept out of the code | optional |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify developer app, to find free audiobook albums. The client id also enables audiobook progress from your playlists (see below) | optional |
 
 The third AI fallback, Cloudflare Workers AI, needs no key (the `[ai]` block in `wrangler.template.toml`).
@@ -71,7 +72,7 @@ At the end the log says where the site is online. If a step fails, a note goes t
 ## 5. First login (admin)
 
 Repository → **Actions → Invite → Run workflow**: name, profile id (the existing profile's id if there already
-are data, otherwise any short id like `anna`), role `admin`. The invite link arrives in the Discord report channel.
+are data, otherwise any short id like `person-1`), role `admin`. The invite link arrives in the Discord report channel.
 Open it on the phone, create a passkey, done. The link works once and for 7 days.
 
 Afterwards invite other people in the app: **Einstellungen → Zugänge** (Settings → Access). There you also see accounts and can add a

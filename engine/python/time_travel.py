@@ -257,7 +257,7 @@ FAME_WEIGHT = 0.6   # "books one should have read": how well known counts more t
 
 
 def known_classic(before_books, shelf, _):
-    """Classics everybody knows first (Person 5 2026-12-07: many unknown ones before), among them the ones that fit you:
+    """Classics everybody knows first (otherwise many unknown ones came first), among them the ones that fit you:
     rank of fame 60 %, rank of similarity to your favourites 40 %. Only books tagged or listed as classics."""
     mask = np.array([bool(e.get("klassiker")) for e in shelf])
     similar = _similar_to_favorites(before_books, shelf, "dna_v")
@@ -331,7 +331,7 @@ METHODS = {
     "Freund:innen lieben": friend_profiles,
     "Wie deine letzten Bücher (Phase)": phase,
     "Klassiker, passend zu dir": classic,
-    # since 4.8: well-known first (Person 5: too many unknown classics, new books not the ones read a lot right now)
+    # well-known first: otherwise too many unknown classics, and new books that are not the ones read a lot right now
     "Klassiker, bekannt und passend": known_classic,
     "Neu erschienen, beliebt und passend": popular_new,
 }

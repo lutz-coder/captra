@@ -28,7 +28,7 @@ async function filledDbWithBriefs() {
     books.push(makeBook({ id: String(i + 1), title: `Buch ${i}`, author: `Autorin Nr${i}`, shelf: "read", rating: (i % 5) + 1, pages: 300,
       dateRead: `2024-${String((i % 12) + 1).padStart(2, "0")}-10` }));
   }
-  await importBooks(db, "anna-a1b2", books, { file: "export.csv", today: "2026-12-01" });
+  await importBooks(db, "person-1-a1b2", books, { file: "export.csv", today: "2026-12-01" });
   return db;
 }
 

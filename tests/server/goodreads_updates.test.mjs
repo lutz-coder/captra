@@ -25,7 +25,7 @@ test("updates widget: own updates and liked updates of others", () => {
   assert.deepEqual([page.kind, page.page, page.pages, page.who, page.likedBy, page.title, page.day], ["page", 121, 268, "1002", "1001", "Offene See", "2026-12-08"]);
   assert.deepEqual([rated.kind, rated.rating, rated.who, rated.likedBy], ["rated", 3.25, "1001", undefined]);
   const review = list.find((e) => e.id === "like:review:9151377352");
-  assert.deepEqual([review.kind, review.who, review.ownerName, review.title, review.day], ["finished", "", "Ben", "Der Vorleser", "2026-12-07"]);
+  assert.deepEqual([review.kind, review.who, review.ownerName, review.title, review.day], ["finished", "", "Person 2", "Der Vorleser", "2026-12-07"]);
   const tom = list.find((e) => e.title === "Tom Sawyer");
   assert.deepEqual([tom.rating, tom.reviewId, tom.review, tom.day], [3.75, "9151512200", "gute Kapitel", "2026-12-04"]);
   assert.deepEqual(list.filter((e) => e.kind === "started" && !e.likedBy).map((e) => e.title), ["Kafka am Strand", "Der silberne Sessel (Die Chroniken von Narnia, #6)"]);
@@ -37,9 +37,9 @@ test("updates widget: own updates and liked updates of others", () => {
 
 async function people(db) {
   await writeEntries(db, [
-    { key: "lesestatistik_profiles", value: JSON.stringify([{ id: "anna", name: "Anna" }, { id: "ben", name: "Ben" }, { id: "clara", name: "Clara" }]), t: 1 },
-    { key: "p:anna:goodreads_settings", value: JSON.stringify({ goodreads_id: "1001" }), t: 1 },
-    { key: "p:ben:goodreads_settings", value: JSON.stringify({ goodreads_id: "1002" }), t: 1 },
+    { key: "lesestatistik_profiles", value: JSON.stringify([{ id: "person-1", name: "Person 1" }, { id: "person-2", name: "Person 2" }, { id: "person-3", name: "Person 3" }]), t: 1 },
+    { key: "p:person-1:goodreads_settings", value: JSON.stringify({ goodreads_id: "1001" }), t: 1 },
+    { key: "p:person-2:goodreads_settings", value: JSON.stringify({ goodreads_id: "1002" }), t: 1 },
   ]);
 }
 
@@ -52,21 +52,21 @@ test("updates widget: stored per profile, likes between captra people become cap
     if (url.includes("user=1002")) throw new Error("HTTP 403");
     return HTML;
   };
-  let r = await refreshUpdates(db, { fetchHtml, first: "ben", today: "2026-12-08", now: NOW });
+  let r = await refreshUpdates(db, { fetchHtml, first: "person-2", today: "2026-12-08", now: NOW });
   assert.deepEqual(r, { fetched: 2, added: 11, likes: 4, errors: 1 });
   assert.ok(asked[0].includes("user=1002"));   // the asking profile first
   const likes = await listReactions(db);
   assert.deepEqual(likes.map((x) => `${x.author}>${x.owner} ${x.target}`).sort(),
-    ["anna>ben finished|dervorleser", "anna>ben started|offenesee"]);   // two likes each, one per event
+    ["person-1>person-2 finished|dervorleser", "person-1>person-2 started|offenesee"]);   // two likes each, one per event
   const { updates, checks } = await readUpdates(db);
-  assert.equal(updates.anna.length, 11);
-  assert.equal(updates.anna[0].day, "2026-12-08");
-  assert.deepEqual([checks.anna.ok, checks.ben.ok, checks.ben.error], [true, false, "HTTP 403"]);
+  assert.equal(updates["person-1"].length, 11);
+  assert.equal(updates["person-1"][0].day, "2026-12-08");
+  assert.deepEqual([checks["person-1"].ok, checks["person-2"].ok, checks["person-2"].error], [true, false, "HTTP 403"]);
   // within the pause nothing is asked again; "Aktualisieren" waits only 5 minutes
   r = await refreshUpdates(db, { fetchHtml, today: "2026-12-08", now: NOW + 60_000 });
   assert.equal(r.fetched, 0);
   r = await refreshUpdates(db, { fetchHtml: async () => HTML, force: true, today: "2026-12-08", now: NOW + 6 * 60_000 });
-  assert.deepEqual(r, { fetched: 2, added: 11, likes: 0, errors: 0 });   // ben's widget is new; anna's entries are known
+  assert.deepEqual(r, { fetched: 2, added: 11, likes: 0, errors: 0 });   // person2's widget is new; person-1's entries are known
 });
 
 test("updates widget: a like that was taken back in captra is not added again", async () => {
@@ -75,5 +75,5 @@ test("updates widget: a like that was taken back in captra is not added again", 
   await refreshUpdates(db, { fetchHtml: async (url) => (url.includes("1001") ? HTML : "<div class=\"update \"></div>"), today: "2026-12-08", now: NOW });
   for (const x of await listReactions(db)) await db.prepare("DELETE FROM reactions WHERE id = ?1").bind(x.id).run();
   await refreshUpdates(db, { fetchHtml: async () => HTML, force: true, today: "2026-12-08", now: NOW + 3600_000 });
-  assert.deepEqual((await listReactions(db)).filter((x) => x.author === "anna"), []);
+  assert.deepEqual((await listReactions(db)).filter((x) => x.author === "person-1"), []);
 });

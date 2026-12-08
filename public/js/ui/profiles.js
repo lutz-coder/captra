@@ -17,7 +17,7 @@ import * as bookData from "./book_data.js";
 import { el, esc, on, setHtml, setText } from "./dom.js";
 import * as log from "./log.js";
 import { cropPhoto } from "./photo_crop.js";
-import { CURRENT_KEY, PROFILES_KEY, PROFILE_KEYS, currentProfile, loadGlobal, removeFor, removeGlobal, saveGlobal, useProfile } from "./storage.js";
+import { CURRENT_KEY, PROFILES_KEY, PROFILE_KEYS, currentProfile, loadGlobal, removeFor, removeGlobal, saveGlobal, saveLocal, useProfile } from "./storage.js";
 import { loadSettings, saveSettings, settings } from "./state.js";
 import { t } from "../i18n.js";
 
@@ -60,6 +60,18 @@ export function updateCurrent(fields) {
 // ============================================================
 
 // Asks the server who is logged in. At most 2 seconds.
+// Who made the app (/api/me credit, setting APP_CREDIT): under the version and in "Über captra".
+// Kept on this device, so it is there at the next start before the login answers.
+const CREDIT_KEY = "captra_credit";
+export function showCredit(text = null) {
+  if (text === null) text = loadGlobal(CREDIT_KEY) || "";
+  else saveLocal(CREDIT_KEY, String(text || ""));
+  const name = String(text || "").trim().replace(/^(von|by)\s+/i, "");
+  el("app-credit").textContent = name ? ` · von ${name} · 2026` : "";
+  el("about-credit").textContent = name ? `Von ${name} · 2026` : "";
+  el("about-credit").hidden = !name;
+}
+
 async function fetchLogin() {
   try {
     const controller = new AbortController();
@@ -73,6 +85,7 @@ async function fetchLogin() {
     if (!response.ok) return "";
     const me = await response.json();
     setMe(me);
+    showCredit(me.credit || "");
     return cleanEmail(me.email || "");
   } catch {
     return "";   // offline or slow: then go on without

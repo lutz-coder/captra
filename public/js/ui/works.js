@@ -1,7 +1,7 @@
 // Which spellings and languages of a book are one work, across all profiles. The engine knows it
 // (server/work_groups.js sharedWorks) and sends it along in its data (engine_state data.works: key → number).
 // stats/recommend.js findWork uses it first, so "Du und …", the book page ("Freund:innen") and the search find
-// "Reise um die Welt in 80 Tagen" (Person 6) for "In 80 Tagen um die Welt" (you).
+// "Reise um die Welt in 80 Tagen" (a friend) for "In 80 Tagen um die Welt" (you).
 
 import { setWorkLookup } from "../stats/recommend.js";
 import { loadGlobal, saveLocal } from "./storage.js";

@@ -5,8 +5,8 @@
 // What the app takes from it (ui/goodreads_updates.js, only for the own profile, into the synced settings):
 //   "is currently reading" → start day, "finished reading" / "rated a book" → read day,
 //   "is on page X of Y" / "X% done" → reading progress (your own captra entry of that day wins).
-// What the server does with it (here): "Person 5 liked Person 6's status update/review" between two captra people
-// becomes a captra like on Person 6's book, once, when the entry is first seen.
+// What the server does with it (here): "A liked B's status update/review" between two captra people
+// becomes a captra like on B's book, once, when the entry is first seen.
 //
 // Fetched for every profile with a Goodreads id when a device opens the app or presses "Aktualisieren",
 // at most every REFRESH_MINUTES per profile. If Goodreads does not answer the server, the error is stored and
@@ -199,7 +199,7 @@ export async function readUpdates(db) {
 }
 
 // Who a liked update belongs to: the Goodreads id in it, else the review (a book on their read shelf,
-// server/widget_books.js), else the first name. → profile or ""
+// server/widget_books.js), else the name (whole, or a first name only one person has). → profile or ""
 async function ownerProfile(db, entry, people) {
   const byId = people.find((p) => entry.who && p.goodreadsId === entry.who);
   if (byId) return byId.profile;
@@ -208,8 +208,11 @@ async function ownerProfile(db, entry, people) {
     const row = await db.prepare("SELECT profile FROM widget_books WHERE review_id = ?1").bind(entry.reviewId).first();
     if (row) return row.profile;
   }
-  const first = (s) => String(s || "").trim().split(/\s+/)[0].toLocaleLowerCase("de");
-  const byName = people.filter((p) => entry.ownerName && first(p.name) === first(entry.ownerName));
+  const norm = (s) => String(s || "").trim().toLocaleLowerCase("de");
+  const first = (s) => norm(s).split(/\s+/)[0];
+  if (!entry.ownerName) return "";
+  const whole = people.filter((p) => norm(p.name) === norm(entry.ownerName));
+  const byName = whole.length ? whole : people.filter((p) => first(p.name) === first(entry.ownerName));
   return byName.length === 1 ? byName[0].profile : "";
 }
 

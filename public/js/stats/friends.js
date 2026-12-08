@@ -38,7 +38,7 @@ export function events(books, { current = null, live = [], today, days = FEED_DA
   }
   // from the live shelf: only what the export does not know yet in that state. Compared by simplified title and by
   // work: the widget's title often differs ("Dune (Dune, #1)", other edition), and a book finished in the summer that
-  // only now shows up on the widget must not appear as freshly finished (Person 7, 2026-12-07)
+  // only now shows up on the widget must not appear as freshly finished
   const index = byAuthorAll(books);
   const has = (list_, book, test = () => true) => list_.some((b) => test(b) && titleKey(b.title) === titleKey(book.title))
     || Boolean(book.author && list_ === books && (() => { const w = findWork(book, index); return w && test(w); })());
@@ -92,7 +92,7 @@ export function byAuthorAll(books) {
 }
 
 // Your own entry of a book someone else has (a friend's book, a suggestion): the same work in your books, or null.
-// "Die schönste Version" opened from Person 6's list should show your shelf and stars under "Bei dir".
+// A book opened from a friend's list should show your shelf and stars under "Bei dir".
 // index: byAuthorAll(yourBooks), if already at hand
 export function ownCopy(book, yourBooks, index = null) {
   if (!book || !book.author) return null;
@@ -183,8 +183,8 @@ export function agoText(date, today) {
 // items: { "<kind>|<reviewId>": { kind, reviewId, title, cover, date, rating?, review?, author?, fullTitle?, gone? } }
 // date = the day this device first saw the book there ("" = not fresh: seen at the first look, or older).
 // The widget has no read date, so freshness comes from the order: the lists are newest first, and a book below one
-// this device saw earlier was finished before that one (Person 7's summer books showed up as "today" after they had
-// dropped out of a list for a moment, 2026-12-07). Only the newest recentCount of the "read" list can be fresh: it
+// this device saw earlier was finished before that one (otherwise books read in the summer show up as "today" after
+// they dropped out of a list for a moment). Only the newest recentCount of the "read" list can be fresh: it
 // shows more books (for the stars), and the ones further down only appear because the list got longer.
 // list: parseWidget() of one shelf. Changes items. → { keys, changed, rated }
 export function seenShelf(items, list, { kind, custom = false, first = false, day, recentCount = 10 }) {

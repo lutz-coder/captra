@@ -33,7 +33,7 @@ test("a book in the export without a page count (audiobook) takes the looked-up 
 });
 
 // The "Custom Widget" as Goodreads sends it (shortened, invented books): stars as pictures, review as text
-const CUSTOM = `<div class="gr_custom_container_captra"><h2 class="gr_custom_header_captra"><a href="https://www.goodreads.com/review/list/1-anna?shelf=read">read</a></h2>
+const CUSTOM = `<div class="gr_custom_container_captra"><h2 class="gr_custom_header_captra"><a href="https://www.goodreads.com/review/list/1-person-1?shelf=read">read</a></h2>
   <div class="gr_custom_each_container_captra">
     <div class="gr_custom_book_container_captra"><a title="Der Fluss (Die Reihe, #1)" rel="nofollow" href="https://www.goodreads.com/review/show/111?utm_medium=api"><img alt="Der Fluss" border="0" src="https://i.gr-assets.com/images/S/x/1l/1._SY75_.jpg"></a></div>
     <div class="gr_custom_rating_captra"><span class=" staticStars notranslate"><img src="https://s.gr-assets.com/images/layout/gr_flat_red_star_active.png"><img src="https://s.gr-assets.com/images/layout/gr_flat_red_star_active.png"><img src="https://s.gr-assets.com/images/layout/gr_flat_red_star_active.png"><img src="https://s.gr-assets.com/images/layout/gr_flat_red_star_75pct.png"><img src="https://s.gr-assets.com/images/layout/gr_flat_red_star_inactive.png"></span></div>

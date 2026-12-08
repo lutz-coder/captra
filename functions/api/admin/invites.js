@@ -24,7 +24,7 @@ export async function onRequestPost(context) {
   const userId = String(body.userId || "");
   let profile = String(body.profile || "");
   if (profile && !/^[a-z0-9-]{1,60}$/.test(profile)) return json(400, { error: "Ungültiges Profil." });
-  // "Neues Profil": a new person gets a profile id of their own now ("clara-1a2b3c"); they set the profile up
+  // "Neues Profil": a new person gets a profile id of their own now ("person-3-1a2b3c"); they set the profile up
   // (name, Goodreads export) at the first login
   if (!userId && !profile) {
     const suffix = [...crypto.getRandomValues(new Uint8Array(3))].map((b) => b.toString(16).padStart(2, "0")).join("");

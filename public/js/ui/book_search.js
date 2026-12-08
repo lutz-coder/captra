@@ -71,7 +71,7 @@ async function search(q) {
   } catch (error) {
     result = { books: [], error: error.message };
   }
-  if (asked !== q) return;   // inzwischen weitergetippt
+  if (asked !== q) return;   // typed on meanwhile
   const books = result.books || [];
   addOtherBooks(books.map((b) => ({ ...b, id: searchId(b), shelf: "", origin: `Suche (${b.source})`,
     hc: b.ratings ? { rating: b.rating, ratings: b.ratings } : null })));

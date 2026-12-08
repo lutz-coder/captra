@@ -420,7 +420,7 @@ class Tests(unittest.TestCase):
         self.assertTrue(_sequel("Die zwei Türme (Der Herr der Ringe, #2)"))
         self.assertFalse(_sequel("Die Gefährten (Der Herr der Ringe, #1)"))
         self.assertTrue(_sequel("Harry Potter Band 3"))
-        friends = [{"profile": "anna-1a2b", "books": [{"key": "a", "title": "A", "author": "X", "stars": 5, "date_read": "2025-01-01"},
+        friends = [{"profile": "person-1-1a2b", "books": [{"key": "a", "title": "A", "author": "X", "stars": 5, "date_read": "2025-01-01"},
                                                      {"key": "b", "title": "B", "author": "Y", "stars": 5, "date_read": "2026-06-01"},
                                                      {"key": "c", "title": "C", "author": "Z", "stars": 2, "date_read": "2025-01-01"}]}]
         shelf = [{"key": "a"}, {"key": "b"}, {"key": "c"}]
@@ -430,7 +430,7 @@ class Tests(unittest.TestCase):
         self.assertTrue(np.isnan(p[2]))   # was not liked
         items = friends_list({"books": [{"key": "a"}]}, friends)
         self.assertEqual([f["title"] for f in items], ["B"])
-        self.assertEqual(items[0]["who"], ["Anna"])
+        self.assertEqual(items[0]["who"], ["Person-1"])
 
     def test_lanes_3_18(self):
         """Lanes: works in another language drop out, reasons from YOUR books, buttons count, continue a series."""
@@ -459,7 +459,7 @@ class Tests(unittest.TestCase):
               "klassiker": True, "series_ok": True, "year": 1850 + i, "dna": {"axes": [3, 3, 3, 3, 3, 1 + i % 5, 1 + i % 5, 3], "tags": []},
               "hc": {"rating": 3.5 + i / 20, "ratings": 50}} for i in range(12)]
         e["feedback"] = [{"key": "never", "match_kind": "never", "dna": [4] * 8}]
-        friend = {"profile": "ben-aprg", "books": [{"key": "f1", "work": "f1", "title": "Bens Liebling", "author": "M", "shelf": "read", "stars": 5,
+        friend = {"profile": "person-2-aprg", "books": [{"key": "f1", "work": "f1", "title": "Bens Liebling", "author": "M", "shelf": "read", "stars": 5,
                                                      "date_read": "2026-01-01", "dna": {"axes": [2] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}},
                                                     # read twice → still named only once in the friend reason
                                                     {"key": "f1", "work": "f1", "title": "Bens Liebling", "author": "M", "shelf": "read", "stars": 4,
@@ -475,7 +475,7 @@ class Tests(unittest.TestCase):
         self.assertIn("Band 2", all_items["r2"][1]["reason"])
         self.assertEqual(all_items["new"][0], "authors")
         self.assertEqual(all_items["f1"][0], "friends")
-        self.assertEqual(all_items["f1"][1]["reason"], "Ben: 5 ★")
+        self.assertEqual(all_items["f1"][1]["reason"], "Person-2: 5 ★")
         self.assertTrue(any(lane["id"] == "klassiker" for lane in w["lanes"]))
         self.assertEqual(len(all_items), sum(len(lane["books"]) for lane in w["lanes"]), "jedes Buch nur in einem Weg")
         from lanes import report as lanes_report

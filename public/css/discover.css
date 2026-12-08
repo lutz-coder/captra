@@ -8,7 +8,7 @@
    This file comes last, it may override earlier rules.
    ============================================================ */
 
-/* ---------- Ansichten ---------- */
+/* ---------- Views ---------- */
 .view-off { display: none !important; }
 
 /* "‹ Entdecken" at the top left, like the back button in iOS */
@@ -18,7 +18,7 @@
 }
 .view-back[hidden] { display: none; }
 
-/* ---------- Entdecken: Kacheln ---------- */
+/* ---------- Entdecken: tiles ---------- */
 .explore-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .explore-tile {
   display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: .2rem;

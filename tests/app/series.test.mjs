@@ -264,7 +264,7 @@ test("Narnia counted two ways (story vs publication): one order per series, no v
 
 test("Narnia: a volume without number that collides with a numbered one moves to the free slot", async () => {
   const { consistentVolumes } = await import("../../public/js/stats/series.js");
-  // as on Person 5's book page: every source puts "Das Wunder von Narnia" on 2, next to "Der König von Narnia #2"
+  // every source puts "Das Wunder von Narnia" on 2, next to "Der König von Narnia #2"
   setSeriesLookup((b) => ({ "Das Wunder": 2, "Prinz Kaspian": 4, "Die Reise": 5, "Der silberne": 6 })[b.title.split(" ").slice(0, 2).join(" ")]
     ? { name: "Die Chroniken von Narnia", n: ({ "Das Wunder": 2, "Prinz Kaspian": 4, "Die Reise": 5, "Der silberne": 6 })[b.title.split(" ").slice(0, 2).join(" ")] } : null);
   const titles = ["Der König von Narnia (Die Chroniken von Narnia #2)", "Das Wunder von Narnia", "Der Ritt nach Narnia (Die Chroniken von Narnia, #3)",

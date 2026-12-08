@@ -20,7 +20,7 @@ export function profileSettings(entries, profile) {
   try {
     const data = JSON.parse((raw && raw.v) || "{}");
     if (data && typeof data === "object") for (const [key, value] of Object.entries(data)) if (key in DEFAULTS) settings[key] = value;
-  } catch { /* kaputt: Grundeinstellungen */ }
+  } catch { /* broken: defaults */ }
   return settings;
 }
 

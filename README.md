@@ -6,6 +6,8 @@ serverless API, and a nightly engine that looks books up and computes suggestion
 **Live:** <https://captra.pages.dev> (sign-in by invitation; a password-protected demo with an invented library
 sits behind "Demo ansehen" on the sign-in page).
 
+The engine runs every night (and by hand); a push only deploys the website.
+
 <p>
   <img src="docs/overview.png" alt="captra on a computer: reading goal, pages, pace, books per month and currently reading (demo profile)" width="74%">
   <img src="docs/phone.png" alt="captra on a phone: the same overview (demo profile)" width="23%">
@@ -17,7 +19,7 @@ sits behind "Demo ansehen" on the sign-in page).
   authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
-- **How it is checked:** about 300 JavaScript tests and 70 Python tests run on every push; the deploy only happens
+- **How it is checked:** about 370 JavaScript tests and 90 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
   they find books people really read afterwards.
 
@@ -25,11 +27,11 @@ sits behind "Demo ansehen" on the sign-in page).
 
 ```mermaid
 flowchart LR
-  GR[Goodreads<br/>CSV export, widget] -->|import in the app| APP[App<br/>public/]
+  GR[Goodreads<br/>CSV export, widgets] -->|import, widgets| APP[App<br/>public/]
   APP <-->|/api| API[API<br/>functions/ + server/]
   API <--> D1[(D1 database)]
   ENG[Engine, nightly<br/>engine/] <-->|D1 API| D1
-  ENG -->|lookups| EXT[Hardcover, Gemini / Groq,<br/>Open Library]
+  ENG -->|lookups| EXT[Hardcover, Gemini / Groq,<br/>Open Library, Spotify]
   ENG -->|report, errors| DC[Discord]
 ```
 
@@ -53,17 +55,6 @@ flowchart LR
 
 ## Architecture
 
-```
- Browser (phone / desktop)          Cloudflare (free tier)                     GitHub Actions (nightly)
-┌──────────────────────────┐       ┌─────────────────────────────────┐        ┌──────────────────────────────┐
-│ public/                   │ /api  │ Pages: serves public/           │        │ engine/  (Node + Python)     │
-│  index.html, css/, js/    │ ────▶ │ functions/api/ + server/:       │        │  looks books up (Hardcover,  │
-│  sw.js (offline, fast     │       │  login, roles, books, sync,     │ ◀────▶ │  AI), computes suggestions,  │
-│  start), Chart.js         │       │  covers, small lookups          │   D1   │  writes results to D1,       │
-│ displays and filters      │       │ D1: database (+ demo database)  │  API   │  report to Discord           │
-└──────────────────────────┘       └─────────────────────────────────┘        └──────────────────────────────┘
-```
-
 | Part | Where | What |
 |---|---|---|
 | **App** | `public/` | plain JavaScript modules, no build step: what is in `public/js/` is what the browser runs. Statistics, charts, forecasts; suggestions are only displayed and filtered |
@@ -81,10 +72,14 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 1. **Goodreads CSV export** (imported in Settings): books, ratings, pages, reviews. A new export is merged into the
    `books` table (new, changed and removed books), not replaced.
 2. **Goodreads data copy** (GDPR ZIP): start dates, progress, rereads.
-3. **Goodreads grid widget** (official, public): what is being read right now, covers.
+3. **Goodreads widgets** (official, public, no scraping): the grid and custom widgets give the shelves
+   (currently reading, the newest read books with stars and reviews, to-read, did-not-finish, favorites) and covers;
+   the "Updates" widget, which the server reads, gives start days, read days, reading progress and likes. A profile
+   with only a Goodreads link works from the widgets until an export arrives.
 4. **Books added in the app** (`settings.app_books`): win over Goodreads.
-5. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
-   then Cloudflare Workers AI), Open Library trending (what is in demand right now), Spotify (free audiobooks, optional).
+5. **Spotify** (optional): an audiobook saved as your own playlist, with heard chapters deleted, gives your progress.
+6. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
+   then Cloudflare Workers AI), Open Library trending (what is in demand right now).
 
 ### Where the data lives
 
@@ -102,7 +97,8 @@ had German names) and runs before every deploy, at the start of every engine run
 ## Languages
 
 The interface is German or English (profile menu, or the links on the sign-in page; the default follows the
-browser). German is the source: the code and the HTML are written in German, and `public/js/i18n.js` translates
+browser). German is the source of the interface: the texts in the HTML and the app are German (code and comments
+are English), and `public/js/i18n.js` translates
 what appears on screen with the word list `public/js/i18n_en.js` (German text → English). A part in between
 (`{n1}`, `{t1}`: numbers, names, dates) is translated too, `{=t1}` keeps it as it is. Text that never reaches
 the page (chart labels, `confirm()`) goes through `t("…")`. Numbers and dates follow the language (`LOCALE`).
@@ -127,7 +123,7 @@ sessions (365 days, renewed while the app is used). There is no sign-up and no p
 
 - **Demo** (`demo/`): a shared password (secret `DEMO_PASSWORD`) opens the demo account. It works in its own D1
   database (`DEMO_DB`, `server/scope.js` switches the database per request) with about 160 sample books
-  (`demo/books.tsv`). The workflow "Demo" rebuilds it every night and lets the engine compute its suggestions.
+  (`demo/books.tsv`). The workflow "Demo" rebuilds it once a week and lets the engine compute its suggestions.
 - Only the auth paths the app needs are open (`OPEN_PATHS` in `server/auth.js`); requests from other sites are
   refused (Origin check in the middleware). Sign-in endpoints are rate limited.
 
@@ -183,22 +179,11 @@ All charts are in `public/js/ui/charts/`: `common.js` (axes, tooltip, sheet on c
 
 ### Forecasts
 
-Both are explained in words at the top of their file, and the app shows the explanation with the real numbers.
-
-- `stats/forecast.js`: books until the end of the year. Pace with a half-life chosen by backtesting on the
-  reader's own history; the range comes from the same backtest.
-- `engine/python/forecast.py`: the same as a distribution. Monte Carlo with blocks of real reading days (single
-  days, weeks, four weeks; reading days are autocorrelated, so drawing single days makes the range too narrow),
-  4000 draws, p10/p50/p90 and the chance to reach the goal. Calibration on up to 52 weekly points in the past, each
-  using only the days before it: coverage of the 80 % range and the interval score (Gneiting & Raftery 2007) for
-  every variant and for the app's old range. The winner goes to the app (`withMonteCarlo` in `stats/forecast.js`).
-- `stats/reading_forecast.js`: when the books being read now will be finished. Books and audiobooks separately,
-  parallel books counted day by day, range from the per-book pace.
-- `engine/python/reading_pace.py`: the range for those books as a distribution. Draws the pace of "the next book"
-  from finished books (window of 10/20/40 books × recency weighting × optional kernel smoothing), calibrated on up to
-  40 past books, each using only the books finished before it started (coverage and interval score on log pace).
-  The app takes the winning range (`withPaceRange`) and, per book, drops the paces at which an open book would
-  already be finished (`conditionalRange`): range and middle narrow the longer a book is open.
+Every forecast is explained in words at the top of its file, and the app shows the explanation with the real numbers.
+Books until New Year's Eve (`stats/forecast.js`, `engine/python/forecast.py`) and the finish dates of the books being
+read (`stats/reading_forecast.js`, `engine/python/reading_pace.py`) are Monte Carlo distributions built from the
+reader's own history. Their ranges are calibrated on that history (each past point using only the days before it,
+scored by coverage and interval score), and the app uses whichever variant scores best, even if it is the simple one.
 
 ## Running it locally
 
@@ -233,9 +218,9 @@ real file and that there are no empty or duplicate folders.
 1. Change it and look at it with `npm start` (desktop and phone width).
 2. New JS or CSS file? Add it to `APP_FILES` in `public/sw.js` (CSS also to `index.html`).
 3. `npm test`
-4. Raise `VERSION` in `public/sw.js` and `public/js/main.js`, so installed apps fetch the new files.
+4. Raise `VERSION` in `public/sw.js` and `public/js/version.js`, so installed apps fetch the new files.
 5. Note it in `CHANGELOG.md`.
-6. Commit and push to `main`.
+6. Commit and push to `main` (one commit per version, with a tag).
 
 ## Deploy
 
@@ -245,3 +230,7 @@ from GitHub to Cloudflare, deploys the website and the wake-up worker. If anythi
 to Discord. Nothing is deployed by hand, and no secret is ever in the code or in a log.
 
 Logs of the live website: `npm run log`.
+
+## License
+
+All rights reserved (see `LICENSE`): the code is public to be read, not to be reused.

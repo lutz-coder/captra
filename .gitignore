@@ -11,3 +11,4 @@ engine/list.json
 __pycache__/
 .venv/
 CLAUDE.md
+.private-names

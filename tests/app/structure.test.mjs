@@ -284,3 +284,25 @@ test("service worker: no deleted files left in the list", () => {
   for (const f of ["rechenkern", "estimate", "stack_check", "fit_check", "hit_list", "choice"]) assert.ok(!sw.includes(`js/stats/${f}.js`), f);
   for (const [, f] of sw.matchAll(/"(js\/[^"]+\.js)"/g)) assert.ok(existsSync(new URL(f, PUBLIC_URL)), `fehlt: ${f}`);
 });
+
+// No real people in the repository (it is public): test profiles are person-1, person-2 …, comments say why, not who.
+// The names to look for are in .private-names, which is not in git (it would name them); without it the check is skipped.
+test("no real names in the repository", { skip: !existsSync(join(ROOT, ".private-names")) && "no .private-names on this computer" }, () => {
+  const names = readFileSync(join(ROOT, ".private-names"), "utf8").split("\n").map((s) => s.trim()).filter((s) => s && !s.startsWith("#"));
+  const skip = new Set(["node_modules", ".git", ".preview", ".vorschau", ".wrangler", "engine/output", "__pycache__", ".venv"]);
+  const walk = (dir) => readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    const rel = relative(ROOT, path);
+    if (skip.has(rel) || skip.has(name) || [".private-names", "CLAUDE.md", ".dev.vars", "package-lock.json"].includes(rel)) return [];
+    return statSync(path).isDirectory() ? walk(path) : [path];
+  });
+  const found = [];
+  for (const path of walk(ROOT)) {
+    if (/\.(png|jpe?g|ico|gif|webp|pdf|zip|woff2?)$/i.test(path)) continue;
+    // "Marc-Uwe" (an author) is one word; ids like "name-1a2b" are checked part by part
+    const tokens = readFileSync(path, "utf8").split(/[^\p{L}\p{N}-]+/u);
+    const words = new Set([...tokens, ...tokens.filter((w) => w === w.toLowerCase()).flatMap((w) => w.split("-"))]);
+    for (const name of names) if (words.has(name)) found.push(`${relative(ROOT, path)}: ${name}`);
+  }
+  assert.deepEqual(found, []);
+});

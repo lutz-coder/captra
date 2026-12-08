@@ -118,7 +118,7 @@ def comparison(X, y, real):
 def choose_by_order(X, y):
     """Which model sorts your books best (each book estimated only with earlier ones)? The suggestions and
 "Passt das zu dir?" use the estimate to SORT, so the order counts, not the smallest error: with the error the
-average often wins, and for Person 5 Ridge was chosen although it sorted almost like chance (0.07 vs. 0.24).
+average often wins, and on real data Ridge was chosen although it sorted almost like chance (0.07 vs. 0.24).
     → (name, rows of comparison) or (None, rows) when no real model beats chance."""
     index, _ = from_the_past(clone(MODELS["Durchschnitt (zum Vergleich)"][0]), X, y)
     rows = comparison(X, y, y[index])

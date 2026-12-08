@@ -176,7 +176,7 @@ test("translations: number words, '&', the engine's work number (Verne, Blackman
   const shared = sharedWorks(groups, { person5: [a, c], person6: [b, d] });
   assert.equal(shared.acrossProfiles, 2);
   assert.equal(shared.works[a], shared.works[b]);
-  // the app: Person 6's copy is found for yours through the work number
+  // the app: the friend's copy is found for yours through the work number
   setWorkLookup((key) => shared.works[key] || "");
   const person6 = [makeBook({ id: "t1", title: "Reise um die Welt in 80 Tagen", author: "Jules Verne", shelf: READ })];
   const mine = makeBook({ id: "m1", title: "In 80 Tagen um die Welt", author: "Jules Verne", shelf: READ });

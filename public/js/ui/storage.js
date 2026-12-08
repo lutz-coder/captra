@@ -1,7 +1,7 @@
 // Storage in the browser (localStorage). The data stays on this device, also after reloading.
 //
 // Profiles: every profile has its own entries. Their keys get a prefix for that,
-// e.g. "p:anna-1a2b:goodreads_settings". Which profile is active and which exist
+// e.g. "p:person-1-1a2b:goodreads_settings". Which profile is active and which exist
 // is stored under keys of their own without a prefix.
 //
 // storage.js reports every change to sync.js, which sends it to the server, so your other
@@ -16,8 +16,8 @@ import { changed } from "./sync.js";
 
 export const SETTINGS_KEY = "goodreads_settings";
 export const BOOKS_UPDATED_KEY = "books_stand";        // state of the books in the database (synced)
-export const LIVE_KEY = "goodreads_live";            // Live-Regal von Goodreads (ui/live.js)
-export const COVERS_KEY = "goodreads_covers";        // Cover von Goodreads (ui/live.js)
+export const LIVE_KEY = "goodreads_live";            // live shelf from Goodreads (ui/live.js)
+export const COVERS_KEY = "goodreads_covers";        // covers from Goodreads (ui/live.js)
 // old format: the whole export and the data copy as text (kept as a backup, see book_data.js)
 export const OLD_CSV_KEY = "goodreads_csv";
 export const OLD_CSV_SOURCE_KEY = "goodreads_csv_source";
@@ -105,6 +105,6 @@ export function allItems() {
       const name = localStorage.key(i);
       items[name] = localStorage.getItem(name);
     }
-  } catch { /* privates Fenster */ }
+  } catch { /* private window */ }
   return items;
 }

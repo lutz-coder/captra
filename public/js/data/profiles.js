@@ -2,15 +2,15 @@
 // Only the pure helpers without a browser are here, so they stay testable.
 //
 // Stored is a list like
-//   [{ id: "anna-a1b2", name: "Anna", books: 189, last_used: "2026-11-05",
-//      emails: ["anna@example.org"], photo: "data:image/jpeg;base64,…" }]
+//   [{ id: "person-1-a1b2", name: "Person 1", books: 189, last_used: "2026-11-05",
+//      emails: ["person-1@example.org"], photo: "data:image/jpeg;base64,…" }]
 // emails (older single "email" too): an older way to find your profile when you log in.
 // photo: optional profile picture, cropped and scaled down (js/ui/photo_crop.js).
 // Who may change a profile is decided on the server (server/permissions.js).
 
 import { daysBetween, formatDate } from "./dates.js";
 
-// "Anna" → "anna-a1b2". suffix makes the id unique.
+// "Person 1" → "person-1-a1b2". suffix makes the id unique.
 export function makeId(name, existing, suffix) {
   const plain = name.normalize("NFKD").replace(/[̀-ͯ]/g, "");
   const slug = plain.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20).replace(/-+$/, "") || "profil";

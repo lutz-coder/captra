@@ -23,7 +23,7 @@ async function api(env, client, method, body) {
 
 const item = (id, extra = {}) => ({ reviewId: String(id), title: `Buch ${id}`, shortTitle: `Buch ${id}`, author: "A. Autorin", cover: "https://x/y.jpg", rating: 4, review: "", ...extra });
 const NOW = Date.parse("2026-12-07T12:00:00Z");
-const report = (db, shelf, list, day, now = NOW) => reportShelf(db, { profile: "person7", shelf, items: list, day }, now);
+const report = (db, shelf, list, day, now = NOW) => reportShelf(db, { profile: "person-7", shelf, items: list, day }, now);
 
 test("widget source: the server decides what is new, the same for every device", async () => {
   const db = fakeD1();
@@ -42,15 +42,15 @@ test("widget source: the server decides what is new, the same for every device",
   // other shelves stay apart; everything is in the database for every device
   await report(db, "currently-reading", [item(20)], "2026-12-08", NOW + 864e5);
   const all = await readWidget(db);
-  assert.equal(all.person7["started|20"].date, "", "first look at that shelf");
-  assert.equal(all.person7["finished|9"].date, "2026-12-08");
+  assert.equal(all["person-7"]["started|20"].date, "", "first look at that shelf");
+  assert.equal(all["person-7"]["finished|9"].date, "2026-12-08");
   // a day far from the server's day is not taken
   r = await report(db, "to-read", [], "2030-01-01");
   r = await report(db, "to-read", [item(30)], "2030-01-01");
   assert.equal(r.items["added|30"].date, "2026-12-07");
   // checks
   assert.ok((await reportShelf(db, { profile: "Person 7!", shelf: "read", items: [] })).error);
-  assert.ok((await reportShelf(db, { profile: "person7", shelf: "favourites", items: [] })).error);
+  assert.ok((await reportShelf(db, { profile: "person-7", shelf: "favourites", items: [] })).error);
   assert.equal((await report(db, "read", [{ reviewId: "x" }, item(9)], "2026-12-08", NOW + 864e5)).items["finished|x"], undefined);
 });
 
@@ -73,11 +73,11 @@ test("widget source: its books are part of the person's books, fresh ones with t
 
 test("/api/widget: every logged-in person reports and reads, not without login", async () => {
   const env = setup();
-  const ben = await account(env, { role: "member", profile: "ben" });
-  const posted = await api(env, ben, "POST", { profile: "clara", shelf: "read", items: [item(1)] });
+  const person2 = await account(env, { role: "member", profile: "person-2" });
+  const posted = await api(env, person2, "POST", { profile: "person-3", shelf: "read", items: [item(1)] });
   assert.equal(posted.status, 200, "a friend's widget is public: any member may report it");
   assert.ok(posted.json.items["finished|1"]);
-  const read = await api(env, ben, "GET");
-  assert.deepEqual(Object.keys(read.json.books), ["clara"]);
+  const read = await api(env, person2, "GET");
+  assert.deepEqual(Object.keys(read.json.books), ["person-3"]);
   assert.equal((await api(env, null, "GET")).status, 401);
 });

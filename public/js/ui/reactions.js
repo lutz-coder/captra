@@ -19,7 +19,7 @@ let redraw = () => {};   // set in setup()
 
 // You: your own profile (also when the admin looks at another one)
 export const me = () => whoAmI().profile || currentProfile();
-// Whose news: always yours, also when you look at another profile (Person 5 2026-12-07: news belong to your own profile)
+// Whose news: always yours, also when you look at another profile (news belong to your own profile)
 export const viewer = () => me();
 export const reactions = () => list;
 export const profileOf = (id) => allProfiles().find((p) => p.id === id) || { id, name: id };

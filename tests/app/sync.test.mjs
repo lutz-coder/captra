@@ -4,23 +4,23 @@ import test from "node:test";
 import { accountChange, accountKey, accountOf, synced } from "../../public/js/data/sync_account.js";
 
 test("sync: same account or unknown account keeps the state of the browser", () => {
-  assert.equal(accountChange("person5@example.org", "person5@example.org"), "keep");
-  assert.equal(accountChange("person5@example.org", ""), "keep");   // offline start: /api/me did not answer
+  assert.equal(accountChange("person-5@example.org", "person-5@example.org"), "keep");
+  assert.equal(accountChange("person-5@example.org", ""), "keep");   // offline start: /api/me did not answer
   assert.equal(accountChange("", ""), "keep");
 });
 
 test("sync: another account (own account → demo) forgets the old state", () => {
-  assert.equal(accountChange("person5@example.org", "demo@captra.invalid"), "switch");
-  assert.equal(accountChange("demo@captra.invalid", "person5@example.org", 3), "switch");   // open changes of the demo do not go to the real account
+  assert.equal(accountChange("person-5@example.org", "demo@captra.invalid"), "switch");
+  assert.equal(accountChange("demo@captra.invalid", "person-5@example.org", 3), "switch");   // open changes of the demo do not go to the real account
 });
 
 test("sync: first start with this version only keeps open changes", () => {
-  assert.equal(accountChange("", "person5@example.org"), "switch");
-  assert.equal(accountChange("", "person5@example.org", 2), "adopt");
+  assert.equal(accountChange("", "person-5@example.org"), "switch");
+  assert.equal(accountChange("", "person-5@example.org", 2), "adopt");
 });
 
 test("sync: account name from /api/me", () => {
-  assert.equal(accountOf({ email: " Person 5@Example.org ", role: "admin" }), "person5@example.org");
+  assert.equal(accountOf({ email: " Person-5@Example.org ", role: "admin" }), "person-5@example.org");
   assert.equal(accountOf({ email: "demo@captra.invalid", role: "demo" }), "demo@captra.invalid");
   assert.equal(accountOf(null), "");
   assert.equal(accountOf({}), "");
@@ -85,19 +85,19 @@ async function device(name, db) {
 
 test("two devices: a device with an old state no longer overwrites newer entries of the other one", async () => {
   const db = fakeD1();
-  const KEY = "p:person5:goodreads_settings";
+  const KEY = "p:person-5:goodreads_settings";
   const phone = await device("phone", db);
   const mac = await device("mac", db);
   const settings = (d) => JSON.parse(d.storage.getItem(KEY));
 
   // both start with the same settings
   phone.use();
-  await phone.sync.start("person5");
+  await phone.sync.start("person-5");
   phone.storage.setItem(KEY, JSON.stringify({ mode: "auto", own_progress: {} }));
   phone.sync.changed(KEY);
   await phone.sync.push();
   mac.use();
-  await mac.sync.start("person5");
+  await mac.sync.start("person-5");
   assert.deepEqual(settings(mac), { mode: "auto", own_progress: {} });
 
   // evening: progress entered on the phone

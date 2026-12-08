@@ -10,7 +10,7 @@
 // Logs only counts (the log is public).
 
 import { API } from "../server/spotify.js";
-import { matchBook, mergeProgress, spotifyEntries } from "../public/js/stats/spotify_progress.js";
+import { explainMatch, matchBook, mergeProgress, percentOf, spotifyEntries, totalMs, AUDIOBOOK_ALBUMS } from "../public/js/stats/spotify_progress.js";
 
 const ACCOUNTS_TOKEN = "https://accounts.spotify.com/api/token";
 const HISTORY_DAYS = 400;
@@ -52,11 +52,15 @@ function client(access, fetchFn) {
 // a playlist entry → its track (the field is "item" since February 2026, "track" before)
 const trackOf = (entry) => (entry && (entry.item || entry.track)) || null;
 
-// [{ albumId, ms, album: { id, name, artists } }] of the tracks in a playlist
+// [{ albumId, ms, album: { id, name, artists, tracks } }] of the tracks in a playlist (tracks = the album's number
+// of tracks: an audiobook has many, stats/spotify_progress.js isAudiobook)
 async function playlistTracks(api, id) {
   const entries = await api.all(`/playlists/${encodeURIComponent(id)}/items?limit=50`);
   return entries.map(trackOf).filter((t) => t && t.album && t.album.id && t.type !== "episode")
-    .map((t) => ({ albumId: t.album.id, ms: Number(t.duration_ms) || 0, album: { id: t.album.id, name: t.album.name || "", artists: (t.album.artists || []).map((a) => a.name || "") } }));
+    .map((t) => ({ albumId: t.album.id, ms: Number(t.duration_ms) || 0, album: { id: t.album.id, name: t.album.name || "",
+      tracks: Number(t.album.total_tracks) || 0,
+      // the album's and the track's artists: the author is often only at the tracks (album artist = narrator)
+      artists: [...new Set([...(t.album.artists || []), ...(t.artists || [])].map((a) => a.name || "").filter(Boolean))] } }));
 }
 
 async function albumLength(api, id) {
@@ -69,7 +73,15 @@ async function albumLength(api, id) {
   return ms;
 }
 
-const uniqueAlbums = (tracks) => [...new Map(tracks.map((t) => [t.albumId, t.album])).values()];
+// one entry per album, with the artists of all its tracks
+function uniqueAlbums(tracks) {
+  const byId = new Map();
+  for (const t of tracks) {
+    const old = byId.get(t.albumId);
+    byId.set(t.albumId, old ? { ...old, artists: [...new Set([...old.artists, ...t.album.artists])] } : t.album);
+  }
+  return [...byId.values()];
+}
 
 // One account. old: stored rows of this profile. → rows to store (all playlists still there)
 export async function readAccount({ api, books, links = {}, old = [], today, now = Date.now() }) {
@@ -83,7 +95,10 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     // unchanged and nothing new to learn: keep it, a book gets today's (same) rest
     const lengthsMissing = before && before.albums.some((a) => !a.ms);
     const newMatch = before && !before.book_key && linked === null && matchBook({ name: p.name, albums: before.albums }, books);
-    if (before && before.snapshot === p.snapshot_id && !((linked || newMatch) && lengthsMissing) && !(linked && !before.albums.length)) {
+    // a playlist that looks like an audiobook (few albums) but has no book yet is read again every night:
+    // you may have started the book since, and older runs stored less (e.g. no track artists before 4.13.3)
+    const retry = before && !before.book_key && linked === null && before.albums.length <= AUDIOBOOK_ALBUMS;
+    if (before && before.snapshot === p.snapshot_id && !retry && !((linked || newMatch) && lengthsMissing) && !(linked && !before.albums.length)) {
       const row = { ...before, name: p.name || before.name, book_key: linked ?? (before.book_key || newMatch || "") };
       if (row.book_key && row.albums.length && row.history.length) row.history = withDay(row.history, today, row.history[row.history.length - 1][1]);
       rows.push(row);
@@ -129,10 +144,32 @@ async function writeRows(db, profile, rows) {
   await db.batch(statements);
 }
 
+// Lines for the Discord report (private, so with names): every playlist that is a book or looks like an audiobook
+// (at most 3 albums), with the book and the rule, or why it found none. Plus what the engine counts as "Gerade lese ich".
+export function reportLines(rows, books, links = {}, current = []) {
+  const lines = [];
+  for (const r of rows) {
+    const key = r.id in links ? links[r.id] : r.book_key;
+    if (r.id in links && !links[r.id]) continue;   // "kein Hörbuch" chosen by hand
+    if (!key && !(r.albums.length && r.albums.length <= AUDIOBOOK_ALBUMS)) continue;   // music
+    const why = explainMatch({ name: r.name, albums: r.albums }, books);
+    const last = (r.history || [])[r.history.length - 1];
+    const pct = last ? percentOf(totalMs(r), last[1]) : null;
+    if (key) {
+      const how = r.id in links ? "von Hand" : why.key === key ? why.rule : "bisher zugeordnet";
+      lines.push(`„${r.name}“ → ${key} (${how})${pct === null ? "" : `, ${pct} %`}`);
+    } else {
+      lines.push(`„${r.name}“ → nicht zugeordnet: ${why.reason}`);
+    }
+  }
+  if (lines.length) lines.push(`Gerade lese ich (Engine): ${current.map((b) => `„${b.title}“ – ${b.author || "?"}`).join(", ") || "nichts"}`);
+  return lines;
+}
+
 // The whole step. prepared: [{ profile, books, current, settings }] (compute.mjs). Changes each prepared
 // profile's settings.own_progress for this run (Spotify entries added). → report { accounts, books, errors, expired }
 export async function spotifyStep(db, prepared, { clientId = process.env.SPOTIFY_CLIENT_ID, today, fetchFn = fetch, log = console.log, now = Date.now() } = {}) {
-  const report = { accounts: 0, books: 0, errors: 0, expired: 0 };
+  const report = { accounts: 0, books: 0, errors: 0, expired: 0, lines: [] };
   let links = [];
   try {
     links = (await db.prepare("SELECT * FROM spotify_links WHERE state = 'connected' AND refresh_token != ''").all()).results || [];
@@ -157,6 +194,7 @@ export async function spotifyStep(db, prepared, { clientId = process.env.SPOTIFY
         await db.prepare("UPDATE spotify_links SET error = ?2 WHERE user_id = ?1").bind(link.user_id, error.expired ? "expired" : String(error.message).slice(0, 120)).run().catch(() => {});
       }
     }
+    if (link) report.lines.push(...reportLines(rows, [...(p.current || []), ...(p.books || [])], (p.settings || {}).spotify_links || {}, p.current || []));
     const entries = spotifyEntries(rows, (p.settings || {}).spotify_links || {});
     report.books += Object.keys(entries).length;
     if (Object.keys(entries).length) p.settings = { ...p.settings, own_progress: mergeProgress((p.settings || {}).own_progress, entries) };

@@ -313,6 +313,8 @@ export const EN = {
   "Für Spotify braucht es eine Freigabe (die App ist im Spotify-Entwicklermodus).": "Spotify needs access first (the app is in Spotify's development mode).",
   "Spotify verbindet jede Person in ihrem eigenen Profil.": "Everyone connects Spotify in their own profile.",
   "kein Hörbuch": "no audiobook",
+  "Auf deinen Spotify-Playlists": "On your Spotify playlists",
+  "Als Playlist „{t1}“ bei Spotify gespeichert": "Saved on Spotify as the playlist “{=t1}”",
   "Keine Spotify-Playlist zugeordnet.": "No Spotify playlist matched.",
   "Spotify: „{t1}“, noch kein Stand.": "Spotify: “{=t1}”, no progress yet.",
   "Spotify: „{t1}“, {n2} % gehört ({t3}).": "Spotify: “{=t1}”, {n2} % heard ({t3}).",

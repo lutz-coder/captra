@@ -1,7 +1,7 @@
 // Audiobook progress from Spotify playlists (stats/spotify_progress.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fits, matchBook, mergeProgress, percentOf, spotifyEntries } from "../../public/js/stats/spotify_progress.js";
+import { bookTitleOf, explainMatch, fits, isAudiobook, matchBook, mergeProgress, percentOf, spotifyEntries } from "../../public/js/stats/spotify_progress.js";
 
 const MIN = 60_000;
 
@@ -52,4 +52,29 @@ test("the title after the colon of a playlist counts (Narnia Band 06: Der silber
   const books = [{ title: "Der silberne Sessel (Die Chroniken von Narnia, #6)", author: "C.S. Lewis", shelf: "currently-reading" },
     { title: "Die Chroniken von Narnia", author: "C.S. Lewis", shelf: "read" }];
   assert.equal(matchBook({ name: "Die Chroniken von Narnia Band 06: Der silberne Sessel", albums: [] }, books), "dersilbernesessel");
+});
+
+test("whole title inside the name counts for books you read or want to read; the report says why not", () => {
+  const books = [{ title: "Die Säulen der Erde", author: "Ken Follett", shelf: "to-read" },
+    { title: "Mansfield Park", author: "Jane Austen", shelf: "read" }];
+  assert.deepEqual(explainMatch({ name: "Die Säulen der Erde (Ungekürzt)", albums: [{ name: "x", artists: ["Tommi Piper"] }] }, books).rule, "ganzer Titel im Namen");
+  assert.equal(matchBook({ name: "Mansfield Park", albums: [{ name: "Mansfield Park", artists: ["Jane Austen"] }] }, books), "mansfieldpark");
+  const no = explainMatch({ name: "Die hohen Berge Portugals", albums: [{ name: "Die hohen Berge Portugals", artists: ["Yann Martel"] }] }, books);
+  assert.equal(no.key, "");
+  assert.match(no.reason, /kein Buch/);
+});
+
+test("book title for Merken from a playlist or album name", () => {
+  assert.equal(bookTitleOf("Die Säulen der Erde (Ungekürzt)"), "Die Säulen der Erde");
+  assert.equal(bookTitleOf("Die Chroniken von Narnia Band 06: Der silberne Sessel"), "Der silberne Sessel");
+  assert.equal(bookTitleOf("The things we leave unfinished [Eine Familie. Zwei Geschichten. (Ungekürzte Lesung)]"), "The things we leave unfinished");
+});
+
+test("isAudiobook: few albums, one with many tracks; music and old rows without a track count are not", () => {
+  assert.ok(isAudiobook([{ name: "Momo", tracks: 48 }]));
+  assert.ok(isAudiobook([{ tracks: 12 }, { tracks: 60 }]), "a book in two parts");
+  assert.ok(!isAudiobook([{ name: "Abbey Road", tracks: 17 }]), "a music album");
+  assert.ok(!isAudiobook([{ tracks: 40 }, { tracks: 40 }, { tracks: 40 }, { tracks: 40 }]), "4 albums = music");
+  assert.ok(!isAudiobook([{ name: "Momo" }]), "stored before 4.13.3: no count yet");
+  assert.ok(!isAudiobook([]));
 });

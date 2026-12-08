@@ -153,6 +153,7 @@ export function summary(report) {
       + (sp.expired ? ` · ${sp.expired} Anmeldung abgelaufen (in captra neu verbinden)` : "")
       + (sp.errors - (sp.expired || 0) > 0 ? ` · ${sp.errors - sp.expired} Fehler` : "")
       + (sp.error ? ` · Fehler: ${sp.error}` : ""), "");
+    if (sp.lines && sp.lines.length) lines.push(...sp.lines.map((l) => `- ${l}`), "");
   }
   for (const [profile, p] of Object.entries(report.profiles || {})) {
     lines.push(`### ${profile}`, "");

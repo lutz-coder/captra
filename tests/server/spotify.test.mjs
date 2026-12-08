@@ -107,7 +107,7 @@ test("engine: playlist of a book → full length once, rest per day; unchanged p
   ];
   // two albums of 30 min each; chapters of album a1 already deleted except the last 10 min
   const albums = { a1: [10 * MIN, 10 * MIN, 10 * MIN], a2: [15 * MIN, 15 * MIN] };
-  const items = { p1: [track("a1", 10 * MIN), track("a2", 15 * MIN), track("a2", 15 * MIN)], p2: [track("z", 3 * MIN, "Abbey Road")] };
+  const items = { p1: [track("a1", 10 * MIN), track("a2", 15 * MIN), track("a2", 15 * MIN)], p2: ["z1", "z2", "z3", "z4"].map((id) => track(id, 3 * MIN, "Abbey Road")) };   // music: many albums
   const fake = fakeSpotify({ playlists, items, albums });
   const api = { get: async (path) => (await fake.fetchFn(`https://api.spotify.com/v1${path}`)).json(), all: async (path) => (await (await fake.fetchFn(path.startsWith("http") ? path : `https://api.spotify.com/v1${path}`)).json()).items };
   const rows = await readAccount({ api, books, today: "2026-12-07", now: 1 });
@@ -139,7 +139,8 @@ test("engine step: progress goes into the profile's entries for this run, the ne
   ];
   const logs = [];
   const report = await spotifyStep(db, prepared, { clientId: "client123", today: "2026-12-08", fetchFn: fake.fetchFn, log: (l) => logs.push(l), now: 5 });
-  assert.deepEqual(report, { accounts: 2, books: 1, errors: 1, expired: 1 });
+  assert.deepEqual({ ...report, lines: undefined }, { accounts: 2, books: 1, errors: 1, expired: 1, lines: undefined });
+  assert.match(report.lines.join("\n"), /„Der Schwarm“ → derschwarm \(Titel und Autor:in\), 50 %/);
   assert.deepEqual(prepared[0].settings.own_progress, { derschwarm: [["2026-12-08", 50, "percent", "spotify"]] });
   const links = (await db.prepare("SELECT user_id, refresh_token, error FROM spotify_links ORDER BY user_id").all()).results;
   assert.deepEqual(links.map((l) => [l.refresh_token, l.error]), [["ref2", ""], ["dead", "expired"]]);
@@ -150,4 +151,16 @@ test("engine step: progress goes into the profile's entries for this run, the ne
   const { json } = await call(env, reader, playlistsApi, "GET", "/api/spotify/playlists?profile=anna");
   assert.equal(json.playlists[0].book_key, "derschwarm");
   assert.ok(!JSON.stringify(json).includes("ref2"));
+});
+
+test("engine: the author at the tracks counts (album artist is only the narrator)", async () => {
+  const books = [{ title: "Momo", author: "Michael Ende", shelf: "to-read" }];
+  const playlists = [{ id: "m", name: "Momo", snapshot_id: "1", owner: { id: "me" } }];
+  const t = { type: "track", duration_ms: 5 * MIN, artists: [{ name: "Michael Ende" }], album: { id: "am", name: "Momo", total_tracks: 48, artists: [{ name: "Gert Westphal" }] } };
+  const fake = fakeSpotify({ playlists, items: { m: [t] }, albums: { am: [5 * MIN, 5 * MIN] } });
+  const api = { get: async (path) => (await fake.fetchFn(`https://api.spotify.com/v1${path}`)).json(), all: async (path) => (await (await fake.fetchFn(path.startsWith("http") ? path : `https://api.spotify.com/v1${path}`)).json()).items };
+  const rows = await readAccount({ api, books, today: "2026-12-08", now: 1 });
+  assert.equal(rows[0].book_key, "momo");
+  assert.deepEqual(rows[0].albums[0].artists, ["Gert Westphal", "Michael Ende"]);
+  assert.equal(rows[0].albums[0].tracks, 48, "the album's number of tracks (isAudiobook)");
 });

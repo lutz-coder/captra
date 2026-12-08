@@ -32,6 +32,10 @@ import { drawTaste } from "./recap.js";
 import { openList } from "./lists.js";
 import { LOCALE, DECIMAL } from "../../i18n.js";
 import { shownTitle } from "../titles.js";
+import { whoAmI } from "../access.js";
+import * as spotify from "../spotify.js";
+import { currentProfile } from "../storage.js";
+import { bookTitleOf, isAudiobook } from "../../stats/spotify_progress.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -128,7 +132,12 @@ const laneBooks = (w, genres, hidden) => [...w.books, ...(w.more || [])]
 
 function drawLanes(data) {
   const box = el("recs-lanes");
-  if (!data || !Array.isArray(data.lanes) || !data.lanes.length) { box.hidden = true; box.innerHTML = ""; return false; }
+  const spotifyLane = spotifyRow();   // also before the engine's first lanes
+  if (!data || !Array.isArray(data.lanes) || !data.lanes.length) {
+    box.hidden = !spotifyLane;
+    box.innerHTML = spotifyLane;
+    return false;   // "Noch nichts vom Rechenwerk da" stays
+  }
   const genres = settings.rec_genres || [];
   const hidden = settings.rec_feedback || {};
   const lanes = data.lanes.map((w) => ({ ...w, all_items: laneBooks(w, genres, hidden) })).filter((w) => w.all_items.length);
@@ -140,7 +149,7 @@ function drawLanes(data) {
     + `<span class="note">Stand ${esc(time(data.computed || Date.now()))}</span></div>`;
   // Less text: only the name of the lane, no number, no explanation (that is at the bottom under
   // "So entstehen die Vorschläge", the reason per book in the book window). "Mehr" at the end of every row.
-  box.innerHTML = head + filter + (lanes.length ? lanes.map((w, i) => {
+  box.innerHTML = head + filter + spotifyLane + (lanes.length ? lanes.map((w, i) => {
     const first = w.all_items.slice(0, LANE_SIZE);
     const tiles = first.map((b) => {
       const book = otherBook(b);
@@ -154,6 +163,46 @@ function drawLanes(data) {
   }).join("") : '<p class="note">Mit diesem Filter ist in keinem Weg ein Buch. Ändere die Genres unter „Filter“.</p>');
   box.hidden = false;
   return true;
+}
+
+// ------------------------------------------------------------ audiobooks on your Spotify playlists
+
+const SPOTIFY_LANE = { name: "Auf deinen Spotify-Playlists" };
+
+// the artist on every album of the playlist (the author; the narrator changes less often across parts), else the first
+function authorOf(albums) {
+  const all = albums.map((a) => a.artists || []);
+  return (all[0] || []).find((name) => all.every((list) => list.includes(name))) || (all[0] || [])[0] || "";
+}
+
+// Your audiobook playlists that are no book of yours yet: tap → book window → "Will ich lesen"; from the next
+// engine run the playlist counts for that book (engine/spotify.mjs matches it). Only in your own profile.
+export function spotifyBooks(playlists, links, books) {
+  const out = [];
+  for (const p of playlists) {
+    if (p.id in links || p.book_key || !isAudiobook(p.albums)) continue;
+    const title = bookTitleOf(p.name) || bookTitleOf(p.albums[0].name);
+    const author = authorOf(p.albums);
+    if (!title) continue;
+    const key = appKey(title, author);
+    if (books.some((b) => appKey(b.title, b.author) === key)) continue;
+    out.push({ key, title, author, source: "", reason: `als Playlist „${p.name}“ bei Spotify gespeichert` });
+  }
+  return out;
+}
+
+function spotifyRow() {
+  if (!whoAmI().profile || whoAmI().profile !== currentProfile()) return "";
+  const list = spotifyBooks(spotify.all(), settings.spotify_links || {}, state.books)
+    .filter((b) => stillOpen(b) && !(settings.rec_feedback || {})[b.key]);
+  if (!list.length) return "";
+  addOtherBooks(list.map(otherBook));
+  const tiles = list.map((b) => {
+    const book = otherBook(b);
+    shown.set(book.id, { match_kind: "lane", lane: SPOTIFY_LANE, b });
+    return tile(book, '<span class="recs-tile-badge spotify">Spotify</span>');
+  }).join("");
+  return `<section class="genre-row lane"><h2 class="section-title">${esc(SPOTIFY_LANE.name)}</h2><ol class="recs-row">${tiles}</ol></section>`;
 }
 
 // ------------------------------------------------------------ "Will ich lesen" (from the engine)

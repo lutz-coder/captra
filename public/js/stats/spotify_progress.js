@@ -25,39 +25,69 @@ export function words(text, keepSubtitle = false) {
 const lastName = (author) => (String(author || "").trim().split(/\s+/).pop() || "").toLocaleLowerCase("de");
 
 // Does a playlist/album name belong to the book? All title words must be in the name; with artists the
-// author's last name must be one of them.
+// author's last name must be one of them. No artists (or an empty list) = only the title counts.
 export function fits(title, author, name, artists) {
   const searched = words(title);
   if (!searched.length) return false;
   const found = new Set(words(name, true));
   if (!searched.every((w) => found.has(w))) return false;
   const last = lastName(author);
-  if (!artists) return true;
+  if (!artists || !artists.length) return true;
   return !last || artists.some((a) => String(a).toLocaleLowerCase("de").includes(last));
 }
 
+// letters and digits only: "Die Chroniken von Narnia Band 06: Der silberne Sessel" → "diechronikenvonnarniaband06dersilbernesessel"
+const compact = (text) => String(text || "").toLocaleLowerCase("de").normalize("NFC").replace(/[^\p{L}\p{N}]/gu, "");
+const MIN_CONTAINED = 8;   // "Momo" inside a name says too little
+
 const SHELF_ORDER = [READING, TO_READ, READ];
 
-// Which book is this playlist? → titleKey or "". Looks at the playlist's name and the names of its albums.
-// Books you are reading come first, then "Will ich lesen", then read books; among several the longest title.
-// Without a matching author (album artist is only the narrator) only a book you are reading with a title of
-// at least two words counts.
-export function matchBook(playlist, books) {
+// Which book is this playlist, and why (for the report)? Looks at the playlist's name and its albums' names.
+// Order: books you are reading, then "Will ich lesen", then read books; among several the longest title.
+//   1. all title words in a name and the author among the album artists (or no artists given)
+//   2. reading / Will ich lesen: the whole title (at least 8 letters) inside a name, author not needed
+//      (album artist is often only the narrator)
+//   3. reading: all title words of a title with at least two words, author not needed
+// → { key, rule, book } or { key: "", reason }
+export function explainMatch(playlist, books) {
   const names = [playlist.name, ...(playlist.albums || []).map((a) => a.name)].filter(Boolean);
-  const artists = (playlist.albums || []).flatMap((a) => a.artists || []);
+  const artists = [...new Set((playlist.albums || []).flatMap((a) => a.artists || []))];
+  const longest = (list) => list.sort((a, b) => words(b.title).length - words(a.title).length)[0];
   for (const shelf of SHELF_ORDER) {
     const onShelf = books.filter((b) => b && b.title && b.shelf === shelf);
-    const hit = (strict) => onShelf
-      .filter((b) => names.some((n) => fits(b.title, b.author, n, strict ? artists : null)))
-      .sort((a, b) => words(b.title).length - words(a.title).length)[0];
-    const strict = hit(true);
-    if (strict) return titleKey(strict.title);
-    if (shelf === READING) {
-      const loose = hit(false);
-      if (loose && words(loose.title).length >= 2) return titleKey(loose.title);
+    const rules = [
+      ["Titel und Autor:in", (b) => names.some((n) => fits(b.title, b.author, n, artists))],
+      ["ganzer Titel im Namen", (b) => shelf !== READ && titleKey(b.title).length >= MIN_CONTAINED && names.some((n) => compact(n).includes(titleKey(b.title)))],
+      ["Titelwörter", (b) => shelf === READING && words(b.title).length >= 2 && names.some((n) => fits(b.title, b.author, n, null))],
+    ];
+    for (const [rule, test] of rules) {
+      const hit = longest(onShelf.filter(test));
+      if (hit) return { key: titleKey(hit.title), rule, book: hit };
     }
   }
-  return "";
+  // not matched: the closest book you are reading or want to read, by shared title words
+  const nameWords = new Set(names.flatMap((n) => words(n, true)));
+  const near = books.filter((b) => b && b.title && (b.shelf === READING || b.shelf === TO_READ))
+    .map((b) => [b, words(b.title).filter((w) => nameWords.has(w)).length / Math.max(1, words(b.title).length)])
+    .filter(([, share]) => share > 0).sort((a, b) => b[1] - a[1])[0];
+  let reason = "kein Buch mit diesen Titelwörtern bei „Lese ich“ oder „Will ich lesen“";
+  if (near) {
+    const missing = words(near[0].title).filter((w) => !nameWords.has(w));
+    reason = `am nächsten: „${near[0].title}“ – ${near[0].author || "?"}`
+      + (missing.length ? ` (fehlt im Namen: ${missing.join(", ")})` : ` (Autor:in nicht unter den Künstler:innen: ${artists.slice(0, 3).join(", ") || "keine"})`);
+  }
+  return { key: "", reason };
+}
+
+export const matchBook = (playlist, books) => explainMatch(playlist, books).key;
+
+// A clean book title from an audiobook playlist or album name, for "Merken":
+// "Die Säulen der Erde (Ungekürzt)" → "Die Säulen der Erde", "… Band 06: Der silberne Sessel" → "Der silberne Sessel"
+export function bookTitleOf(name) {
+  let t = String(name || "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\b(ungekürzt|gekürzt|hörbuch|audiobook|unabridged)\b/gi, " ");
+  const series = /^(.*\b(band|teil|folge|vol\.?|volume|buch)\s*\d+)\s*[:–—-]\s*(.+)$/i.exec(t.trim());
+  if (series) t = series[3];
+  return t.replace(/\s+/g, " ").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").trim();
 }
 
 export const totalMs = (playlist) => (playlist.albums || []).reduce((sum, a) => sum + (Number(a.ms) || 0), 0);
@@ -70,6 +100,14 @@ export function percentOf(total, left) {
 // Playlists → { titleKey: [[day, percent, "percent"], …] }. links: your own choice in the settings
 // (settings.spotify_links { playlistId: titleKey }, "" = not a book) wins over the automatic match.
 // Only days on which the value changed, plus the last day (says "still there on that day").
+// An audiobook, not music: at most 3 albums, one of them with many tracks (audiobooks come in chapters of a few
+// minutes; music albums rarely have 30 tracks). Rows stored before 4.13.3 have no track count: not yet.
+export const AUDIOBOOK_ALBUMS = 3;
+export const AUDIOBOOK_TRACKS = 30;
+export function isAudiobook(albums) {
+  return Boolean(albums && albums.length && albums.length <= AUDIOBOOK_ALBUMS && albums.some((a) => (a.tracks || 0) >= AUDIOBOOK_TRACKS));
+}
+
 export function spotifyEntries(playlists, links = {}) {
   const result = {};
   for (const p of playlists || []) {

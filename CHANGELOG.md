@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.3 (December 2026)
+- Spotify matching is more robust (`explainMatch` in `stats/spotify_progress.js`): the author also comes from the
+  artists of the tracks (the album artist is often only the narrator), and a playlist is tried against "Gerade lese
+  ich" first, then "Will ich lesen", then read books: title and author, the whole title in the name (not for read
+  books), or for books you are reading the title words alone. Playlists with up to 3 albums that have no book yet
+  are read again every night.
+- The engine report lists every playlist with its book and the rule that matched, or why it has none (the closest
+  book and the missing words or artists).
+- Vorschläge: a new row "Auf deinen Spotify-Playlists" with the audiobook playlists that are no book of yours yet;
+  "Will ich lesen" in the book window adds the book, and from the next run the playlist counts for it.
+
 ## 4.13.2 (December 2026)
 - Spotify: the title after the colon of a playlist or album counts too ("Die Chroniken von Narnia Band 06: Der
   silberne Sessel" was not matched); playlists not matched yet are matched again in the next run.

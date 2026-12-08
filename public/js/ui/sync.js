@@ -7,7 +7,11 @@
 //     otherwise it starts with the state on this device).
 //   - After every change it sends the change to the server after a short pause.
 //   - When you come back to the app, it fetches again.
-// If two devices changed the same entry, the newer change wins.
+// Every device remembers which server state its value is based on ("base", the server's t). A change only
+// goes through when the server still has that state; otherwise the server sends its newer state back, and
+// the device merges both field by field (data/sync_merge.js): what it changed itself wins, the rest comes from
+// the server. So a device that started with an old state (slow server, offline for days) never overwrites
+// newer entries of another device. Entries that are not JSON objects: the newer change wins.
 // The server only stores what the user may change (server/permissions.js); refused keys come back as denied.
 //
 // The books themselves do NOT go this way, they live in tables of their own (book_data.js).
@@ -16,6 +20,7 @@
 import { META_KEY, accountChange, accountKey, synced } from "../data/sync_account.js";
 import { goToLogin, mayUpload } from "./access.js";
 import * as log from "./log.js";
+import { isJsonMap, merge, merge3 } from "../data/sync_merge.js";
 
 const PUSH_DELAY = 1500;
 const START_WAIT = 6000;
@@ -23,9 +28,11 @@ const START_WAIT = 6000;
 function loadMeta() {
   try {
     const meta = JSON.parse(localStorage.getItem(META_KEY) || "{}");
-    return { since: meta.since || 0, times: meta.times || {}, dirty: meta.dirty || {}, last: meta.last || 0, account: meta.account || "" };
+    // without "base" (before 4.13.1) fetch everything once, so every entry knows its base
+    return { since: meta.base ? meta.since || 0 : 0, times: meta.times || {}, dirty: meta.dirty || {}, base: meta.base || {},
+      last: meta.last || 0, account: meta.account || "" };
   } catch {
-    return { since: 0, times: {}, dirty: {}, last: 0, account: "" };
+    return { since: 0, times: {}, dirty: {}, base: {}, last: 0, account: "" };
   }
 }
 
@@ -76,27 +83,41 @@ function fail(error) {
   else setStatus(navigator.onLine === false ? "offline" : "error", error ? String(error.message || error) : "");
 }
 
-const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+// The server state a value is based on: its t, and for JSON objects a copy (for merge3). The copy stays on this
+// device ("lesestatistik_cache…" is not synced and goes away on an account switch).
+const BASE_PREFIX = "lesestatistik_cache_syncbase:";
 
-// Both devices changed the same settings (e.g. one was offline): merge instead of losing one.
-// The newer state wins, but lists like "Buch oder Hörbuch" ({book: format})
-// keep the entries of both devices. Only for JSON objects, otherwise null (then the newer wins).
-export function merge(localText, serverText) {
-  let local;
-  let server;
+function remember(key, t, value) {
+  meta.base[key] = t;
   try {
-    local = JSON.parse(localText);
-    server = JSON.parse(serverText);
+    if (isJsonMap(value)) localStorage.setItem(BASE_PREFIX + key, value);
+    else localStorage.removeItem(BASE_PREFIX + key);
+  } catch { /* storage full: then merge without base */ }
+}
+
+// A newer server state for an entry: take it, or merge it with this device's open change.
+function takeServer(key, entry) {
+  const dirty = Boolean(meta.dirty[key]);
+  const local = localStorage.getItem(key);
+  const merged = dirty ? (meta.base[key] !== undefined ? merge3(localStorage.getItem(BASE_PREFIX + key), local, entry.v) : merge(local, entry.v)) : null;
+  try {
+    if (merged !== null) localStorage.setItem(key, merged);
+    else if (dirty && meta.times[key] > entry.t && entry.v !== null && local !== null) { /* not mergeable: the newer (here) wins */ }
+    else if (entry.v === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, entry.v);
   } catch {
-    return null;
+    return false;   // storage full: better next time
   }
-  if (!isMap(local) || !isMap(server)) return null;
-  const result = { ...server };
-  for (const field of Object.keys(local)) {
-    if (isMap(local[field]) && isMap(server[field])) result[field] = { ...local[field], ...server[field] };
-    else if (!(field in server)) result[field] = local[field];
+  remember(key, entry.t, entry.v);
+  if (merged !== null || (dirty && meta.times[key] > entry.t)) {
+    meta.times[key] = Math.max(Date.now(), entry.t + 1);   // send the merged state up
+    meta.dirty[key] = true;
+    schedulePush();
+  } else {
+    meta.times[key] = entry.t;
+    delete meta.dirty[key];
   }
-  return JSON.stringify(result);
+  return true;
 }
 
 // Fetches changes from other devices. Returns the list of changed keys.
@@ -111,23 +132,12 @@ export async function pull() {
   const changedKeys = [];
   for (const [key, entry] of Object.entries(data.entries || {})) {
     if (!synced(key)) continue;
-    if ((meta.times[key] || 0) >= entry.t) continue;   // here it is just as old or newer
-    const merged = meta.dirty[key] ? merge(localStorage.getItem(key), entry.v) : null;
-    try {
-      if (merged !== null) localStorage.setItem(key, merged);
-      else if (entry.v === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, entry.v);
-    } catch {
-      continue;   // storage full: better next time
+    if (meta.base[key] === entry.t) continue;   // this device already knows this state
+    if (meta.base[key] === undefined && !meta.dirty[key] && (meta.times[key] || 0) >= entry.t) {
+      remember(key, entry.t, localStorage.getItem(key));   // the same state (before 4.13.1): only note the base
+      continue;
     }
-    if (merged !== null) {
-      meta.times[key] = Math.max(Date.now(), entry.t + 1);   // merged: send it up again right away
-      schedulePush();
-    } else {
-      meta.times[key] = entry.t;
-      delete meta.dirty[key];
-    }
-    changedKeys.push(key);
+    if (takeServer(key, entry)) changedKeys.push(key);
   }
   meta.since = Math.max(meta.since, data.now || 0);
   setStatus("ok");
@@ -140,13 +150,21 @@ export async function push() {
   state.pushing = (async () => {
     const keys = Object.keys(meta.dirty);
     if (!keys.length) return true;
-    const changes = keys.map((key) => ({ key, value: localStorage.getItem(key), t: meta.times[key] || Date.now() }));
+    const changes = keys.map((key) => ({ key, value: localStorage.getItem(key), t: meta.times[key] || Date.now(),
+      ...(meta.base[key] !== undefined ? { base: meta.base[key] } : {}) }));
     try {
       const result = await request("POST", "api/sync", { changes });
+      const applied = new Set(result.applied || []);
       for (const change of changes) {
+        if (!applied.has(change.key)) continue;
+        remember(change.key, change.t, change.value);
         if (meta.times[change.key] === change.t) delete meta.dirty[change.key];   // not changed again in the meantime
       }
+      // the server had a state this device did not know yet: merge and send again
+      const conflicts = Object.entries(result.conflicts || {});
+      for (const [key, entry] of conflicts) takeServer(key, entry);
       saveMeta();
+      if (conflicts.length) onConflict(conflicts.map(([key]) => key));
       if (result.denied && result.denied.length) log.warning(`Nicht gespeichert (nur ansehen): ${result.denied.join(", ")}`);
       if (result.older && result.older.length) await pull();   // the other device was newer: fetch its state
       setStatus("ok");
@@ -198,6 +216,7 @@ function useAccount(account) {
     for (const key of keys) localStorage.removeItem(key);
     meta.times = {};
     meta.dirty = {};
+    meta.base = {};
     if (meta.account) log.info(`Anderes Konto angemeldet: ${keys.length} Einträge dieses Browsers neu vom Server${lost ? ` (${lost} nicht gesendete Änderungen verworfen)` : ""}.`);
   }
   meta.since = 0;
@@ -229,3 +248,12 @@ export const error = () => state.error;
 export const lastSync = () => meta.last;
 export const pending = () => Object.keys(meta.dirty).length;
 export const onStatus = (fn) => listeners.push(fn);
+
+// After a merge while sending, the app must show the merged state (main.js reloads the settings)
+const conflictListeners = [];
+export const onMerged = (fn) => conflictListeners.push(fn);
+function onConflict(keys) {
+  for (const fn of conflictListeners) {
+    try { fn(keys); } catch { /* must not stop the sync */ }
+  }
+}

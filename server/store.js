@@ -41,16 +41,26 @@ export function checkChange(change) {
   if (change.value !== null && typeof change.value !== "string") return "Ungültiger Wert";
   if (typeof change.value === "string" && change.value.length > MAX_VALUE) return "Wert zu groß";
   if (!Number.isFinite(change.t) || change.t <= 0) return "Ungültige Zeit";
+  if (change.base !== undefined && !Number.isFinite(change.base)) return "Ungültige Basis";
   return "";
 }
 
-// Applies changes. Returns which were applied and which were older than the state here.
+// Applies changes. Returns which were applied, which were older than the state here and (conflicts) the
+// current state of entries that changed since the device's base: { key: { v, t } }, the device merges them.
+// A change with "base" (the server t the device's value is based on, since 4.13.1) only goes through if the
+// entry is still at that state; without base the newer t wins (older devices).
 export async function writeEntries(db, changes, now = Date.now()) {
   const applied = [];
   const older = [];
+  const conflicts = {};
   for (const change of changes) {
     const current = await db.prepare("SELECT t FROM entries WHERE key = ?1 AND part = 0").bind(change.key).first();
-    if (current && current.t > change.t) {
+    if (typeof change.base === "number") {
+      if (current && current.t !== change.base) {
+        conflicts[change.key] = { v: await readEntry(db, change.key), t: current.t };
+        continue;
+      }
+    } else if (current && current.t > change.t) {
       older.push(change.key);
       continue;
     }
@@ -64,5 +74,5 @@ export async function writeEntries(db, changes, now = Date.now()) {
     await db.batch(statements);   // all or nothing
     applied.push(change.key);
   }
-  return { applied, older };
+  return { applied, older, conflicts };
 }

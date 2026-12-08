@@ -1,6 +1,7 @@
 // /api/sync: sync between devices.
 //   GET  /api/sync?since=<ms>   → { now, entries: { key: { v, t } } }  (only what changed since "since")
-//   POST /api/sync  { changes: [ { key, value, t } ] }  → { now, applied: [...], older: [...], denied: [...] }
+//   POST /api/sync  { changes: [ { key, value, t, base } ] }
+//                   → { now, applied: [...], older: [...], conflicts: { key: { v, t } }, denied: [...] }
 import { json, readJson } from "../../server/http.js";
 import { filterSyncChanges } from "../../server/permissions.js";
 import { checkChange, readEntries, readEntry, writeEntries } from "../../server/store.js";

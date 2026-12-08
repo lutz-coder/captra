@@ -22,7 +22,7 @@ test("the newer change wins", async () => {
   const db = fakeD1();
   await writeEntries(db, [{ key: "a", value: "neu", t: 200 }], 1000);
   const result = await writeEntries(db, [{ key: "a", value: "alt", t: 100 }], 2000);
-  assert.deepEqual(result, { applied: [], older: ["a"] });
+  assert.deepEqual(result, { applied: [], older: ["a"], conflicts: {} });
   assert.equal((await readEntries(db))["a"].v, "neu");
 });
 
@@ -50,4 +50,13 @@ test("invalid changes are refused", () => {
   assert.ok(checkChange({ key: "a", value: 5, t: 1 }));
   assert.ok(checkChange({ key: "a", value: "x", t: -1 }));
   assert.ok(checkChange({ key: "x".repeat(300), value: "x", t: 1 }));
+});
+
+test("a change with a base goes through only while the entry is still at that state, otherwise the current state comes back", async () => {
+  const db = fakeD1();
+  await writeEntries(db, [{ key: "s", value: '{"a":1}', t: 100 }], 1000);
+  const stale = await writeEntries(db, [{ key: "s", value: '{"a":2}', t: 300, base: 50 }], 2000);
+  assert.deepEqual(stale, { applied: [], older: [], conflicts: { s: { v: '{"a":1}', t: 100 } } });
+  const fresh = await writeEntries(db, [{ key: "s", value: '{"a":2}', t: 90, base: 100 }], 3000);   // clock behind, but knows the state
+  assert.deepEqual(fresh.applied, ["s"]);
 });

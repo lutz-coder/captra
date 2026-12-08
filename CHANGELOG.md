@@ -3,6 +3,16 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.1 (December 2026)
+- Sync between devices no longer loses entries: every device remembers which server state its value is based on
+  (`base`). The server takes a change only while the entry is still at that state, otherwise it sends its newer
+  state back (`conflicts`) and the device merges both field by field, inside objects like `own_progress` entry by
+  entry (`data/sync_merge.js` merge3): what the device changed wins, the rest comes from the server. Before, a
+  device that started with an old state (start fetch slower than 6 s, e.g. during an engine run) sent its whole
+  settings with a newer time and overwrote progress entered on another device.
+- Person 5's light logo everywhere, as a tile with rounded corners (tab favicon, favicon.ico, the logo in the header);
+  the dark version and the gloss outside the circle on dark tabs are gone.
+
 ## 4.13 (December 2026)
 - Audiobook progress from Spotify: save an audiobook as your own playlist and delete the chapters you have heard.
   Every night the engine (`engine/spotify.mjs`) reads your playlists, matches them to your books (name of the

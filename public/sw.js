@@ -9,7 +9,7 @@
 //     The app has a copy of the books on the device anyway (js/ui/book_data.js).
 //
 // New version of the app? Count VERSION up, then the service worker clears the old cache.
-const VERSION = "4.13";
+const VERSION = "4.13.1";
 const APP_CACHE = `captra-app-${VERSION}`;
 const VENDOR_CACHE = `captra-vendor-${VERSION}`;
 const COVER_CACHE = "lesestatistik-covers";
@@ -41,6 +41,7 @@ const APP_FILES = [
   "js/data/gdpr.js",
   "js/data/profiles.js",
   "js/data/sync_account.js",
+  "js/data/sync_merge.js",
   "js/data/zip.js",
   "js/main.js",
   "js/version.js",
@@ -140,8 +141,6 @@ const APP_FILES = [
   "js/login/invite.js",
   "icons/apple-touch-icon.png",
   "icons/favicon.svg",
-  "icons/favicon-light.svg",
-  "icons/favicon-dark.svg",
   "icons/icon-192.png",
   "data/world_map.json",   // country shapes for the map
 ];

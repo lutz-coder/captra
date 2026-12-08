@@ -197,6 +197,11 @@ async function start() {
 
   // the account first: the sync state of this browser belongs to one account (data/sync_account.js)
   await sync.start(accountOf(await profiles.checkLogin()));
+  // merged with a newer state of another device while sending (ui/sync.js): show the merged state
+  sync.onMerged((keys) => {
+    if (keys.includes(`p:${currentProfile()}:${SETTINGS_KEY}`)) loadSettings();
+    if (currentProfile()) redraw();
+  });
   await profiles.boot();
 
   // Back to the app: fetch again (focus and visibility often fire together, pullAndReload takes care)

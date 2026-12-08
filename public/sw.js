@@ -9,7 +9,7 @@
 //     The app has a copy of the books on the device anyway (js/ui/book_data.js).
 //
 // New version of the app? Count VERSION up, then the service worker clears the old cache.
-const VERSION = "4.12.3";
+const VERSION = "4.13";
 const APP_CACHE = `captra-app-${VERSION}`;
 const VENDOR_CACHE = `captra-vendor-${VERSION}`;
 const COVER_CACHE = "lesestatistik-covers";
@@ -57,6 +57,7 @@ const APP_FILES = [
   "js/stats/formats.js",
   "js/stats/languages.js",
   "js/stats/own_progress.js",
+  "js/stats/spotify_progress.js",
   "js/stats/gdpr.js",
   "js/stats/goal.js",
   "js/stats/highlights.js",
@@ -132,6 +133,8 @@ const APP_FILES = [
   "js/ui/sync.js",
   "js/ui/access.js",
   "js/ui/access_page.js",
+  "js/ui/spotify.js",
+  "js/ui/spotify_page.js",
   "js/login/auth_client.js",
   "js/login/login.js",
   "js/login/invite.js",

@@ -147,6 +147,13 @@ export function summary(report) {
   }
   if (report.authorsFilled) lines.push(`**Autor:in nachgetragen** (vom selben Titel in einem anderen Profil, Pool oder Vorrat): ${report.authorsFilled} Bücher`, "");
   lines.push(...catalogLines(report));
+  const sp = report.spotify;
+  if (sp && (sp.accounts || sp.error)) {
+    lines.push(`**Spotify-Hörbücher:** ${sp.accounts} ${sp.accounts === 1 ? "Konto" : "Konten"} gelesen, Fortschritt für ${sp.books} ${sp.books === 1 ? "Buch" : "Bücher"}`
+      + (sp.expired ? ` · ${sp.expired} Anmeldung abgelaufen (in captra neu verbinden)` : "")
+      + (sp.errors - (sp.expired || 0) > 0 ? ` · ${sp.errors - sp.expired} Fehler` : "")
+      + (sp.error ? ` · Fehler: ${sp.error}` : ""), "");
+  }
   for (const [profile, p] of Object.entries(report.profiles || {})) {
     lines.push(`### ${profile}`, "");
     if (p.error) { lines.push("**Fehler:**", "```", p.error, "```", ""); continue; }

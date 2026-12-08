@@ -11,6 +11,7 @@
 //      reviews (review_notes), Hardcover (hardcover_books and your Hardcover library), series volumes
 //      (series_volumes). The same server files as the app (server/*.js), the same tables.
 //   2. Prepare each profile's books exactly like the app (export + data copy + Goodreads widget + settings).
+//   2a. Audiobook progress from the Spotify playlists of connected accounts (engine/spotify.mjs).
 //   3. Write one input file per profile for the Python engine (python_input.mjs), which computes the lanes,
 //      the wish list, "Passt das zu dir?" and the reading profile.
 //   4. Write Hardcover data, data for the app and a check report into the table engine_state.
@@ -42,6 +43,7 @@ import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWo
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
+import { spotifyStep } from "./spotify.mjs";
 import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
 import { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
@@ -222,6 +224,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
 
   // 2. Prepare the books (now with first publication)
   const prepared = raw.map((r) => ({ ...r, ...prepareBooks({ exportBooks: r.data.books, gdpr: r.data.gdpr, settings: r.settings, live: r.live, widget: r.widget, today }) }));
+  // 2a. Audiobook progress from Spotify playlists (engine/spotify.mjs): added to the entered progress of this run
+  report.spotify = await spotifyStep(db, prepared, { clientId: env.SPOTIFY_CLIENT_ID || "", today, fetchFn, log, now })
+    .catch((error) => ({ error: error.message }));
   // Books that only appear while preparing (e.g. only in the Goodreads widget, from the GDPR copy or with a
   // differently spelled title) were not on the list for briefs and never got book DNA
   const addition = [];
@@ -449,6 +454,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     GROQ_API_KEY: process.env.GROQ_API_KEY || "",
     HARDCOVER_TOKEN: process.env.HARDCOVER_TOKEN || "",
     GOOGLE_BOOKS_KEY: process.env.GOOGLE_BOOKS_KEY || "",
+    SPOTIFY_CLIENT_ID: process.env.SPOTIFY_CLIENT_ID || "",
   };
   const lookups = !process.argv.includes("--compute-only");
   // --list <file> only writes the list of books for the Python lookup (engine/python/lookup.py)

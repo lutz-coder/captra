@@ -73,6 +73,7 @@ jobs:
           HARDCOVER_TOKEN: ${{ secrets.HARDCOVER_TOKEN }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           GITHUB_ENGINE_TOKEN: ${{ secrets.ENGINE_TOKEN }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}   # optional: audiobook progress from Spotify playlists
         run: node scripts/sync_secrets.mjs captra
       - name: Website
         run: npx wrangler pages deploy public --project-name captra --branch main --commit-hash "$GITHUB_SHA" > /dev/null

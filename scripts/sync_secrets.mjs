@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const SITE_SECRETS = ["BETTER_AUTH_SECRET", "DEMO_PASSWORD", "GEMINI_API_KEY", "GROQ_API_KEY", "HARDCOVER_TOKEN",
-  "GOOGLE_BOOKS_KEY", "GITHUB_ENGINE_TOKEN"];
+  "GOOGLE_BOOKS_KEY", "GITHUB_ENGINE_TOKEN", "SPOTIFY_CLIENT_ID"];
 
 const project = process.argv[2] || "captra";
 const values = Object.fromEntries(SITE_SECRETS.filter((name) => process.env[name]).map((name) => [name, process.env[name]]));

@@ -314,6 +314,36 @@ CREATE TABLE IF NOT EXISTS spotify_albums (
   checked INTEGER NOT NULL
 );
 
+-- Audiobook progress from your own Spotify playlists (server/spotify.js, engine/spotify.mjs).
+-- One row per captra account. state: requested (asked the admin) → allowed → connected.
+-- refresh_token never leaves the server; oauth_state/verifier only during the sign-in (PKCE).
+CREATE TABLE IF NOT EXISTS spotify_links (
+  user_id       TEXT    PRIMARY KEY,
+  profile       TEXT    NOT NULL,
+  state         TEXT    NOT NULL,
+  refresh_token TEXT    NOT NULL DEFAULT '',
+  spotify_name  TEXT    NOT NULL DEFAULT '',
+  oauth_state   TEXT    NOT NULL DEFAULT '',
+  verifier      TEXT    NOT NULL DEFAULT '',
+  started       INTEGER NOT NULL DEFAULT 0,
+  checked       INTEGER NOT NULL DEFAULT 0,   -- last engine run that read the playlists (milliseconds)
+  error         TEXT    NOT NULL DEFAULT ''
+);
+
+-- Your playlists as the engine last saw them. albums: [{ id, name, artists, ms }] (ms = full length of the
+-- album), history: [["2026-12-08", msLeftInPlaylist], …], book_key: titleKey of the matched book ('' = none).
+CREATE TABLE IF NOT EXISTS spotify_playlists (
+  profile  TEXT    NOT NULL,
+  id       TEXT    NOT NULL,
+  name     TEXT    NOT NULL,
+  snapshot TEXT    NOT NULL,
+  book_key TEXT    NOT NULL,
+  albums   TEXT    NOT NULL,
+  history  TEXT    NOT NULL,
+  updated  INTEGER NOT NULL,
+  PRIMARY KEY (profile, id)
+);
+
 -- ============================================================
 -- Login (server/auth.js, Better Auth). Column names as Better Auth expects them.
 -- ============================================================

@@ -5,8 +5,8 @@ import { useGoogleKey } from "../../server/cover_sources.js";
 import { json } from "../../server/http.js";
 import { checkRoute } from "../../server/permissions.js";
 
-// The login itself and the invite page work without a session
-const PUBLIC = [/^\/api\/auth\//, /^\/api\/invite$/];
+// The login itself, the invite page and the way back from Spotify's sign-in (server/spotify.js) work without a session
+const PUBLIC = [/^\/api\/auth\//, /^\/api\/invite$/, /^\/api\/spotify\/callback$/];
 
 const DEV_USER = { id: "dev", email: "dev@localhost", name: "Dev", role: "admin", profile: "" };
 

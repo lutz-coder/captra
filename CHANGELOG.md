@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13 (December 2026)
+- Audiobook progress from Spotify: save an audiobook as your own playlist and delete the chapters you have heard.
+  Every night the engine (`engine/spotify.mjs`) reads your playlists, matches them to your books (name of the
+  playlist or its albums, `stats/spotify_progress.js`), remembers each album's full length and stores the rest per
+  day (table `spotify_playlists`). Progress = 1 − rest / full length, as percent entries next to the ones you type
+  in (your own entry wins on the same day); forecasts, "Gerade lese ich" and the book window use them.
+- Settings → Spotify-Hörbücher: connect (Authorization Code with PKCE, `server/spotify.js`; the refresh token stays
+  on the server), see the playlists and choose another book by hand (`settings.spotify_links`).
+- Access: members ask for Spotify, the admin allows them in Settings → Zugänge (Spotify's development mode allows
+  5 accounts). Report line "Spotify-Hörbücher". Deploy copies `SPOTIFY_CLIENT_ID` to the website.
+
 ## 4.12.3 (December 2026)
 - New logo from Person 5 (VectorCraft, with shadows and a gloss), reproduced 1:1 (`app-icon/captra/v3/set3.py` in the
   project files): app icons, favicon, apple-touch-icon (with `?v=` so phones fetch it again).

@@ -87,6 +87,7 @@ body.has-data .saved { display: flex; }
 .si-mode { background: #5e5ce6; }
 .si-lang { background: #30b0c7; }
 .si-about { background: #8e8e93; }
+.si-spotify { background: #1db954; }
 /* rows with a switch right in the list (Darstellung, Sprache): no "›", no page behind */
 .si-row { display: flex; align-items: center; gap: .85rem; padding: .65rem 1rem; }
 .settings-inline li + li .si-row { border-top: 1px solid var(--line); }
@@ -136,6 +137,7 @@ body.has-data .saved { display: flex; }
 .access-list { list-style: none; margin: .3rem 0 0; padding: 0; }
 .access-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: .5rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .access-list li > span { flex: 1; min-width: 12rem; display: flex; flex-direction: column; gap: .15rem; }
+.access-list select { max-width: 100%; }
 .access-list li small { color: var(--muted); }
 .access-list li.muted { color: var(--muted); border-bottom: 0; }
 .invite-result { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }

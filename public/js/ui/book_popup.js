@@ -33,6 +33,7 @@ import { readingPeriod } from "../stats/pace.js";
 import { placeOf } from "../stats/places.js";
 import { sameAuthor } from "../stats/recommend.js";
 import { entriesFor, entryText } from "../stats/own_progress.js";
+import { allProgress } from "./spotify.js";
 import { consistentVolumes, sameSeries, seriesOf } from "../stats/series.js";
 import { median } from "../stats/common.js";
 import { rebuild } from "./book_data.js";
@@ -278,9 +279,9 @@ function tapStar(k) {
 
 // Reading progress: only a button, the entry is made in the small sheet (progress_sheet.js)
 function progressHtml(book) {
-  const entries = entriesFor(settings.own_progress, book);
+  const entries = entriesFor(allProgress(), book);
   const last = entries[entries.length - 1];
-  const lastText = last ? `Zuletzt: ${esc(entryText(last, book.pages))}, ${formatDate(last[0])}` : "Noch nichts eingetragen.";
+  const lastText = last ? `Zuletzt: ${esc(entryText(last, book.pages))}, ${formatDate(last[0])}${last[3] === "spotify" ? " (Spotify)" : ""}` : "Noch nichts eingetragen.";
   return `<section class="bp-section"><h3>Lesestand</h3><p class="bp-progress-last">${lastText} <button type="button" class="link-button" data-bp-progress="${esc(book.id)}">Eintragen</button></p></section>`;
 }
 

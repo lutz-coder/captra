@@ -42,12 +42,18 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `GOOGLE_BOOKS_KEY` | Google Cloud → Books API key (blurbs, covers); without it the shared daily limit is often used up | optional |
 | `DISCORD_WEBHOOK_BERICHT` | Discord webhook for engine reports and invite links | recommended |
 | `DISCORD_WEBHOOK_FEHLER` | Discord webhook for failed runs | recommended |
-| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify developer app, to find free audiobook albums | optional |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify developer app, to find free audiobook albums. The client id also enables audiobook progress from your playlists (see below) | optional |
 
 The third AI fallback, Cloudflare Workers AI, needs no key (the `[ai]` block in `wrangler.template.toml`).
 
 **Variable** (optional, tab *Variables*): `APP_URL`, e.g. `https://captra.pages.dev` or your own domain. Passkeys are
 bound to this address. Without it the deploy uses the Pages project's address.
+
+**Audiobook progress from Spotify playlists** (optional): in the Spotify developer dashboard add the redirect URI
+`https://<your address>/api/spotify/callback` to the app (the app's owner needs Spotify Premium). In development mode
+at most 5 Spotify accounts may use it: add each person's Spotify e-mail under *User Management*, then allow them in
+captra under **Einstellungen → Zugänge → Spotify** (the admin is always allowed). Everyone connects in
+**Einstellungen → Spotify-Hörbücher**; the engine reads the playlists every night.
 
 ## 4. First deploy
 

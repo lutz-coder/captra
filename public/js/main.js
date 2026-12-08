@@ -31,6 +31,8 @@ import { loadSettings, state } from "./ui/state.js";
 import * as sync from "./ui/sync.js";
 import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
+import * as spotify from "./ui/spotify.js";
+import * as spotifyPage from "./ui/spotify_page.js";
 import * as dataPage from "./ui/pages/data.js";
 import * as formatsPage from "./ui/pages/formats.js";
 import * as friendData from "./ui/friends.js";
@@ -97,6 +99,7 @@ async function openApp() {
   // First fetch what the engine computed at night (series, original titles, book DNA …).
   // If that is fresh, the app does not look anything up itself.
   await engineState.load();
+  if (await spotify.load()) redraw();   // audiobook progress from Spotify playlists (ui/spotify.js)
   // the overview again with the engine's ranges (year forecast, books you are reading)
   if (state.page === "overview" && engineState.lanes()) router.renderCurrentPage();
   if (engineState.fresh()) {
@@ -173,6 +176,7 @@ async function start() {
   progressSheet.setup();
   profiles.setup();
   accessPage.setup();     // Settings → Access, sign-out
+  spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)
   overviewPage.setup();
   friendsPage.setup();     // card "Freund:innen" and page "Du und …"
   reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture

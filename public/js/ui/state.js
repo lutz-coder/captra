@@ -56,6 +56,7 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   started_seen: {},      // real start dates from the live shelf: {titleKey: "2026-11-20"} (kept after finishing)
   forecast_method: null, // last chosen weighting of the forecast (stats/forecast.js), so it does not jump
   own_progress: {},      // reading progress you enter in the app: {titleKey: [["2026-11-25", 120, "page"], …]} (stats/own_progress.js)
+  spotify_links: {},     // which book a Spotify playlist is, chosen by hand: {playlistId: titleKey, "" = no book} (stats/spotify_progress.js)
   progress_unit: "page", // last used unit when entering: "page", "percent" or "fraction"
   progress_modes: {},     // per book (titleKey) the last used mode
   progress_bottoms: {},   // per book (titleKey) the denominator in fraction mode, e.g. 412

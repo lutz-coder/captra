@@ -227,6 +227,7 @@ a.pill { display: inline-flex; align-items: center; text-decoration: none; }
 body:not([data-role="admin"]) .admin-only,
 body[data-role="member"] .profile-row.new,
 body[data-role="demo"] .profile-row.new,
+body[data-role="demo"] .no-demo,
 /* the demo does not start the engine (the server refuses it too, server/permissions.js) */
 body[data-role="demo"] #recs-relearn { display: none !important; }
 .read-only-badge { display: none; margin-left: .6rem; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600;

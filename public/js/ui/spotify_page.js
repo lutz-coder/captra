@@ -1,0 +1,151 @@
+// Settings → Spotify-Hörbücher (your connection, your playlists and their books) and the Spotify list in
+// Settings → Zugänge (admin: allow people). Server: server/spotify.js; the engine reads the playlists at night.
+import { isAdmin, whoAmI } from "./access.js";
+import { el, esc, on, setHtml, setText } from "./dom.js";
+import { currentBooks } from "./forecasts.js";
+import { renderCurrentPage } from "./router.js";
+import * as spotify from "./spotify.js";
+import { saveSettings, settings, state } from "./state.js";
+import { currentProfile } from "./storage.js";
+import { request } from "./sync.js";
+import { TO_READ, titleKey } from "../data/books.js";
+import { formatDate } from "../data/dates.js";
+import { percentOf, totalMs } from "../stats/spotify_progress.js";
+import { LOCALE } from "../i18n.js";
+
+const STATE_NAMES = { requested: "angefragt", allowed: "freigegeben", connected: "verbunden" };
+const when = (ms) => new Date(ms).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+function show(id, visible) {
+  el(id).hidden = !visible;
+}
+
+function statusText(st) {
+  if (!st.available) return "Spotify ist auf dem Server noch nicht eingerichtet.";
+  if (st.state === "connected") {
+    if (st.error === "expired") return "Die Spotify-Anmeldung ist abgelaufen. Bitte neu verbinden.";
+    const name = st.name ? `Verbunden als ${st.name}` : "Verbunden";
+    return `${name}. ${st.checked ? `Zuletzt gelesen ${when(st.checked)}.` : "Die Playlists werden in der nächsten Nacht gelesen."}${st.error ? ` Problem beim letzten Mal: ${st.error}` : ""}`;
+  }
+  if (st.state === "allowed") return "Freigegeben. Verbinde jetzt dein Spotify-Konto.";
+  if (st.state === "requested") return "Angefragt. Sobald du freigegeben bist, kannst du dich hier verbinden.";
+  return "Für Spotify braucht es eine Freigabe (die App ist im Spotify-Entwicklermodus).";
+}
+
+// the books a playlist can be: what you are reading, "Will ich lesen" and the one chosen now
+function bookOptions(chosen) {
+  const books = [...currentBooks().map((b) => [b, ""]), ...state.books.filter((b) => b.shelf === TO_READ).map((b) => [b, " (Will ich lesen)"])];
+  const seen = new Set();
+  const options = [];
+  for (const [b, note] of books) {
+    const key = titleKey(b.title);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    options.push([key, b.title + note]);
+  }
+  if (chosen && !seen.has(chosen)) options.unshift([chosen, chosen]);
+  return `<option value="">kein Hörbuch</option>${options.map(([k, t]) => `<option value="${esc(k)}"${k === chosen ? " selected" : ""}>${esc(t)}</option>`).join("")}`;
+}
+
+function playlistRow(p) {
+  const links = settings.spotify_links || {};
+  const key = p.id in links ? links[p.id] : p.book_key;
+  const left = (p.history || []).length ? p.history[p.history.length - 1][1] : null;
+  const pct = left === null ? null : percentOf(totalMs(p), left);
+  const info = pct === null ? "noch kein Stand" : `${pct} % gehört (${esc(formatDate(p.history[p.history.length - 1][0]))})`;
+  return `<li><span><strong>${esc(p.name)}</strong><small>${key ? info : "kein Buch"}</small></span>`
+    + `<select data-spotify-link="${esc(p.id)}" aria-label="Buch">${bookOptions(key)}</select></li>`;
+}
+
+function renderLists(own) {
+  const lists = own ? spotify.all() : [];
+  const links = settings.spotify_links || {};
+  const isBook = (p) => Boolean(p.id in links ? links[p.id] : p.book_key);
+  show("spotify-lists-card", lists.length > 0);
+  setHtml("spotify-lists", lists.filter(isBook).map(playlistRow).join("") || '<li class="muted">Noch keine Playlist einem Buch zugeordnet.</li>');
+  const other = lists.filter((p) => !isBook(p));
+  show("spotify-other-box", other.length > 0);
+  setHtml("spotify-other", other.map(playlistRow).join(""));
+}
+
+export async function render() {
+  const own = Boolean(whoAmI().profile) && whoAmI().profile === currentProfile();
+  for (const id of ["spotify-request", "spotify-connect", "spotify-disconnect", "spotify-hint"]) show(id, false);
+  if (!own) {
+    setText("spotify-status", "Spotify verbindet jede Person in ihrem eigenen Profil.");
+    renderLists(false);
+    return;
+  }
+  let st;
+  try {
+    st = await request("GET", "api/spotify");
+  } catch (error) {
+    setText("spotify-status", error.message);
+    return;
+  }
+  setText("spotify-status", statusText(st));
+  if (st.available) {
+    show("spotify-request", !st.state);
+    show("spotify-connect", st.state === "allowed" || (st.state === "connected" && Boolean(st.error)));
+    show("spotify-disconnect", st.state === "connected");
+  }
+  if (isAdmin()) {
+    show("spotify-hint", true);
+    setText("spotify-hint", `Im Spotify-Dashboard als Redirect-URI eintragen: ${window.location.origin}/api/spotify/callback`
+      + (st.available ? "" : " · Dazu das GitHub-Secret SPOTIFY_CLIENT_ID (wird beim Deploy übernommen)."));
+  }
+  await spotify.load();
+  renderLists(true);
+}
+
+// Settings → Zugänge: who asked for Spotify, who is allowed or connected
+async function renderAccess() {
+  if (!isAdmin()) return;
+  try {
+    const { links } = await request("GET", "api/admin/spotify");
+    setHtml("access-spotify", links.map((l) => `<li><span><strong>${esc(l.name)}</strong><small>${esc(STATE_NAMES[l.state] || l.state)}`
+      + `${l.spotify ? ` · ${esc(l.spotify)}` : ""}${l.checked ? ` · zuletzt ${esc(when(l.checked))}` : ""}${l.error ? ` · ${esc(l.error)}` : ""}</small></span>`
+      + (l.state === "requested" ? `<button class="link-button" data-spotify-allow="${esc(l.id)}">Freigeben</button>` : "")
+      + `<button class="link-button danger" data-spotify-deny="${esc(l.id)}">${l.state === "requested" ? "Ablehnen" : "Entziehen"}</button></li>`).join("")
+      || '<li class="muted">Niemand hat angefragt.</li>');
+  } catch (error) {
+    setHtml("access-spotify", `<li class="muted">${esc(error.message)}</li>`);
+  }
+}
+
+async function act(fn) {
+  try {
+    await fn();
+  } catch (error) {
+    setText("spotify-status", error.message);
+  }
+}
+
+export function setup() {
+  on("click", '#data-menu [data-section="spotify"]', render);
+  on("click", '#data-menu [data-section="access"]', renderAccess);
+  on("click", "#spotify-request", () => act(async () => { await request("POST", "api/spotify", { action: "request" }); await render(); }));
+  on("click", "#spotify-connect", () => act(async () => {
+    const { url } = await request("POST", "api/spotify", { action: "start" });
+    window.location.assign(url);
+  }));
+  on("click", "#spotify-disconnect", () => act(async () => {
+    await request("DELETE", "api/spotify");
+    await spotify.load({ again: true });
+    await render();
+    renderCurrentPage();
+  }));
+  on("change", "[data-spotify-link]", (event, select) => {
+    settings.spotify_links = { ...(settings.spotify_links || {}), [select.dataset.spotifyLink]: select.value };
+    saveSettings();
+    renderLists(true);
+  });
+  on("click", "[data-spotify-allow]", (event, button) => act(async () => {
+    await request("POST", "api/admin/spotify", { userId: button.dataset.spotifyAllow, allowed: true });
+    await renderAccess();
+  }));
+  on("click", "[data-spotify-deny]", (event, button) => act(async () => {
+    await request("POST", "api/admin/spotify", { userId: button.dataset.spotifyDeny, allowed: false });
+    await renderAccess();
+  }));
+}

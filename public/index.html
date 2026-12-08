@@ -791,6 +791,7 @@
           </ul>
           <ul class="settings-list">
             <li><button data-section="profile"><span class="si-icon si-profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="si-text"><b>Profil</b><small id="dm-profile"></small></span></button></li>
+            <li class="no-demo"><button data-section="spotify"><span class="si-icon si-spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></span><span class="si-text"><b>Spotify-Hörbücher</b><small id="dm-spotify">Fortschritt aus deinen Playlists</small></span></button></li>
             <li class="admin-only"><button data-section="access"><span class="si-icon si-access"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></span><span class="si-text"><b>Zugänge</b><small>Einladen, Geräte, Konten</small></span></button></li>
           </ul>
           <ul class="settings-list">
@@ -931,6 +932,33 @@
             <ul id="access-users" class="access-list"></ul>
             <h3 class="sub-head">Offene Einladungen</h3>
             <ul id="access-invites" class="access-list"></ul>
+          </div>
+          <div class="card downloads">
+            <h2>Spotify</h2>
+            <p class="card-sub">Vor „Freigeben“ die Spotify-E-Mail der Person im Spotify-Developer-Dashboard unter <em>User Management</em> eintragen (höchstens 5 Konten).</p>
+            <ul id="access-spotify" class="access-list"></ul>
+          </div>
+        </div>
+
+        <!-- Spotify (ui/spotify_page.js): audiobook progress from your own playlists (engine/spotify.mjs) -->
+        <div class="data-section" data-section="spotify" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <div class="card downloads">
+            <h2>Spotify-Hörbücher</h2>
+            <p class="card-sub">Speicher ein Hörbuch als eigene Playlist und lösch die Kapitel, die du gehört hast. Jede Nacht rechnet captra daraus deinen Fortschritt und trägt ihn beim Buch ein.</p>
+            <p id="spotify-status" class="note"></p>
+            <div class="profile-actions">
+              <button id="spotify-request" class="pill primary" hidden>Freigabe anfragen</button>
+              <button id="spotify-connect" class="pill primary" hidden>Mit Spotify verbinden</button>
+              <button id="spotify-disconnect" class="link-button danger" hidden>Trennen</button>
+            </div>
+            <p id="spotify-hint" class="note small" hidden></p>
+          </div>
+          <div id="spotify-lists-card" class="card downloads" hidden>
+            <h2>Hörbuch-Playlists</h2>
+            <p class="card-sub">Stimmt ein Buch nicht, wähl das richtige aus.</p>
+            <ul id="spotify-lists" class="access-list"></ul>
+            <details id="spotify-other-box"><summary>Andere Playlists</summary><ul id="spotify-other" class="access-list"></ul></details>
           </div>
         </div>
 

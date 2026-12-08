@@ -1,0 +1,153 @@
+// Spotify sign-in per account (server/spotify.js, functions/api/spotify/*, functions/api/admin/spotify.js)
+// and the engine step that reads the playlists (engine/spotify.mjs)
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import * as middleware from "../../functions/api/_middleware.js";
+import * as spotifyApi from "../../functions/api/spotify/index.js";
+import * as callbackApi from "../../functions/api/spotify/callback.js";
+import * as playlistsApi from "../../functions/api/spotify/playlists.js";
+import * as adminApi from "../../functions/api/admin/spotify.js";
+import { challengeOf } from "../../server/spotify.js";
+import { readAccount, spotifyStep } from "../../engine/spotify.mjs";
+import { account, ORIGIN, setup } from "./login_helpers.mjs";
+
+const MIN = 60_000;
+
+async function call(env, client, handler, method, path, body) {
+  const headers = { Origin: ORIGIN };
+  if (client) headers.Cookie = client.cookie();
+  if (body) headers["Content-Type"] = "application/json";
+  const request = new Request(`${ORIGIN}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const context = { request, env, data: {}, params: {}, waitUntil: () => {} };
+  context.next = async () => handler[`onRequest${method[0]}${method.slice(1).toLowerCase()}`](context);
+  const response = await middleware.onRequest(context);
+  const text = await response.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* HTML */ }
+  return { status: response.status, json, text };
+}
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+}
+
+test("access: a member asks, the admin allows, then sign-in with PKCE; the token never reaches the app", async (t) => {
+  const env = setup({ SPOTIFY_CLIENT_ID: "client123" });
+  const anna = await account(env, { role: "admin", profile: "anna" });
+  const ben = await account(env, { role: "member", profile: "ben" });
+
+  assert.equal((await call(env, anna, spotifyApi, "GET", "/api/spotify")).json.state, "allowed", "the admin needs no access");
+  assert.equal((await call(env, ben, spotifyApi, "GET", "/api/spotify")).json.state, "");
+  assert.equal((await call(env, ben, spotifyApi, "POST", "/api/spotify", { action: "start" })).status, 400, "not allowed yet");
+  assert.equal((await call(env, ben, spotifyApi, "POST", "/api/spotify", { action: "request" })).json.state, "requested");
+  assert.equal((await call(env, ben, adminApi, "GET", "/api/admin/spotify")).status, 403, "only the admin sees the list");
+  const { links } = (await call(env, anna, adminApi, "GET", "/api/admin/spotify")).json;
+  assert.deepEqual(links.map((l) => l.state), ["requested"]);
+  assert.equal((await call(env, anna, adminApi, "POST", "/api/admin/spotify", { userId: links[0].id, allowed: true })).status, 200);
+
+  const start = await call(env, ben, spotifyApi, "POST", "/api/spotify", { action: "start" });
+  const url = new URL(start.json.url);
+  assert.equal(url.origin, "https://accounts.spotify.com");
+  assert.equal(url.searchParams.get("redirect_uri"), `${ORIGIN}/api/spotify/callback`);
+  assert.equal(url.searchParams.get("scope"), "playlist-read-private playlist-read-collaborative");
+  const verifier = (await env.DB.prepare("SELECT verifier FROM spotify_links").all()).results.find((r) => r.verifier).verifier;
+  assert.equal(url.searchParams.get("code_challenge"), await challengeOf(verifier));
+
+  // Spotify sends the browser back, without a captra session (e.g. outside the home-screen app)
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (address, options) => {
+    calls.push([String(address), options && options.body ? String(options.body) : ""]);
+    if (String(address).endsWith("/api/token")) return jsonResponse({ access_token: "acc", refresh_token: "ref1" });
+    return jsonResponse({ id: "ben_sp", display_name: "Ben S." });
+  });
+  const back = await call(env, null, callbackApi, "GET", `/api/spotify/callback?code=abc&state=${url.searchParams.get("state")}`);
+  assert.equal(back.status, 200);
+  assert.match(back.text, /Spotify ist verbunden/);
+  assert.match(calls[0][1], new RegExp(`code_verifier=${verifier}`));
+  const again = await call(env, null, callbackApi, "GET", `/api/spotify/callback?code=abc&state=${url.searchParams.get("state")}`);
+  assert.match(again.text, /unbekannt oder schon benutzt/, "a sign-in works once");
+
+  const state = (await call(env, ben, spotifyApi, "GET", "/api/spotify")).json;
+  assert.deepEqual([state.state, state.name], ["connected", "Ben S."]);
+  assert.ok(!JSON.stringify(state).includes("ref1"));
+  assert.equal((await call(env, ben, spotifyApi, "DELETE", "/api/spotify")).json.ok, true);
+  assert.equal((await call(env, ben, spotifyApi, "GET", "/api/spotify")).json.state, "allowed");
+});
+
+// a small fake of the Spotify Web API
+function fakeSpotify({ playlists, items, albums, refresh = "ref2" }) {
+  const asked = [];
+  async function fetchFn(address, options = {}) {
+    const url = new URL(String(address));
+    asked.push(url.pathname);
+    if (url.host === "accounts.spotify.com") {
+      return new URLSearchParams(options.body).get("refresh_token") === "dead" ? jsonResponse({ error: "invalid_grant" }, 400)
+        : jsonResponse({ access_token: "acc", refresh_token: refresh });
+    }
+    if (url.pathname === "/v1/me") return jsonResponse({ id: "me" });
+    if (url.pathname === "/v1/me/playlists") return jsonResponse({ items: playlists, next: null });
+    const list = /^\/v1\/playlists\/([^/]+)\/items$/.exec(url.pathname);
+    if (list) return jsonResponse({ items: (items[list[1]] || []).map((t) => ({ item: t })), next: null });
+    const album = /^\/v1\/albums\/([^/]+)$/.exec(url.pathname);
+    if (album) return jsonResponse({ id: album[1], tracks: { items: albums[album[1]].map((ms) => ({ duration_ms: ms })), next: null } });
+    return jsonResponse({}, 404);
+  }
+  return { fetchFn, asked };
+}
+
+const track = (album, ms, name = "Der Schwarm") => ({ type: "track", duration_ms: ms, album: { id: album, name, artists: [{ name: "Frank Schätzing" }] } });
+
+test("engine: playlist of a book → full length once, rest per day; unchanged playlists are not read again", async () => {
+  const books = [{ title: "Der Schwarm", author: "Frank Schätzing", shelf: "currently-reading" }];
+  const playlists = [
+    { id: "p1", name: "Schwarm", snapshot_id: "s1", owner: { id: "me" } },
+    { id: "p2", name: "Lieblingssongs", snapshot_id: "x", owner: { id: "me" } },
+    { id: "p3", name: "Von jemand anderem", snapshot_id: "y", owner: { id: "other" } },
+  ];
+  // two albums of 30 min each; chapters of album a1 already deleted except the last 10 min
+  const albums = { a1: [10 * MIN, 10 * MIN, 10 * MIN], a2: [15 * MIN, 15 * MIN] };
+  const items = { p1: [track("a1", 10 * MIN), track("a2", 15 * MIN), track("a2", 15 * MIN)], p2: [track("z", 3 * MIN, "Abbey Road")] };
+  const fake = fakeSpotify({ playlists, items, albums });
+  const api = { get: async (path) => (await fake.fetchFn(`https://api.spotify.com/v1${path}`)).json(), all: async (path) => (await (await fake.fetchFn(path.startsWith("http") ? path : `https://api.spotify.com/v1${path}`)).json()).items };
+  const rows = await readAccount({ api, books, today: "2026-12-07", now: 1 });
+  assert.deepEqual(rows.map((r) => [r.id, r.book_key]), [["p1", "derschwarm"], ["p2", ""]]);
+  assert.deepEqual(rows[0].history, [["2026-12-07", 40 * MIN]]);
+  assert.equal(rows[0].albums.reduce((s, a) => s + a.ms, 0), 60 * MIN);
+
+  // next night: one more chapter deleted (new snapshot); p2 unchanged → not read again
+  fake.asked.length = 0;
+  playlists[0].snapshot_id = "s2";
+  items.p1 = [track("a2", 15 * MIN)];
+  const next = await readAccount({ api, books, old: rows, today: "2026-12-08", now: 2 });
+  assert.deepEqual(next[0].history, [["2026-12-07", 40 * MIN], ["2026-12-08", 15 * MIN]]);
+  assert.ok(!fake.asked.some((p) => p.includes("/p2/")), "unchanged playlist not read");
+  assert.ok(!fake.asked.some((p) => p.startsWith("/v1/albums/")), "album lengths are remembered");
+});
+
+test("engine step: progress goes into the profile's entries for this run, the new refresh token is kept; expired sign-in is reported", async () => {
+  const env = setup();
+  const db = env.DB;
+  await db.prepare(`INSERT INTO spotify_links (user_id, profile, state, refresh_token) VALUES ('u1', 'anna', 'connected', 'ref1'), ('u2', 'ben', 'connected', 'dead')`).run();
+  const fake = fakeSpotify({
+    playlists: [{ id: "p1", name: "Der Schwarm", snapshot_id: "s1", owner: { id: "me" } }],
+    items: { p1: [track("a1", 15 * MIN)] }, albums: { a1: [15 * MIN, 15 * MIN] },
+  });
+  const prepared = [
+    { profile: "anna", books: [{ title: "Der Schwarm", author: "Frank Schätzing", shelf: "currently-reading" }], current: [], settings: { own_progress: {} } },
+    { profile: "ben", books: [], current: [], settings: {} },
+  ];
+  const logs = [];
+  const report = await spotifyStep(db, prepared, { clientId: "client123", today: "2026-12-08", fetchFn: fake.fetchFn, log: (l) => logs.push(l), now: 5 });
+  assert.deepEqual(report, { accounts: 2, books: 1, errors: 1, expired: 1 });
+  assert.deepEqual(prepared[0].settings.own_progress, { derschwarm: [["2026-12-08", 50, "percent", "spotify"]] });
+  const links = (await db.prepare("SELECT user_id, refresh_token, error FROM spotify_links ORDER BY user_id").all()).results;
+  assert.deepEqual(links.map((l) => [l.refresh_token, l.error]), [["ref2", ""], ["dead", "expired"]]);
+  assert.ok(logs.every((l) => !/Schwarm|anna|ben/i.test(l)), "the public log has no titles or names");
+
+  // the app reads the playlists (no token in them)
+  const reader = await account(env, { role: "member", profile: "clara" });
+  const { json } = await call(env, reader, playlistsApi, "GET", "/api/spotify/playlists?profile=anna");
+  assert.equal(json.playlists[0].book_key, "derschwarm");
+  assert.ok(!JSON.stringify(json).includes("ref2"));
+});

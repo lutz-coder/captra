@@ -14,6 +14,7 @@ import { heardInYear } from "../../stats/formats.js";
 import { goalChartSeries, goalProgress } from "../../stats/goal.js";
 import { booksPerMonth, libraryFacts, newestEntry, recentlyRead, shelfCounts, yearNumbers } from "../../stats/overview.js";
 import { compareProgress, entriesFor, shortCompareText } from "../../stats/own_progress.js";
+import { allProgress } from "../spotify.js";
 import { GROUP_LABELS, MAX_DAYS, NEARLY_DONE, SAMPLE_BOOKS } from "../../stats/reading_forecast.js";
 import { apply as applyGdpr } from "../../stats/gdpr.js";
 import { rebuild } from "../book_data.js";
@@ -497,7 +498,7 @@ export function readingItem(item) {
 // Expected against actual. Striped = roughly where you would be today by the forecast without your entries,
 // solid = your last entered state (reading faster than usual puts you ahead).
 function progressBar(item) {
-  const c = compareProgress(item, entriesFor(settings.own_progress, item.book));
+  const c = compareProgress(item, entriesFor(allProgress(), item.book));
   if (c.expected === null && c.actual === null) return "";
   const pct = (share) => Math.round((share || 0) * 100);
   const text = shortCompareText(c) + (c.actual === null ? " · antippen zum Eintragen" : "");

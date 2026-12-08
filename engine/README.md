@@ -59,7 +59,6 @@ before the app uses it:
 | safety net | 4:07 UTC, computes only if no run succeeded in the last 6 hours (`ENGINE_ONLY_IF_NEEDED`) |
 | wake-up worker (`wakeup/`, Cloudflare cron) | 2:37 UTC, starts the engine if GitHub skipped the schedule |
 | "Jetzt neu berechnen" in the app | on request (`/api/engine`, needs the GitHub secret `ENGINE_TOKEN`) |
-| a push that changes `engine/`, `server/`, `public/js/stats/` or `public/js/data/` | right away |
 | demo (`.github/workflows/demo.yml`) | 2:47 UTC, against the demo database |
 
 Manually: **Actions → Engine → Run workflow**; tick "Only compute" to skip all lookups.

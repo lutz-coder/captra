@@ -85,7 +85,7 @@ like a native app; after the first start it also works offline.
 ## 7. The engine and the demo
 
 - **Engine** (`.github/workflows/engine.yml`): every night at 1:17 UTC, safety net at 4:07 UTC (computes only if
-  no run succeeded in the last 6 hours), also on pushes that change engine code. Manually: **Actions → Engine →
+  no run succeeded in the last 6 hours); not after pushes (saves Actions minutes). Manually: **Actions → Engine →
   Run workflow** (tick "Only compute" to skip lookups). Details: [engine/README.md](engine/README.md).
 - **Demo** (`.github/workflows/demo.yml`): every day at 8:37 UTC (just after the free Gemini quota resets) the demo
   database is rebuilt from `demo/books.tsv`; the engine computes the demo profile only when its code changed or once a week.

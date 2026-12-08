@@ -3,6 +3,10 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.6 (December 2026)
+- The engine no longer runs after every push (Deploy), only at night or by hand: a run takes about 20 of the
+  2,000 Actions minutes a month of a private repository.
+
 ## 4.13.5 (December 2026)
 - "Aktualisieren" reads only the Spotify playlists of the books you are reading (fits into one call: Cloudflare
   allows about 50 requests); everything else the engine reads at night, in the order "Lese ich", your other books,

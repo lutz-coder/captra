@@ -13,11 +13,11 @@
 // The app used to learn and estimate here itself (percent suggestions, reading kinds, hit record).
 // That is gone: the time travel test showed that the lanes hit better.
 
-import { READ, TO_READ, titleKey } from "../../data/books.js";
+import { READ, TO_READ } from "../../data/books.js";
 import { formatDate, today } from "../../data/dates.js";
 import { appId, appKey, setAppBook } from "../../stats/app_books.js";
 import { TAG_NAMES, hasTag } from "../../stats/dna.js";
-import { GENRES } from "../../stats/recommend.js";
+import { GENRES, candidateKey } from "../../stats/recommend.js";
 import { addOtherBooks, closeBook, openBook, setPopupExtra, setPopupShelfActions } from "../book_popup.js";
 import { rebuild } from "../book_data.js";
 import { cover } from "../covers.js";
@@ -35,7 +35,7 @@ import { shownTitle } from "../titles.js";
 import { whoAmI } from "../access.js";
 import * as spotify from "../spotify.js";
 import { currentProfile } from "../storage.js";
-import { bookTitleOf, isAudiobook, percentOf, totalMs } from "../../stats/spotify_progress.js";
+import { shelflessBooks } from "../../stats/spotify_progress.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -169,34 +169,20 @@ function drawLanes(data) {
 
 const SPOTIFY_LANE = { name: "Auf deinen Spotify-Playlists" };
 
-// the artist on every album of the playlist (the author; the narrator changes less often across parts), else the first
-function authorOf(albums) {
-  const all = albums.map((a) => a.artists || []);
-  return (all[0] || []).find((name) => all.every((list) => list.includes(name))) || (all[0] || [])[0] || "";
-}
-
-// Your audiobook playlists that are no book of yours yet: tap → book window → "Will ich lesen". Their progress
-// is already counted (server/spotify_read.js keyOf), so it is there once the book is yours. Only in your own profile.
-export function spotifyBooks(playlists, links, books) {
-  const own = new Set(books.map((b) => titleKey(b.title)));
-  const out = [];
-  for (const p of playlists) {
-    const key = p.id in links ? links[p.id] : p.book_key;
-    if ((p.id in links && !key) || (key && own.has(key)) || (!key && !isAudiobook(p.albums))) continue;
-    const title = bookTitleOf(p.name) || bookTitleOf((p.albums[0] || {}).name);
-    const author = authorOf(p.albums);
-    if (!title || own.has(titleKey(title))) continue;
-    const last = (p.history || [])[(p.history || []).length - 1];
-    const pct = last ? percentOf(totalMs(p), last[1]) : null;
-    out.push({ key: appKey(title, author), title, author, source: "",
-      reason: `als Playlist „${p.name}“ bei Spotify gespeichert${pct ? `, ${pct} % gehört` : ""}` });
-  }
-  return out;
+// Your audiobook playlists that are no book of yours yet (stats/spotify_progress.js shelflessBooks): tap → book
+// window → "Will ich lesen". Their progress is already counted, so it is there once the book is yours. Sorted by the
+// engine's star estimate (it looks them up like your books: lanes.spotify), unknown ones last. Only in your own profile.
+export function spotifyBooks(playlists, links, books, stars = {}) {
+  return shelflessBooks(playlists, links, books)
+    .map((b) => ({ key: appKey(b.title, b.author), title: b.title, author: b.author, source: "",
+      stars: stars[candidateKey(b.title, b.author)] ?? null,
+      reason: `als Playlist „${b.playlist}“ bei Spotify gespeichert${b.pct ? `, ${b.pct} % gehört` : ""}` }))
+    .sort((x, y) => (y.stars ?? -1) - (x.stars ?? -1));
 }
 
 function spotifyRow() {
   if (!whoAmI().profile || whoAmI().profile !== currentProfile()) return "";
-  const list = spotifyBooks(spotify.all(), settings.spotify_links || {}, state.books)
+  const list = spotifyBooks(spotify.all(), settings.spotify_links || {}, state.books, (engineState.lanes() || {}).spotify || {})
     .filter((b) => stillOpen(b) && !(settings.rec_feedback || {})[b.key]);
   if (!list.length) return "";
   addOtherBooks(list.map(otherBook));

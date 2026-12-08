@@ -148,8 +148,10 @@ def lanes(inp, content=None, friends=None, time_travel=None):
     fresh_sequels(before_books, candidates, today)
     lane_keys, never, saved = buttons(inp, today)
     # what is on your wish list is shown by the app at the top, not again in the lanes
-    candidates = [e for e in candidates if e["key"] not in lane_keys and e["source"] != "tbr"]
     estimate = estimator(before_books)
+    # your Spotify audiobooks (no book of yours yet): only the estimate, the app shows them in their own row
+    spotify = {e["key"]: round(estimate(e), 2) for e in candidates if e["source"] == "spotify"}
+    candidates = [e for e in candidates if e["key"] not in lane_keys and e["source"] not in ("tbr", "spotify")]
     authors = author_info(before_books)
     last = [v for v in sorted(before_books, key=lambda v: v["read_at"]) if v["dna_v"] is not None][-3:]
     fac = factors(time_travel)
@@ -235,6 +237,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
             "series_names_titles": series_names_titles,   # which ones (for the report)
             # Python computes everything the app shows (JavaScript only displays)
             "stack": stack(inp, content, before_books, estimate, authors, last),
+            "spotify": spotify,   # {key: estimated stars} (ui/pages/recs.js sorts the Spotify row by it)
             "fits": fit_check(inp, content, before_books),
             "profile": reading_profile(before_books)}
 

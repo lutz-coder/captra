@@ -6,7 +6,7 @@
 // Logs only counts (the log is public).
 
 import { readAccount, readRows, refreshAccount } from "../server/spotify_read.js";
-import { explainMatch, mergeProgress, percentOf, spotifyEntries, totalMs, AUDIOBOOK_ALBUMS } from "../public/js/stats/spotify_progress.js";
+import { explainMatch, shelflessBooks, mergeProgress, percentOf, spotifyEntries, totalMs, AUDIOBOOK_ALBUMS } from "../public/js/stats/spotify_progress.js";
 import { titleKey } from "../public/js/data/books.js";
 
 export { readAccount };
@@ -36,7 +36,7 @@ export function reportLines(rows, books, links = {}, current = []) {
 }
 
 // The whole step. prepared: [{ profile, books, current, settings }] (compute.mjs). Changes each prepared
-// profile's settings.own_progress for this run (Spotify entries added). → report { accounts, books, errors, expired }
+// profile's settings.own_progress for this run (Spotify entries added) and sets p.spotifyBooks. → report { accounts, books, errors, expired }
 export async function spotifyStep(db, prepared, { clientId = process.env.SPOTIFY_CLIENT_ID, today, fetchFn = fetch, log = console.log, now = Date.now() } = {}) {
   const report = { accounts: 0, books: 0, errors: 0, expired: 0, lines: [] };
   let links = [];
@@ -59,6 +59,8 @@ export async function spotifyStep(db, prepared, { clientId = process.env.SPOTIFY
         log(`Spotify: one account not read (${error.expired ? "sign-in expired" : error.message})`);
       }
     }
+    // audiobooks that are no book of yours yet: the engine looks them up and estimates your stars (compute.mjs)
+    p.spotifyBooks = link ? shelflessBooks(rows, (p.settings || {}).spotify_links || {}, [...(p.current || []), ...(p.books || [])]) : [];
     if (link) report.lines.push(...reportLines(rows, [...(p.current || []), ...(p.books || [])], (p.settings || {}).spotify_links || {}, p.current || []));
     const entries = spotifyEntries(rows, (p.settings || {}).spotify_links || {});
     report.books += Object.keys(entries).length;

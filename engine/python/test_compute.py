@@ -112,6 +112,18 @@ class Since3214(unittest.TestCase):
         self.assertIn("von deiner Merkliste 1 von 3", row)
 
 
+class Since4135(unittest.TestCase):
+    def test_spotify_audiobooks_only_estimated(self):
+        from lanes import lanes
+        e = inp(120)
+        e["candidates"][1]["source"] = "spotify"
+        w = lanes(e)
+        all_items = [b["key"] for lane in w["lanes"] for b in lane["books"] + lane.get("more", [])]
+        self.assertNotIn("k1", all_items, "not in the lanes (own row in the app)")
+        self.assertIn("k1", w["spotify"])
+        self.assertIsInstance(w["spotify"]["k1"], float)
+
+
 class Since3213(unittest.TestCase):
     def test_wishlist_not_in_lanes_and_more_to_load(self):
         from lanes import lanes

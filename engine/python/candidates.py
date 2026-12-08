@@ -93,7 +93,8 @@ def shelf(inp, content=None, friends=None):
         candidates.append(e)
 
     # your wish list first (the same work from the pool is then dropped)
-    for k in sorted(inp["candidates"], key=lambda k: k.get("source") != "tbr"):
+    # then your Spotify audiobooks (only estimated, own row in the app), then pool and catalog
+    for k in sorted(inp["candidates"], key=lambda k: 0 if k.get("source") == "tbr" else 1 if k.get("source") == "spotify" else 2):
         add(_entry(k, content=content, source=k.get("origin") or ""))
     # what your friends like (with their book DNA)
     for f in friends or []:

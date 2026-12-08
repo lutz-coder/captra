@@ -8,7 +8,7 @@
 //   4. For a book: full length of each album (remembered), and today's rest in the playlist → history.
 
 import { API } from "./spotify.js";
-import { titleKey } from "../public/js/data/books.js";
+import { READING, titleKey } from "../public/js/data/books.js";
 import { AUDIOBOOK_ALBUMS, bookTitleOf, isAudiobook, matchBook } from "../public/js/stats/spotify_progress.js";
 
 const ACCOUNTS_TOKEN = "https://accounts.spotify.com/api/token";
@@ -102,14 +102,33 @@ export function keyOf({ name, albums, linked = null, before = "", books }) {
 // One account. old: stored rows of this profile. budget: at most this many requests to Spotify (Cloudflare allows
 // about 50 per call of a function); a playlist that would need more keeps its stored row and is read next time.
 // → rows to store (all playlists still there)
-export async function readAccount({ api, books, links = {}, old = [], today, now = Date.now(), budget = Infinity }) {
+// Order: playlists of books you are reading first (their state matters most), then your other books, then the rest.
+// onlyReading ("Aktualisieren"): only the first group is read, the others keep their stored rows (the engine at night).
+export async function readAccount({ api, books, links = {}, old = [], today, now = Date.now(), budget = Infinity, onlyReading = false }) {
   const used = api.used || (() => 0);
   const me = await api.get("/me");
   const lists = (await api.all("/me/playlists?limit=50")).filter((p) => p && p.id && ((p.owner && p.owner.id === me.id) || p.collaborative));
   const oldById = new Map(old.map((r) => [r.id, r]));
-  const rows = [];
-  for (const p of lists) {
+  const reading = new Set(books.filter((b) => b && b.title && b.shelf === READING).map((b) => titleKey(b.title)));
+  const own = new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
+  const groupOf = (p) => {
     const before = oldById.get(p.id);
+    const key = p.id in links ? links[p.id] : before ? keyOf({ name: p.name, albums: before.albums, before: before.book_key, books }) : matchBook({ name: p.name, albums: [] }, books);
+    return reading.has(key) ? 0 : own.has(key) ? 1 : 2;
+  };
+  const byId = new Map();
+  for (const p of [...lists].sort((a, b) => groupOf(a) - groupOf(b))) {
+    const before = oldById.get(p.id);
+    if (onlyReading && groupOf(p) > 0) {
+      if (before) byId.set(p.id, before);
+      continue;
+    }
+    byId.set(p.id, await readOne(p, before));
+  }
+  return lists.map((p) => byId.get(p.id)).filter(Boolean);   // in Spotify's order
+
+  // → the row to store for one playlist, or null (none stored and no requests left)
+  async function readOne(p, before) {
     const linked = p.id in links ? links[p.id] : null;
     if (before && before.snapshot === p.snapshot_id) {
       // unchanged: read again only if a book needs the albums' lengths, or it may be an audiobook stored without
@@ -120,39 +139,36 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
       if (!(key && lengthsMissing) && !oldRow) {
         const row = { ...before, name: p.name || before.name, book_key: key };
         if (row.book_key && row.history.length) row.history = withDay(row.history, today, row.history[row.history.length - 1][1]);
-        rows.push(row);
-        continue;
+        return row;
       }
     }
     if (used() >= budget) {   // no requests left: keep what is stored, read next time
-      if (before) rows.push(before);
-      continue;
+      return before || null;
     }
     const tracks = await playlistTracks(api, p.id);
     const albumsNow = uniqueAlbums(tracks);
     const key = keyOf({ name: p.name, albums: albumsNow, linked, before: before && before.albums.length ? before.book_key : "", books });
     if (!key) {   // not a book: names only, to match again later or to choose by hand in the settings
-      rows.push({ id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: "", albums: albumsNow.slice(0, 20).map((a) => ({ ...a, ms: 0 })),
-        history: [], updated: now });
-      continue;
+      return { id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: "", albums: albumsNow.slice(0, 20).map((a) => ({ ...a, ms: 0 })),
+        history: [], updated: now };
     }
     // albums once seen stay (you may delete a whole album you have heard)
     const known = new Map((before ? before.albums : []).map((a) => [a.id, a]));
     const missing = albumsNow.filter((a) => !(known.get(a.id) || {}).ms);
-    if (used() + missing.length > budget) {
-      if (before) rows.push(before);
-      continue;
+    const cost = missing.reduce((n, a) => n + Math.max(1, Math.ceil((a.tracks || 1) / 50)), 0);   // 50 tracks per page
+    if (used() + cost > budget) {
+      return before || null;
     }
     for (const a of missing) known.set(a.id, { ...a, ms: await albumLength(api, a.id) });
     for (const a of albumsNow) known.set(a.id, { ...known.get(a.id), ...a, ms: known.get(a.id).ms });   // newest names, artists, tracks
     for (const [id, a] of known) if (!a.ms) known.delete(id);   // only names from before, no longer in the playlist
     const albumIds = new Set(known.keys());
     const left = tracks.filter((t) => albumIds.has(t.albumId)).reduce((sum, t) => sum + t.ms, 0);
-    rows.push({ id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: key, albums: [...known.values()],
-      history: withDay(before ? before.history : [], today, left), updated: now });
+    return { id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: key, albums: [...known.values()],
+      history: withDay(before ? before.history : [], today, left), updated: now };
   }
-  return rows;
 }
+
 
 function withDay(history, day, left) {
   const list = (history || []).filter(([d]) => d !== day);
@@ -177,11 +193,11 @@ export async function writeRows(db, profile, rows) {
 
 // Read one connected account now and store its playlists (engine every night, "Aktualisieren" in the app).
 // link: row of spotify_links. → rows. Throws { expired } when the sign-in is gone; the error is stored.
-export async function refreshAccount(db, link, { clientId, books, links = {}, today, now = Date.now(), fetchFn = fetch, budget = Infinity }) {
+export async function refreshAccount(db, link, { clientId, books, links = {}, today, now = Date.now(), fetchFn = fetch, budget = Infinity, onlyReading = false }) {
   const old = await readRows(db, link.profile).catch(() => []);
   try {
     const token = await accessToken(clientId, link.refresh_token, fetchFn);
-    const rows = await readAccount({ api: client(token.access, fetchFn), books, links, old, today, now, budget: budget - 1 });
+    const rows = await readAccount({ api: client(token.access, fetchFn), books, links, old, today, now, budget: budget - 1, onlyReading });
     await writeRows(db, link.profile, rows);
     await db.prepare("UPDATE spotify_links SET refresh_token = ?2, checked = ?3, error = '' WHERE user_id = ?1").bind(link.user_id, token.refresh, now).run();
     return rows;
@@ -194,7 +210,7 @@ export async function refreshAccount(db, link, { clientId, books, links = {}, to
 const REFRESH_BUDGET = 40;          // requests to Spotify per "Aktualisieren" (Cloudflare: about 50 per call)
 const REFRESH_PAUSE = 30 * 1000;    // at most every 30 s per account
 
-// "Aktualisieren" in the app: read your own account now. The app sends your books ([title, author, shelf]),
+// "Aktualisieren" in the app: read the playlists of the books you are reading now (the rest: engine at night). The app sends your books ([title, author, shelf]),
 // your choices (settings.spotify_links) and its today. → { ok, playlists } or { error }
 export async function refreshMine(db, user, env, body, { fetchFn = fetch, now = Date.now() } = {}) {
   const link = await db.prepare("SELECT * FROM spotify_links WHERE user_id = ?1").bind(user.id).first().catch(() => null);
@@ -210,7 +226,7 @@ export async function refreshMine(db, user, env, body, { fetchFn = fetch, now = 
   }
   const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today || "") ? body.today : new Date(now).toISOString().slice(0, 10);
   try {
-    const rows = await refreshAccount(db, link, { clientId: env.SPOTIFY_CLIENT_ID, books, links, today, now, fetchFn, budget: REFRESH_BUDGET });
+    const rows = await refreshAccount(db, link, { clientId: env.SPOTIFY_CLIENT_ID, books, links, today, now, fetchFn, budget: REFRESH_BUDGET, onlyReading: true });
     return { ok: true, playlists: rows.length };
   } catch (error) {
     return { error: error.expired ? "Die Spotify-Anmeldung ist abgelaufen. Bitte neu verbinden." : `Spotify: ${error.message}` };

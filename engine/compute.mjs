@@ -11,7 +11,8 @@
 //      reviews (review_notes), Hardcover (hardcover_books and your Hardcover library), series volumes
 //      (series_volumes). The same server files as the app (server/*.js), the same tables.
 //   2. Prepare each profile's books exactly like the app (export + data copy + Goodreads widget + settings).
-//   2a. Audiobook progress from the Spotify playlists of connected accounts (engine/spotify.mjs).
+//   2a. Audiobook progress from the Spotify playlists of connected accounts (engine/spotify.mjs). Audiobooks that
+//       are no book of yours yet get briefs, book DNA and a star estimate (lanes "spotify").
 //   3. Write one input file per profile for the Python engine (python_input.mjs), which computes the lanes,
 //      the wish list, "Passt das zu dir?" and the reading profile.
 //   4. Write Hardcover data, data for the app and a check report into the table engine_state.
@@ -62,6 +63,7 @@ const BRIEF_MINUTES = 15;              // time budget for the briefs per run
 const BRIEF_PAUSE_MS = 25_000;         // pause after every Groq request (Groq counts tokens per minute)
 const ALREADY_COMPUTED_HOURS = 6;          // the safety net does not compute if a run succeeded this recently
 export const catalogId = (key) => `v:${key}`;
+export const spotifyId = (key) => `s:${key}`;   // audiobook on a Spotify playlist, no book of yours yet
 
 // today as in the app (local time; TZ=Europe/Malta in the workflow)
 export function localToday(now = new Date()) {
@@ -239,6 +241,16 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       addition.push({ key: k, title: shortTitle(b), author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) });
     }
   }
+  // audiobooks on your Spotify playlists that are no book of yours yet: briefs and book DNA like your books
+  for (const p of prepared) {
+    for (const b of p.spotifyBooks || []) {
+      if (!b.title || !b.author) continue;
+      const k = candidateKey(b.title, b.author);
+      if (listedKeys.has(k)) continue;
+      listedKeys.add(k);
+      addition.push({ key: k, title: b.title, author: b.author, year: 0, dnaKey: bookKey(b.title, b.author) });
+    }
+  }
   if (addition.length) {
     const pending = (await missingBriefs(db, addition, now)).filter((b) => !briefOk.has(groups.of(b.key)));
     briefTodo.unshift(...pending);   // your books first
@@ -253,6 +265,12 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     const ids = new Set(mine.map((b) => b.id));
     for (const b of [...mine, ...p.current.filter((c) => !ids.has(c.id))]) {
       if (!seenDna.has(b.id)) { seenDna.add(b.id); dnaBooks.push({ id: b.id, title: b.title, author: b.author, year: b.year }); }
+    }
+  }
+  for (const p of prepared) {
+    for (const b of p.spotifyBooks || []) {
+      const id = spotifyId(candidateKey(b.title, b.author));
+      if (b.author && !seenDna.has(id)) { seenDna.add(id); dnaBooks.push({ id, title: b.title, author: b.author, year: null }); }
     }
   }
   for (const b of pool) dnaBooks.push({ id: poolId(b.key), title: b.title, author: b.author, year: b.year || null });
@@ -391,6 +409,13 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const catalogCandidates = catalog.filter((b) => !seriesOnly.has(b.key)).map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || null, pages: null, langs: [],
     source: "catalog", origin: b.source, dnaId: catalogId(b.key), hc: hcInfo[b.key] || null }));
 
+  // your Spotify audiobooks (origin "spotify": Python only estimates them, in their own row on Vorschläge)
+  const spotifyCandidates = (p) => (p.spotifyBooks || []).filter((b) => b.author).map((b) => {
+    const key = candidateKey(b.title, b.author);
+    return { key, title: b.title, author: b.author, year: null, pages: null, langs: [], source: "spotify", origin: "spotify",
+      dnaId: spotifyId(key), hc: hcInfo[key] || null };
+  });
+
   // 3. + 4. learn and save per profile
   for (const p of prepared) {
     const started = Date.now();
@@ -427,7 +452,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (outputDir) {
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
-        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: catalogCandidates, briefs, groups, seriesOnly, titlesOf, trending })));
+        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;

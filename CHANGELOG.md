@@ -3,6 +3,16 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.5 (December 2026)
+- "Aktualisieren" reads only the Spotify playlists of the books you are reading (fits into one call: Cloudflare
+  allows about 50 requests); everything else the engine reads at night, in the order "Lese ich", your other books,
+  the rest (`readAccount` onlyReading in `server/spotify_read.js`). Album lengths count one request per 50 tracks.
+- Playlist names like "Der Räuber Hotzenplotz 1: Der Räuber Hotzenplotz" give the title after the colon.
+- Audiobooks on your Spotify playlists that are no book of yours yet get a brief and book DNA like your books, and
+  the engine estimates your stars for them (lanes result `spotify`, origin "spotify" in the Python input; not in the
+  other lanes). Vorschläge sorts the row "Auf deinen Spotify-Playlists" by that estimate (`shelflessBooks` in
+  `stats/spotify_progress.js`, shared by app and engine).
+
 ## 4.13.4 (December 2026)
 - Spotify audiobooks that are no book of yours yet already get their progress: the engine gives such a playlist
   (at most 3 albums, one with 30+ tracks) the key of its clean title (`keyOf` in `server/spotify_read.js`). Once you

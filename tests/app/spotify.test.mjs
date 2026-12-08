@@ -1,7 +1,7 @@
 // Audiobook progress from Spotify playlists (stats/spotify_progress.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bookTitleOf, explainMatch, fits, isAudiobook, matchBook, mergeProgress, percentOf, spotifyEntries } from "../../public/js/stats/spotify_progress.js";
+import { bookTitleOf, explainMatch, fits, isAudiobook, shelflessBooks, matchBook, mergeProgress, percentOf, spotifyEntries } from "../../public/js/stats/spotify_progress.js";
 
 const MIN = 60_000;
 
@@ -65,6 +65,7 @@ test("whole title inside the name counts for books you read or want to read; the
 });
 
 test("book title for Merken from a playlist or album name", () => {
+  assert.equal(bookTitleOf("Der Räuber Hotzenplotz 1: Der Räuber Hotzenplotz"), "Der Räuber Hotzenplotz");
   assert.equal(bookTitleOf("Die Säulen der Erde (Ungekürzt)"), "Die Säulen der Erde");
   assert.equal(bookTitleOf("Die Chroniken von Narnia Band 06: Der silberne Sessel"), "Der silberne Sessel");
   assert.equal(bookTitleOf("The things we leave unfinished [Eine Familie. Zwei Geschichten. (Ungekürzte Lesung)]"), "The things we leave unfinished");
@@ -77,4 +78,17 @@ test("isAudiobook: few albums, one with many tracks; music and old rows without 
   assert.ok(!isAudiobook([{ tracks: 40 }, { tracks: 40 }, { tracks: 40 }, { tracks: 40 }]), "4 albums = music");
   assert.ok(!isAudiobook([{ name: "Momo" }]), "stored before 4.13.3: no count yet");
   assert.ok(!isAudiobook([]));
+});
+
+test("shelflessBooks: audiobooks that are no book of yours yet, not music, not your choice \"kein Hörbuch\"", () => {
+  const album = (name, tracks, artists = ["Ken Follett"]) => ({ name, tracks, artists, ms: 60 * MIN });
+  const playlists = [
+    { id: "a", name: "Die Säulen der Erde (Ungekürzt)", book_key: "diesäulendererde", albums: [album("Die Säulen der Erde", 80)], history: [["2026-12-08", 15 * MIN]] },
+    { id: "b", name: "Momo", book_key: "momo", albums: [album("Momo", 40, ["Michael Ende"])], history: [] },
+    { id: "c", name: "Lieblingssongs", book_key: "", albums: [album("Abbey Road", 17, ["The Beatles"])], history: [] },
+    { id: "d", name: "Mansfield Park", book_key: "mansfieldpark", albums: [album("Mansfield Park", 60, ["Jane Austen"])], history: [] },
+  ];
+  const books = [{ title: "Momo", author: "Michael Ende", shelf: "to-read" }];
+  assert.deepEqual(shelflessBooks(playlists, { d: "" }, books),
+    [{ title: "Die Säulen der Erde", author: "Ken Follett", playlist: "Die Säulen der Erde (Ungekürzt)", pct: 75 }]);
 });

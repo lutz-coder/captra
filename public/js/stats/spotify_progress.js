@@ -86,7 +86,9 @@ export const matchBook = (playlist, books) => explainMatch(playlist, books).key;
 export function bookTitleOf(name) {
   let t = String(name || "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\b(ungekürzt|gekürzt|hörbuch|audiobook|unabridged)\b/gi, " ");
   const series = /^(.*\b(band|teil|folge|vol\.?|volume|buch)\s*\d+)\s*[:–—-]\s*(.+)$/i.exec(t.trim());
+  const numbered = /^(.*\D)\s+\d+\s*:\s*(.+)$/.exec(t.trim());   // "Der Räuber Hotzenplotz 1: Der Räuber Hotzenplotz"
   if (series) t = series[3];
+  else if (numbered) t = numbered[2];
   return t.replace(/\s+/g, " ").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").trim();
 }
 
@@ -134,4 +136,28 @@ export function mergeProgress(own, extra) {
     result[key] = [...mine, ...byDay.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   }
   return result;
+}
+
+// the artist on every album of the playlist (the author; the narrator changes less often across parts), else the first
+export function authorOf(albums) {
+  const all = (albums || []).map((a) => a.artists || []);
+  return (all[0] || []).find((name) => all.every((list) => list.includes(name))) || (all[0] || [])[0] || "";
+}
+
+// Audiobook playlists that are no book of yours yet (not chosen "kein Hörbuch"): [{ title, author, playlist, pct }].
+// The app shows them on Vorschläge, the engine looks them up (brief, book DNA) and estimates your stars.
+export function shelflessBooks(playlists, links = {}, books = []) {
+  const own = new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
+  const out = [];
+  const seen = new Set();
+  for (const p of playlists || []) {
+    const key = p.id in links ? links[p.id] : p.book_key;
+    if ((p.id in links && !key) || (key && own.has(key)) || (!key && !isAudiobook(p.albums))) continue;
+    const title = bookTitleOf(p.name) || bookTitleOf(((p.albums || [])[0] || {}).name);
+    if (!title || own.has(titleKey(title)) || seen.has(titleKey(title))) continue;
+    seen.add(titleKey(title));
+    const last = (p.history || [])[(p.history || []).length - 1];
+    out.push({ title, author: authorOf(p.albums), playlist: p.name, pct: last ? percentOf(totalMs(p), last[1]) : null });
+  }
+  return out;
 }

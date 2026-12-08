@@ -3,6 +3,19 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.12.2 (December 2026)
+- Book window of a suggestion: one choice instead of two. The shelves in "Bei dir" ("Will ich lesen", "Lese ich",
+  "Gelesen", "Abgebrochen") replace the suggestion's "Will ich lesen" and "Schon gelesen"; "Später" and "Nicht für
+  mich" sit right under them (`setPopupShelfActions` in `ui/book_popup.js`). "Will ich lesen" there still teaches the
+  suggestions (feedback "saved"). The suggestion cards on the page keep their buttons.
+- Series: a series only the AI names is dropped when Hardcover knows every one of its books and names no series for
+  any ("The Midnight Train" / "The Midnight Library": same author, no series). Report: "Reihe der KI verworfen".
+- "Gerade lese ich": the engine also measures a factor for your pace after an entry (×1 … ×1,5, `FACTORS` in
+  `entry_progress.py`; the 4.12 report showed the forecast 13 % too short: you read faster later in a book). The
+  app (`entry.factor`, `ENTRY_FACTOR`) and the year forecast use it; ×1 changes nothing.
+- Entdecken: tiles that looked alike got their own icons: Strenge-Meter a scale, Autor:innen a quill, Alle Bücher
+  a stack of books.
+
 ## 4.12.1 (December 2026)
 - Series: an omnibus counts as all its volumes ("Die New-York-Trilogie" = 3 of 3): Goodreads "#1-3", a title (or
   original title) that is the series' name, or words like "Trilogie", "Sammelband", "Box Set" (`omnibusOf` in

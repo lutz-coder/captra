@@ -252,8 +252,9 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
             d = details.get(hc_id) or {}
             volume = d.get("volume") or 0
             good = bool(d.get("series")) and volume >= 1 and float(volume).is_integer()
+            # n -1: Hardcover sent nothing for this book (unknown); n 0 with no name: Hardcover knows it, no series
             for key in ids[hc_id]:
-                rows.append([key, d.get("series") if good else "", volume if good else 0, now])
+                rows.append([key, d.get("series") if good else "", volume if good else (0 if d else -1), now])
                 saved[key] = {"key": key, "name": rows[-1][1], "n": rows[-1][2]}
         write(d1, "INSERT OR REPLACE INTO hc_series", ["key", "name", "n", "checked"], rows)
     # at least two books by the same author in the same series → take it into book_facts (only where there is none).
@@ -277,6 +278,17 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
             d1("UPDATE book_facts SET n = ? WHERE key = ?", [z["n"], z["key"]])
             result["fixed"] = result.get("fixed", 0) + 1
             result.setdefault("korrigiert", []).append(f"{str(z['key']).split('|')[0]} ({f['series']} {_num(f['n'])} → {_num(z['n'])})")
+    # A series only the AI knows, while Hardcover knows every one of its books and names no series for any of them
+    # ("The Midnight Train" and "The Midnight Library": same author, not a series) → the AI's series is dropped
+    by_series = {}
+    for key, f in facts.items():
+        if f["series"]:
+            by_series.setdefault((name_of(key), normal_title(f["series"])), []).append(key)
+    for (author, _), keys in by_series.items():
+        if all(k in saved and not saved[k]["name"] and float(saved[k]["n"] or 0) == 0 for k in keys):
+            for k in keys:
+                d1("UPDATE book_facts SET series = '', n = 0 WHERE key = ?", [k])
+                result.setdefault("verworfen", []).append(f"{str(k).split('|')[0]} ({facts[k]['series']})")
     new_ones = [z for z in saved.values() if z["name"] and not (facts.get(z["key"]) or {}).get("series")]
     for z in new_ones:
         author = name_of(z["key"])
@@ -590,6 +602,9 @@ def report_text(b):
                  + (f" · Fehler: {re_['error']}" if re_.get("error") else ""))
         if re_.get("korrigiert"):
             z.append(f"  - Bandnummer von Hardcover statt KI: {', '.join(re_['korrigiert'][:15])}" + (f" und {len(re_['korrigiert']) - 15} weitere" if len(re_["korrigiert"]) > 15 else ""))
+        if re_.get("verworfen"):
+            z.append(f"  - Reihe der KI verworfen (Hardcover kennt die Bücher, keine Reihe): {', '.join(re_['verworfen'][:15])}"
+                     + (f" und {len(re_['verworfen']) - 15} weitere" if len(re_["verworfen"]) > 15 else ""))
         if re_.get("zugeordnet"):
             z.append(f"  - zugeordnet: {', '.join(re_['zugeordnet'][:15])}" + (f" und {len(re_['zugeordnet']) - 15} weitere" if len(re_["zugeordnet"]) > 15 else ""))
         if re_.get("single"):

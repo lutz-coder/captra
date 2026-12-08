@@ -11,7 +11,8 @@ started. Error = predicted minus real pages, as a share of the book. Also in the
   - "4.7: Eintrag als Mindestwert": the old way (entry only dropped the slow paces). Its bias shows how far it ran ahead.
   - "ohne Eintrag": the forecast from the start alone (what the app shows as "erwartet").
 The sigma with the smallest average error goes to the app (and to the year forecast, forecast_open.py). With too few
-pairs the default stays.
+pairs the default stays. Since 4.12.2 also a factor for the pace after the entry (×1 … ×1,5): if you read faster
+later in a book than up to your entry, a factor above 1 fits better; ×1 changes nothing.
 """
 
 import numpy as np
@@ -19,7 +20,9 @@ import numpy as np
 from reading_pace import _history, _ordinal, draw
 
 SIGMAS = (0.1, 0.3, 0.5, 0.8, 1.2, 2.0, 5.0)
+FACTORS = (1.0, 1.1, 1.2, 1.3, 1.5)   # pace after the entry × factor (4.12.2: the report showed -13 %, faster later on)
 DEFAULT_SIGMA = 0.8          # like ENTRY_SIGMA in reading_forecast.js
+DEFAULT_FACTOR = 1.0         # like ENTRY_FACTOR
 NEARLY_DONE = 0.05           # like reading_forecast.js
 MIN_KEPT = 10                # like reading_forecast.js
 MIN_PAIRS = 6
@@ -52,9 +55,14 @@ def old_mid(grid, cap, floor):
     return float(np.quantile(kept, 0.5))
 
 
+def _comma(v):
+    return f"{v:g}".replace(".", ",")
+
+
 def _methods():
     return ([("4.7: Eintrag als Mindestwert", "old"), ("ohne Eintrag (= „erwartet“)", "prior")]
-            + [(f"Eintrag als Stand, Breite {s:g}".replace(".", ","), s) for s in SIGMAS])
+            + [(f"Eintrag als Stand, Breite {_comma(s)}" + (f", Tempo danach ×{_comma(f)}" if f != 1 else ""), (s, f))
+               for s in SIGMAS for f in FACTORS])
 
 
 def predict(kind, grid, pages, units_i, read_i, units_j):
@@ -67,8 +75,9 @@ def predict(kind, grid, pages, units_i, read_i, units_j):
         mid = weighted_mid(grid, nearly / units_i, 0, 0, None)
         pred = nearly if mid is None else mid * units_j
     else:
-        mid = weighted_mid(grid, np.inf, read_i / units_i, units_i, kind)
-        pred = read_i + mid * (units_j - units_i)
+        sigma, factor = kind
+        mid = weighted_mid(grid, np.inf, read_i / units_i, units_i, sigma)
+        pred = read_i + factor * mid * (units_j - units_i)
     return min(pred, pages)
 
 
@@ -103,18 +112,21 @@ def entry_progress(checkpoints, samples, groups, today):
                 errors[name].append((predict(kind, grid, pages, units_i, read_i, units_j) - read_j) / pages)
     n = len(weights)
     if n < MIN_PAIRS:
-        return {"sigma": DEFAULT_SIGMA, "pairs": n, "books": books,
+        return {"sigma": DEFAULT_SIGMA, "factor": DEFAULT_FACTOR, "pairs": n, "books": books,
                 "note": f"Zu wenige Einträge für den Test ({n} Paare, mindestens {MIN_PAIRS}): Breite {DEFAULT_SIGMA:g} bleibt."}
     w = np.array(weights)
     rows = []
     for name, kind in _methods():
         e = np.array(errors[name])
-        rows.append({"name": name, "sigma": kind if isinstance(kind, float) else None,
+        sigma, factor = kind if isinstance(kind, tuple) else (None, None)
+        rows.append({"name": name, "sigma": sigma, "factor": factor,
                      "error": float(np.average(np.abs(e), weights=w)), "bias": float(np.average(e, weights=w))})
     rows.sort(key=lambda r: r["error"])
     best = next(r for r in rows if r["sigma"] is not None)
-    return {"sigma": best["sigma"], "pairs": n, "books": books,
-            "rows": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()} for r in rows]}
+    # the table: the comparisons, every width at its best factor's neighbour ×1, and every factor at the chosen width
+    shown = [r for r in rows if r["sigma"] is None or r["factor"] == 1 or r["sigma"] == best["sigma"]]
+    return {"sigma": best["sigma"], "factor": best["factor"], "pairs": n, "books": books,
+            "rows": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()} for r in shown]}
 
 
 def report(e):
@@ -126,10 +138,10 @@ def report(e):
     pct = lambda v: f"{round(v * 100):+d} %".replace("+0 %", "0 %")   # noqa: E731
     rows = ["#### Gerade lese ich: Was dein eingetragener Lesestand sagt", "",
             f"Test an {e['pairs']} Paaren aus {e['books']} Büchern: aus einem Eintrag den nächsten (oder den Fertig-Tag) vorhergesagt. "
-            f"Gewählt: Breite {str(e['sigma']).replace('.', ',')}.", "",
+            f"Gewählt: Breite {_comma(e['sigma'])}, Tempo nach dem Eintrag ×{_comma(e.get('factor') or 1)}.", "",
             "| Rechnung | Ø daneben (Anteil des Buchs) | Tendenz (+ = Prognose zu weit) |", "|---|---|---|"]
     for r in e["rows"]:
-        chosen = " ← gewählt" if r["sigma"] == e["sigma"] else ""
+        chosen = " ← gewählt" if r["sigma"] == e["sigma"] and r.get("factor") == e.get("factor") else ""
         rows.append(f"| {r['name']}{chosen} | {round(r['error'] * 100)} % | {pct(r['bias'])} |")
     rows.append("")
     return rows

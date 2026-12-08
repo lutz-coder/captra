@@ -538,7 +538,8 @@ function paceMonteCarloExplain(label, p, n, narrowed = []) {
     parts.push("<p><strong>Pro Buch:</strong> "
       + "<span>Tempo &lt; 95 % Seiten ÷ Lesetage (sonst wärst du schon fertig).</span> "
       + `<span>Mit Eintrag: Gewicht = Glocke um dein Tempo, Breite ${num(m.entrySigma, 1)} ÷ √Lesetage bis zum Eintrag.</span> `
-      + "<span>Gelesen = Eintrag + Mitte × Lesetage danach.</span> "
+      + (m.entryFactor && m.entryFactor !== 1 ? `<span>Gelesen = Eintrag + ${num(m.entryFactor, 1)} × Mitte × Lesetage danach.</span> `
+        : "<span>Gelesen = Eintrag + Mitte × Lesetage danach.</span> ")
       + "<span>„erwartet“ = ohne deine Einträge.</span></p>"
       + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>dein Tempo</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
   }

@@ -93,6 +93,25 @@ class Since3213(unittest.TestCase):
         self.assertEqual(rows["faust|goethe"], ("Faust", 1), "another series (publisher's): AI stays")
         self.assertEqual(r["korrigiert"], ["tom sawyer (The Adventures of Tom and Huck 3 → 1)"])
 
+    def test_ai_series_dropped_when_hardcover_knows_every_book_without_one(self):
+        d1 = fake_d1()
+        now = 1_764_633_600_000
+        for key, series, n in [("the midnight library|haig", "Midnight", 1), ("the midnight train|haig", "Midnight", 2),
+                              ("eragon|paolini", "Eragon", 1), ("eldest|paolini", "Eragon", 2)]:
+            d1("INSERT INTO book_facts VALUES (?, ?, ?, '', 0, 0, ?)", [key, series, n, now])
+        for i, key in enumerate(["the midnight library|haig", "the midnight train|haig", "eragon|paolini"]):
+            d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", [key, json.dumps({"id": 31 + i}), now])
+
+        class HC:
+            def details(self, ids):   # Eragon: Hardcover sends nothing (unknown) → the AI's series stays
+                return {31: {"series": "", "volume": 0}, 32: {"description": "x"}}
+        r = lookup.fetch_series(d1, HC(), now, lambda: 0, 1)
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["the midnight train|haig"], ("", 0))
+        self.assertEqual(rows["the midnight library|haig"], ("", 0))
+        self.assertEqual(rows["eragon|paolini"], ("Eragon", 1))
+        self.assertEqual(len(r["verworfen"]), 2)
+
 
 class Since3211(unittest.TestCase):
     def test_hardcover_hit_with_other_volume_is_other_book(self):

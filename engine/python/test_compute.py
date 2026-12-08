@@ -681,7 +681,8 @@ class EntryProgress(unittest.TestCase):
         self.assertGreaterEqual(old_mid(grid, np.inf, 20), 20)
         # page 60 after 4 reading days (15/day), predicted 4 days later: the old way runs far ahead
         old = predict("old", grid, 1000, 4, 60, 8)
-        new = predict(0.3, grid, 1000, 4, 60, 8)
+        new = predict((0.3, 1.0), grid, 1000, 4, 60, 8)
+        self.assertGreater(predict((0.3, 1.3), grid, 1000, 4, 60, 8), new)   # factor: faster after the entry
         self.assertGreater(old, 300)
         self.assertLess(new, 200)
 
@@ -706,6 +707,7 @@ class EntryProgress(unittest.TestCase):
         best = e["rows"][0]
         self.assertLess(best["error"], old["error"])
         self.assertGreaterEqual(old["bias"], 0)   # the old way ran ahead
+        self.assertEqual(e["factor"], 1.0)        # steady pace in every book: no factor
         self.assertEqual(entry_progress([], samples, {}, "2026-12-08")["sigma"], 0.8)   # too few: the default
 
 

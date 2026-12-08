@@ -18,7 +18,7 @@ import { formatDate, today } from "../../data/dates.js";
 import { appId, appKey, setAppBook } from "../../stats/app_books.js";
 import { TAG_NAMES, hasTag } from "../../stats/dna.js";
 import { GENRES } from "../../stats/recommend.js";
-import { addOtherBooks, closeBook, openBook, setPopupExtra } from "../book_popup.js";
+import { addOtherBooks, closeBook, openBook, setPopupExtra, setPopupShelfActions } from "../book_popup.js";
 import { rebuild } from "../book_data.js";
 import { cover } from "../covers.js";
 import { el, esc, on, setHtml, setText } from "../dom.js";
@@ -390,6 +390,24 @@ function actionsHtml(b, { saved = false, mine = false } = {}) {
   return `<div class="recs-actions" data-rec-key="${esc(b.key)}" data-rec-title="${esc(b.title)}" data-rec-author="${esc(b.author)}">${buttons}${read}</div>`;
 }
 
+// In the book window a suggestion's choice sits in "Bei dir": the shelves ("Will ich lesen", "Gelesen" …) plus
+// "Später" and "Nicht für mich" right under them. Before 4.12.2 "Will ich lesen" was there twice.
+function popupActions(book) {
+  const entry = shown.get(book.id);
+  if (!entry || entry.match_kind !== "lane") return "";
+  const b = entry.b;
+  return `<div class="recs-actions bp-rec-actions" data-rec-key="${esc(b.key)}" data-rec-title="${esc(b.title)}" data-rec-author="${esc(b.author)}">`
+    + button("later", "Später") + button("never", "Nicht für mich") + "</div>";
+}
+
+// A shelf tapped in the book window of a suggestion: "Will ich lesen" counts as saved (learning signal, as the button did)
+function popupShelf(book, shelf) {
+  const entry = shown.get(book.id);
+  if (!entry || entry.match_kind !== "lane" || shelf !== TO_READ) return;
+  const b = entry.b;
+  settings.rec_feedback = { ...(settings.rec_feedback || {}), [b.key]: ["saved", today(), b.title, b.author, "shelf"] };
+}
+
 const tagsHtml = (b) => (b.tags || []).map((t) => TAG_NAMES[t]).filter(Boolean).slice(0, 4).map((w) => `<span class="recs-tag">${esc(w)}</span>`).join("");
 const reasonHtml = (text) => (text ? `<ul class="recs-reasons"><li>${esc(text[0].toUpperCase() + text.slice(1))}</li></ul>` : "");
 const onlineText = (b) => (b.online ? `online ★ ${comma(b.online, 1)}` : "");
@@ -403,7 +421,7 @@ function detailHtml(entry) {
     const tags = tagsHtml(b);
     return '<div class="bp-rec">'
       + `<div class="recs-head"><p class="recs-facts">${esc(facts)}</p></div>`
-      + (tags ? `<div class="recs-tags">${tags}</div>` : "") + reasonHtml(b.reason) + sp + actionsHtml(b) + "</div>";
+      + (tags ? `<div class="recs-tags">${tags}</div>` : "") + reasonHtml(b.reason) + sp + "</div>";   // buttons: in "Bei dir" (popupActions)
   }
   if (match_kind === "stack") {
     const facts = [b.wishlist || b.saved ? "auf „Will ich lesen“" : "", onlineText(b)].filter(Boolean).join(" · ");
@@ -475,6 +493,7 @@ export function setup() {
     redraw();
   });
   setPopupExtra((book) => (shown.has(book.id) ? detailHtml(shown.get(book.id)) : ""));
+  setPopupShelfActions(popupActions, popupShelf);
   on("click", "[data-rec-action]", (event, btn) => {
     const box = btn.closest("[data-rec-key]");
     const action = btn.dataset.recAction;

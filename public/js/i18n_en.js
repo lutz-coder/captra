@@ -1343,6 +1343,7 @@ export const EN = {
   "Tempo < 95 % Seiten ÷ Lesetage (sonst wärst du schon fertig).": "Pace < 95 % pages ÷ reading days (otherwise you would be done).",
   "Mit Eintrag: Gewicht = Glocke um dein Tempo, Breite {n1} ÷ √Lesetage bis zum Eintrag.": "With an entry: weight = bell around your pace, width {n1} ÷ √reading days until the entry.",
   "Gelesen = Eintrag + Mitte × Lesetage danach.": "Read = entry + middle × reading days after it.",
+  "Gelesen = Eintrag + {n1} × Mitte × Lesetage danach.": "Read = entry + {n1} × middle × reading days after it.",
   "„erwartet“ = ohne deine Einträge.": "“expected” = without your entries.",
   "{n1} Bücher, jedes nur mit den Büchern davor.": "{n1} books, each only with the books before.",
   "dein Tempo": "your pace",

@@ -332,3 +332,20 @@ test("engine input for the entry test: points per book (reading days, pages), th
   assert.ok(points.every((p) => !("title" in p)));
   assert.deepEqual(progressCheckpoints([read], [], {}, "2026-12-06", null), []);
 });
+
+test("reading now: the engine's factor for the pace after your entry", () => {
+  const grid = Array.from({ length: 99 }, (_, i) => 5 + i);
+  const books = [];
+  for (let i = 0; i < 8; i++) {
+    const start = addDays("2026-09-01", i * 10);
+    books.push(makeBook({ id: `b${i}`, title: `B${i}`, author: "A", shelf: "read", pages: 300, dateStarted: start, dateRead: addDays(start, 9), dateAdded: start }));
+  }
+  const book = makeBook({ id: "n", title: "Now", author: "A", shelf: "currently-reading", pages: 1000, dateStarted: "2026-11-30", dateAdded: "2026-11-30" });
+  const progress = { now: [["2026-12-03", 60, "page"]] };
+  const mc = (entry) => ({ today: "2026-12-06", entry, groups: { book: { p10: 10, p50: 30, p90: 100, grid, keep_app_range: false } } });
+  const plain = readingForecast(books, [book], {}, "2026-12-06", 300, 30, mc({ sigma: 0.3, factor: 1 }), progress).items[0];
+  const faster = readingForecast(books, [book], {}, "2026-12-06", 300, 30, mc({ sigma: 0.3, factor: 1.5 }), progress).items[0];
+  assert.ok(Math.abs(faster.range.mid - 1.5 * plain.range.mid) < 1e-9);
+  assert.ok(faster.read > plain.read && faster.daysLeft <= plain.daysLeft);
+  assert.equal(faster.expectedOn("2026-12-05"), plain.expectedOn("2026-12-05"));   // "erwartet" stays without entries
+});

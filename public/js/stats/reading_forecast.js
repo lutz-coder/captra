@@ -52,7 +52,8 @@
 //    near yours get more weight (a log-normal bell around your pace), the others less. After one or two reading
 //    days the bell is wide (one evening says little), with more days it gets narrow (entryRange). How wide exactly
 //    the engine measures on your own entries (engine/python/entry_progress.py: from an earlier entry it predicts the
-//    later one or the finishing day) and sends it as `entry.sigma`.
+//    later one or the finishing day) and sends it as `entry.sigma`. It also measures whether you read faster after an
+//    entry than before it (later in the book): the pace after the entry × `entry.factor` (×1 = no change).
 //    4.7 counted an entry only as "at least": it only dropped the slow paces, so the forecast always ran ahead of you
 //    and every entry pushed it further. "erwartet" is now the forecast WITHOUT your entries: if you read faster than
 //    usual you are ahead of it, if slower behind.
@@ -70,6 +71,7 @@ export const MAX_DAYS = 3 * 365;    // no forecasting further than this
 export const NEARLY_DONE = 0.05;    // "actually already finished": then we calculate with 5 % left
 export const MC_MAX_AGE = 7;        // the engine's range is used up to this many days old
 export const ENTRY_SIGMA = 0.8;     // spread of one reading day's log pace (6.), until the engine has measured it
+export const ENTRY_FACTOR = 1;      // pace after your entry × this (6.), until the engine has measured it
 
 export const GROUP_LABELS = { book: "Bücher", audio: "Hörbücher" };
 
@@ -190,7 +192,8 @@ export function withPaceRange(paces, mc, today) {
     if (!p) { out[group] = p; continue; }
     const g = fresh && p.source === "own" ? mc.groups[group] : null;
     const usable = g && !g.note && g.p10 > 0 && g.p90 > 0;
-    const info = usable ? { ...g, engineDay: mc.today, keepApp: Boolean(g.keep_app_range), entrySigma: (mc.entry || {}).sigma || ENTRY_SIGMA } : null;
+    const info = usable ? { ...g, engineDay: mc.today, keepApp: Boolean(g.keep_app_range),
+      entrySigma: (mc.entry || {}).sigma || ENTRY_SIGMA, entryFactor: (mc.entry || {}).factor || ENTRY_FACTOR } : null;
     out[group] = info && !info.keepApp
       ? { ...p, rangeLow: Math.min(p.pace, g.p10), rangeHigh: Math.max(p.pace, g.p90), mc: info }
       : { ...p, rangeLow: p.low, rangeHigh: p.high, mc: info };
@@ -360,7 +363,10 @@ export function readingForecast(books, current, formats, today, typicalPages, fa
     let cond = prior;
     if (engine && entry) {
       const cap = almostThrough || anchor.units <= 0 ? Infinity : (nearlyDone - anchor.pages) / anchor.units;
-      cond = entryRange(pace.mc.grid, cap, entry.units > 0 ? entry.pages / entry.units : 0, entry.units, pace.mc.entrySigma);
+      // the pace after the entry: the engine's measured factor (you may read faster later in a book, see 6.)
+      const factor = pace.mc.entryFactor || ENTRY_FACTOR;
+      const r = entryRange(pace.mc.grid, cap / factor, entry.units > 0 ? entry.pages / entry.units : 0, entry.units, pace.mc.entrySigma);
+      cond = r && { ...r, low: r.low * factor, mid: r.mid * factor, high: r.high * factor };
     }
     let slowEstimate = false;
     let usedPace;

@@ -67,6 +67,16 @@ export function setPopupExtra(fn) {
   extraFn = fn || (() => "");
 }
 
+// ... and buttons under the shelves in "Bei dir" (a suggestion: "Später", "Nicht für mich"), so a suggestion has ONE
+// choice: the shelves are "Will ich lesen", "Gelesen" & co., these are what only a suggestion needs.
+// fn(book) returns HTML or "". onShelf(book, shelf) hears a tapped shelf (the suggestions learn "Will ich lesen" from it).
+let shelfActionsFn = () => "";
+let shelfHook = () => {};
+export function setPopupShelfActions(fn, onShelf = null) {
+  shelfActionsFn = fn || (() => "");
+  shelfHook = onShelf || (() => {});
+}
+
 // Close the page completely (also the books opened before it)
 export function closeBook() {
   trail.length = 0;
@@ -219,7 +229,7 @@ function appEntryHtml(book) {
       + `<input type="date" value="${esc(started)}" max="${esc(shelf === READ && !undated && dateRead ? dateRead : today())}" data-bp-start aria-label="Angefangen am"></div></div>`
     : "";
   return '<section class="bp-section bp-app"><h3>Bei dir</h3>'
-    + `<div class="segmented bp-shelves">${shelfButtons}</div>${starsRow}${startRow}${dateRow}`
+    + `<div class="segmented bp-shelves">${shelfButtons}</div>${shelfActionsFn(book) || ""}${starsRow}${startRow}${dateRow}`
     + `<p class="note bp-source">${note}</p></section>`;
 }
 
@@ -490,7 +500,11 @@ export function setup() {
     button.remove();
   });
   // add in the app
-  on("click", "#book-popup [data-bp-shelf]", (event, button) => saveAppEntry({ shelf: button.dataset.bpShelf }));
+  on("click", "#book-popup [data-bp-shelf]", (event, button) => {
+    const book = find(openId);
+    if (book) shelfHook(book, button.dataset.bpShelf);
+    saveAppEntry({ shelf: button.dataset.bpShelf });
+  });
   on("click", "#book-popup [data-bp-star]", (event, button) => tapStar(Number(button.dataset.bpStar)));
   on("change", "#book-popup [data-bp-date]", (event, input) => { if (input.value) saveAppEntry({ dateRead: input.value }); });
   on("change", "#book-popup [data-bp-start]", (event, input) => { if (input.value) saveStart(input.value); });

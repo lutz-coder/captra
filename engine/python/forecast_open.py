@@ -22,7 +22,7 @@ from datetime import date
 
 import numpy as np
 
-from entry_progress import DEFAULT_SIGMA
+from entry_progress import DEFAULT_FACTOR, DEFAULT_SIGMA
 from reading_pace import _history, _prepare, draw
 
 HALF_LIVES = (60, 180, None)
@@ -37,6 +37,7 @@ def pace_config(reading):
     g = groups.get("book") or groups.get("audio") or {}
     config = {k: g[k] for k in DEFAULT_PACE} if all(k in g for k in DEFAULT_PACE) and g.get("window") else dict(DEFAULT_PACE)
     config["entry_sigma"] = ((reading or {}).get("entry") or {}).get("sigma") or DEFAULT_SIGMA
+    config["entry_factor"] = ((reading or {}).get("entry") or {}).get("factor") or DEFAULT_FACTOR
     return config
 
 
@@ -113,7 +114,7 @@ def pace_pool(samples, at, config, rng, draws=POOL):
     return pools
 
 
-def finished_open(books, pools, horizon, rng, draws, sigma=DEFAULT_SIGMA):
+def finished_open(books, pools, horizon, rng, draws, sigma=DEFAULT_SIGMA, factor=DEFAULT_FACTOR):
     """books: [{group, pages, units, entered, entry_units}] → how many of them are finished within `horizon` days,
     `draws` times. Each book draws its own pace (conditioned on what is known), open books of a kind share the day.
     entered/entry_units: your last entry (pages, reading units until then): where you were, and how fast."""
@@ -127,12 +128,13 @@ def finished_open(books, pools, horizon, rng, draws, sigma=DEFAULT_SIGMA):
         after = max(0.0, b["units"] - entry_units) if entered > 0 else b["units"]
         nearly = b["pages"] * (1 - NEARLY_DONE)
         cap = (nearly - entered) / after if after > 0 and entered < nearly else np.inf
-        kept = pool[(pool > 0) & (pool < cap)]
+        f = factor if entered > 0 else 1.0   # after your entry: the measured factor (entry_progress.py), like the app
+        kept = pool[(pool > 0) & (pool < cap / f)]
         if len(kept) < 10:
             # open longer than any pace allows: nearly done
-            kept = np.array([min(cap * 0.999, float(pool.min()))])
+            kept = np.array([min(cap / f * 0.999, float(pool.min()))])
         weights = entry_weights(kept, entered / entry_units, entry_units, sigma) if entered > 0 and entry_units > 0 else None
-        p = rng.choice(kept, size=draws, p=weights)
+        p = rng.choice(kept, size=draws, p=weights) * f
         paces.append(p)
         left.append(np.maximum(b["pages"] * NEARLY_DONE, b["pages"] - entered - p * after))
     paces, left = np.array(paces).T, np.array(left).T          # (draws, books)
@@ -222,6 +224,7 @@ def simulate_open(inp, counts, first, days_left, half_life, pace_config, rng, dr
               "entered": float(b.get("entered") or 0), "entry_units": float(b.get("entry_units") or 0)}
              for b in inp.get("open_books") or []]
     sigma = pace_config.get("entry_sigma") or DEFAULT_SIGMA
-    opened = finished_open(books, pools, days_left, rng, draws, sigma) if pools else np.zeros(draws)
+    factor = pace_config.get("entry_factor") or DEFAULT_FACTOR
+    opened = finished_open(books, pools, days_left, rng, draws, sigma, factor) if pools else np.zeros(draws)
     starts, news = new_counts(periods_of(inp), first, today, days_left)
     return opened + draw_new(starts, news, today, half_life, rng, draws), len(books)

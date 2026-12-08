@@ -76,6 +76,25 @@ export function withFirstYear(book) {
 }
 
 const GOODREADS = /\(([^()]*?),?\s*#\s*(\d+(?:\.\d+)?)\)\s*$/;
+// Goodreads omnibus: "The New York Trilogy (The New York Trilogy, #1-3)"
+const GOODREADS_RANGE = /\(([^()]*?),?\s*#\s*(\d+)\s*[-–]\s*(\d+)\)\s*$/;
+const OMNIBUS_WORDS = /\b(trilog(?:y|ie)|tetralog(?:y|ie)|sammelband|gesamtausgabe|omnibus|box\s*set|boxed\s*set|complete\s+series)\b/i;
+const plainTitle = (text) => String(text || "").replace(/\([^()]*\)\s*$/, "").toLocaleLowerCase("de").normalize("NFKD")
+  .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/^(the|die|der|das) /, "").trim();
+
+// Is the book several volumes in one (omnibus)? → { from, to } (to null = up to the last volume) or null.
+// Goodreads "#1-3"; or the title (also the original title) is the series' name ("Die New-York-Trilogie" =
+// "The New York Trilogy"); or words like "Trilogie", "Sammelband", "Box Set". seriesNames: names of the series.
+export function omnibusOf(book, seriesNames = []) {
+  const title = String((book && book.title) || "");
+  const range = title.match(GOODREADS_RANGE);
+  if (range && Number(range[3]) > Number(range[2])) return { from: Number(range[2]), to: Number(range[3]) };
+  const own = [plainTitle(title), plainTitle(originalOf(book))].filter(Boolean);
+  const names = seriesNames.map(plainTitle).filter(Boolean);
+  if (own.some((t) => names.includes(t))) return { from: 1, to: null };
+  if (OMNIBUS_WORDS.test(title.replace(/\([^()]*\)\s*$/, "")) || OMNIBUS_WORDS.test(originalOf(book))) return { from: 1, to: null };
+  return null;
+}
 const VOLUME = /(?:\bBand|\bBd\.|\bTeil|\bVol\.?|\bVolume|\bBook)\s*(\d+)\b/i;
 
 // { name, n } or null. dna may be missing.
@@ -83,6 +102,8 @@ export function seriesOf(book, dna = null) {
   const title = String((book && book.title) || "");
   const fromTitle = title.match(GOODREADS);
   if (fromTitle) return { name: fromTitle[1].trim(), n: Number(fromTitle[2]) };
+  const range = title.match(GOODREADS_RANGE);
+  if (range) return { name: range[1].trim(), n: Number(range[2]) };   // omnibus: its first volume (omnibusOf)
   // the targeted lookup (ui/series.js) counts before the book DNA
   const asked = book && book.author ? seriesLookup(book) : null;
   if (asked && Number(asked.n) > 0) return { name: String(asked.name || ""), n: Number(asked.n) };

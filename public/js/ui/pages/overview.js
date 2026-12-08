@@ -334,23 +334,19 @@ function monteCarloExplain(fc) {
   const n = m.keepApp ? 5 : 4;
   const chosenRow = m.calibration.find((r) => r.name === m.method) || {};
   const parts = [`<p><strong>${n}. Monte Carlo</strong> (${variantName(chosenRow)}): `
-    + `<span>Die Engine spielt die ${fc.daysLeft} Tage bis Silvester 4000-mal durch, jedes Mal mit zufällig gezogenen Abschnitten aus deinen echten Lesetagen.</span> `
-    + (m.withOpen
-      ? `<span>Deine ${num(m.openNow)} angefangenen Bücher bekommen dabei jedes ein eigenes Tempo (wie bei „Gerade lese ich“), aus der Vergangenheit zählen nur Bücher, die in so einem Abschnitt angefangen und beendet wurden.</span> `
-      : "")
-    + `<span>Noch ${num(m.p10, 0)} bis ${num(m.p90, 0)} Bücher, Mitte ${num(m.p50, 0)}.</span> `
-    + (m.keepApp
-      ? "<span>Im Test unten war die bisherige Spanne besser, deshalb bleibt sie. Monte Carlo gibt hier nur die Chance fürs Ziel.</span>"
-      : `<span>Bis Silvester:</span> <strong>${fc.low}–${fc.high}</strong>, <span>Mitte</span> <strong>${fc.total}</strong>.`)
+    + `<span>4000 × ${fc.daysLeft} Tage aus deinen Lesetagen gezogen</span>`
+    + (m.withOpen ? ` <span>+ ${num(m.openNow)} angefangene Bücher mit eigenem Tempo</span>` : "")
+    + ` → <span>noch ${num(m.p10, 0)}–${num(m.p90, 0)} Bücher, Mitte ${num(m.p50, 0)}.</span>`
+    + (m.keepApp ? " <span>Spanne aus 4. bleibt (Test unten), Monte Carlo nur für die Ziel-Chance.</span>"
+      : ` <span>Bis Silvester:</span> <strong>${fc.low}–${fc.high}</strong>, <span>Mitte</span> <strong>${fc.total}</strong>.`)
     + (m.scaled ? ` <span>Gerechnet am ${esc(m.engineDay)}, auf die Tage bis heute umgerechnet.</span>` : "") + "</p>"];
   if (m.calibration.length) {
     const chosen = (r) => (m.keepApp ? !r.block : r.name === m.method);
     const rows = m.calibration.map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${variantName(r)}</th>`
       + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 1)}</td></tr>`).join("");
-    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>An ${num(m.tests)} Zeitpunkten in deiner Vergangenheit, je ${num(m.horizon)} Tage vorausgerechnet, nur mit den Tagen davor.</span> `
-      + "<span>Wie oft lag das echte Ergebnis in der 80-%-Spanne?</span> "
-      + "<span>Gewählt wird die kleinste Wertung: Breite plus Strafe für jedes Buch außerhalb.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen</td><td>Ø Breite</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>${num(m.tests)} Zeitpunkte × ${num(m.horizon)} Tage, nur mit den Tagen davor.</span> `
+      + "<span>Wertung = Breite + Strafe pro Fehltreffer, die kleinste gewinnt.</span></p>"
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen (Soll 80 %)</td><td>Ø Breite</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   return parts.join("");
 }
@@ -531,30 +527,27 @@ function paceMonteCarloExplain(label, p, n, narrowed = []) {
   const chosen = (r) => (m.keepApp ? !r.window : r.window === m.window && r.half_life === m.half_life && r.smooth === m.smooth);
   const chosenRow = (m.calibration || []).find(chosen) || m;
   const parts = [`<p><strong>${n}. Monte Carlo, ${esc(label)}</strong> (${paceVariant(m)}): `
-    + "<span>Die Engine zieht 4000-mal das Tempo eines nächsten Buchs aus deinen beendeten Büchern.</span> "
-    + `<span>Langsam (10 %) ${num(m.p10, 1)}, Mitte ${num(m.p50, 1)}, schnell (90 %) ${num(m.p90, 1)} Seiten/Tag.</span> `
-    + (m.keepApp
-      ? "<span>Im Test unten war die bisherige Spanne besser, deshalb bleibt sie.</span>"
-      : "<span>Das langsame Tempo gibt das späte Datum, das schnelle das frühe, der mittlere Wert das wahrscheinlichste.</span>")
+    + "<span>4000 × Tempo eines nächsten Buchs, gezogen aus deinen beendeten</span> → "
+    + `<span>10 % ${num(m.p10, 1)} · 50 % ${num(m.p50, 1)} · 90 % ${num(m.p90, 1)} Seiten/Tag.</span>`
+    + (m.keepApp ? " <span>Spanne aus 1. bleibt (Test unten).</span>" : "")
     + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
   if (narrowed.length) {
     const rows = narrowed.map((i) => `<tr><th>${esc(shownTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
       + `<td>${i.range.entryPace ? num(i.range.entryPace, 1) : "–"}</td>`
       + `<td>${Math.round(i.range.kept * 100)} %</td><td>${num(i.range.low, 1)}–${num(i.range.high, 1)}</td><td>${num(i.range.mid, 1)}</td></tr>`).join("");
-    parts.push("<p><span>Pro Buch enger: Wer schon einige Lesetage dran ist und noch nicht fertig, liest nicht im schnellsten Tempo.</span> "
-      + "<span>Die Werte, mit denen du schon fertig wärst, fallen weg.</span> "
-      + "<span>Dein eingetragener Lesestand zeigt, ob dieses Buch schnell oder langsam läuft (Spalte „dein Tempo“): Werte nahe daran zählen mehr, je mehr Lesetage, desto mehr.</span> "
-      + "<span>Aus dem Rest kommen Spanne und Mitte für dieses Buch.</span> "
-      + "<span>Das „erwartet“ beim Lesestand rechnet ohne deine Einträge: Liest du schneller als üblich, liegst du davor.</span></p>"
+    parts.push("<p><strong>Pro Buch:</strong> "
+      + "<span>Tempo &lt; 95 % Seiten ÷ Lesetage (sonst wärst du schon fertig).</span> "
+      + `<span>Mit Eintrag: Gewicht = Glocke um dein Tempo, Breite ${num(m.entrySigma, 1)} ÷ √Lesetage bis zum Eintrag.</span> `
+      + "<span>Gelesen = Eintrag + Mitte × Lesetage danach.</span> "
+      + "<span>„erwartet“ = ohne deine Einträge.</span></p>"
       + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>dein Tempo</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   const rows = (m.calibration || []).filter((r, i) => i < 6 || !r.window || chosen(r)).map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${paceVariant(r)}</th>`
     + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 2)}</td></tr>`).join("");
   if (rows) {
-    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>An ${num(chosenRow.tests || m.tests)} deiner Bücher, jeweils nur mit den Büchern, die du vor seinem Start beendet hattest.</span> `
-      + "<span>Wie oft lag das echte Tempo in der 80-%-Spanne?</span> "
-      + "<span>Gewählt wird die kleinste Wertung: Breite plus Strafe für jedes Buch außerhalb.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen</td><td>schnell ÷ langsam</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
+    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>${num(chosenRow.tests || m.tests)} Bücher, jedes nur mit den Büchern davor.</span> `
+      + "<span>Wertung = Breite + Strafe pro Fehltreffer, die kleinste gewinnt.</span></p>"
+      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen (Soll 80 %)</td><td>schnell ÷ langsam</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
   return parts.join("");
 }

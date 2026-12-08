@@ -76,6 +76,23 @@ class Since3213(unittest.TestCase):
         self.assertEqual(rows["solo|fremd"], ("", 0), "nur ein Buch in der Reihe: keine Übernahme")
         self.assertEqual(lookup.fetch_series(d1, HC(), now, lambda: 0, 1)["asked"], 0, "schon gefragt")
 
+    def test_hardcover_volume_beats_the_ai_for_the_same_series(self):
+        d1 = fake_d1()
+        now = 1_764_633_600_000
+        for key, series, n in [("tom sawyer|twain", "The Adventures of Tom and Huck", 3), ("faust|goethe", "Faust", 1)]:
+            d1("INSERT INTO book_facts VALUES (?, ?, ?, '', 0, 0, ?)", [key, series, n, now])
+        d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", ["tom sawyer|twain", json.dumps({"id": 21}), now])
+        d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", ["faust|goethe", json.dumps({"id": 22}), now])
+
+        class HC:
+            def details(self, ids):
+                return {21: {"series": "Adventures of Tom and Huck", "volume": 1}, 22: {"series": "Reclams Universal-Bibliothek", "volume": 2}}
+        r = lookup.fetch_series(d1, HC(), now, lambda: 0, 1)
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["tom sawyer|twain"], ("The Adventures of Tom and Huck", 1))
+        self.assertEqual(rows["faust|goethe"], ("Faust", 1), "another series (publisher's): AI stays")
+        self.assertEqual(r["korrigiert"], ["tom sawyer (The Adventures of Tom and Huck 3 → 1)"])
+
 
 class Since3211(unittest.TestCase):
     def test_hardcover_hit_with_other_volume_is_other_book(self):

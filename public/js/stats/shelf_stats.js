@@ -9,7 +9,7 @@
 import { READ, READING, TO_READ, titleKey } from "../data/books.js";
 import { hasTag } from "./dna.js";
 import { GENRES, coreTitle } from "./recommend.js";
-import { askedSeriesOf, consistentVolumes, originalOf, seriesOf } from "./series.js";
+import { askedSeriesOf, consistentVolumes, omnibusOf, originalOf, seriesOf } from "./series.js";
 import { MOOD_MAP, MOOD_NAMES, moodKey } from "./community.js";
 
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
@@ -112,7 +112,7 @@ export function seriesProgress(books, dnaById, today, sizeOf = () => null) {
     if (!s || !(s.n >= 0)) continue;   // also #0 and #0.5 (prequels, e.g. Panem)
     const asked = askedSeriesOf(b);
     const names = [...new Set([asked && asked.name, s.name].filter(Boolean))];
-    const goodreadsName = (String(b.title || "").match(/\(([^()]*?),?\s*#\s*[\d.]+\)\s*$/) || [])[1] || "";
+    const goodreadsName = (String(b.title || "").match(/\(([^()]*?),?\s*#\s*[\d.]+(?:\s*[-–]\s*\d+)?\)\s*$/) || [])[1] || "";
     entries.push({ book: b, n: s.n, names, asked: asked ? asked.name : "", shown: goodreadsName.trim(), author: lastName(b.author) });
   }
   // Merge (union-find over the names, per author)
@@ -280,6 +280,14 @@ export function seriesProgress(books, dnaById, today, sizeOf = () => null) {
     for (const e of g.entries) {
       const old = byN.get(e.n);
       if (!old || rank[e.book.shelf] < rank[old.book.shelf] || (rank[e.book.shelf] === rank[old.book.shelf] && numbered(e) < numbered(old))) byN.set(e.n, e);
+    }
+    // Omnibus ("Die New-York-Trilogie", "#1-3"): one book, all its volumes. Free slots get the same book.
+    const seriesNames = [askedName, ...g.names, ...g.shownNames].filter(Boolean);
+    for (const e of [...byN.values()]) {
+      const omni = e.foreign ? null : omnibusOf(e.book, seriesNames);
+      if (!omni) continue;
+      const last = omni.to || (size && size.total > 0 ? size.total : null);
+      for (let n = omni.from; last && n <= last; n++) if (!byN.has(n)) byN.set(n, { ...e, n });
     }
     const stateOf = (book) => (book.shelf === READ ? "read" : book.shelf === READING ? "reading" : "wished");
     const chosen = new Set([...byN.values()].map((e) => e.book.id));

@@ -221,7 +221,10 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
     result = {"asked": 0, "new": 0}
     d1("CREATE TABLE IF NOT EXISTS hc_series (key TEXT PRIMARY KEY, name TEXT NOT NULL, n REAL NOT NULL, checked INTEGER NOT NULL)")
     saved = {z["key"]: z for z in d1("SELECT key, name, n FROM hc_series") or []}
-    without = [z["key"] for z in d1("SELECT key FROM book_facts WHERE series = ''") or [] if z["key"] not in saved]
+    # also books with a series from the AI: Hardcover's volume number wins when it names the same series (4.12.1:
+    # the AI put "Tom Sawyer" on volume 3 of "Adventures of Tom and Huck", Hardcover knows it is volume 1)
+    facts = {z["key"]: z for z in d1("SELECT key, series, n FROM book_facts") or []}
+    without = [k for k in facts if k not in saved]
     ids = {}
     for key, z in read(d1, "hardcover_books", "key", without, "key, data").items():
         try:
@@ -265,7 +268,16 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
     known_ids = {}
     for z in d1("SELECT key, series FROM book_facts WHERE series != ''") or []:
         known_ids.setdefault(name_of(z["key"]), []).append(z["series"])
-    new_ones = [z for z in saved.values() if z["name"]]
+    # the AI's series and Hardcover's are the same series, but the volume differs: Hardcover's number counts
+    for z in saved.values():
+        f = facts.get(z["key"])
+        if not z["name"] or not f or not f["series"] or not _similar_series(f["series"], z["name"]):
+            continue
+        if float(z["n"]).is_integer() and z["n"] >= 1 and float(f["n"] or 0) != float(z["n"]):
+            d1("UPDATE book_facts SET n = ? WHERE key = ?", [z["n"], z["key"]])
+            result["fixed"] = result.get("fixed", 0) + 1
+            result.setdefault("korrigiert", []).append(f"{str(z['key']).split('|')[0]} ({f['series']} {_num(f['n'])} → {_num(z['n'])})")
+    new_ones = [z for z in saved.values() if z["name"] and not (facts.get(z["key"]) or {}).get("series")]
     for z in new_ones:
         author = name_of(z["key"])
         same_new = sum(1 for y in new_ones if name_of(y["key"]) == author and same(y["name"], z["name"]))
@@ -280,6 +292,21 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
             result["new"] += 1
             result.setdefault("zugeordnet", []).append(show)
     return result
+
+
+def _num(n):
+    return str(int(n)) if float(n or 0).is_integer() else str(n)
+
+
+def _similar_series(a, b):
+    """Same series under two names? ("The Adventures of Tom and Huck" / "Adventures of Tom and Huck",
+    "Die Chroniken von Narnia" / "The Chronicles of Narnia"): one name contains the other, or a longer word is shared"""
+    if _similar(a, b):
+        return True
+    stop = {"the", "die", "der", "das", "and", "und", "von", "chronicles", "chroniken", "series", "reihe", "saga", "adventures", "abenteuer"}
+    wa = {w for w in normal_title(a).split() if len(w) >= 4 and w not in stop}
+    wb = {w for w in normal_title(b).split() if len(w) >= 4 and w not in stop}
+    return bool(wa & wb)
 
 
 def answer_short(text):
@@ -561,6 +588,8 @@ def report_text(b):
         z.append(f"- Reihen von Hardcover (wo die KI keine nannte): {re_['asked']} gefragt, {re_['new']} Bücher einer Reihe zugeordnet"
                  + (f", noch offen {re_['pending']}" if re_.get("pending") else "")
                  + (f" · Fehler: {re_['error']}" if re_.get("error") else ""))
+        if re_.get("korrigiert"):
+            z.append(f"  - Bandnummer von Hardcover statt KI: {', '.join(re_['korrigiert'][:15])}" + (f" und {len(re_['korrigiert']) - 15} weitere" if len(re_["korrigiert"]) > 15 else ""))
         if re_.get("zugeordnet"):
             z.append(f"  - zugeordnet: {', '.join(re_['zugeordnet'][:15])}" + (f" und {len(re_['zugeordnet']) - 15} weitere" if len(re_["zugeordnet"]) > 15 else ""))
         if re_.get("single"):

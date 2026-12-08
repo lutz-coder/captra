@@ -274,3 +274,18 @@ test("Narnia: a volume without number that collides with a numbered one moves to
   setSeriesLookup(null);
   assert.deepEqual(numbers, [2, 1, 3, 4, 5, 6]);
 });
+
+test("an omnibus counts as all its volumes: '#1-3', the series' name as title, 'Trilogie'", async () => {
+  const { omnibusOf, seriesSizeKey, setSeriesLookup } = await import("../../public/js/stats/series.js");
+  setSeriesLookup((b) => (b.title === "Die New-York-Trilogie" ? { name: "The New York Trilogy", n: 1, original: "The New York Trilogy" } : null));
+  assert.deepEqual(omnibusOf({ title: "The New York Trilogy (The New York Trilogy, #1-3)" }), { from: 1, to: 3 });
+  assert.deepEqual(omnibusOf({ title: "Die New-York-Trilogie", author: "Paul Auster" }, ["The New York Trilogy"]), { from: 1, to: null });
+  assert.equal(omnibusOf({ title: "Harry Potter und der Stein der Weisen (Harry Potter, #1)", author: "J.K. Rowling" }, ["Harry Potter"]), null);
+  const books = [makeBook({ id: "1", title: "Die New-York-Trilogie", author: "Paul Auster", shelf: READ, dateRead: "2026-12-01" })];
+  const sizes = { [seriesSizeKey("The New York Trilogy", "Paul Auster")]: { total: 3, finished: true } };
+  const [s] = seriesProgress(books, {}, "2026-12-08", (name, author) => sizes[seriesSizeKey(name, author)] || null);
+  assert.deepEqual(s.read, [1, 2, 3]);
+  assert.equal(s.next, null);
+  assert.equal(s.status, "fertig gelesen");
+  setSeriesLookup(null);
+});

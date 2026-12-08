@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.12.1 (December 2026)
+- Series: an omnibus counts as all its volumes ("Die New-York-Trilogie" = 3 of 3): Goodreads "#1-3", a title (or
+  original title) that is the series' name, or words like "Trilogie", "Sammelband", "Box Set" (`omnibusOf` in
+  `stats/series.js`, used by `seriesProgress`).
+- Series: Hardcover's volume number wins over the AI's when both name the same series ("Tom Sawyer" was volume 3
+  of "Adventures of Tom and Huck", it is volume 1). The engine now also asks Hardcover about books that already have
+  a series from the AI (`fetch_series` in `engine/python/lookup.py`); report: "Bandnummer von Hardcover statt KI".
+- "Wie alt waren deine Bücher beim Lesen?": the 5-star ring is white (it looked like an era colour), the legend says
+  "Ring: von dir mit 5 ★ bewertet"; the first month label ("Jan 2026") has the same colour as the others.
+- "Wie wird das berechnet?" (Monte Carlo, calibration, per book): shorter, as formulas.
+
 ## 4.12 (December 2026)
 - "Gerade lese ich": your entered progress is where you are, and it shows whether this book is going fast or slow.
   4.7 counted an entry only as "at least" (it dropped the slow paces), so the forecast always ran ahead of you and

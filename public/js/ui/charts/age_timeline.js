@@ -122,7 +122,7 @@ export function ageTimeline(box, data, booksById) {
 // legend: era colours
 export function eraLegend() {
   return Object.entries(ERA_NAMES).map(([era, name]) => `<span class="at-legend-item"><i class="at-key era-${era}"></i>${esc(name)}</span>`).join("")
-    + `<span class="at-legend-item"><i class="at-key at-five"></i>5 ★</span>`;
+    + `<span class="at-legend-item"><i class="at-key at-five"></i>Ring: von dir mit 5 ★ bewertet</span>`;
 }
 
 // A tap anywhere outside the card closes it (not only inside the chart)

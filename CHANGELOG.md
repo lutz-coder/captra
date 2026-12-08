@@ -3,6 +3,14 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.12.3 (December 2026)
+- New logo from Person 5 (VectorCraft, with shadows and a gloss), reproduced 1:1 (`app-icon/captra/v3/set3.py` in the
+  project files): app icons, favicon, apple-touch-icon (with `?v=` so phones fetch it again).
+- Person 5's dark logo (VectorCraft Untitled-3) for dark mode: the tab favicon (`icons/favicon.svg`) switches by itself
+  with the browser's light/dark mode (not in Safari), the logo in the header follows the app's mode
+  (`favicon-light.svg`, `favicon-dark.svg`). The home-screen icon stays light: web apps can't have a dark one on iOS.
+  The C2PA metadata of the VectorCraft export is removed (it made the SVG invalid).
+
 ## 4.12.2 (December 2026)
 - Book window of a suggestion: one choice instead of two. The shelves in "Bei dir" ("Will ich lesen", "Lese ich",
   "Gelesen", "Abgebrochen") replace the suggestion's "Will ich lesen" and "Schon gelesen"; "Später" and "Nicht für

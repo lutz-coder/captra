@@ -50,7 +50,14 @@ body.ready #loading { opacity: 0; pointer-events: none; }
   height: 72px; padding: 0 2rem;
 }
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 700; font-size: .95rem; white-space: nowrap; }
-.brand-icon { width: 26px; height: 26px; border-radius: 6px; display: block; }   /* the app icon (icons/favicon.svg) */
+.brand-icon { width: 26px; height: 26px; border-radius: 6px; display: block; }   /* the app icon: Person 5's light or dark logo, following the app's mode */
+.brand-dark { display: none; }
+:root[data-mode="dark"] .brand-light { display: none; }
+:root[data-mode="dark"] .brand-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .brand-light { display: none; }
+  :root:not([data-mode="light"]) .brand-dark { display: block; }
+}
 
 /* tabs: glass capsule in the middle, the active tab lies on a pill */
 .nav {

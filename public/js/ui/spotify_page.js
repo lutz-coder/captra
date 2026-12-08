@@ -1,6 +1,7 @@
 // Settings → Spotify-Hörbücher (your connection, your playlists and their books) and the Spotify list in
 // Settings → Zugänge (admin: allow people). Server: server/spotify.js; the engine reads the playlists at night.
 import { isAdmin, whoAmI } from "./access.js";
+import { openBook } from "./book_popup.js";
 import { el, esc, on, setHtml, setText } from "./dom.js";
 import { currentBooks } from "./forecasts.js";
 import { renderCurrentPage } from "./router.js";
@@ -98,6 +99,24 @@ export async function render() {
   renderLists(true);
 }
 
+// Book page, under "Lesestand": which of your playlists is this audiobook and how much is heard; choose another.
+// Only in your own profile and once the engine has read your playlists.
+export function bookSpotifyHtml(book) {
+  const own = Boolean(whoAmI().profile) && whoAmI().profile === currentProfile();
+  const lists = spotify.all();
+  if (!own || !lists.length) return "";
+  const key = titleKey(book.title);
+  const mine = spotify.playlistOf(key);
+  let info = "Keine Spotify-Playlist zugeordnet.";
+  if (mine) {
+    const last = (mine.history || [])[mine.history.length - 1];
+    const pct = last ? percentOf(totalMs(mine), last[1]) : null;
+    info = pct === null ? `Spotify: „${esc(mine.name)}“, noch kein Stand.` : `Spotify: „${esc(mine.name)}“, ${pct} % gehört (${esc(formatDate(last[0]))}).`;
+  }
+  const options = `<option value="">keine Playlist</option>${lists.map((p) => `<option value="${esc(p.id)}"${mine && mine.id === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}`;
+  return `<p class="bp-progress-last" id="bp-spotify">${info}<br><select data-spotify-book="${esc(key)}" aria-label="Spotify-Playlist">${options}</select></p>`;
+}
+
 // Settings → Zugänge: who asked for Spotify, who is allowed or connected
 async function renderAccess() {
   if (!isAdmin()) return;
@@ -135,6 +154,13 @@ export function setup() {
     await render();
     renderCurrentPage();
   }));
+  on("change", "[data-spotify-book]", (event, select) => {
+    spotify.linkBook(select.dataset.spotifyBook, select.value);
+    saveSettings();
+    const book = currentBooks().concat(state.books).find((b) => titleKey(b.title) === select.dataset.spotifyBook);
+    if (book) openBook(book.id);   // draws the open book page again, with the new progress
+    renderCurrentPage();
+  });
   on("change", "[data-spotify-link]", (event, select) => {
     settings.spotify_links = { ...(settings.spotify_links || {}), [select.dataset.spotifyLink]: select.value };
     saveSettings();

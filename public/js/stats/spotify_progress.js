@@ -14,9 +14,11 @@ import { READ, READING, TO_READ, titleKey } from "../data/books.js";
 const FILLER = new Set(["der", "die", "das", "the", "a", "an", "und", "and", "of", "ein", "eine", "hörbuch", "audiobook",
   "roman", "part", "volume", "folge", "ungekürzt", "gekürzt", "lesung", "unabridged", "teil", "cd", "band"]);
 
-export function words(text) {
+// keepSubtitle: for playlist and album names, where the real title often comes after the colon
+// ("Die Chroniken von Narnia Band 06: Der silberne Sessel")
+export function words(text, keepSubtitle = false) {
   let t = String(text || "").toLocaleLowerCase("de").replace(/\(.*?\)|\[.*?\]/g, " ");
-  t = t.split(/[:–—-]\s/)[0];   // drop the subtitle
+  if (!keepSubtitle) t = t.split(/[:–—-]\s/)[0];   // drop the subtitle of the book's title
   return (t.match(/[a-zäöüß0-9]+/g) || []).filter((w) => !FILLER.has(w));
 }
 
@@ -27,7 +29,7 @@ const lastName = (author) => (String(author || "").trim().split(/\s+/).pop() || 
 export function fits(title, author, name, artists) {
   const searched = words(title);
   if (!searched.length) return false;
-  const found = new Set(words(name));
+  const found = new Set(words(name, true));
   if (!searched.every((w) => found.has(w))) return false;
   const last = lastName(author);
   if (!artists) return true;

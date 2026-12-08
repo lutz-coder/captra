@@ -3,6 +3,13 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.13.2 (December 2026)
+- Spotify: the title after the colon of a playlist or album counts too ("Die Chroniken von Narnia Band 06: Der
+  silberne Sessel" was not matched); playlists not matched yet are matched again in the next run.
+- The app loads the Spotify progress again when you come back to it and on "Aktualisieren", not only at start.
+- Book page, under "Lesestand": which Spotify playlist belongs to the book and how much is heard; choose another
+  playlist right there (`bookSpotifyHtml` in `ui/spotify_page.js`).
+
 ## 4.13.1 (December 2026)
 - Sync between devices no longer loses entries: every device remembers which server state its value is based on
   (`base`). The server takes a change only while the entry is still at that state, otherwise it sends its newer

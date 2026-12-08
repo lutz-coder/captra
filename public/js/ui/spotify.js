@@ -12,7 +12,7 @@ let playlists = [];
 let loadedFor = "";
 let memo = { key: "", value: null };
 
-// Once per profile (again = after a change). → true if there are playlists (then redraw)
+// Once per profile; again = load anew (back in the app, "Aktualisieren"). → true if there are playlists (then redraw)
 export async function load({ again = false } = {}) {
   const profile = currentProfile();
   if (!profile || (!again && loadedFor === profile)) return false;
@@ -28,6 +28,21 @@ export async function load({ again = false } = {}) {
 }
 
 export const all = () => playlists;
+
+// The playlist that belongs to a book (your choice in the settings wins over the engine's match)
+export function playlistOf(key) {
+  const links = settings.spotify_links || {};
+  return playlists.find((p) => (p.id in links ? links[p.id] : p.book_key) === key) || null;
+}
+
+// Make playlist id (or none, "") the one of this book
+export function linkBook(key, id) {
+  const links = { ...(settings.spotify_links || {}) };
+  const before = playlistOf(key);
+  if (before && before.id !== id) links[before.id] = "";
+  if (id) links[id] = key;
+  settings.spotify_links = links;
+}
 
 export function allProgress() {
   const key = JSON.stringify([loadedFor, playlists.length, settings.own_progress, settings.spotify_links]);

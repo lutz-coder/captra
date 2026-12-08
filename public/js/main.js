@@ -156,6 +156,7 @@ async function refreshNow() {
     await refreshLive(true);
     await friendData.refresh(() => {}, true);   // the friends' shelves too, without waiting time
     await reactions.load(true);
+    await spotify.load({ again: true });
     label.textContent = fromDevice || books ? "Neues geholt" : "Aktuell";
     router.renderCurrentPage();
   } finally {
@@ -209,6 +210,7 @@ async function start() {
     if (document.visibilityState !== "visible" || !currentProfile()) return;
     await pullAndReload();
     if (await bookData.fetchBooks()) redraw();
+    if (await spotify.load({ again: true })) redraw();   // the engine may have read the playlists meanwhile
     refreshLive(false);
     reactions.load();
   });

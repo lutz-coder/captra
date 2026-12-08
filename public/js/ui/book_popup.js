@@ -34,6 +34,7 @@ import { placeOf } from "../stats/places.js";
 import { sameAuthor } from "../stats/recommend.js";
 import { entriesFor, entryText } from "../stats/own_progress.js";
 import { allProgress } from "./spotify.js";
+import { bookSpotifyHtml } from "./spotify_page.js";
 import { consistentVolumes, sameSeries, seriesOf } from "../stats/series.js";
 import { median } from "../stats/common.js";
 import { rebuild } from "./book_data.js";
@@ -282,7 +283,7 @@ function progressHtml(book) {
   const entries = entriesFor(allProgress(), book);
   const last = entries[entries.length - 1];
   const lastText = last ? `Zuletzt: ${esc(entryText(last, book.pages))}, ${formatDate(last[0])}${last[3] === "spotify" ? " (Spotify)" : ""}` : "Noch nichts eingetragen.";
-  return `<section class="bp-section"><h3>Lesestand</h3><p class="bp-progress-last">${lastText} <button type="button" class="link-button" data-bp-progress="${esc(book.id)}">Eintragen</button></p></section>`;
+  return `<section class="bp-section"><h3>Lesestand</h3><p class="bp-progress-last">${lastText} <button type="button" class="link-button" data-bp-progress="${esc(book.id)}">Eintragen</button></p>${bookSpotifyHtml(book)}</section>`;
 }
 
 function blurbSection(book) {

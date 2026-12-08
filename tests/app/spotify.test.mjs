@@ -47,3 +47,9 @@ test("merge: your own entry wins on the same day, sorted by day", () => {
   assert.deepEqual(merged.momo, own.momo);
   assert.equal(mergeProgress(own, {}), own);
 });
+
+test("the title after the colon of a playlist counts (Narnia Band 06: Der silberne Sessel)", () => {
+  const books = [{ title: "Der silberne Sessel (Die Chroniken von Narnia, #6)", author: "C.S. Lewis", shelf: "currently-reading" },
+    { title: "Die Chroniken von Narnia", author: "C.S. Lewis", shelf: "read" }];
+  assert.equal(matchBook({ name: "Die Chroniken von Narnia Band 06: Der silberne Sessel", albums: [] }, books), "dersilbernesessel");
+});

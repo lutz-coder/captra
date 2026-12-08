@@ -25,12 +25,13 @@ import * as workStore from "./ui/works.js";
 import * as engineState from "./ui/engine_state.js";
 import { currentBooks } from "./ui/forecasts.js";
 import { candidateKey } from "./stats/recommend.js";
-import { BOOKS_UPDATED_KEY, PROFILES_KEY, SETTINGS_KEY, currentProfile } from "./ui/storage.js";
+import { BOOKS_UPDATED_KEY, CURRENT_KEY, PROFILES_KEY, SETTINGS_KEY, currentProfile, loadGlobal, useProfile } from "./ui/storage.js";
 import { DNF, READ, READING, isRead, shortTitle } from "./data/books.js";
 import { loadSettings, state } from "./ui/state.js";
 import * as sync from "./ui/sync.js";
 import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
+import * as grUpdates from "./ui/goodreads_updates.js";
 import * as spotify from "./ui/spotify.js";
 import * as spotifyPage from "./ui/spotify_page.js";
 import * as dataPage from "./ui/pages/data.js";
@@ -102,17 +103,21 @@ async function openApp() {
   if (await spotify.load()) redraw();   // audiobook progress from Spotify playlists (ui/spotify.js)
   // the overview again with the engine's ranges (year forecast, books you are reading)
   if (state.page === "overview" && engineState.lanes()) router.renderCurrentPage();
-  if (engineState.fresh()) {
-    newOrigins();
-    refreshLive(false);
-  } else {
+  // a profile with only the Goodreads link (no export, 4.14): its books come from the widgets, then the overview
+  const firstLive = refreshLive(false).then(() => {
+    if (state.page === "data" && state.books.length && !state.exportBooks.length) router.showPage("overview");
+  });
+  if (engineState.fresh()) newOrigins();
+  else {
     askOrigins();
-    refreshLive(false).then(askOrigins);   // then also the books that are only in the Goodreads widget
+    firstLive.then(askOrigins);   // then also the books that are only in the Goodreads widget
   }
 }
 
 async function refreshLive(force) {
-  const changed = await live.refresh(force, () => bookData.rebuild());
+  let changed = await live.refresh(force, () => bookData.rebuild());
+  // then your Goodreads updates (start and read days, progress) and the likes from Goodreads (ui/goodreads_updates.js)
+  if (await grUpdates.refresh(force, () => bookData.rebuild())) changed = true;
   if (changed) {
     bookData.rebuild();
     redraw();
@@ -166,6 +171,26 @@ async function refreshNow() {
   }
 }
 
+// Quick start (4.14): the profile of last time from the copy on this device, right away, while login and sync
+// still run (a small sign at the top instead of the loading screen). profiles.boot() then opens it properly.
+// Without a copy (first start, new device) the loading screen stays.
+function quickStart() {
+  try {
+    const id = loadGlobal(CURRENT_KEY);
+    if (!id || !profiles.allProfiles().some((p) => p.id === id)) return;
+    useProfile(id);
+    loadSettings();
+    if (!bookData.loadCached() || !state.books.length) return;
+    controls.buildRangeOptions();
+    controls.applySettingsToControls();
+    profiles.renderAvatar();
+    router.showPage("overview");
+    document.body.classList.add("ready", "starting");
+  } catch (error) {
+    log.warning(`Schnellstart übersprungen: ${error.message}`);
+  }
+}
+
 async function start() {
   origins.install();
   workStore.install();   // same work across translations, from the engine (ui/works.js)
@@ -196,6 +221,7 @@ async function start() {
   pullRefresh.setup(refreshNow);   // pull down = refresh
   el("app-version").textContent = VERSION;
 
+  quickStart();
   // the account first: the sync state of this browser belongs to one account (data/sync_account.js)
   await sync.start(accountOf(await profiles.checkLogin()));
   // merged with a newer state of another device while sending (ui/sync.js): show the merged state
@@ -204,6 +230,7 @@ async function start() {
     if (currentProfile()) redraw();
   });
   await profiles.boot();
+  document.body.classList.remove("starting");
 
   // Back to the app: fetch again (focus and visibility often fire together, pullAndReload takes care)
   document.addEventListener("visibilitychange", async () => {
@@ -222,6 +249,7 @@ async function start() {
 
 start().catch((error) => {
   log.error(`Start fehlgeschlagen: ${error && error.stack ? error.stack : error}`);
+  document.body.classList.remove("starting");
   document.body.classList.add("ready", "start-failed");
   const box = document.getElementById("start-error");
   if (box) {

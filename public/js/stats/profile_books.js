@@ -54,9 +54,12 @@ export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null,
   // The widget source and the own device's live shelf say the same; the device's own first-seen days win.
   const shared = widgetRead(widget);
   const read = live && (live.read || []).length ? live.read : shared.read;
-  if (books.length && settings.goodreads_id && read.length) {
+  // also without an export (a profile with only the Goodreads link, since 4.14: those books have no date)
+  if (settings.goodreads_id && read.length) {
     books = liveShelf.finished(books, read, { ...shared.seen, ...(settings.live_read_seen || {}) }, today, settings.live_info).books;
   }
+  // "did-not-finish", "to-read", "favorites" (ui/live.js refreshShelves)
+  if (settings.goodreads_id && live && live.shelves) books = liveShelf.withLiveShelves(books, live.shelves);
   books = applyAppBooks(books, settings.app_books);   // entries made in the app win over Goodreads (as in ui/book_data.js)
   books = books.map(withFirstYear).map(withoutEdition);
   // what you are reading now (ui/forecasts.js currentBooks)

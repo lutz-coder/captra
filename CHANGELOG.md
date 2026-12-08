@@ -3,6 +3,24 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag.
 
+## 4.14 (December 2026)
+- Goodreads "Updates" widget: the server fetches it (it is an iframe the browser cannot read) for every profile with
+  a Goodreads id, at most every 30 minutes ("Aktualisieren": 5), and remembers every entry, since Goodreads shows only
+  the newest 10 (`server/goodreads_updates.js`, `/api/goodreads`). Your own entries go into your settings once each
+  (`stats/goodreads_updates.js`): "is currently reading" → start day, "finished reading"/"rated a book" → read day of a
+  book that is only on the live shelf so far, "is on page X of Y"/"X% done" → reading progress (`gr_progress`; your own
+  entry of the same day wins). Settings → Goodreads shows when the server last read it, or why it could not.
+- Goodreads likes between captra people become captra likes (once, when the server first sees them; a like you take
+  back in captra stays gone).
+- Live shelves "did-not-finish", "to-read" and "favorites" (custom widget, once a day): DNF and to-read books you do not
+  have yet are added without a date, a book you did not finish becomes abgebrochen, favorites are a taste signal for
+  the engine (without stars 5, with stars a quarter more; `starsOf` in `engine/python_input.mjs`).
+- A profile with only the Goodreads link (no export yet): the newest 100 read books come from the widget, without a
+  date at the first look; later ones get the day the app sees them (or the Goodreads update day).
+- The app opens right away from the copy on this device, with a small loading sign at the top, instead of the dark
+  "Lädt …" screen (`quickStart` in `main.js`).
+- `ws` (a dev dependency of wrangler) at least 8.23.0 via `overrides` (Dependabot alert).
+
 ## 4.13.7 (December 2026)
 - The demo is rebuilt once a week (Mondays) instead of every day: a run takes about 13 Actions minutes.
 

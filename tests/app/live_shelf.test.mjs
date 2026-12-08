@@ -91,3 +91,49 @@ test("friends: the newer look at their shelf wins, stars from opening their prof
   assert.deepEqual(older.map((x) => [x.reviewId, x.rating]), [["1", 3], ["2", 5]]);
   assert.deepEqual(newestRated(null, null), []);
 });
+
+test("live shelves (4.14): did-not-finish, to-read, favorites", async () => {
+  const { withLiveShelves } = await import("../../public/js/stats/live_shelf.js");
+  const { DNF, READ, READING, TO_READ, makeBook } = await import("../../public/js/data/books.js");
+  const books = [
+    makeBook({ id: "1", title: "Gelesen", shelf: READ, rating: 4 }),
+    makeBook({ id: "2", title: "Angefangen", shelf: READING }),
+    makeBook({ id: "3", title: "Gemerkt (Reihe, #1)", shelf: TO_READ }),
+  ];
+  const item = (reviewId, title, extra = {}) => ({ reviewId, title, shortTitle: title, author: "A", rating: null, ...extra });
+  const out = withLiveShelves(books, {
+    dnf: [item("10", "Angefangen"), item("11", "Gelesen"), item("12", "Neu abgebrochen")],
+    toRead: [item("20", "Gemerkt"), item("21", "Neu gemerkt")],
+    favorites: [item("30", "Gelesen"), item("31", "Alter Liebling", { rating: 5 })],
+  });
+  const by = (title) => out.find((b) => b.title === title);
+  assert.equal(by("Angefangen").shelf, DNF);
+  assert.equal(by("Gelesen").shelf, READ);                 // read stays read
+  assert.equal(by("Gelesen").favorite, true);
+  assert.deepEqual([by("Neu abgebrochen").shelf, by("Neu abgebrochen").dateRead, by("Neu abgebrochen").id], [DNF, null, "gr-review-12"]);
+  assert.equal(out.filter((b) => b.title.startsWith("Gemerkt")).length, 1);   // matched without the series part
+  assert.deepEqual([by("Neu gemerkt").shelf, by("Neu gemerkt").dateAdded], [TO_READ, null]);
+  assert.deepEqual([by("Alter Liebling").shelf, by("Alter Liebling").undated, by("Alter Liebling").rating], [READ, true, 5]);
+  assert.equal(books[1].shelf, READING);                   // copies, the export stays
+  assert.equal(withLiveShelves(books, null), books);
+});
+
+test("profile without an export (4.14): the read shelf is the book list, first look without dates", async () => {
+  const { prepareBooks } = await import("../../public/js/stats/profile_books.js");
+  const { DEFAULTS } = await import("../../public/js/ui/state.js");
+  const read = [{ reviewId: "1", title: "Neu", shortTitle: "Neu", author: "A", rating: 4 }, { reviewId: "2", title: "Alt", shortTitle: "Alt", author: "B", rating: 3 }];
+  const settings = { ...structuredClone(DEFAULTS), goodreads_id: "5", live_read_seen: { 1: "2026-12-04", 2: "" } };
+  const live = { fetched: 1, items: [], read, shelves: { fetched: 1, toRead: [{ reviewId: "3", title: "Später", shortTitle: "Später", author: "C" }] } };
+  const { books } = prepareBooks({ exportBooks: [], gdpr: null, settings, live, today: "2026-12-08" });
+  assert.deepEqual(books.map((b) => [b.title, b.shelf, b.dateRead]), [["Neu", "read", "2026-12-04"], ["Alt", "read", null], ["Später", "to-read", null]]);
+});
+
+test("favorites are a taste signal for the engine (python_input starsOf)", async () => {
+  const { starsOf } = await import("../../engine/python_input.mjs");
+  assert.equal(starsOf({ shelf: "read", rating: 4, favorite: true }), 4.25);
+  assert.equal(starsOf({ shelf: "read", rating: 5, favorite: true }), 5);
+  assert.equal(starsOf({ shelf: "read", rating: null, favorite: true }), 5);
+  assert.equal(starsOf({ shelf: "read", rating: 3 }), 3);
+  assert.equal(starsOf({ shelf: "to-read", favorite: true }), null);
+  assert.equal(starsOf({ shelf: "did-not-finish" }), 1.5);
+});

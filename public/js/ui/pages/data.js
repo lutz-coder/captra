@@ -16,6 +16,7 @@ import { forGoodreads, goodreadsCsv } from "../../stats/app_books.js";
 import * as bookData from "../book_data.js";
 import * as friendData from "../friends.js";
 import { download, el, esc, num, on, setHtml, setText } from "../dom.js";
+import * as grUpdates from "../goodreads_updates.js";
 import * as live from "../live.js";
 import * as log from "../log.js";
 import { allProfiles, renderProfileCard } from "../profiles.js";
@@ -167,6 +168,7 @@ async function refreshLive() {
   if (settings.goodreads_id) {
     setText("live-status", "Frage Goodreads …");
     await live.refresh(true, () => bookData.rebuild());
+    await grUpdates.refresh(true, () => bookData.rebuild());
     bookData.rebuild();
   }
   await friendData.refresh(() => {}, true);   // the friends' shelves too
@@ -345,6 +347,12 @@ function renderLive() {
   else text = "Noch nicht abgerufen.";
   if (state.liveError) text += ` ${state.liveError}`;
   setText("live-status", text);
+  // the "Updates" widget, which the server reads (ui/goodreads_updates.js)
+  const check = settings.goodreads_id ? grUpdates.checkOf() : null;
+  let updates = "";
+  if (check && check.ok) updates = `Goodreads-Updates zuletzt ${live.fetchedText(check.checked)} gelesen, ${grUpdates.entriesOf().length} gemerkt.`;
+  else if (check) updates = `Die Goodreads-Updates konnte der Server nicht lesen: ${check.error}`;
+  setText("gr-updates-status", updates);
 }
 
 register("data", () => {

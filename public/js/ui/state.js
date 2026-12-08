@@ -56,6 +56,8 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   started_seen: {},      // real start dates from the live shelf: {titleKey: "2026-11-20"} (kept after finishing)
   forecast_method: null, // last chosen weighting of the forecast (stats/forecast.js), so it does not jump
   own_progress: {},      // reading progress you enter in the app: {titleKey: [["2026-11-25", 120, "page"], …]} (stats/own_progress.js)
+  gr_progress: {},       // reading progress from your Goodreads updates: {titleKey: [["2026-12-08", 45, "percent", "goodreads"]]} (stats/goodreads_updates.js)
+  gr_applied: [],        // Goodreads update entries already taken over (each only once)
   spotify_links: {},     // which book a Spotify playlist is, chosen by hand: {playlistId: titleKey, "" = no book} (stats/spotify_progress.js)
   progress_unit: "page", // last used unit when entering: "page", "percent" or "fraction"
   progress_modes: {},     // per book (titleKey) the last used mode

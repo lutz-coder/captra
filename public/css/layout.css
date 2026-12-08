@@ -29,6 +29,9 @@ html, body {
 body.start-failed #loading { opacity: 1; pointer-events: auto; }
 body.start-failed #loading .spinner, body.start-failed #loading .loading-text { display: none; }
 body.ready #loading { opacity: 0; pointer-events: none; }
+/* quick start (4.14): the app from the copy on this device right away, a small sign at the top while it loads */
+.start-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+body.starting .start-spinner { display: inline-block; }
 .spinner {
   width: 32px; height: 32px; border-radius: 50%;
   border: 3px solid var(--line); border-top-color: var(--accent);

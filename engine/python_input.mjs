@@ -12,6 +12,7 @@ import { languageOf } from "../public/js/stats/languages.js";
 import { addDays } from "../public/js/data/dates.js";
 import { openBooks, progressCheckpoints, soloPaces } from "../public/js/stats/reading_forecast.js";
 import { candidateKey, knownWork, readByAuthor, sameWorkByDna } from "../public/js/stats/recommend.js";
+import { mergeProgress } from "../public/js/stats/spotify_progress.js";
 import { originalOf, seriesGate, seriesOf, withFirstYear } from "../public/js/stats/series.js";
 import { isClassicSource } from "../server/works.js";
 
@@ -84,11 +85,24 @@ export function readPeriods(books, current, formats, today) {
   });
 }
 
+// Your entered progress plus the one from your Goodreads updates (stats/goodreads_updates.js; yours wins per day)
+const progressOf = (settings) => mergeProgress(settings.own_progress || {}, settings.gr_progress || {});
+
 // What you are reading now (stats/reading_forecast.js openBooks), with a typical page count when it is missing
 export function openNow(books, current, settings, today) {
   const pages = books.filter((b) => b.shelf === READ && b.pages).map((b) => b.pages).sort((a, b) => a - b);
   const typical = pages.length ? pages[Math.floor(pages.length / 2)] : 0;
-  return openBooks(books, current || [], settings.formats, today, typical, settings.own_progress || null);
+  return openBooks(books, current || [], settings.formats, today, typical, progressOf(settings));
+}
+
+// Stars as the taste models learn them. A book on your Goodreads shelf "favorites" (stats/live_shelf.js
+// withLiveShelves) is a signal too: without stars it counts as 5, with stars a quarter more (at most 5).
+export const FAVORITE_BONUS = 0.25;
+export function starsOf(b) {
+  if (b.shelf === DNF) return DNF_STARS;
+  if (b.shelf !== READ) return null;
+  if (b.favorite) return b.rating ? Math.min(5, b.rating + FAVORITE_BONUS) : 5;
+  return b.rating || null;
 }
 
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
@@ -101,7 +115,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     const series = seriesOf(b, dna);
     return {
       id: String(b.id), key: candidateKey(b.title, b.author), title: b.title, author: b.author, shelf: b.shelf, rating: b.rating || 0,
-      stars: b.shelf === DNF ? DNF_STARS : b.shelf === READ && b.rating ? b.rating : null,
+      stars: starsOf(b), favorite: Boolean(b.favorite),
       date_read: b.dateRead || "", date_added: b.undated ? "" : b.dateAdded || "", date_started: b.dateStarted || "",
       pages: b.pages || 0, year: b.year || 0, format: formatOf(b, settings.formats), language: languageOf(b, settings.languages, books),
       read_count: b.readCount || 0, review_length: String(b.review || "").length, tone: tones[b.id] || 0,
@@ -150,7 +164,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     read_periods: readPeriods(books, input.current, settings.formats, today),
     open_books: openNow(books, input.current, settings, today),
     // your entered progress as points, to test how much an entry tells (engine/python/entry_progress.py)
-    progress_checkpoints: progressCheckpoints(books, input.current || [], settings.formats, today, settings.own_progress || null),
+    progress_checkpoints: progressCheckpoints(books, input.current || [], settings.formats, today, progressOf(settings)),
     candidates,
     // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal
     feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),

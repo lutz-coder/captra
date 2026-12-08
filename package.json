@@ -16,6 +16,9 @@
     "@better-auth/passkey": "1.7.29",
     "better-auth": "1.7.29"
   },
+  "overrides": {
+    "ws": "^8.23.0"
+  },
   "engines": {
     "node": ">=22.13"
   }

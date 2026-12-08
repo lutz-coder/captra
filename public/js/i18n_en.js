@@ -1072,6 +1072,8 @@ export const EN = {
   "Nicht mehr im Export, deshalb entfernt: {t1}.": "No longer in the export, so removed: {=t1}.",
   "Gleiche ab …": "Comparing …",
   "Frage Goodreads …": "Asking Goodreads …",
+  "Goodreads-Updates zuletzt {t1} gelesen, {n2} gemerkt.": "Goodreads updates last read {t1}, {n2} remembered.",
+  "Die Goodreads-Updates konnte der Server nicht lesen: {t1}": "The server could not read the Goodreads updates: {=t1}",
   "Sicherung heruntergeladen: {t1}.": "Backup downloaded: {=t1}.",
   "Sicherung eingespielt: {t1}": "Backup restored: {=t1}",
   "deinem Export": "your export",

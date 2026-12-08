@@ -7,7 +7,7 @@
 // The grid widget knows neither author nor page count. Those still come from the export.
 // For the shelf "read" the app uses the "Custom Widget" (since 4.6): it also has author, your stars and your review.
 
-import { READ, READING, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
+import { DNF, READ, READING, TO_READ, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
 
 export const NEW_PREFIX = "gr-review-";   // Book Id for books that exist only in the widget
 
@@ -239,4 +239,42 @@ export function carryOver(maps, titles, books) {
     changed = true;
   }
   return changed;
+}
+
+// More live shelves (since 4.14), fetched once a day (ui/live.js refreshShelves):
+//   shelves: { dnf: [...], favorites: [...], toRead: [...] } as parseWidget gives them
+//   - "did-not-finish": a book you have that is not read becomes abgebrochen; unknown ones are added (no date)
+//   - "to-read": unknown books are added as "Will ich lesen" (no date)
+//   - "favorites": your book gets favorite: true (a taste signal for the engine); an unknown one is added as read
+//     without a date ("früher gelesen"), so a profile without an export has it too
+// The export wins for books it knows (except a DNF over "to-read"/"currently-reading"). → the books (changed ones are copies)
+export function withLiveShelves(books, shelves) {
+  if (!shelves) return books;
+  const out = [...books];
+  const index = new Map();
+  const remember = (b, i) => {
+    for (const key of [titleKey(b.title), titleKey(shortTitle(b.title))]) if (key && !index.has(key)) index.set(key, i);
+  };
+  out.forEach(remember);
+  const find = (item) => [titleKey(item.title), titleKey(item.shortTitle)].map((k) => index.get(k)).find((i) => i !== undefined);
+  const add = (item, fields) => {
+    const book = makeBook({
+      id: NEW_PREFIX + item.reviewId, title: item.title, author: item.author || "", rating: item.rating ?? null,
+      readCount: fields.shelf === READ ? 1 : 0, pos: -1, undated: true, ...fields,
+    });
+    out.push(book);
+    remember(book, out.length - 1);
+  };
+  for (const item of shelves.dnf || []) {
+    const i = find(item);
+    if (i === undefined) add(item, { shelf: DNF });
+    else if (out[i].shelf !== READ && out[i].shelf !== DNF) out[i] = { ...out[i], shelf: DNF };
+  }
+  for (const item of shelves.toRead || []) if (find(item) === undefined) add(item, { shelf: TO_READ });
+  for (const item of shelves.favorites || []) {
+    const i = find(item);
+    if (i === undefined) add(item, { shelf: READ, favorite: true });
+    else if (!out[i].favorite) out[i] = { ...out[i], favorite: true };
+  }
+  return out;
 }

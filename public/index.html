@@ -129,6 +129,8 @@
         </button>
       </nav>
       <div class="topbar-right">
+        <!-- small loading sign while the app starts from the copy on this device (main.js quickStart) -->
+        <span id="start-spinner" class="start-spinner" role="status" aria-label="Lädt"></span>
         <div class="profile-menu">
           <button id="avatar" class="avatar" title="Profil und Daten">?</button>
           <span id="news-badge" class="news-badge" hidden></span>
@@ -869,6 +871,7 @@
               <button id="live-refresh" class="pill">Jetzt abrufen</button>
             </div>
             <p id="live-status" class="note"></p>
+            <p id="gr-updates-status" class="note"></p>
           </div>
         </div>
 

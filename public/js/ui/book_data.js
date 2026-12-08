@@ -36,7 +36,8 @@ export function rebuild() {
   let books = applyGdpr(state.exportBooks, state.gdpr);
   books = live.applyStarts(books);
   books = applyReadDates(books, settings.read_dates);
-  books = books.length ? live.applyFinished(books) : books;
+  books = live.applyFinished(books);   // also without an export: a profile with only the Goodreads link (4.14)
+  books = live.applyShelves(books);     // "did-not-finish", "to-read", "favorites"
   const before = books;
   books = applyAppBooks(books, settings.app_books);   // what you add in the app wins over Goodreads
   // "Gemerkt" from before 4.5 moves to "Will ich lesen" (only with the export loaded: an app entry would win over it)

@@ -22,6 +22,10 @@ import { COVERS_KEY, LIVE_KEY, currentProfile, loadJson, remove, saveJson } from
 import { saveSettings, settings, state } from "./state.js";
 
 const READ_BOOKS = 30;          // check this many most recently read books for whether they are in the export already
+const READ_BOOKS_NO_EXPORT = 100;   // without an export the read shelf is the book list (the custom widget's maximum)
+const SHELF_HOURS = 24;         // the shelves below at most once a day
+const SHELVES = { dnf: "did-not-finish", toRead: "to-read", favorites: "favorites" };
+const SHELF_BOOKS = 100;        // newest books per shelf (custom widget maximum)
 const MIN_MINUTES = 30;         // do not ask Goodreads more often
 const COVER_HOURS = 24;         // cover shelves at most once a day
 const COVER_SHELVES = ["read", "to-read"];
@@ -53,6 +57,12 @@ export function applyFinished(books) {
   state.liveFinished = result.finished;
   rememberNew(result.finished);
   return result.books;
+}
+
+// "did-not-finish", "to-read" and "favorites" (stats/live_shelf.withLiveShelves), fetched by refreshShelves()
+export function applyShelves(books) {
+  const data = saved();
+  return settings.goodreads_id && data && data.shelves ? liveShelf.withLiveShelves(books, data.shelves) : books;
 }
 
 // Hand settings of widget books over to the real book as soon as it is in the export
@@ -135,13 +145,19 @@ async function doRefresh(user, force, onChange) {
   let read = (old && old.read) || [];
   try {
     // the Custom Widget: with your stars and review, so new ratings count before the next export
-    const readHtml = await loadShelf(user, "read", READ_BOOKS, "date_read", { custom: true });
+    const count = state.exportBooks.length ? READ_BOOKS : READ_BOOKS_NO_EXPORT;
+    const readHtml = await loadShelf(user, "read", count, "date_read", { custom: true });
     if (readHtml.includes("gr_custom")) read = liveShelf.parseWidget(readHtml);
   } catch (error) {
     log.warning(`Regal read nicht geladen: ${error.message}`);
   }
   state.liveError = "";
-  saveJson(LIVE_KEY, { fetched: now, items, read });
+  const shelves = await refreshShelves(user, old, force);
+  saveJson(LIVE_KEY, { fetched: now, items, read, ...(shelves ? { shelves } : {}) });
+  // without an export, the very first look shows books read long ago: no read date for them (only later ones are fresh)
+  if (!settings.live_since && !state.exportBooks.length) {
+    for (const item of read) if (!(item.reviewId in settings.live_read_seen)) settings.live_read_seen[item.reviewId] = "";
+  }
   // the widget is a source of your book data on the server too (server/widget_books.js), like for the others
   const known = Object.fromEntries(Object.entries(settings.live_read_seen || {}).map(([id, date]) => [`finished|${id}`, { date }]));
   reportShelf(currentProfile(), "currently-reading", items).then(() => reportShelf(currentProfile(), "read", read, known, "finished"));
@@ -153,7 +169,8 @@ async function doRefresh(user, force, onChange) {
   rememberStarts(items);
   forgetOld(items, read);
   saveSettings();
-  let changed = !old || JSON.stringify(old.items) !== JSON.stringify(items) || JSON.stringify(old.read) !== JSON.stringify(read);
+  let changed = !old || JSON.stringify(old.items) !== JSON.stringify(items) || JSON.stringify(old.read) !== JSON.stringify(read)
+    || JSON.stringify(old.shelves || null) !== JSON.stringify(shelves || null);
   if (changed) {
     log.info(`Live-Regal: ${items.length} Bücher gerade dran`);
     onChange();
@@ -162,6 +179,24 @@ async function doRefresh(user, force, onChange) {
   if (await refreshCovers(items, force)) changed = true;
   if (await fillInfo(onChange)) changed = true;
   return changed;
+}
+
+// "did-not-finish", "to-read", "favorites" once a day (only title, author, stars: the list is synced).
+// A shelf that fails keeps its last state. → { fetched, dnf, toRead, favorites } or null (none yet)
+async function refreshShelves(user, old, force) {
+  const before = (old && old.shelves) || null;
+  if (!force && before && Date.now() - before.fetched < SHELF_HOURS * 3600 * 1000) return before;
+  const shelves = { ...(before || {}), fetched: Date.now() };
+  for (const [name, shelf] of Object.entries(SHELVES)) {
+    try {
+      const html = await loadShelf(user, shelf, SHELF_BOOKS, "date_added", { custom: true });
+      if (!html.includes("gr_custom") && !html.includes("gr_grid")) continue;
+      shelves[name] = liveShelf.parseWidget(html).map(({ reviewId, title, shortTitle, author, rating }) => ({ reviewId, title, shortTitle, author: author || "", rating: rating ?? null }));
+    } catch (error) {
+      log.warning(`Regal ${shelf} nicht geladen: ${error.message}`);
+    }
+  }
+  return shelves;
 }
 
 // A book the app sees on the shelf only after its very first fetch was started on that

@@ -88,9 +88,9 @@ function uniqueAlbums(tracks) {
 // (stable), else the best match. No book of yours but it looks like an audiobook: the book it is
 // (titleKey of the clean title), not on any shelf yet. Its progress is counted from now on, so it is there when
 // you put the book on "Will ich lesen" or "Lese ich" (Vorschläge shows it until then).
-export function keyOf({ name, albums, linked = null, before = "", books }) {
+export function keyOf({ name, albums, linked = null, before = "", books, own = null }) {
   if (linked !== null) return linked;
-  const own = new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
+  own = own || new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
   if (before && own.has(before)) return before;
   const found = matchBook({ name, albums }, books);
   if (found) return found;
@@ -111,10 +111,22 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
   const oldById = new Map(old.map((r) => [r.id, r]));
   const reading = new Set(books.filter((b) => b && b.title && b.shelf === READING).map((b) => titleKey(b.title)));
   const own = new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
+  const groups = new Map();
+  const readingBooks = books.filter((b) => b && b.title && b.shelf === READING);
+  // the stored match from the last run is enough to sort; only playlists without one are matched, for "Aktualisieren"
+  // only against the few books you are reading (matching against all books costs too much time on Cloudflare)
+  const groupKey = (p, before) => {
+    if (before && own.has(before.book_key)) return before.book_key;
+    const albums = before ? before.albums : [];
+    return onlyReading ? matchBook({ name: p.name, albums }, readingBooks) : keyOf({ name: p.name, albums, books, own });
+  };
   const groupOf = (p) => {
+    if (groups.has(p.id)) return groups.get(p.id);
     const before = oldById.get(p.id);
-    const key = p.id in links ? links[p.id] : before ? keyOf({ name: p.name, albums: before.albums, before: before.book_key, books }) : matchBook({ name: p.name, albums: [] }, books);
-    return reading.has(key) ? 0 : own.has(key) ? 1 : 2;
+    const key = p.id in links ? links[p.id] : groupKey(p, before);
+    const group = reading.has(key) ? 0 : own.has(key) ? 1 : 2;
+    groups.set(p.id, group);
+    return group;
   };
   const byId = new Map();
   for (const p of [...lists].sort((a, b) => groupOf(a) - groupOf(b))) {
@@ -133,7 +145,7 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     if (before && before.snapshot === p.snapshot_id) {
       // unchanged: read again only if a book needs the albums' lengths, or it may be an audiobook stored without
       // track counts (before 4.13.3); otherwise a book gets today's (same) rest
-      const key = keyOf({ name: p.name, albums: before.albums, linked, before: before.book_key, books });
+      const key = keyOf({ name: p.name, albums: before.albums, linked, before: before.book_key, books, own });
       const lengthsMissing = !before.albums.length || before.albums.some((a) => !a.ms);
       const oldRow = !key && linked === null && before.albums.length <= AUDIOBOOK_ALBUMS && before.albums.some((a) => !("tracks" in a));
       if (!(key && lengthsMissing) && !oldRow) {
@@ -147,7 +159,7 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     }
     const tracks = await playlistTracks(api, p.id);
     const albumsNow = uniqueAlbums(tracks);
-    const key = keyOf({ name: p.name, albums: albumsNow, linked, before: before && before.albums.length ? before.book_key : "", books });
+    const key = keyOf({ name: p.name, albums: albumsNow, linked, before: before && before.albums.length ? before.book_key : "", books, own });
     if (!key) {   // not a book: names only, to match again later or to choose by hand in the settings
       return { id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: "", albums: albumsNow.slice(0, 20).map((a) => ({ ...a, ms: 0 })),
         history: [], updated: now };

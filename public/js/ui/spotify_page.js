@@ -26,7 +26,8 @@ function statusText(st) {
   if (st.state === "connected") {
     if (st.error === "expired") return "Die Spotify-Anmeldung ist abgelaufen. Bitte neu verbinden.";
     const name = st.name ? `Verbunden als ${st.name}` : "Verbunden";
-    return `${name}. ${st.checked ? `Zuletzt gelesen ${when(st.checked)}.` : "Die Playlists werden in der nächsten Nacht gelesen."}${st.error ? ` Problem beim letzten Mal: ${st.error}` : ""}`;
+    return `${name}. ${st.checked ? `Zuletzt gelesen ${when(st.checked)}.` : "Die Playlists werden in der nächsten Nacht gelesen."}${st.error ? ` Problem beim letzten Mal: ${st.error}` : ""}`
+      + (spotify.lastRefreshError() ? ` Aktualisieren in der App hat nicht geklappt: ${spotify.lastRefreshError()}` : "");
   }
   if (st.state === "allowed") return "Freigegeben. Verbinde jetzt dein Spotify-Konto.";
   if (st.state === "requested") return "Angefragt. Sobald du freigegeben bist, kannst du dich hier verbinden.";
@@ -114,23 +115,29 @@ export async function render() {
   renderLists(true);
 }
 
-// Book page, under "Lesestand": which of your playlists is this audiobook and how much is heard; choose another.
+// Book page, under "Lesestand": which of your playlists is this audiobook and how much is heard.
 // Only in your own profile and once the engine has read your playlists.
 export function bookSpotifyHtml(book) {
-  const own = Boolean(whoAmI().profile) && whoAmI().profile === currentProfile();
-  const lists = spotify.all();
-  if (!own || !lists.length) return "";
+  const mine = ownPlaylist(book);
+  if (!mine) return "";
+  const last = (mine.history || [])[mine.history.length - 1];
+  const pct = last ? percentOf(totalMs(mine), last[1]) : null;
+  const info = pct === null ? `Spotify: „${esc(mine.name)}“, noch kein Stand.` : `Spotify: „${esc(mine.name)}“, ${pct} % gehört (${esc(formatDate(last[0]))}).`;
+  return `<p class="bp-progress-last">${info}</p>`;
+}
+
+// The playlist choice itself is rarely needed (the engine matches by name), so it sits folded away under
+// "Details bearbeiten" with book/audiobook and language (ui/book_popup.js)
+export function bookSpotifyChoice(book) {
+  if (!ownSpotify()) return "";
   const key = titleKey(book.title);
   const mine = spotify.playlistOf(key);
-  let info = "Keine Spotify-Playlist zugeordnet.";
-  if (mine) {
-    const last = (mine.history || [])[mine.history.length - 1];
-    const pct = last ? percentOf(totalMs(mine), last[1]) : null;
-    info = pct === null ? `Spotify: „${esc(mine.name)}“, noch kein Stand.` : `Spotify: „${esc(mine.name)}“, ${pct} % gehört (${esc(formatDate(last[0]))}).`;
-  }
-  const options = `<option value="">keine Playlist</option>${lists.map((p) => `<option value="${esc(p.id)}"${mine && mine.id === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}`;
-  return `<p class="bp-progress-last" id="bp-spotify">${info}<br><select data-spotify-book="${esc(key)}" aria-label="Spotify-Playlist">${options}</select></p>`;
+  const options = `<option value="">keine Playlist</option>${spotify.all().map((p) => `<option value="${esc(p.id)}"${mine && mine.id === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}`;
+  return `<div class="bp-choice bp-spotify"><span>Spotify-Playlist</span><select data-spotify-book="${esc(key)}" aria-label="Spotify-Playlist">${options}</select></div>`;
 }
+
+const ownSpotify = () => Boolean(whoAmI().profile) && whoAmI().profile === currentProfile() && spotify.all().length > 0;
+const ownPlaylist = (book) => (ownSpotify() ? spotify.playlistOf(titleKey(book.title)) : null);
 
 // Settings → Zugänge: who asked for Spotify, who is allowed or connected
 async function renderAccess() {

@@ -1,7 +1,7 @@
 // Audiobook progress from Spotify playlists (stats/spotify_progress.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bookTitleOf, explainMatch, fits, isAudiobook, shelflessBooks, matchBook, mergeProgress, percentOf, spotifyEntries } from "../../public/js/stats/spotify_progress.js";
+import { bookTitleOf, explainMatch, fits, isAudiobook, shelflessBooks, matchBook, mergeProgress, percentOf, spotifyEntries, updateBest } from "../../public/js/stats/spotify_progress.js";
 
 const MIN = 60_000;
 
@@ -27,7 +27,7 @@ test("matchBook: books you are reading first, then Will ich lesen; narrator-only
   assert.equal(matchBook({ name: "Lieblingssongs", albums: [{ name: "Abbey Road", artists: ["The Beatles"] }] }, books), "");
 });
 
-test("percent from full length and rest; entries only when the value changes, plus the last day", () => {
+test("percent from full length and rest; entries only when the value rises, plus the last day", () => {
   assert.equal(percentOf(100 * MIN, 25 * MIN), 75);
   assert.equal(percentOf(0, 5), null);
   const playlist = { id: "p1", book_key: "derschwarm", albums: [{ id: "a", ms: 60 * MIN }, { id: "b", ms: 40 * MIN }],
@@ -37,6 +37,25 @@ test("percent from full length and rest; entries only when the value changes, pl
   // your choice in the settings wins: another book, or no book
   assert.deepEqual(Object.keys(spotifyEntries([playlist], { p1: "momo" })), ["momo"]);
   assert.deepEqual(spotifyEntries([playlist], { p1: "" }), {});
+});
+
+test("the percentage only rises and is saved: lower values, a deleted playlist, another book", () => {
+  const playlist = { id: "p1", book_key: "derschwarm", albums: [{ id: "a", ms: 100 * MIN }],
+    history: [["2026-12-01", 60 * MIN], ["2026-12-02", 40 * MIN], ["2026-12-03", 70 * MIN], ["2026-12-04", 30 * MIN]] };
+  // 40 % → 60 % → (30 % stays 60 %) → 70 %
+  assert.deepEqual(spotifyEntries([playlist]).derschwarm.map(([d, pct]) => [d, pct]),
+    [["2026-12-01", 40], ["2026-12-02", 60], ["2026-12-04", 70]]);
+  const best = updateBest([playlist], {}, {});
+  assert.deepEqual(best, { p1: { key: "derschwarm", day: "2026-12-04", pct: 70 } });
+  assert.equal(updateBest([playlist], {}, best), null, "nothing new");
+  // chapters added again: the saved 70 % stays the newest value
+  const longer = { ...playlist, history: [["2026-12-05", 80 * MIN]] };
+  assert.deepEqual(spotifyEntries([longer], {}, best).derschwarm.map(([d, pct]) => [d, pct]), [["2026-12-04", 70], ["2026-12-05", 70]]);
+  // playlist deleted after listening: the saved value is still there
+  assert.deepEqual(spotifyEntries([], {}, best), { derschwarm: [["2026-12-04", 70, "percent", "spotify"]] });
+  // matched to another book by hand: starts again, the old value does not move along
+  assert.deepEqual(updateBest([playlist], { p1: "momo" }, best).p1.key, "momo");
+  assert.deepEqual(updateBest([playlist], { p1: "" }, best), {});
 });
 
 test("merge: your own entry wins on the same day, sorted by day", () => {

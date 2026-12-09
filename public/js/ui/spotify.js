@@ -4,15 +4,16 @@
 
 import * as log from "./log.js";
 import { whoAmI } from "./access.js";
-import { settings, state } from "./state.js";
+import { saveSettings, settings, state } from "./state.js";
 import { today } from "../data/dates.js";
 import { currentProfile } from "./storage.js";
 import { request } from "./sync.js";
-import { mergeProgress, spotifyEntries } from "../stats/spotify_progress.js";
+import { mergeProgress, spotifyEntries, updateBest } from "../stats/spotify_progress.js";
 
 let playlists = [];
 let loadedFor = "";
 let memo = { key: "", value: null };
+let refreshError = "";   // last "Aktualisieren" that failed, shown in Settings → Spotify-Hörbücher
 
 // Once per profile; again = load anew (back in the app, "Aktualisieren"). → true if there are playlists (then redraw)
 export async function load({ again = false } = {}) {
@@ -26,10 +27,21 @@ export async function load({ again = false } = {}) {
     if (!/404|nicht/.test(error.message)) log.warning(`Spotify-Fortschritt nicht geladen: ${error.message}`);
   }
   memo = { key: "", value: null };
+  keepBest();
   return playlists.length > 0;
 }
 
+// Save the highest percentages in your settings (only your own profile: others' settings are read-only here)
+function keepBest() {
+  if (!playlists.length || whoAmI().profile !== currentProfile()) return;
+  const next = updateBest(playlists, settings.spotify_links || {}, settings.spotify_best || {});
+  if (!next) return;
+  settings.spotify_best = next;
+  saveSettings();
+}
+
 export const all = () => playlists;
+export const lastRefreshError = () => refreshError;
 
 // "Aktualisieren": the server reads your Spotify playlists now (server/spotify_read.js refreshMine), like the engine
 // at night, then the app loads them. Only your own profile, only once Spotify has playlists for it.
@@ -39,7 +51,9 @@ export async function refresh() {
     try {
       await request("POST", "api/spotify", { action: "refresh", today: today(), links: settings.spotify_links || {},
         books: state.books.map((b) => [b.title, b.author || "", b.shelf || ""]) });
+      refreshError = "";
     } catch (error) {
+      refreshError = error.message;
       log.warning(`Spotify nicht neu gelesen: ${error.message}`);
     }
   }
@@ -63,14 +77,15 @@ export function linkBook(key, id) {
   }
   if (id) links[id] = key;
   settings.spotify_links = links;
+  keepBest();
 }
 
 export function allProgress() {
-  const key = JSON.stringify([loadedFor, playlists.length, settings.own_progress, settings.gr_progress, settings.spotify_links]);
+  const key = JSON.stringify([loadedFor, playlists.length, settings.own_progress, settings.gr_progress, settings.spotify_links, settings.spotify_best]);
   if (memo.key !== key) {
     // yours first, then your Goodreads updates (stats/goodreads_updates.js), then Spotify: per day the first one wins
     const own = mergeProgress(settings.own_progress, settings.gr_progress || {});
-    memo = { key, value: mergeProgress(own, spotifyEntries(playlists, settings.spotify_links || {})) };
+    memo = { key, value: mergeProgress(own, spotifyEntries(playlists, settings.spotify_links || {}, settings.spotify_best || {})) };
   }
   return memo.value;
 }

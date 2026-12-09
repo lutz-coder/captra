@@ -96,7 +96,7 @@ had German names) and runs before every deploy, at the start of every engine run
 
 ## Languages
 
-The interface is German or English (profile menu, or the links on the sign-in page; the default follows the
+The interface is German or English (Settings, or the links on the sign-in page; the default follows the
 browser). German is the source of the interface: the texts in the HTML and the app are German (code and comments
 are English), and `public/js/i18n.js` translates
 what appears on screen with the word list `public/js/i18n_en.js` (German text → English). A part in between

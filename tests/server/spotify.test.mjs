@@ -239,3 +239,15 @@ test("Aktualisieren reads only the playlists of books you are reading; the engin
   const lists = fake.asked.filter((p) => p.startsWith("/v1/playlists/"));
   assert.deepEqual(lists, ["/v1/playlists/now/items", "/v1/playlists/other/items"], "reading first");
 });
+
+test("Aktualisieren sorts by the stored match (matching against all books took too long on Cloudflare)", async () => {
+  // a playlist whose name says nothing, matched last night to a book you are reading: read again now
+  const playlists = [{ id: "x", name: "Hörbuch für unterwegs", snapshot_id: "2", owner: { id: "me" } }];
+  const fake = fakeSpotify({ playlists, items: { x: [track("a1", 10 * MIN)] }, albums: { a1: [15 * MIN] } });
+  const { client } = await import("../../server/spotify_read.js");
+  const books = [{ title: "Der Schwarm", author: "Frank Schätzing", shelf: "currently-reading" }];
+  const old = [{ id: "x", name: "Hörbuch für unterwegs", snapshot: "1", book_key: "derschwarm", albums: [{ id: "a1", ms: 15 * MIN }], history: [["2026-12-07", 15 * MIN]] }];
+  const rows = await readAccount({ api: client("acc", fake.fetchFn), books, old, today: "2026-12-08", now: 1, onlyReading: true });
+  assert.ok(fake.asked.includes("/v1/playlists/x/items"));
+  assert.deepEqual(rows[0].history, [["2026-12-07", 15 * MIN], ["2026-12-08", 10 * MIN]]);
+});

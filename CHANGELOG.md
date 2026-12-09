@@ -13,6 +13,11 @@ each version is one commit with a matching tag. Patch versions are folded into t
   shorter changelog and README, license. 4.14.2: the repository is public, so the engine runs after every deploy
   again (the demo stays weekly). 4.14.3: HTML from Goodreads and Google Books is turned into text in one shared
   place (`data/text.js`) that also handles nested tags and double-escaped entities (CodeQL findings).
+  4.14.4: "Aktualisieren" reads Spotify again (sorting the playlists took far too long on Cloudflare), shows a
+  loading sign and a failed Spotify read in the settings; the Spotify percentage only rises and is kept in the
+  settings, even after the playlist is deleted; profile menu Aktualisieren · Neuigkeiten · Profil wechseln ·
+  Einstellungen, "Neues Profil anlegen" and "Abmelden" at the end of the settings; the playlist choice is folded
+  away under "Details bearbeiten"; "Du und …" is now "Lesevergleich"; SECURITY.md.
 
 ## 4.13 (December 2026)
 - Audiobook progress from Spotify: an audiobook saved as your own playlist, with heard chapters deleted, shows how far

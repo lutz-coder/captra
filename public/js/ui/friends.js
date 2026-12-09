@@ -76,7 +76,7 @@ function prepare(profile, data) {
   const widget = (json(SEEN_KEY, {})[profile] || {}).items || null;
   const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, widget, today: today() });
   const { current } = prepared;
-  // their newest stars and reviews from the Goodreads widget win over their export (for "Du und …" too)
+  // their newest stars and reviews from the Goodreads widget win over their export (for "Lesevergleich" too)
   const books = liveShelf.withLiveRatings(prepared.books, ratedItems(profile, live));
   loaded.set(profile, { data, books, current, settings, index: byAuthorAll(books) });
 }

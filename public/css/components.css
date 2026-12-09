@@ -225,8 +225,8 @@ a.pill { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Roles (ui/access.js): only the admin sees admin things; someone else's profile is "Nur ansehen" */
 body:not([data-role="admin"]) .admin-only,
-body[data-role="member"] .profile-row.new,
-body[data-role="demo"] .profile-row.new,
+body[data-role="member"] .new-profile-row,
+body[data-role="demo"] .new-profile-row,
 body[data-role="demo"] .no-demo,
 /* the demo does not start the engine (the server refuses it too, server/permissions.js) */
 body[data-role="demo"] #recs-relearn { display: none !important; }

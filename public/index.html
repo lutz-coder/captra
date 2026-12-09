@@ -141,9 +141,8 @@
               <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Aktualisieren</span>
             </button>
             <button data-page="news">Neuigkeiten <span id="news-count" class="news-count"></span></button>
-            <button data-page="data">Einstellungen</button>
             <button id="switch-profile">Profil wechseln</button>
-            <button id="sign-out">Abmelden</button>
+            <button data-page="data">Einstellungen</button>
           </div>
         </div>
       </div>
@@ -215,7 +214,7 @@
 
         <!-- what the other profiles read lately, one row per person (js/ui/pages/friends.js) -->
         <section id="friends-card" class="needs-data ov-recent ov-friends" data-views="main" hidden>
-          <h2>Freund:innen <button id="friends-more" class="count-link" type="button">Du und … ›</button></h2>
+          <h2>Freund:innen <button id="friends-more" class="count-link" type="button">Lesevergleich ›</button></h2>
           <ul id="friends-list" class="fr-list"></ul>
         </section>
 
@@ -335,7 +334,7 @@
           </button>
           <button class="explore-tile" type="button" data-page="friends">
             <span class="et-icon" style="color: var(--c-en)"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.6"/><path d="M1.5 20a7 7 0 0 1 14 0z"/><circle cx="16.5" cy="8" r="3.6" opacity=".55"/><path d="M13.6 13.8A7 7 0 0 1 22.5 20h-5" opacity=".55"/></svg></span>
-            <b>Du und …</b>
+            <b>Lesevergleich</b>
           </button>
           <button class="explore-tile" type="button" id="explore-all-books">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="2.5" y="16" width="19" height="5" rx="1.4"/><rect x="4.5" y="10.2" width="15.5" height="4.8" rx="1.4" opacity=".7" transform="rotate(-5 12.25 12.6)"/><rect x="3.5" y="4.4" width="14" height="4.8" rx="1.4" opacity=".45" transform="rotate(4 10.5 6.8)"/></svg></span>
@@ -344,10 +343,10 @@
         </div>
       </section>
 
-      <!-- ===================== Du und … (js/ui/pages/friends.js) ===================== -->
+      <!-- ===================== Lesevergleich (js/ui/pages/friends.js) ===================== -->
       <section id="page-friends" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
-        <h1>Du und …</h1>
+        <h1>Lesevergleich</h1>
         <div id="friends-chips" class="fr-chips"></div>
         <p id="friends-empty" class="note" hidden>Noch keine anderen Profile. Wer eingeladen ist, erscheint hier.</p>
         <div id="friends-compare" class="fr-compare"></div>
@@ -803,6 +802,11 @@
           </ul>
           <ul class="settings-list">
             <li><button data-section="about"><span class="si-icon si-about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg></span><span class="si-text"><b>Über die App</b><small id="dm-about"></small></span></button></li>
+          </ul>
+          <!-- rarely needed, so at the end of the settings instead of in the profile menu -->
+          <ul class="settings-list settings-actions">
+            <li class="new-profile-row"><button id="new-profile">Neues Profil anlegen</button></li>
+            <li><button id="sign-out" class="danger">Abmelden</button></li>
           </ul>
         </div>
 

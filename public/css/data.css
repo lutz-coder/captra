@@ -88,6 +88,10 @@ body.has-data .saved { display: flex; }
 .si-lang { background: #30b0c7; }
 .si-about { background: #8e8e93; }
 .si-spotify { background: #1db954; }
+/* "Neues Profil anlegen" and "Abmelden": plain centered actions, no "›" */
+.settings-actions > li > button { justify-content: center; color: var(--accent); }
+.settings-actions > li > button.danger { color: var(--error); }
+.settings-actions > li > button::after { content: none; }
 /* rows with a switch right in the list (Darstellung, Sprache): no "›", no page behind */
 .si-row { display: flex; align-items: center; gap: .85rem; padding: .65rem 1rem; }
 .settings-inline li + li .si-row { border-top: 1px solid var(--line); }

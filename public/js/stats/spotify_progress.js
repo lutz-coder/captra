@@ -99,9 +99,6 @@ export function percentOf(total, left) {
   return Math.min(100, Math.max(0, Math.round(100 * (1 - left / total))));
 }
 
-// Playlists → { titleKey: [[day, percent, "percent"], …] }. links: your own choice in the settings
-// (settings.spotify_links { playlistId: titleKey }, "" = not a book) wins over the automatic match.
-// Only days on which the value changed, plus the last day (says "still there on that day").
 // An audiobook, not music: at most 3 albums, one of them with many tracks (audiobooks come in chapters of a few
 // minutes; music albums rarely have 30 tracks). Rows stored before 4.13.3 have no track count: not yet.
 export const AUDIOBOOK_ALBUMS = 3;
@@ -110,18 +107,67 @@ export function isAudiobook(albums) {
   return Boolean(albums && albums.length && albums.length <= AUDIOBOOK_ALBUMS && albums.some((a) => (a.tracks || 0) >= AUDIOBOOK_TRACKS));
 }
 
-export function spotifyEntries(playlists, links = {}) {
+// Playlists → { titleKey: [[day, percent, "percent"], …] }. links: your own choice in the settings
+// (settings.spotify_links { playlistId: titleKey }, "" = not a book) wins over the automatic match.
+// best: the saved highest values (updateBest). Only days on which the value rose, plus the last day
+// (says "still there on that day").
+export function spotifyEntries(playlists, links = {}, best = {}) {
   const result = {};
+  const add = (key, entries) => { result[key] = (result[key] || []).concat(entries); };
+  const present = new Set();
   for (const p of playlists || []) {
-    const key = p.id in (links || {}) ? links[p.id] : p.book_key;
+    present.add(p.id);
+    const key = keyFor(p, links);
     const total = totalMs(p);
     if (!key || !total) continue;
-    const points = (p.history || []).map(([day, left]) => [day, percentOf(total, left)]).filter(([, pct]) => pct > 0);
-    const out = points.filter(([, pct], i) => i === 0 || i === points.length - 1 || pct !== points[i - 1][1])
-      .map(([day, pct]) => [day, pct, "percent", "spotify"]);
-    result[key] = (result[key] || []).concat(out);
+    // the percentage only rises: a lower value (chapters added again, a longer part) keeps the highest one so far
+    const saved = best[p.id] && best[p.id].key === key ? best[p.id] : null;
+    let high = saved ? saved.pct : 0;
+    const out = saved ? [[saved.day, saved.pct]] : [];
+    const history = p.history || [];
+    history.forEach(([day, left], i) => {
+      const pct = percentOf(total, left);
+      if (pct > high) {
+        high = pct;
+        out.push([day, pct]);
+      } else if (i === history.length - 1 && high > 0 && (!out.length || out[out.length - 1][0] < day)) {
+        out.push([day, high]);   // the last day: "still at least this far"
+      }
+    });
+    add(key, out.map(([day, pct]) => [day, pct, "percent", "spotify"]));
+  }
+  // playlists that are gone (deleted after listening): their saved highest value stays
+  for (const [id, b] of Object.entries(best || {})) {
+    if (!present.has(id) && b && b.key && b.pct > 0) add(b.key, [[b.day, b.pct, "percent", "spotify"]]);
   }
   return result;
+}
+
+const keyFor = (p, links) => (p.id in (links || {}) ? links[p.id] : p.book_key);
+
+// The highest percentage per playlist, saved in your settings (settings.spotify_best { playlistId: { key, day, pct } })
+// so it outlasts a lower reading and the playlist itself. A playlist now matched to another book starts again.
+// → the new map, or null if nothing changed
+export function updateBest(playlists, links = {}, best = {}) {
+  const next = { ...(best || {}) };
+  let changed = false;
+  for (const p of playlists || []) {
+    const key = keyFor(p, links);
+    const total = totalMs(p);
+    const before = next[p.id];
+    if (!key) {
+      if (before) { delete next[p.id]; changed = true; }
+      continue;
+    }
+    let top = before && before.key === key ? before : null;
+    for (const [day, left] of total ? p.history || [] : []) {
+      const pct = percentOf(total, left);
+      if (pct > 0 && (!top || pct > top.pct)) top = { key, day, pct };
+    }
+    if (before && before.key !== key && !top) { delete next[p.id]; changed = true; continue; }
+    if (top && top !== before) { next[p.id] = top; changed = true; }
+  }
+  return changed ? next : null;
 }
 
 // Your entries plus the Spotify ones. On the same day your own entry wins. Sorted by day.

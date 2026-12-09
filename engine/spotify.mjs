@@ -62,7 +62,7 @@ export async function spotifyStep(db, prepared, { clientId = process.env.SPOTIFY
     // audiobooks that are no book of yours yet: the engine looks them up and estimates your stars (compute.mjs)
     p.spotifyBooks = link ? shelflessBooks(rows, (p.settings || {}).spotify_links || {}, [...(p.current || []), ...(p.books || [])]) : [];
     if (link) report.lines.push(...reportLines(rows, [...(p.current || []), ...(p.books || [])], (p.settings || {}).spotify_links || {}, p.current || []));
-    const entries = spotifyEntries(rows, (p.settings || {}).spotify_links || {});
+    const entries = spotifyEntries(rows, (p.settings || {}).spotify_links || {}, (p.settings || {}).spotify_best || {});
     report.books += Object.keys(entries).length;
     if (Object.keys(entries).length) p.settings = { ...p.settings, own_progress: mergeProgress((p.settings || {}).own_progress, entries) };
   }

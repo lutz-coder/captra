@@ -1,7 +1,7 @@
 // Friends in the app:
 //   - the card "Freund:innen" on the overview: one row per person with what they finished, started and put on
 //     "Will ich lesen" in the last two weeks. Tapping a row shows the books. Calm on purpose: no feed like on Goodreads.
-//   - the page "Du und …" (tile on Entdecken): you and one other profile side by side.
+//   - the page "Lesevergleich" (tile on Entdecken): you and one other profile side by side.
 // Data: ui/friends.js, calculations: stats/friends.js.
 
 import { shownTitle } from "../titles.js";
@@ -19,8 +19,8 @@ import { register, renderCurrentPage, showPage } from "../router.js";
 import { settings, state } from "../state.js";
 
 const KIND = { finished: "beendet", started: "angefangen", added: "gemerkt" };
-const MAX_LIST = 8;       // books per section on "Du und …" (the rest behind "alle")
-let chosen = "";          // the profile on "Du und …"
+const MAX_LIST = 8;       // books per section on "Lesevergleich" (the rest behind "alle")
+let chosen = "";          // the profile on "Lesevergleich"
 const open = new Set();   // expanded rows on the card
 
 // Books of others can be opened like your own (book page). Only what describes the book goes along,
@@ -73,7 +73,7 @@ function rowHtml(row, day) {
     + `<ul class="fr-books"${expanded ? "" : " hidden"}>${books}</ul></li>`;
 }
 
-// ============================================================ page "Du und …"
+// ============================================================ page "Lesevergleich"
 
 register("friends", () => {
   const list = friendData.friends();

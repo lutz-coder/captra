@@ -152,6 +152,7 @@ async function refreshNow() {
   const label = button.querySelector("span");
   button.disabled = true;
   button.classList.add("busy");
+  document.body.classList.add("refreshing");   // the small loading sign next to the profile picture, as at the start
   label.textContent = "Aktualisiere …";
   try {
     await sync.push();
@@ -167,6 +168,7 @@ async function refreshNow() {
   } finally {
     button.disabled = false;
     button.classList.remove("busy");
+    document.body.classList.remove("refreshing");
     setTimeout(() => { label.textContent = "Aktualisieren"; }, 3000);
   }
 }
@@ -204,7 +206,7 @@ async function start() {
   accessPage.setup();     // Settings → Access, sign-out
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)
   overviewPage.setup();
-  friendsPage.setup();     // card "Freund:innen" and page "Du und …"
+  friendsPage.setup();     // card "Freund:innen" and page "Lesevergleich"
   reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture
   listsPage.setup();
   formatsPage.setup();

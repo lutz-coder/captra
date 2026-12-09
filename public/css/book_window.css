@@ -168,4 +168,4 @@ li.current[data-progress] { cursor: pointer; }
 .bp-date-row button { font: inherit; font-size: .82rem; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
 .bp-date-row button.active { background: var(--orange); border-color: var(--orange); color: #fff; }
 .bp-rec-actions { margin: .6rem 0 0; }
-#bp-spotify select { margin-top: .4rem; max-width: 100%; }   /* Spotify playlist of the book (ui/spotify_page.js) */
+.bp-spotify select { max-width: 100%; }   /* Spotify playlist of the book (ui/spotify_page.js bookSpotifyChoice) */

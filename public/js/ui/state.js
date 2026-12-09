@@ -59,6 +59,7 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   gr_progress: {},       // reading progress from your Goodreads updates: {titleKey: [["2026-12-08", 45, "percent", "goodreads"]]} (stats/goodreads_updates.js)
   gr_applied: [],        // Goodreads update entries already taken over (each only once)
   spotify_links: {},     // which book a Spotify playlist is, chosen by hand: {playlistId: titleKey, "" = no book} (stats/spotify_progress.js)
+  spotify_best: {},      // highest Spotify percentage per playlist, it only rises: {playlistId: {key, day, pct}} (stats/spotify_progress.js updateBest)
   progress_unit: "page", // last used unit when entering: "page", "percent" or "fraction"
   progress_modes: {},     // per book (titleKey) the last used mode
   progress_bottoms: {},   // per book (titleKey) the denominator in fraction mode, e.g. 412

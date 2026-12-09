@@ -1,6 +1,6 @@
 // A profile's books, prepared exactly as the app prepares them (ui/book_data.js rebuild, ui/live.js,
 // ui/forecasts.js). Used by the engine (engine/profile_books.mjs) and in the browser for the other profiles
-// (ui/friends.js: "Freund:innen" on the overview, "Du und …", who read a book).
+// (ui/friends.js: "Freund:innen" on the overview, "Lesevergleich", who read a book).
 //   entries: synced entries { key: { v } } as the server stores them (in the browser: from localStorage)
 
 import { READING, withoutEdition } from "../data/books.js";

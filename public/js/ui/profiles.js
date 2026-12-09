@@ -174,7 +174,6 @@ function showChoose(selected = "") {
   selection = rows.some((r) => r.id === selected) ? selected : rows[0].id;
   const items = rows.map((r) => `<li><button class="profile-row${r.id === selection ? " selected" : ""}" data-profile="${esc(r.id)}">`
     + `<span class="avatar big">${avatarHtml(r)}</span><span><strong>${esc(r.name)}</strong><small>${esc(profileLine(r, today()))}</small></span></button></li>`);
-  items.push('<li><button class="profile-row new" data-new="1"><span class="avatar big add">+</span><span><strong>Profil anlegen</strong></span></button></li>');
   setHtml("profile-list", items.join(""));
   setText("gate-title", "Wer liest gerade?");
   const name = rows.find((r) => r.id === selection).name;
@@ -230,10 +229,6 @@ function createProfile(name) {
 
 export function setup() {
   on("click", "#profile-list .profile-row", (event, row) => {
-    if (row.dataset.new) {
-      startSetup(false);
-      return;
-    }
     const id = row.dataset.profile;
     if (id === selection) enter(id);   // zweimal tippen = anmelden
     else showChoose(id);
@@ -255,6 +250,7 @@ export function setup() {
     const onEntry = path.some((n) => n.matches(".dropdown button"));
     if (!inMenu || onEntry) el("profile-dropdown").hidden = true;
   });
+  on("click", "#new-profile", () => startSetup(false));   // Settings, at the end
   on("click", "#switch-profile, #switch-profile-2", () => {
     el("profile-dropdown").hidden = true;
     showChoose(currentProfile());

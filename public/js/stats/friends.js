@@ -2,7 +2,7 @@
 //
 //   events()      what one person finished, started and put on "Will ich lesen" in the last days
 //   bundle()      one row per person for the card "Freund:innen" on the overview (not a long feed as on Goodreads)
-//   compare()     "Du und …" (page Entdecken): shared books, how alike you rate, disagreements, their favourites
+//   compare()     "Lesevergleich" (page Entdecken): shared books, how alike you rate, disagreements, their favourites
 //   whoReadIt()   who of the others knows a book (book page)
 //
 // Books of two people are the same work when ui/stats/recommend.js findWork says so (same author and title core,
@@ -115,7 +115,7 @@ export const MIN_SHARED = 3;     // below this many books rated by both, no "how
 export const DISAGREE = 2;       // a disagreement: at least this many stars apart
 export const FAVOURITE = 4.5;    // their favourites: at least this many stars (whole stars on Goodreads: 5)
 
-// "Du und …": me and them, both { books }. today for the last-12-months figures,
+// "Lesevergleich": me and them, both { books }. today for the last-12-months figures,
 // formats = each one's settings.formats (Buch/Hörbuch chosen in the app).
 export function compare(mine, theirs, today, myFormats = {}, theirFormats = {}) {
   const theirIndex = byAuthorAll(theirs);

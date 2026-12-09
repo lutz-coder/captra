@@ -34,7 +34,7 @@ import { placeOf } from "../stats/places.js";
 import { sameAuthor } from "../stats/recommend.js";
 import { entriesFor, entryText } from "../stats/own_progress.js";
 import { allProgress } from "./spotify.js";
-import { bookSpotifyHtml } from "./spotify_page.js";
+import { bookSpotifyChoice, bookSpotifyHtml } from "./spotify_page.js";
 import { consistentVolumes, sameSeries, seriesOf } from "../stats/series.js";
 import { median } from "../stats/common.js";
 import { rebuild } from "./book_data.js";
@@ -401,6 +401,7 @@ function choicesHtml(book) {
   return '<div class="bp-choices">'
     + `<div class="bp-choice"><span>Buch oder Hörbuch</span><div class="segmented">${button("format", "book", "Buch", form === "book")}${button("format", "audio", "Hörbuch", form === "audio")}</div></div>`
     + `<div class="bp-choice"><span>Sprache <small>${esc(langNote)}</small></span><div class="segmented">${Object.entries(LANGUAGES).map(([key, label]) => button("lang", key, label, lang.lang === key)).join("")}</div></div>`
+    + bookSpotifyChoice(book)
     + "</div>";
 }
 

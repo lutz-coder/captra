@@ -3,7 +3,7 @@
 // Opens when you tap a row under "Gerade lese ich" (data-progress="<Book Id>").
 // The cover in the row still opens the big book window (data-book-info).
 // Deliberately plain: a small switch % / page / fraction, one field (two for a fraction),
-// save. The field already holds your last state. After saving the window closes.
+// save. The field already holds your last state (also from Spotify or Goodreads). After saving the window closes.
 // Fraction: "123 / 412" is stored as percent; the app remembers the lower number per book.
 // Stored in settings.own_progress (stats/own_progress.js), so on all devices.
 
@@ -15,6 +15,7 @@ import { esc, on } from "./dom.js";
 import { currentBooks, readingNow } from "./forecasts.js";
 import { renderCurrentPage } from "./router.js";
 import { closeSheet, openSheet } from "./sheet.js";
+import { allProgress } from "./spotify.js";
 import { saveSettings, settings } from "./state.js";
 import { canEdit } from "./access.js";
 import { currentProfile } from "./storage.js";
@@ -58,7 +59,7 @@ function draw(error = "") {
   if (!book || !box) return;
   const pages = pagesFor(book);
   const mode = modeFor(book);
-  const entries = entriesFor(settings.own_progress, book);
+  const entries = entriesFor(allProgress(), book);   // the field starts at your last state, Spotify's included
   const last = entries[entries.length - 1];
   const bottom = bottomFor(book) || (mode === "fraction" && pages ? pages : 0);
   const value = prefill(last, mode, pages, bottom);

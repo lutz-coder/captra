@@ -9,6 +9,7 @@
 // Your own entries win on the same day.
 
 import { READ, READING, TO_READ, titleKey } from "../data/books.js";
+import { shareOf } from "./own_progress.js";
 
 // words that say nothing about which book it is (same list as engine/python/spotify.py)
 const FILLER = new Set(["der", "die", "das", "the", "a", "an", "und", "and", "of", "ein", "eine", "hörbuch", "audiobook",
@@ -180,6 +181,30 @@ export function mergeProgress(own, extra) {
     const byDay = new Map();
     for (const e of entries) if (!days.has(e[0])) byDay.set(e[0], e);
     result[key] = [...mine, ...byDay.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  }
+  return result;
+}
+
+// Spotify on top of your entries: a Spotify value only counts if it is higher than your last entry up to that day,
+// then it takes over (also on the same day). Your lower entry after a higher Spotify one stays yours.
+// pagesOf(key) → page count, for entries in pages (without it, your entry wins on its day, Spotify after it).
+export function mergeSpotify(own, spotify, pagesOf = () => null) {
+  if (!spotify || !Object.keys(spotify).length) return own || {};
+  const result = { ...(own || {}) };
+  for (const [key, entries] of Object.entries(spotify)) {
+    let list = [...(result[key] || [])];
+    const pages = pagesOf(key);
+    for (const e of entries) {
+      const before = list.filter((x) => x[0] <= e[0]).pop();   // the state up to that day (yours or Spotify's)
+      if (before) {
+        const share = shareOf(before[1], before[2], pages);
+        if (share === null ? before[0] === e[0] : e[1] <= Math.round(100 * share)) continue;
+      }
+      list = list.filter((x) => x[0] !== e[0]);
+      list.push(e);
+      list.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    }
+    result[key] = list;
   }
   return result;
 }

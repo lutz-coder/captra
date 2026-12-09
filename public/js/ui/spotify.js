@@ -8,7 +8,8 @@ import { saveSettings, settings, state } from "./state.js";
 import { today } from "../data/dates.js";
 import { currentProfile } from "./storage.js";
 import { request } from "./sync.js";
-import { mergeProgress, spotifyEntries, updateBest } from "../stats/spotify_progress.js";
+import { titleKey } from "../data/books.js";
+import { mergeProgress, mergeSpotify, spotifyEntries, updateBest } from "../stats/spotify_progress.js";
 
 let playlists = [];
 let loadedFor = "";
@@ -81,11 +82,12 @@ export function linkBook(key, id) {
 }
 
 export function allProgress() {
-  const key = JSON.stringify([loadedFor, playlists.length, settings.own_progress, settings.gr_progress, settings.spotify_links, settings.spotify_best]);
+  const key = JSON.stringify([loadedFor, playlists.length, state.books.length, settings.own_progress, settings.gr_progress, settings.spotify_links, settings.spotify_best]);
   if (memo.key !== key) {
-    // yours first, then your Goodreads updates (stats/goodreads_updates.js), then Spotify: per day the first one wins
+    // yours first, then your Goodreads updates (stats/goodreads_updates.js), then Spotify where it is higher (mergeSpotify)
     const own = mergeProgress(settings.own_progress, settings.gr_progress || {});
-    memo = { key, value: mergeProgress(own, spotifyEntries(playlists, settings.spotify_links || {}, settings.spotify_best || {})) };
+    const pages = new Map(state.books.filter((b) => b.pages).map((b) => [titleKey(b.title), b.pages]));
+    memo = { key, value: mergeSpotify(own, spotifyEntries(playlists, settings.spotify_links || {}, settings.spotify_best || {}), (k) => pages.get(k) || null) };
   }
   return memo.value;
 }

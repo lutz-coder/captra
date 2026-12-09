@@ -162,7 +162,7 @@ async function refreshNow() {
     await refreshLive(true);
     await friendData.refresh(() => {}, true);   // the friends' shelves too, without waiting time
     await reactions.load(true);
-    await spotify.refresh();   // reads your Spotify playlists now, not only at night
+    if (await spotify.refresh()) redraw();   // reads your Spotify playlists now; redraw so the new progress shows
     label.textContent = fromDevice || books ? "Neues geholt" : "Aktuell";
     router.renderCurrentPage();
   } finally {

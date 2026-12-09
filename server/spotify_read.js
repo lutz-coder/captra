@@ -103,7 +103,8 @@ export function keyOf({ name, albums, linked = null, before = "", books, own = n
 // about 50 per call of a function); a playlist that would need more keeps its stored row and is read next time.
 // → rows to store (all playlists still there)
 // Order: playlists of books you are reading first (their state matters most), then your other books, then the rest.
-// onlyReading ("Aktualisieren"): only the first group is read, the others keep their stored rows (the engine at night).
+// onlyReading ("Aktualisieren"): only playlists already matched to a book you are reading are read, with that match;
+// the others keep their stored rows (the engine matches and finds new playlists).
 export async function readAccount({ api, books, links = {}, old = [], today, now = Date.now(), budget = Infinity, onlyReading = false }) {
   const used = api.used || (() => 0);
   const me = await api.get("/me");
@@ -112,13 +113,12 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
   const reading = new Set(books.filter((b) => b && b.title && b.shelf === READING).map((b) => titleKey(b.title)));
   const own = new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
   const groups = new Map();
-  const readingBooks = books.filter((b) => b && b.title && b.shelf === READING);
-  // the stored match from the last run is enough to sort; only playlists without one are matched, for "Aktualisieren"
-  // only against the few books you are reading (matching against all books costs too much time on Cloudflare)
+  // the stored match from the last run is enough to sort. "Aktualisieren" (onlyReading) matches nothing itself:
+  // it only reads the rest of playlists the engine already matched (matching costs too much time on Cloudflare)
   const groupKey = (p, before) => {
     if (before && own.has(before.book_key)) return before.book_key;
-    const albums = before ? before.albums : [];
-    return onlyReading ? matchBook({ name: p.name, albums }, readingBooks) : keyOf({ name: p.name, albums, books, own });
+    if (onlyReading) return "";
+    return keyOf({ name: p.name, albums: before ? before.albums : [], books, own });
   };
   const groupOf = (p) => {
     if (groups.has(p.id)) return groups.get(p.id);
@@ -131,7 +131,7 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
   const byId = new Map();
   for (const p of [...lists].sort((a, b) => groupOf(a) - groupOf(b))) {
     const before = oldById.get(p.id);
-    if (onlyReading && groupOf(p) > 0) {
+    if (onlyReading && (groupOf(p) > 0 || !before)) {
       if (before) byId.set(p.id, before);
       continue;
     }
@@ -145,7 +145,7 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     if (before && before.snapshot === p.snapshot_id) {
       // unchanged: read again only if a book needs the albums' lengths, or it may be an audiobook stored without
       // track counts (before 4.13.3); otherwise a book gets today's (same) rest
-      const key = keyOf({ name: p.name, albums: before.albums, linked, before: before.book_key, books, own });
+      const key = onlyReading ? (linked ?? before.book_key) : keyOf({ name: p.name, albums: before.albums, linked, before: before.book_key, books, own });
       const lengthsMissing = !before.albums.length || before.albums.some((a) => !a.ms);
       const oldRow = !key && linked === null && before.albums.length <= AUDIOBOOK_ALBUMS && before.albums.some((a) => !("tracks" in a));
       if (!(key && lengthsMissing) && !oldRow) {
@@ -159,7 +159,8 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     }
     const tracks = await playlistTracks(api, p.id);
     const albumsNow = uniqueAlbums(tracks);
-    const key = keyOf({ name: p.name, albums: albumsNow, linked, before: before && before.albums.length ? before.book_key : "", books, own });
+    const key = onlyReading ? (linked ?? before.book_key)
+      : keyOf({ name: p.name, albums: albumsNow, linked, before: before && before.albums.length ? before.book_key : "", books, own });
     if (!key) {   // not a book: names only, to match again later or to choose by hand in the settings
       return { id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: "", albums: albumsNow.slice(0, 20).map((a) => ({ ...a, ms: 0 })),
         history: [], updated: now };

@@ -1,7 +1,7 @@
 // Audiobook progress from Spotify playlists (stats/spotify_progress.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bookTitleOf, explainMatch, fits, isAudiobook, shelflessBooks, matchBook, mergeProgress, percentOf, spotifyEntries, updateBest } from "../../public/js/stats/spotify_progress.js";
+import { bookTitleOf, explainMatch, fits, isAudiobook, shelflessBooks, matchBook, mergeProgress, mergeSpotify, percentOf, spotifyEntries, updateBest } from "../../public/js/stats/spotify_progress.js";
 
 const MIN = 60_000;
 
@@ -56,6 +56,16 @@ test("the percentage only rises and is saved: lower values, a deleted playlist, 
   // matched to another book by hand: starts again, the old value does not move along
   assert.deepEqual(updateBest([playlist], { p1: "momo" }, best).p1.key, "momo");
   assert.deepEqual(updateBest([playlist], { p1: "" }, best), {});
+});
+
+test("Spotify takes over only when higher than your last entry, also on the same day", () => {
+  const own = { momo: [["2026-12-02", 40, "percent"], ["2026-12-04", 100, "page"]] };   // 100 of 200 pages = 50 %
+  const sp = (day, pct) => [day, pct, "percent", "spotify"];
+  const merged = mergeSpotify(own, { momo: [sp("2026-12-01", 10), sp("2026-12-02", 45), sp("2026-12-03", 42), sp("2026-12-04", 48), sp("2026-12-05", 60)] }, () => 200);
+  assert.deepEqual(merged.momo, [sp("2026-12-01", 10), sp("2026-12-02", 45), ["2026-12-04", 100, "page"], sp("2026-12-05", 60)]);
+  // no page count: your page entry wins on its day, Spotify after it
+  const noPages = mergeSpotify(own, { momo: [sp("2026-12-04", 90), sp("2026-12-05", 20)] });
+  assert.deepEqual(noPages.momo.slice(-2), [["2026-12-04", 100, "page"], sp("2026-12-05", 20)]);
 });
 
 test("merge: your own entry wins on the same day, sorted by day", () => {

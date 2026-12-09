@@ -205,12 +205,15 @@ test("Aktualisieren: reads your own account now, at most every 30 s", async () =
     playlists: [{ id: "p1", name: "Der Schwarm", snapshot_id: "s1", owner: { id: "me" } }],
     items: { p1: [track("a1", 15 * MIN)] }, albums: { a1: [15 * MIN, 15 * MIN] },
   });
-  const { refreshMine } = await import("../../server/spotify_read.js");
+  const { refreshMine, writeRows } = await import("../../server/spotify_read.js");
   const body = { books: [["Der Schwarm", "Frank Schätzing", "currently-reading"]], links: {}, today: "2026-12-08" };
+  // nothing matched yet: Aktualisieren leaves new playlists to the engine
+  assert.deepEqual(await refreshMine(db, { id: "u1" }, { SPOTIFY_CLIENT_ID: "c" }, body, { fetchFn: fake.fetchFn, now: 10_000 }), { ok: true, playlists: 0 });
+  await writeRows(db, "person-1", [{ id: "p1", name: "Der Schwarm", snapshot: "s0", book_key: "derschwarm", albums: [{ id: "a1", ms: 30 * MIN, tracks: 2 }], history: [["2026-12-07", 30 * MIN]], updated: 0 }]);
   const first = await refreshMine(db, { id: "u1" }, { SPOTIFY_CLIENT_ID: "c" }, body, { fetchFn: fake.fetchFn, now: 100_000 });
   assert.deepEqual(first, { ok: true, playlists: 1 });
   const row = await db.prepare("SELECT book_key, history FROM spotify_playlists WHERE profile = 'person-1'").first();
-  assert.deepEqual([row.book_key, JSON.parse(row.history)], ["derschwarm", [["2026-12-08", 15 * MIN]]]);
+  assert.deepEqual([row.book_key, JSON.parse(row.history)], ["derschwarm", [["2026-12-07", 30 * MIN], ["2026-12-08", 15 * MIN]]]);
   fake.asked.length = 0;
   const again = await refreshMine(db, { id: "u1" }, { SPOTIFY_CLIENT_ID: "c" }, body, { fetchFn: fake.fetchFn, now: 110_000 });
   assert.equal(again.waited, true);
@@ -227,7 +230,8 @@ test("Aktualisieren reads only the playlists of books you are reading; the engin
   const fake = fakeSpotify({ playlists, items: { other: [track("a1", 15 * MIN)], now: [momo] }, albums: { a1: [15 * MIN], am: [5 * MIN, 5 * MIN] } });
   const { client } = await import("../../server/spotify_read.js");
   const books = [{ title: "Momo", author: "Michael Ende", shelf: "currently-reading" }, { title: "Der Schwarm", author: "Frank Schätzing", shelf: "to-read" }];
-  const old = [{ id: "other", name: "Der Schwarm", snapshot: "1", book_key: "derschwarm", albums: [{ id: "a1", ms: 15 * MIN }], history: [["2026-12-07", 15 * MIN]] }];
+  const old = [{ id: "other", name: "Der Schwarm", snapshot: "1", book_key: "derschwarm", albums: [{ id: "a1", ms: 15 * MIN }], history: [["2026-12-07", 15 * MIN]] },
+    { id: "now", name: "Momo", snapshot: "1", book_key: "momo", albums: [{ id: "am", ms: 10 * MIN, tracks: 40 }], history: [] }];
   const rows = await readAccount({ api: client("acc", fake.fetchFn), books, old, today: "2026-12-08", now: 1, onlyReading: true });
   assert.deepEqual(rows.map((r) => r.id), ["other", "now"], "Spotify's order");
   assert.deepEqual(rows[0], old[0], "not a book you are reading: stored row kept");

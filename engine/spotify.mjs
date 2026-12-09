@@ -6,7 +6,7 @@
 // Logs only counts (the log is public).
 
 import { readAccount, readRows, refreshAccount } from "../server/spotify_read.js";
-import { explainMatch, shelflessBooks, mergeProgress, percentOf, spotifyEntries, totalMs, AUDIOBOOK_ALBUMS } from "../public/js/stats/spotify_progress.js";
+import { explainMatch, shelflessBooks, mergeSpotify, percentOf, spotifyEntries, totalMs, AUDIOBOOK_ALBUMS } from "../public/js/stats/spotify_progress.js";
 import { titleKey } from "../public/js/data/books.js";
 
 export { readAccount };
@@ -64,7 +64,10 @@ export async function spotifyStep(db, prepared, { clientId = process.env.SPOTIFY
     if (link) report.lines.push(...reportLines(rows, [...(p.current || []), ...(p.books || [])], (p.settings || {}).spotify_links || {}, p.current || []));
     const entries = spotifyEntries(rows, (p.settings || {}).spotify_links || {}, (p.settings || {}).spotify_best || {});
     report.books += Object.keys(entries).length;
-    if (Object.keys(entries).length) p.settings = { ...p.settings, own_progress: mergeProgress((p.settings || {}).own_progress, entries) };
+    if (Object.keys(entries).length) {
+      const pages = new Map([...(p.current || []), ...(p.books || [])].filter((b) => b && b.pages).map((b) => [titleKey(b.title), b.pages]));
+      p.settings = { ...p.settings, own_progress: mergeSpotify((p.settings || {}).own_progress, entries, (k) => pages.get(k) || null) };
+    }
   }
   return report;
 }

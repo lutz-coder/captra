@@ -221,14 +221,14 @@ function appEntryHtml(book) {
     : "";
   const dateRow = shelf === READ
     ? '<div class="bp-row"><span>Gelesen am</span><div class="bp-date-row">'
-      + `<input type="date" value="${esc(undated ? "" : dateRead)}" max="${today()}" data-bp-date aria-label="Gelesen am">`
+      + dateField(undated ? "" : dateRead, today(), "data-bp-date", "Gelesen am", "ohne Datum")
       + `<button type="button" data-bp-undated${undated ? ' class="active"' : ""}>Schon früher</button></div></div>`
       + (undated ? '<p class="note">Ohne Datum: zählt als gelesen, aber in keinem Jahr der Statistik.</p>' : "")
     : "";
   // the start date: for the pace and the forecast (Goodreads' export has none, only the data copy or the live shelf)
   const startRow = shelf === READ || shelf === READING || shelf === DNF
     ? '<div class="bp-row"><span>Angefangen am</span><div class="bp-date-row">'
-      + `<input type="date" value="${esc(started)}" max="${esc(shelf === READ && !undated && dateRead ? dateRead : today())}" data-bp-start aria-label="Angefangen am"></div></div>`
+      + `${dateField(started, shelf === READ && !undated && dateRead ? dateRead : today(), "data-bp-start", "Angefangen am", "unbekannt")}</div></div>`
     : "";
   return '<section class="bp-section bp-app"><h3>Bei dir</h3>'
     + `<div class="segmented bp-shelves">${shelfButtons}</div>${shelfActionsFn(book) || ""}${starsRow}${startRow}${dateRow}`
@@ -257,6 +257,13 @@ function saveAppEntry(fields) {
 }
 
 // Your start date (settings.start_dates, by title: it fits the export book and the widget book alike)
+// A date field. Empty, Safari shows today's date in it (looks like a real date), so a word lies over it instead;
+// tapping still opens the date picker.
+function dateField(value, max, attr, label, emptyText) {
+  return `<span class="bp-date-field${value ? "" : " empty"}"><input type="date" value="${esc(value)}" max="${esc(max)}" ${attr} aria-label="${esc(label)}">`
+    + `${value ? "" : `<span class="bp-date-empty">${esc(emptyText)}</span>`}</span>`;
+}
+
 function saveStart(day) {
   const book = find(openId);
   if (!book) return;

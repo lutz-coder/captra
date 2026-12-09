@@ -165,6 +165,10 @@ li.current[data-progress] { cursor: pointer; }
 
 /* "Schon früher" = read without a date */
 .bp-date-row { display: flex; gap: .4rem; align-items: center; }
+/* empty date: a word over the field instead of Safari's grey "today" (ui/book_popup.js dateField) */
+.bp-date-field { position: relative; display: inline-flex; }
+.bp-date-field.empty input, .bp-date-field.empty input::-webkit-datetime-edit { color: transparent; }
+.bp-date-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--muted); font-size: .92rem; }
 .bp-date-row button { font: inherit; font-size: .82rem; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
 .bp-date-row button.active { background: var(--orange); border-color: var(--orange); color: #fff; }
 .bp-rec-actions { margin: .6rem 0 0; }

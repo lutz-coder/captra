@@ -1189,6 +1189,7 @@ export const EN = {
   "gerade dabei": "reading now",
   "gerade dran": "in progress",
   "ohne Datum": "without date",
+  "unbekannt": "unknown",
   "weniger anzeigen": "show less",
   "nichts Deutliches": "nothing clear",
   "von „Will ich lesen“": "from “Want to read”",

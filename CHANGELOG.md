@@ -18,6 +18,7 @@ each version is one commit with a matching tag. Patch versions are folded into t
   settings, even after the playlist is deleted; profile menu Aktualisieren · Neuigkeiten · Profil wechseln ·
   Einstellungen, "Neues Profil anlegen" and "Abmelden" at the end of the settings; the playlist choice is folded
   away under "Details bearbeiten"; "Du und …" is now "Lesevergleich"; SECURITY.md.
+  4.14.5: an unknown start or read date says "unbekannt" / "ohne Datum" instead of Safari's grey "today".
 
 ## 4.13 (December 2026)
 - Audiobook progress from Spotify: an audiobook saved as your own playlist, with heard chapters deleted, shows how far

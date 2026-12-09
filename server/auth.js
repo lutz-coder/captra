@@ -20,7 +20,7 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { passkey } from "@better-auth/passkey";
-import { findInvite, useInvite } from "./invites.js";
+import { findInvite, useInvite, withdrawOthers } from "./invites.js";
 
 export const DEMO_EMAIL = "demo@captra.invalid";
 export const DEMO_PROFILE = "demo";
@@ -110,6 +110,7 @@ function inviteRegistration(env) {
       const user = await ctx.context.internalAdapter.createUser({
         email, name: invite.name || invite.profile, emailVerified: false, role: invite.role, profile: invite.profile,
       });
+      await withdrawOthers(env.DB, invite);
       return { userId: user.id };
     },
   };

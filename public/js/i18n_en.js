@@ -39,6 +39,7 @@ export const EN = {
   "Weiter": "Next",
   "Auf Goodreads „Export Library“, dann die CSV hier auswählen. Geht auch später.": "On Goodreads “Export Library”, then choose the CSV here. You can also do this later.",
   "Profil angelegt: {t1}": "Profile created: {=t1}",
+  "Profil wiederhergestellt: {t1}": "Profile restored: {=t1}",
   "Das Bild konnte nicht gelesen werden. Versuch ein JPG oder PNG.": "The image couldn't be read. Try a JPG or PNG.",
   "Profilbild gespeichert.": "Profile picture saved.",
   "Profilbild entfernt.": "Profile picture removed.",

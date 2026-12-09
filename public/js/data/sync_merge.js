@@ -4,32 +4,56 @@
 // objects like own_progress entry by entry): what this device changed since base wins, everything else comes
 // from the server. If both changed the same entry, this device wins (it is the one you just used).
 // merge(local, server): the older way without base, for entries that have none yet.
-// Both work on JSON objects only and return null otherwise (then the newer value wins as a whole).
+// Lists of rows with an "id" (the list of profiles) are merged row by row like an object keyed by id, so a device
+// never drops or overwrites another device's row (e.g. a profile someone set up meanwhile).
+// Anything else returns null (then the newer value wins as a whole).
 
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+const isRows = (value) => Array.isArray(value)
+  && value.every((row) => isMap(row) && typeof row.id === "string" && row.id !== "");
+
+// → { map, rows } (rows: true for a list of rows, kept as an object keyed by id), or null
 function parse(text) {
   try {
     const value = JSON.parse(text);
-    return isMap(value) ? value : null;
+    if (isMap(value)) return { map: value, rows: false };
+    if (isRows(value)) return { map: Object.fromEntries(value.map((row) => [row.id, row])), rows: true };
+    return null;
   } catch {
     return null;
   }
 }
 
-export const isJsonMap = (text) => typeof text === "string" && text.startsWith("{") && parse(text) !== null;
+// Back to text; rows in the server's order, rows only this device has at the end
+function serialize(map, rows, serverMap) {
+  if (!rows) return JSON.stringify(map);
+  const ids = [...Object.keys(serverMap).filter((id) => id in map), ...Object.keys(map).filter((id) => !(id in serverMap))];
+  return JSON.stringify(ids.map((id) => map[id]));
+}
 
-export function merge(localText, serverText) {
+// Both sides of the same kind (two objects, or two lists of rows)
+function parseBoth(localText, serverText) {
   const local = parse(localText);
   const server = parse(serverText);
-  if (!local || !server) return null;
+  return local && server && local.rows === server.rows ? { local, server } : null;
+}
+
+// Mergeable: a JSON object or a list of rows with ids (only those get a base copy in ui/sync.js)
+export const isMergeable = (text) => typeof text === "string" && /^[[{]/.test(text) && parse(text) !== null;
+
+export function merge(localText, serverText) {
+  const both = parseBoth(localText, serverText);
+  if (!both) return null;
+  const local = both.local.map;
+  const server = both.server.map;
   const result = { ...server };
   for (const field of Object.keys(local)) {
     if (isMap(local[field]) && isMap(server[field])) result[field] = { ...local[field], ...server[field] };
     else if (!(field in server)) result[field] = local[field];
   }
-  return JSON.stringify(result);
+  return serialize(result, both.server.rows, server);
 }
 
 // one level: for every key take local if it changed against base, otherwise server
@@ -50,10 +74,10 @@ function mergeLevel(base, local, server, deeper) {
 }
 
 export function merge3(baseText, localText, serverText) {
+  const both = parseBoth(localText, serverText);
+  if (!both) return null;
   const base = parse(baseText);
-  const local = parse(localText);
-  const server = parse(serverText);
-  if (!local || !server) return null;
-  if (!base) return merge(localText, serverText);
-  return JSON.stringify(mergeLevel(base, local, server, true));
+  if (!base || base.rows !== both.server.rows) return merge(localText, serverText);
+  const server = both.server.map;
+  return serialize(mergeLevel(base.map, both.local.map, server, true), both.server.rows, server);
 }

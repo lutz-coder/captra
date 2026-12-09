@@ -9,9 +9,9 @@
 //   - When you come back to the app, it fetches again.
 // Every device remembers which server state its value is based on ("base", the server's t). A change only
 // goes through when the server still has that state; otherwise the server sends its newer state back, and
-// the device merges both field by field (data/sync_merge.js): what it changed itself wins, the rest comes from
-// the server. So a device that started with an old state (slow server, offline for days) never overwrites
-// newer entries of another device. Entries that are not JSON objects: the newer change wins.
+// the device merges both field by field (data/sync_merge.js; the list of profiles row by row): what it changed
+// itself wins, the rest comes from the server. So a device that started with an old state (slow server, offline for days) never overwrites
+// newer entries of another device. Other entries (plain text): the newer change wins.
 // The server only stores what the user may change (server/permissions.js); refused keys come back as denied.
 //
 // The books themselves do NOT go this way, they live in tables of their own (book_data.js).
@@ -20,7 +20,7 @@
 import { META_KEY, accountChange, accountKey, synced } from "../data/sync_account.js";
 import { goToLogin, mayUpload } from "./access.js";
 import * as log from "./log.js";
-import { isJsonMap, merge, merge3 } from "../data/sync_merge.js";
+import { isMergeable, merge, merge3 } from "../data/sync_merge.js";
 
 const PUSH_DELAY = 1500;
 const START_WAIT = 6000;
@@ -83,14 +83,14 @@ function fail(error) {
   else setStatus(navigator.onLine === false ? "offline" : "error", error ? String(error.message || error) : "");
 }
 
-// The server state a value is based on: its t, and for JSON objects a copy (for merge3). The copy stays on this
+// The server state a value is based on: its t, and for mergeable JSON a copy (for merge3). The copy stays on this
 // device ("lesestatistik_cache…" is not synced and goes away on an account switch).
 const BASE_PREFIX = "lesestatistik_cache_syncbase:";
 
 function remember(key, t, value) {
   meta.base[key] = t;
   try {
-    if (isJsonMap(value)) localStorage.setItem(BASE_PREFIX + key, value);
+    if (isMergeable(value)) localStorage.setItem(BASE_PREFIX + key, value);
     else localStorage.removeItem(BASE_PREFIX + key);
   } catch { /* storage full: then merge without base */ }
 }

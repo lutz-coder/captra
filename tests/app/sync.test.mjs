@@ -44,7 +44,7 @@ test("sync: what goes to the server", () => {
 
 // ------------------------------------------------------------ merging two devices (ui/sync.js, data/sync_merge.js)
 
-import { merge3 } from "../../public/js/data/sync_merge.js";
+import { merge, merge3 } from "../../public/js/data/sync_merge.js";
 import { readEntries, writeEntries } from "../../server/store.js";
 import { fakeD1 } from "../server/fake_d1.mjs";
 
@@ -122,4 +122,70 @@ test("two devices: a device with an old state no longer overwrites newer entries
   phone.use();
   await phone.sync.pull();
   assert.deepEqual(settings(phone), expected);
+});
+
+test("merge3: the list of profiles is merged row by row", () => {
+  const p1 = { id: "person-1", name: "Person 1", last_used: "2026-12-08" };
+  const p2 = { id: "person-2", name: "person-2" };
+  const base = JSON.stringify([p1, p2]);
+  const server = JSON.stringify([p1, { ...p2, name: "Person 2", photo: "data:image/jpeg;base64,AA" }]);
+  const local = JSON.stringify([{ ...p1, last_used: "2026-12-09" }, p2]);
+  assert.deepEqual(JSON.parse(merge3(base, local, server)), [
+    { ...p1, last_used: "2026-12-09" }, { ...p2, name: "Person 2", photo: "data:image/jpeg;base64,AA" },
+  ]);
+  // a row another device added stays; a row deleted here stays deleted; a row added here comes last
+  const p3 = { id: "person-3", name: "Person 3" };
+  const p4 = { id: "person-4", name: "Person 4" };
+  assert.deepEqual(JSON.parse(merge3(base, JSON.stringify([p1, p4]), JSON.stringify([p1, p2, p3]))), [p1, p3, p4]);
+  // without a base: nothing is lost
+  assert.deepEqual(JSON.parse(merge(JSON.stringify([p1]), JSON.stringify([p2]))), [p2, p1]);
+  // an object and a list do not mix
+  assert.equal(merge3(base, "{}", server), null);
+  assert.equal(merge3("[1]", "[1]", "[2]"), null);
+});
+
+test("two admin devices with an old list of profiles keep a profile someone set up meanwhile", async () => {
+  const db = fakeD1();
+  const KEY = "lesestatistik_profiles";
+  const pc = await device("pc-profiles", db);
+  const member = await device("member-profiles", db);
+  const rows = (d) => JSON.parse(d.storage.getItem(KEY));
+  const p1 = { id: "person-1", name: "Person 1", last_used: "2026-12-08" };
+
+  pc.use();
+  await pc.sync.start("person-1");
+  pc.storage.setItem(KEY, JSON.stringify([p1]));
+  pc.sync.changed(KEY);
+  await pc.sync.push();
+
+  // the new member sets up the profile with a picture
+  member.use();
+  await member.sync.start("person-2");
+  const p2 = { id: "person-2", name: "Person 2", photo: "data:image/jpeg;base64,AA" };
+  member.storage.setItem(KEY, JSON.stringify([...rows(member), p2]));
+  member.sync.changed(KEY);
+  await member.sync.push();
+
+  // the PC opens the app without fetching first: only "last used" changes, with the old list
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  pc.use();
+  pc.storage.setItem(KEY, JSON.stringify([{ ...p1, last_used: "2026-12-09" }]));
+  pc.sync.changed(KEY);
+  await pc.sync.push();
+  await pc.sync.push();
+  const expected = [{ ...p1, last_used: "2026-12-09" }, p2];
+  assert.deepEqual(rows(pc), expected);
+  assert.deepEqual(JSON.parse((await readEntries(db, 0))[KEY].v), expected);
+});
+
+import { lostOwnRow } from "../../public/js/data/profiles.js";
+
+test("a lost own profile row comes back when the profile has data, otherwise the first setup runs", () => {
+  const me = { profile: "person-2", name: "Person 2" };
+  const rows = [{ id: "person-1", name: "Person 1" }];
+  assert.deepEqual(lostOwnRow(rows, me, ["lesestatistik_profiles", "p:person-2:goodreads_settings"], "2026-12-09"),
+    { id: "person-2", name: "Person 2", last_used: "2026-12-09", emails: [] });
+  assert.equal(lostOwnRow(rows, me, ["p:person-1:goodreads_settings"], "2026-12-09"), null);   // new: first setup
+  assert.equal(lostOwnRow([...rows, { id: "person-2", name: "X" }], me, ["p:person-2:goodreads_settings"], "2026-12-09"), null);
+  assert.equal(lostOwnRow(rows, { profile: "" }, ["p:person-2:x"], "2026-12-09"), null);
 });

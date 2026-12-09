@@ -22,6 +22,9 @@ each version is one commit with a matching tag. Patch versions are folded into t
   4.14.6: "Aktualisieren" only reads the progress of playlists the engine matched to books you are reading (no
   matching, no new playlists) and redraws afterwards; the progress field starts at the last state including
   Spotify; a Spotify value takes over from your entry only when it is higher.
+  4.14.7: the list of profiles syncs row by row, so a device with an old list no longer overwrites a profile set
+  up on another device; a lost own profile row comes back at login (instead of the first setup); joining with an
+  invite withdraws the other open invites for the same name.
 
 ## 4.13 (December 2026)
 - Audiobook progress from Spotify: an audiobook saved as your own playlist, with heard chapters deleted, shows how far

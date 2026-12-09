@@ -48,6 +48,16 @@ export function profileLine(profile, today) {
   return parts.join(" · ") || "noch keine Daten";
 }
 
+// The own row is missing from the list (an old device used to overwrite the whole list), but the profile has
+// synced data on this device: bring the row back with the account's name instead of starting the first setup
+// again. Name and picture can be set again in the settings. → the row, or null
+export function lostOwnRow(rows, me, storedKeys, day) {
+  const id = (me && me.profile) || "";
+  if (!id || rows.some((r) => r.id === id)) return null;
+  if (!storedKeys.some((key) => key.startsWith(`p:${id}:`))) return null;
+  return { id, name: cleanName(me.name) || id, last_used: day, emails: [] };
+}
+
 // Zuletzt benutzte zuerst
 export function sortProfiles(profiles) {
   return [...profiles].sort((a, b) => (b.last_used || "").localeCompare(a.last_used || ""));

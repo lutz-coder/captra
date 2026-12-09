@@ -55,6 +55,18 @@ export async function useInvite(db, token, now = Date.now()) {
   return Number(((result || {}).meta || {}).changes || 0) === 1;
 }
 
+// Someone joined with a new-account invite: other open invites for the same name are leftovers (the link was
+// made again on another device) and would each create a second account. They are withdrawn. → how many
+export async function withdrawOthers(db, invite) {
+  const name = cleanText(invite && invite.name, 80).toLowerCase();
+  if (!name || invite.user_id) return 0;
+  const { results } = await db.prepare("SELECT token_hash, name FROM invites WHERE used_at = 0 AND user_id = '' AND token_hash != ?1")
+    .bind(invite.token_hash).all();
+  const others = (results || []).filter((r) => cleanText(r.name, 80).toLowerCase() === name);
+  for (const r of others) await db.prepare("DELETE FROM invites WHERE token_hash = ?1 AND used_at = 0").bind(r.token_hash).run();
+  return others.length;
+}
+
 // Open invites for the admin page (no tokens: they are not stored)
 export async function openInvites(db, now = Date.now()) {
   const { results } = await db.prepare(`SELECT token_hash AS id, user_id, name, email, profile, role, created_at, expires_at

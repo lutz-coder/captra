@@ -9,7 +9,7 @@
 //   - otherwise                                  → choice "Wer liest gerade?"
 // Who is logged in comes from the server (/api/me, server/auth.js).
 
-import { cleanEmail, cleanName, initial, makeId, profileForEmail, profileLine, sortProfiles } from "../data/profiles.js";
+import { cleanEmail, cleanName, initial, lostOwnRow, makeId, profileForEmail, profileLine, sortProfiles } from "../data/profiles.js";
 import { today } from "../data/dates.js";
 import { userId } from "../stats/live_shelf.js";
 import { applyReadOnly, canEdit, goToLogin, setMe, whoAmI } from "./access.js";
@@ -37,6 +37,14 @@ export function allProfiles() {
   try {
     const rows = JSON.parse(loadGlobal(PROFILES_KEY) || "[]");
     return Array.isArray(rows) ? rows.filter((r) => r && typeof r === "object" && r.id) : [];
+  } catch {
+    return [];
+  }
+}
+
+function storedKeys() {
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean);
   } catch {
     return [];
   }
@@ -101,8 +109,14 @@ export async function checkLogin() {
 
 export async function boot() {
   await checkLogin();
-  const rows = allProfiles();
   const me = whoAmI();
+  let rows = allProfiles();
+  const lost = lostOwnRow(rows, me, storedKeys(), today());
+  if (lost) {
+    rows = [...rows, lost];
+    saveProfiles(rows);
+    log.warning(`Profil wiederhergestellt: ${lost.name}`);
+  }
   document.body.classList.add("ready");   // loading screen away, show the choice or the app
   // No profile yet, or a new account whose profile does not exist yet: set it up
   if (!rows.length || (me.profile && me.role !== "admin" && !rows.some((r) => r.id === me.profile))) {

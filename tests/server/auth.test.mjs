@@ -34,6 +34,17 @@ test("an invite link works only once", async () => {
   assert.equal(users.n, 1);
 });
 
+test("joining withdraws the other open invites for the same name, not those for others or new devices", async () => {
+  const env = setup();
+  const first = await createInvite(env.DB, { name: "Person 2", profile: "person-2-a" });
+  await createInvite(env.DB, { name: "person 2 ", profile: "person-2-b" });
+  const other = await createInvite(env.DB, { name: "Person 3", profile: "person-3-a" });
+  assert.equal((await register(env, browser(env), fakeAuthenticator(ORIGIN), first.token)).status, 200);
+  const { results } = await env.DB.prepare("SELECT name FROM invites WHERE used_at = 0").all();
+  assert.deepEqual(results.map((r) => r.name), ["Person 3"]);
+  assert.equal((await register(env, browser(env), fakeAuthenticator(ORIGIN), other.token)).status, 200);
+});
+
 test("without an invite there is no way to create an account", async () => {
   const env = setup();
   const stranger = browser(env);

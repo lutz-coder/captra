@@ -3,6 +3,14 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.15 (December 2026)
+- Report-only test on how books are picked (`engine/python/choice_test.py`, after studies on reading choice), for
+  the largest profile and a small sample (last 60 read books), answers kept in D1 (`choice_test`) so every book is
+  asked once: fine themes in free words with angle and tone (embeddings), a phase test (axes, fixed themes, fine
+  themes, axes + fine themes), the spread of Hardcover ratings against your stars, and "5★ against 1★" summaries
+  from Hardcover reviews for a few polarising books. Which AI may do which task is fixed (`AI_FOR`); `ai.ask_all`
+  takes `providers`. Only with `ENGINE_CHOICE_TEST=1` (nightly engine, not the demo).
+
 ## 4.14 (December 2026)
 - Goodreads "Updates" widget, read by the server and remembered: start days, read days and reading progress from
   your Goodreads updates; Goodreads likes between captra people become captra likes.

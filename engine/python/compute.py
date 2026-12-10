@@ -32,6 +32,7 @@ from spotify import check_saved as spotify_check  # noqa: E402
 from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes  # noqa: E402
 from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
 from connection import d1  # noqa: E402
+import choice_test  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 from models import clamp, best_model, final, backtest, top_features  # noqa: E402
 from forecast import report as forecast_report, year_forecast  # noqa: E402
@@ -460,7 +461,15 @@ def main(folder):
         results.append(result)
         stored = save(result)
         public_log(f"Profile {len(results)}: {'error' if result.get('note', '').startswith('Fehler') else 'done'}{', saved' if stored else ''}")
-    write_report(report(results))   # titles and profiles only in the Discord report, never in the public log
+    text = report(results)
+    if choice_test.enabled():   # test for the report only: how you pick books (choice_test.py), largest profile
+        largest_inp = max(inputs, key=rated_books)
+        try:
+            text += "\n".join(choice_test.report(choice_test.run(largest_inp))) + "\n"
+        except Exception as error:
+            text += f"\n## Test: Wie du auswählst\n\nAbgebrochen: {type(error).__name__}: {str(error)[:200]}\n"
+        public_log("Choice test: done")
+    write_report(text)   # titles and profiles only in the Discord report, never in the public log
     return results
 
 

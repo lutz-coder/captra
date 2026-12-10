@@ -276,10 +276,13 @@ def _gemini(prompt, answer_schema, post=_post):
     raise RuntimeError(f"Gemini: {', '.join(all_items[-4:]) if all_items else last_one or 'kein Modell'}")
 
 
-def _groq(prompt, post=_post):
+BRIEF_HINT = ('\n\nAntworte nur mit einem JSON-Objekt {"buecher": [ … ein Eintrag pro Buch … ]}. "a" ist eine Liste aus genau '
+              'so vielen ganzen Zahlen, wie es Achsen gibt, zum Beispiel "a": [3, 2, 4, 1, 5, 3, 2, 4].')
+
+
+def _groq(prompt, post=_post, hint=BRIEF_HINT):
+    """→ (text, model). hint: added to the question (Groq has no fixed answer format, only JSON)."""
     last_one, all_items = None, []
-    hint = ('\n\nAntworte nur mit einem JSON-Objekt {"buecher": [ … ein Eintrag pro Buch … ]}. "a" ist eine Liste aus genau '
-            'so vielen ganzen Zahlen, wie es Achsen gibt, zum Beispiel "a": [3, 2, 4, 1, 5, 3, 2, 4].')
     for model in GROQ_MODELS:
         if model in _blocked:
             continue
@@ -311,18 +314,21 @@ def _groq(prompt, post=_post):
     raise RuntimeError(f"Groq: {', '.join(all_items) if all_items else last_one or 'kein Modell (alle gesperrt)'}")
 
 
-def ask_all(prompt, answer_schema, post=_post):
-    """→ (text, provider, model). Gemini first, then Groq."""
+PROVIDERS = ("gemini", "groq")
+
+
+def ask_all(prompt, answer_schema, post=_post, providers=PROVIDERS, groq_hint=BRIEF_HINT):
+    """→ (text, provider, model). Gemini first, then Groq; providers: only these may answer (in this order)."""
     error = []
-    if gemini_ready():
+    if "gemini" in providers and gemini_ready():
         try:
             text, model = _gemini(prompt, answer_schema, post)
             return text, "gemini", model
         except RuntimeError as f:
             error.append(str(f))
-    if groq_ready():
+    if "groq" in providers and groq_ready():
         try:
-            text, model = _groq(prompt, post)
+            text, model = _groq(prompt, post, groq_hint)
             return text, "groq", model
         except RuntimeError as f:
             error.append(str(f))

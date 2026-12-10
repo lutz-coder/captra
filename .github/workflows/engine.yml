@@ -54,6 +54,7 @@ jobs:
       ENGINE_OUTPUT: engine/output   # input for the Python engine, only during the run
       ENGINE_ONLY_IF_NEEDED: ${{ github.event.schedule == '7 4 * * *' && '1' || '' }}   # safety net
       ENGINE_LOOKUP: python   # briefs and Hardcover are looked up by Python (databases first, AI last)
+      ENGINE_CHOICE_TEST: "1"   # report-only test on reading choice (engine/python/choice_test.py), not in the demo
       # The log is public once the repository is public: the detailed check report goes into this file
       # and is sent to Discord in the last step (engine/discord.mjs). Never print titles or profile names.
       ENGINE_REPORT_FILE: engine/output/report.md

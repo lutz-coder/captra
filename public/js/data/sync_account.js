@@ -9,16 +9,22 @@
 export const META_KEY = "lesestatistik_sync";                     // what this device knows about the sync
 export const CURRENT_KEY = "lesestatistik_current_profile";       // id of the active profile (this device only)
 export const LOCAL_ONLY = [CURRENT_KEY, META_KEY];                // stays on the device
+// Device caches of server answers (book DNA, facts, places, series volumes …): fetched again when needed, so not
+// synced. Before 4.15.1 the "lesestatistik_…" ones were synced by mistake (every device uploaded its whole cache).
+export const DEVICE_CACHES = ["lesestatistik_dna_v2", "lesestatistik_dna_v2_at", "lesestatistik_facts", "lesestatistik_places",
+  "lesestatistik_review_notes", "lesestatistik_series_volumes", "captra_works", "captra_titles", "captra_goodreads_updates",
+  "captra_friends_live"];
 
 // Is this localStorage entry synced with the server?
 export function synced(key) {
-  if (!key || LOCAL_ONLY.includes(key) || key.startsWith("lesestatistik_cache")) return false;
+  if (!key || LOCAL_ONLY.includes(key) || DEVICE_CACHES.includes(key) || key.startsWith("lesestatistik_cache")) return false;
   return key.startsWith("p:") || key.startsWith("lesestatistik_") || key.startsWith("goodreads_");
 }
 
 // Entries that belong to an account and go away on a switch: the synced ones, the copy of the books for a
 // fast start and the active profile. Device choices (language "captra_lang", folds …) stay.
-export const accountKey = (key) => key !== META_KEY && (synced(key) || key === CURRENT_KEY || key.startsWith("lesestatistik_cache"));
+export const accountKey = (key) => key !== META_KEY
+  && (synced(key) || key === CURRENT_KEY || DEVICE_CACHES.includes(key) || key.startsWith("lesestatistik_cache"));
 
 // The account from /api/me → a short name for it ("" = unknown, e.g. offline)
 export function accountOf(me) {

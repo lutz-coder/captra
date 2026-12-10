@@ -21,15 +21,19 @@ import { META_KEY, accountChange, accountKey, synced } from "../data/sync_accoun
 import { goToLogin, mayUpload } from "./access.js";
 import * as log from "./log.js";
 import { isMergeable, merge, merge3 } from "../data/sync_merge.js";
+import { setWithRoom } from "../data/storage_room.js";
 
 const PUSH_DELAY = 1500;
 const START_WAIT = 6000;
+const KEEPALIVE_MAX = 60000;   // browsers allow at most 64 KB for requests with keepalive
 
 function loadMeta() {
   try {
     const meta = JSON.parse(localStorage.getItem(META_KEY) || "{}");
     // without "base" (before 4.13.1) fetch everything once, so every entry knows its base
-    return { since: meta.base ? meta.since || 0 : 0, times: meta.times || {}, dirty: meta.dirty || {}, base: meta.base || {},
+    // only synced entries (device caches were synced by mistake before 4.15.1: drop what this device noted for them)
+    const only = (map) => Object.fromEntries(Object.entries(map || {}).filter(([key]) => synced(key)));
+    return { since: meta.base ? meta.since || 0 : 0, times: only(meta.times), dirty: only(meta.dirty), base: only(meta.base),
       last: meta.last || 0, account: meta.account || "" };
   } catch {
     return { since: 0, times: {}, dirty: {}, base: {}, last: 0, account: "" };
@@ -55,11 +59,13 @@ function setStatus(status, error = "") {
 }
 
 // A request to our own server. Expired login (redirect, 401) → error.login
-export async function request(method, url, body) {
+export async function request(method, url, body, { keepalive = false } = {}) {
+  const text = body ? JSON.stringify(body) : undefined;
   const response = await fetch(url, {
     method,
+    keepalive: keepalive && Boolean(text) && text.length < KEEPALIVE_MAX,
     headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
+    body: text,
     cache: "no-store",
     credentials: "same-origin",
     redirect: "manual",
@@ -90,9 +96,10 @@ const BASE_PREFIX = "lesestatistik_cache_syncbase:";
 function remember(key, t, value) {
   meta.base[key] = t;
   try {
-    if (isMergeable(value)) localStorage.setItem(BASE_PREFIX + key, value);
-    else localStorage.removeItem(BASE_PREFIX + key);
-  } catch { /* storage full: then merge without base */ }
+    // an old base copy that stays behind would make old differences look like changes of this device (they
+    // would win the merge and overwrite another device's change): if the new one does not fit, none at all
+    if (!isMergeable(value) || !setWithRoom(localStorage, BASE_PREFIX + key, value)) localStorage.removeItem(BASE_PREFIX + key);
+  } catch { /* no storage */ }
 }
 
 // A newer server state for an entry: take it, or merge it with this device's open change.
@@ -101,18 +108,20 @@ function takeServer(key, entry) {
   const local = localStorage.getItem(key);
   const merged = dirty ? (meta.base[key] !== undefined ? merge3(localStorage.getItem(BASE_PREFIX + key), local, entry.v) : merge(local, entry.v)) : null;
   try {
-    if (merged !== null) localStorage.setItem(key, merged);
+    // storage full: copies make room (data/storage_room.js). If it still does not fit: the settings warn,
+    // and the next fetch tries again (the base stays old, so this state comes again)
+    if (merged !== null) { if (!setWithRoom(localStorage, key, merged)) return false; }
     else if (dirty && meta.times[key] > entry.t && entry.v !== null && local !== null) { /* not mergeable: the newer (here) wins */ }
     else if (entry.v === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, entry.v);
+    else if (!setWithRoom(localStorage, key, entry.v)) return false;
   } catch {
-    return false;   // storage full: better next time
+    return false;
   }
   remember(key, entry.t, entry.v);
   if (merged !== null || (dirty && meta.times[key] > entry.t)) {
     meta.times[key] = Math.max(Date.now(), entry.t + 1);   // send the merged state up
     meta.dirty[key] = true;
-    schedulePush();
+    schedulePush(hidden() ? 0 : PUSH_DELAY);   // in the background a timer may not run any more (iPhone)
   } else {
     meta.times[key] = entry.t;
     delete meta.dirty[key];
@@ -130,6 +139,7 @@ export async function pull() {
     return [];
   }
   const changedKeys = [];
+  let missed = false;
   for (const [key, entry] of Object.entries(data.entries || {})) {
     if (!synced(key)) continue;
     if (meta.base[key] === entry.t) continue;   // this device already knows this state
@@ -138,8 +148,10 @@ export async function pull() {
       continue;
     }
     if (takeServer(key, entry)) changedKeys.push(key);
+    else missed = true;
   }
-  meta.since = Math.max(meta.since, data.now || 0);
+  // an entry that did not fit (storage full) comes again with the next fetch: only then move on
+  if (!missed) meta.since = Math.max(meta.since, data.now || 0);
   setStatus("ok");
   return changedKeys;
 }
@@ -148,12 +160,13 @@ export async function pull() {
 export async function push() {
   if (state.pushing) return state.pushing;
   state.pushing = (async () => {
-    const keys = Object.keys(meta.dirty);
+    const keys = Object.keys(meta.dirty).filter(synced);
     if (!keys.length) return true;
     const changes = keys.map((key) => ({ key, value: localStorage.getItem(key), t: meta.times[key] || Date.now(),
       ...(meta.base[key] !== undefined ? { base: meta.base[key] } : {}) }));
     try {
-      const result = await request("POST", "api/sync", { changes });
+      // keepalive: the request survives the app being closed (iPhone: swiped away), but only up to 64 KB
+      const result = await request("POST", "api/sync", { changes }, { keepalive: hidden() });
       const applied = new Set(result.applied || []);
       for (const change of changes) {
         if (!applied.has(change.key)) continue;
@@ -177,9 +190,16 @@ export async function push() {
   try { return await state.pushing; } finally { state.pushing = null; }
 }
 
-function schedulePush() {
+const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+function schedulePush(delay = PUSH_DELAY) {
   clearTimeout(state.timer);
-  state.timer = setTimeout(push, PUSH_DELAY);
+  if (delay <= 0) {
+    if (state.pushing) state.pushing.then(() => push());   // after the one running now
+    else push();
+    return;
+  }
+  state.timer = setTimeout(push, delay);
 }
 
 // storage.js reports: this entry was just saved or deleted

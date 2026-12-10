@@ -503,6 +503,7 @@ export const EN = {
   "Offline": "Offline",
   "Server gerade nicht erreichbar": "Server not reachable right now",
   "Mit deinen anderen Geräten abgeglichen um {t1} Uhr.": "Synced with your other devices at {t1}.",
+  "Gerätespeicher voll: Änderungen konnten nicht gespeichert und nicht gesendet werden. Lade die Seite neu; hilft das nicht, lösch die Website-Daten von captra im Browser (deine Daten liegen auf dem Server).": "Device storage full: changes could not be saved or sent. Reload the page; if that does not help, clear captra's website data in the browser (your data is on the server).",
   "Noch nicht abgeglichen.": "Not synced yet.",
   "Aus. Trag dein Profil ein, dann holt die App, was du gerade liest.": "Off. Enter your profile, then the app fetches what you're reading.",
   "Noch nicht abgerufen.": "Not fetched yet.",

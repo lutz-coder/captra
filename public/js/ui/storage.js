@@ -12,6 +12,7 @@
 // errors instead of letting the app crash.
 
 import { CURRENT_KEY } from "../data/sync_account.js";
+import { setWithRoom } from "../data/storage_room.js";
 import { changed } from "./sync.js";
 
 export const SETTINGS_KEY = "goodreads_settings";
@@ -60,10 +61,11 @@ export const saveJson = (name, value) => save(name, JSON.stringify(value));
 export function saveGlobal(name, value) {
   try {
     if (localStorage.getItem(name) === value) return true;   // unchanged: nothing to do
-    localStorage.setItem(name, value);
   } catch {
     return false;
   }
+  // storage full: copies make room first (data/storage_room.js); not saved = not sent, the settings warn
+  if (!setWithRoom(localStorage, name, value)) return false;
   changed(name);
   return true;
 }
@@ -91,8 +93,7 @@ export function removeGlobal(...names) {
 // Device storage that is NOT synced (e.g. the copy of the books)
 export function saveLocal(name, value) {
   try {
-    localStorage.setItem(name, value);
-    return true;
+    return setWithRoom(localStorage, name, value);   // a copy only pushes out copies of lower priority
   } catch {
     return false;
   }

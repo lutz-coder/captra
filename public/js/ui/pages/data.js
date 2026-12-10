@@ -10,6 +10,7 @@
 import * as backup from "../../data/backup.js";
 import { summary as gdprSummary } from "../../data/gdpr.js";
 import { titleKey } from "../../data/books.js";
+import { notSaved } from "../../data/storage_room.js";
 import { formatDate, today } from "../../data/dates.js";
 import { userId } from "../../stats/live_shelf.js";
 import { forGoodreads, goodreadsCsv } from "../../stats/app_books.js";
@@ -322,6 +323,8 @@ function renderAbout() {
 }
 
 export function syncText() {
+  // storage full even after removing the copies (data/storage_room.js): changes stay unsaved
+  if (notSaved().length) return "Gerätespeicher voll: Änderungen konnten nicht gespeichert und nicht gesendet werden. Lade die Seite neu; hilft das nicht, lösch die Website-Daten von captra im Browser (deine Daten liegen auf dem Server).";
   const status = sync.status();
   const pending = sync.pending();
   const last = sync.lastSync();

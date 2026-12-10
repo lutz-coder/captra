@@ -51,6 +51,9 @@ import * as timelinePage from "./ui/pages/timeline.js";
 
 export { VERSION } from "./version.js";
 
+const FOCUS_PULL_MS = 20 * 1000;        // window clicked again: fetch other devices' changes, at most this often
+const PULL_EVERY_MS = 5 * 60 * 1000;    // and while the app is visible, this often
+
 // Errors nobody else catches end up in the log (npm run log)
 window.addEventListener("error", (event) => log.error(`${event.message} (${event.filename}:${event.lineno})`));
 window.addEventListener("unhandledrejection", (event) => log.error(`Unbehandelt: ${event.reason && event.reason.stack ? event.reason.stack : event.reason}`));
@@ -245,6 +248,16 @@ async function start() {
     reactions.load();
   });
   window.addEventListener("online", () => pullAndReload());
+  // A window that stays visible (Mac) never gets "visibilitychange": fetch when it is clicked again, and
+  // every few minutes while the app is visible
+  let lastPull = Date.now();
+  const pullIfDue = async (minimum) => {
+    if (document.visibilityState !== "visible" || Date.now() - lastPull < minimum) return;
+    lastPull = Date.now();
+    await pullAndReload();
+  };
+  window.addEventListener("focus", () => pullIfDue(FOCUS_PULL_MS));
+  setInterval(() => pullIfDue(PULL_EVERY_MS), PULL_EVERY_MS);
 
   // Service worker: the app starts faster and works offline too (see sw.js)
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

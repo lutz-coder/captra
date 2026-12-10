@@ -189,3 +189,73 @@ test("a lost own profile row comes back when the profile has data, otherwise the
   assert.equal(lostOwnRow([...rows, { id: "person-2", name: "X" }], me, ["p:person-2:goodreads_settings"], "2026-12-09"), null);
   assert.equal(lostOwnRow(rows, { profile: "" }, ["p:person-2:x"], "2026-12-09"), null);
 });
+
+// ---------------------------------------------------------------- storage full (public/js/data/storage_room.js)
+import { notSaved, priority, roomFor, setWithRoom, forgetFailures } from "../../public/js/data/storage_room.js";
+
+// a localStorage stand-in with a size limit (in characters)
+function store(limit, items = {}) {
+  const map = new Map(Object.entries(items));
+  const used = () => [...map].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  return {
+    get length() { return map.size; },
+    key: (i) => [...map.keys()][i] ?? null,
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    removeItem: (k) => { map.delete(k); },
+    setItem(k, v) {
+      const before = map.get(k);
+      map.set(k, String(v));
+      if (used() > limit) {
+        if (before === undefined) map.delete(k); else map.set(k, before);
+        throw new Error("QuotaExceededError");
+      }
+    },
+    map,
+  };
+}
+
+test("storage: copies of other profiles go first, then base copies, then the own copy; settings never", () => {
+  assert.equal(priority("lesestatistik_cache:friend-1", "me-1"), 1);
+  assert.equal(priority("lesestatistik_dna_v2", "me-1"), 1);
+  assert.equal(priority("lesestatistik_cache_syncbase:p:me-1:goodreads_settings", "me-1"), 2);
+  assert.equal(priority("lesestatistik_cache:me-1", "me-1"), 3);
+  assert.equal(priority("p:me-1:goodreads_settings", "me-1"), 4);
+  const sizes = { "lesestatistik_cache:me-1": 50, "lesestatistik_cache:friend-1": 10, "lesestatistik_cache:friend-2": 30,
+    "lesestatistik_cache_syncbase:lesestatistik_profiles": 20, "lesestatistik_profiles": 99 };
+  assert.deepEqual(roomFor("p:me-1:goodreads_settings", sizes, "me-1"), ["lesestatistik_cache:friend-2", "lesestatistik_cache:friend-1",
+    "lesestatistik_cache_syncbase:lesestatistik_profiles", "lesestatistik_cache:me-1"]);
+  // a copy only pushes out copies of lower priority
+  assert.deepEqual(roomFor("lesestatistik_cache:me-1", sizes, "me-1"), ["lesestatistik_cache:friend-2", "lesestatistik_cache:friend-1",
+    "lesestatistik_cache_syncbase:lesestatistik_profiles"]);
+  assert.deepEqual(roomFor("lesestatistik_cache:friend-1", sizes, "me-1"), []);
+});
+
+test("storage: a setting that does not fit removes copies and is saved", () => {
+  forgetFailures();
+  const s = store(300, { "lesestatistik_current_profile": "me-1", "lesestatistik_cache:friend-1": "x".repeat(150),
+    "lesestatistik_cache:me-1": "y".repeat(80) });
+  assert.equal(setWithRoom(s, "p:me-1:goodreads_settings", "z".repeat(60)), true);
+  assert.equal(s.getItem("lesestatistik_cache:friend-1"), null);   // the friend's copy went
+  assert.equal(s.getItem("lesestatistik_cache:me-1"), "y".repeat(80));   // the own copy stayed (it was enough)
+  assert.deepEqual(notSaved(), []);
+});
+
+test("storage: if nothing helps the setting is reported, a copy is not", () => {
+  forgetFailures();
+  const s = store(100, { "lesestatistik_profiles": "p".repeat(40) });
+  assert.equal(setWithRoom(s, "p:me-1:goodreads_settings", "z".repeat(60)), false);
+  assert.equal(setWithRoom(s, "lesestatistik_cache:me-1", "y".repeat(60)), false);
+  assert.deepEqual(notSaved(), ["p:me-1:goodreads_settings"]);
+  assert.equal(setWithRoom(s, "p:me-1:goodreads_settings", "z"), true);   // fits now: no longer reported
+  assert.deepEqual(notSaved(), []);
+});
+
+test("sync: device caches of server answers are not synced (they were uploaded by mistake before 4.15.1)", () => {
+  for (const key of ["lesestatistik_dna_v2", "lesestatistik_facts", "lesestatistik_places", "lesestatistik_series_volumes",
+    "lesestatistik_review_notes"]) {
+    assert.equal(synced(key), false, key);
+    assert.equal(accountKey(key), true, key);   // still forgotten on an account switch
+  }
+  assert.equal(synced("lesestatistik_profiles"), true);
+  assert.equal(synced("p:me-1:goodreads_settings"), true);
+});

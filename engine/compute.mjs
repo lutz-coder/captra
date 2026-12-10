@@ -437,7 +437,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       for (const t of (notes[b.id] || {}).p || []) themes.praise[t] = (themes.praise[t] || 0) + 1;
       for (const t of (notes[b.id] || {}).k || []) themes.critique[t] = (themes.critique[t] || 0) + 1;
     }
-    const input = { books: p.books, current: p.current, settings: p.settings, dnaById: dna, hcByKey, pool: pool.filter((b) => !seriesOnly.has(b.key)), tones, themes, today };
+    const input = { books: p.books, current: p.current, settings: p.settings, dnaById: dna, hcByKey, pool: pool.filter((b) => !seriesOnly.has(b.key)), tones, themes, notes, today };
     const profileReport = { books: p.books.length };
     try {
       Object.assign(profileReport, checkReport(input, { briefOf, listed: listedKeys }), { seconds: Math.round((Date.now() - started) / 100) / 10 });

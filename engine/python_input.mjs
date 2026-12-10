@@ -108,6 +108,7 @@ export function starsOf(b) {
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
 export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null, trending = null } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
+  const notes = input.notes || {};   // what your review praises (p) and criticises (k), server/review_tone.js
 
   // with everything you are reading right now (for "Passt das zu dir?", which Python computes)
   const ownBooks = knownBooks(books, input.current).map((b) => {
@@ -119,6 +120,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
       date_read: b.dateRead || "", date_added: b.undated ? "" : b.dateAdded || "", date_started: b.dateStarted || "",
       pages: b.pages || 0, year: b.year || 0, format: formatOf(b, settings.formats), language: languageOf(b, settings.languages, books),
       read_count: b.readCount || 0, review_length: String(b.review || "").length, tone: tones[b.id] || 0,
+      review_notes: notes[b.id] || null,
       series_number: series ? series.n || 0 : 0, series_name: series ? series.name || "" : "",
       work: workOf(b, briefs, groups),
       titles: (titlesOf && titlesOf(candidateKey(b.title, b.author))) || null,

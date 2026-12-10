@@ -16,6 +16,11 @@ each version is one commit with a matching tag. Patch versions are folded into t
   settings, and a server state that did not fit is fetched again. Device caches of server answers (book DNA, facts,
   places, series volumes, review notes) are no longer synced. A visible window fetches when clicked and every
   5 minutes; changes sent while the app closes use `keepalive`, a merge in the background is sent right away.
+- 4.15.2: reading-choice test: fine themes are saved right away and embedded later (one wait after a 429, newest
+  books first, short errors); the spread is checked in the star estimate itself (learned only from earlier books,
+  with and without spread); "5★ against 1★" for the last 100 books with a spread (40 new per night, kept in D1),
+  sorted into the aspects of your own reviews (figures, language, pace …) and compared with what you praise and
+  criticise yourself. The engine passes each book's review aspects to Python (`review_notes`).
 
 ## 4.14 (December 2026)
 - Goodreads "Updates" widget, read by the server and remembered: start days, read days and reading progress from

@@ -58,6 +58,40 @@ class FineThemes(unittest.TestCase):
         self.assertEqual((costs["asked"], len(calls)), (0, 1))
 
 
+    def test_themes_are_kept_when_embeddings_fail_and_embedded_next_night(self):
+        d1 = FakeD1()
+
+        def ask(prompt, schema, providers=ai.PROVIDERS, **_):
+            titles = [line.split('"')[1] for line in prompt.splitlines() if line[:1].isdigit() and '"' in line]
+            return json.dumps([{"n": i, "t": t, "k": 1, "th": ["eins", "zwei"]} for i, t in enumerate(titles, 1)]), "gemini", "m"
+
+        def full(texts):
+            raise RuntimeError('HTTP Error 429: Too Many Requests: { "error": { "code": 429 } }')
+
+        slept = []
+        books = [book(i, [3] * 8) for i in range(3)]
+        stored, costs = ct.fine_themes(books, d1, 1, ask=ask, embed=full, sleep=slept.append)
+        self.assertEqual(slept.count(ct.LIMIT_WAIT), 1)   # waited once
+        self.assertIn("kommen im nächsten Lauf", costs["error"])
+        self.assertNotIn("{", costs["error"])
+        self.assertEqual(stored["k0"]["themes"], ["eins", "zwei"])   # kept, without vectors
+        calls = []
+        embed = lambda texts: calls.append(texts) or ("e", [[1.0, 0.0]] * len(texts))
+        stored, costs = ct.fine_themes(books, d1, 2, ask=ask, embed=embed, sleep=None)
+        self.assertEqual((costs["asked"], costs["embedded"]), (0, 6))
+        self.assertEqual(len(stored["k2"]["vectors"]), 2)
+
+    def test_newest_books_are_asked_first(self):
+        asked = []
+
+        def ask(prompt, schema, providers=ai.PROVIDERS, **_):
+            asked.append([line.split('"')[1] for line in prompt.splitlines() if line[:1].isdigit() and '"' in line])
+            raise RuntimeError("stop")
+
+        ct.fine_themes([book(i, [3] * 8) for i in range(20)], FakeD1(), 1, ask=ask, embed=None, sleep=None)
+        self.assertEqual(asked[0][0], "Buch Nummer 19")
+
+
 class Phase(unittest.TestCase):
     def test_next_book_close_in_themes_wins_over_axes(self):
         # two theme phases (A, then B), axes random: fine themes find the next book, axes do not
@@ -99,6 +133,16 @@ class Spread(unittest.TestCase):
         self.assertEqual([d["name"] for d in t["thirds"]], ["wenig Streuung", "mittel", "viel Streuung"])
         self.assertEqual(ct.spread_test(books[:5], spreads), {"books": 5})
 
+    def test_estimate_with_spread_only_helps_when_spread_says_something(self):
+        rng = np.random.default_rng(3)
+        mean, sd = rng.uniform(3, 4.5, 120), rng.uniform(0.6, 1.2, 120)
+        stars = np.clip(mean + rng.normal(0, 0.3, 120), 1, 5)
+        e = ct.estimate_test(stars, mean, sd)
+        self.assertLess(abs(e["with"] - e["without"]), 0.05)
+        e = ct.estimate_test(np.clip(mean - 2 * (sd - 0.9), 1, 5), mean, sd)
+        self.assertLess(e["with"], e["without"] - 0.1)
+        self.assertIsNone(ct.estimate_test(stars[:10], mean[:10], sd[:10]))
+
     def test_fetch_spread_reports_unknown_format(self):
         ask = lambda q, v: {"books": [{"id": 1, "ratings_distribution": [{"rating": 5, "count": 30}]},
                                       {"id": 2, "ratings_distribution": "???"}]}
@@ -111,17 +155,34 @@ class Contrast(unittest.TestCase):
     def test_contrast_uses_groq_and_skips_books_without_both_sides(self):
         d1, used = FakeD1(), []
         books = [book(1, [3] * 8, hc_id=1), book(2, [3] * 8, hc_id=2)]
-        spreads = {1: {"sd": 1.5}, 2: {"sd": 1.2}}
+        spreads = {1: {"sd": 1.5, "mean": 3.5}, 2: {"sd": 1.2, "mean": 3.9}}
         reviews = {1: {"fans": [{"review_raw": "Wunderbar"}], "critics": [{"review_raw": "Zäh"}]}, 2: {"fans": [], "critics": []}}
 
         def ask(prompt, schema, providers=ai.PROVIDERS, groq_hint=None):
             used.append(providers)
-            return json.dumps({"buecher": [{"n": 1, "t": "Buch Nummer 1", "fans": "Sprache", "kritik": "Tempo"}]}), "groq", "m"
+            return json.dumps({"buecher": [{"n": 1, "t": "Buch Nummer 1", "fans": "Sprache", "kritik": "Tempo",
+                                            "p": ["sprache", "quatsch"], "k": ["tempo"]}]}), "groq", "m"
 
-        out, costs = ct.contrasts(books, spreads, d1, 1, ask=ask, ask_hc=lambda q, v: reviews[v["id"]])
-        self.assertEqual([(e["title"], e["fans"], e["kritik"]) for e in out], [("Buch Nummer 1", "Sprache", "Tempo")])
+        out, costs = ct.contrasts(books, spreads, d1, 1, ask=ask, ask_hc=lambda q, v: reviews[v["id"]], sleep=None)
+        self.assertEqual([(e["title"], e["fans"], e["kritik"], e["p"], e["k"]) for e in out.values()],
+                         [("Buch Nummer 1", "Sprache", "Tempo", ["sprache"], ["tempo"])])
         self.assertEqual(used, [ct.AI_FOR["review_contrast"]])
         self.assertIn("contrast:2", d1.rows)   # remembered as "none", not asked again
+
+
+class Aspects(unittest.TestCase):
+    def test_critics_hitting_what_you_criticise_go_with_fewer_stars(self):
+        found, notes = {}, []
+        for i in range(40):
+            slow = i % 2 == 0
+            found[i] = {"stars": 3.0 if slow else 4.5, "mean": 3.8, "k": ["tempo"] if slow else ["humor"], "p": ["sprache"],
+                        "notes": {"p": [], "k": ["tempo"] if i < 15 else []}}
+            notes.append(found[i]["notes"])
+        a = ct.aspect_test(found, notes)
+        self.assertEqual(a["top_critique"][0], "Tempo")
+        self.assertLess(a["rho_critics"], -0.5)
+        self.assertLess(a["hit"]["rest"], a["miss"]["rest"])
+        self.assertEqual(ct.aspect_test({}, notes), {"books": 0})
 
 
 class AskAll(unittest.TestCase):

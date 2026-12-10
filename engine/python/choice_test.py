@@ -34,7 +34,10 @@ BATCH = 15               # books per AI question
 DESCRIPTION_CHARS = 300  # this much of the brief goes into the question
 SPREAD_BOOKS = 400       # spread: your last this many rated books with a Hardcover id (no AI, one request per 100)
 MIN_DISTRIBUTION = 20    # only books with at least this many ratings in the distribution
-CONTRAST_BOOKS = 4       # 5★ against 1★ for this many books (the largest spread among the sample)
+CONTRAST_BOOKS = 100     # 5★ against 1★ for your last this many books with a spread (kept in D1, asked once)
+CONTRAST_PER_RUN = 40    # at most this many new ones per night (Hardcover reviews + Groq), the rest the next nights
+CONTRAST_BATCH = 4       # books per Groq question (each with 6 reviews)
+CONTRAST_SHOWN = 4       # shown in the report: the ones with the largest spread
 REVIEWS = 3              # this many reviews per side
 REVIEW_CHARS = 600
 TOP = 0.1                # "hit" = the next book is among the closest 10 % of the sample
@@ -112,8 +115,31 @@ def _vector(v):
     return v / n if n else None
 
 
+def short_error(error):
+    """An error for the report: the first line, without the JSON the APIs send along"""
+    text = str(error).split("{")[0].strip(" :(\n")
+    return text[:160] or type(error).__name__
+
+
+LIMIT_WAIT = 65   # after a 429 (limit per minute) wait this long once, then try again (like content.py)
+
+
+def embed_with_wait(embed, texts, sleep):
+    """→ vectors; on 429 one more try after LIMIT_WAIT seconds"""
+    for attempt in range(2):
+        try:
+            _model, vectors = embed(texts)
+            return vectors or []
+        except Exception as error:
+            if attempt or "429" not in str(error) or not sleep:
+                raise
+            sleep(LIMIT_WAIT)
+    return []
+
+
 def fine_themes(books, d1, now, ask=ai.ask_all, embed=gemini_embeddings, sleep=time.sleep, descriptions=None):
-    """→ ({key: {"themes": [...], "vectors": [...]}}, costs). Known answers from D1, only new books are asked."""
+    """→ ({key: {"themes": [...], "vectors": [...]}}, costs). Known answers from D1, only new books are asked
+    (newest first). Themes are saved right away; their embeddings may come in a later night (limit reached)."""
     from lookup import read, write   # lookup imports a lot: only when needed
     costs = {"asked": 0, "calls": 0, "embedded": 0, "error": None}
     keys = [f"fine:{b['key']}" for b in books]
@@ -123,7 +149,12 @@ def fine_themes(books, d1, now, ask=ai.ask_all, embed=gemini_embeddings, sleep=t
             stored[k[5:]] = json.loads(z["data"])
         except (TypeError, ValueError):
             pass
-    todo = [b for b in books if b["key"] not in stored]
+
+    def save(entries):
+        write(d1, "INSERT OR REPLACE INTO choice_test", ["key", "data", "checked"],
+              [[f"fine:{k}", json.dumps(stored[k], ensure_ascii=False), now] for k in entries])
+
+    todo = [b for b in reversed(books) if b["key"] not in stored]
     if todo and descriptions:
         texts = descriptions([b["key"] for b in todo])
         todo = [{**b, "description": texts.get(b["key"], "")} for b in todo]
@@ -132,34 +163,38 @@ def fine_themes(books, d1, now, ask=ai.ask_all, embed=gemini_embeddings, sleep=t
         try:
             text, provider, _model = ask(question(batch), schema(), providers=AI_FOR["fine_themes"])
         except Exception as error:
-            costs["error"] = str(error)[:200]
+            costs["error"] = short_error(error)
             break
         costs["calls"] += 1
         costs["asked"] += len(batch)
         answers = read_themes(text, [b["title"] for b in batch])
-        new = {b["key"]: answers[j] for j, b in enumerate(batch, 1) if j in answers}
-        flat = [t for themes in new.values() for t in themes]
-        vectors = []
-        try:
-            for s in range(0, len(flat), 100):   # batchEmbedContents takes at most 100 texts
-                _m, part = embed(flat[s:s + 100])
-                vectors += part or []
-            costs["embedded"] += len(flat)
-        except Exception as error:
-            costs["error"] = f"Embeddings: {str(error)[:180]}"
-            break
-        if len(vectors) != len(flat):
-            costs["error"] = "Embeddings: keine Antwort"
-            break
-        rows, at = [], 0
-        for key, themes in new.items():
-            entry = {"themes": themes, "vectors": [[round(x, 4) for x in v] for v in vectors[at:at + len(themes)]]}
-            at += len(themes)
-            stored[key] = entry
-            rows.append([f"fine:{key}", json.dumps(entry, ensure_ascii=False), now])
-        write(d1, "INSERT OR REPLACE INTO choice_test", ["key", "data", "checked"], rows)
+        for j, b in enumerate(batch, 1):
+            if j in answers:
+                stored[b["key"]] = {"themes": answers[j], "vectors": []}
+        save([b["key"] for j, b in enumerate(batch, 1) if j in answers])
         if sleep:
             ai.wait(provider, sleep)
+    # embeddings for every theme that has none yet (also from earlier nights)
+    missing = [b["key"] for b in reversed(books) if b["key"] in stored and stored[b["key"]].get("themes")
+               and len(stored[b["key"]].get("vectors") or []) != len(stored[b["key"]]["themes"])]
+    for i in range(0, len(missing), 30):   # 30 books ≈ 100 themes = one batchEmbedContents
+        part = missing[i:i + 30]
+        flat = [t for k in part for t in stored[k]["themes"]]
+        try:
+            vectors = embed_with_wait(embed, flat, sleep)
+        except Exception as error:
+            costs["error"] = f"Embeddings: {short_error(error)} (kommen im nächsten Lauf)"
+            break
+        if len(vectors) != len(flat):
+            costs["error"] = "Embeddings: keine Antwort (kommen im nächsten Lauf)"
+            break
+        at = 0
+        for k in part:
+            n = len(stored[k]["themes"])
+            stored[k]["vectors"] = [[round(x, 4) for x in v] for v in vectors[at:at + n]]
+            at += n
+        costs["embedded"] += len(flat)
+        save(part)
     return stored, costs
 
 
@@ -298,7 +333,23 @@ def spread_test(books, spreads):
         thirds.append({"name": name, "books": len(part), "sd": float(sd[part].mean()), "stars": float(stars[part].mean()),
                        "rest": float(rest[part].mean()), "liked": float((stars[part] >= 4).mean())})
     return {"books": len(rows), "rho_stars": rho(sd, stars), "rho_rest": rho(sd, rest), "rho_mean": rho(mean, stars),
-            "thirds": thirds}
+            "thirds": thirds, "estimate": estimate_test(stars, mean, sd)}
+
+
+def estimate_test(stars, mean, sd, splits=5):
+    """The real question: does the star estimate get better with the spread? Books in reading order; every time
+    learned only from the books before (like the look-back test), checked on the next ones.
+    → {"without": error, "with": error} (average stars off)"""
+    from sklearn.linear_model import LinearRegression
+    from sklearn.model_selection import TimeSeriesSplit
+    if len(stars) < 40:
+        return None
+    errors = {"without": [], "with": []}
+    for train, test in TimeSeriesSplit(n_splits=splits).split(stars):
+        for name, X in (("without", mean[:, None]), ("with", np.column_stack([mean, sd]))):
+            model = LinearRegression().fit(X[train], stars[train])
+            errors[name].append(float(np.mean(np.abs(np.clip(model.predict(X[test]), 1, 5) - stars[test]))))
+    return {k: float(np.mean(v)) for k, v in errors.items()}
 
 
 # ------------------------------------------------------------ 4. 5★ against 1★
@@ -313,6 +364,11 @@ REVIEWS_QUERY = """query ($id: Int!, $limit: Int!) {
 CONTRAST_HINT = '\n\nAntworte nur mit einem JSON-Objekt {"buecher": [ … ein Eintrag pro Buch … ]}.'
 
 
+# What a review can praise or criticise: the same words as for your own reviews (server/review_tone.js THEMES)
+ASPECTS = {"figuren": "Figuren", "sprache": "Sprache", "spannung": "Spannung", "tiefgang": "Tiefgang", "humor": "Humor",
+           "ende": "Ende", "tempo": "Tempo", "atmosphaere": "Atmosphäre", "idee": "Idee", "gefuehl": "Gefühl", "welt": "Welt"}
+
+
 def contrast_question(books):
     parts = []
     for i, b in enumerate(books, 1):
@@ -323,26 +379,50 @@ def contrast_question(books):
 Fasse für jedes Buch auf Deutsch in je einem Satz zusammen, was die Begeisterten loben und was die Enttäuschten stört.
 Nur aus den Rezensionen, nichts dazuerfinden, keine Spoiler.
 
-"n": Nummer, "t": Titel genau wie in der Liste, "fans": ein Satz, "kritik": ein Satz
+"n": Nummer, "t": Titel genau wie in der Liste, "fans": ein Satz, "kritik": ein Satz,
+"p": was die Begeisterten loben, "k": was die Enttäuschten stört, je 0 bis 3 nur aus diesen Wörtern: {", ".join(ASPECTS)}
 
 {chr(10).join(parts)}"""
 
 
 def contrast_schema():
     text = {"type": "STRING"}
+    aspects = {"type": "ARRAY", "items": {"type": "STRING", "enum": list(ASPECTS)}, "maxItems": 3}
     return {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["n", "t", "fans", "kritik"], "properties": {
-        "n": {"type": "INTEGER"}, "t": text, "fans": text, "kritik": text}}}
+        "n": {"type": "INTEGER"}, "t": text, "fans": text, "kritik": text, "p": aspects, "k": aspects}}}
+
+
+def _aspects(values):
+    out = []
+    for v in values or []:
+        v = str(v).lower().strip()
+        if v in ASPECTS and v not in out:
+            out.append(v)
+    return out[:3]
+
+
+def read_contrasts(text, titles):
+    """→ {number: {fans, kritik, p, k}}"""
+    out = {}
+    for e in ai.entries(text):
+        n = ai._whole(e.get("n"))
+        if 1 <= n <= len(titles) and ai.same_title(e.get("t"), titles[n - 1]):
+            out[n] = {"fans": " ".join(str(e.get("fans") or "").split())[:300],
+                      "kritik": " ".join(str(e.get("kritik") or "").split())[:300],
+                      "p": _aspects(e.get("p")), "k": _aspects(e.get("k"))}
+    return out
 
 
 def _clean(review):
     return " ".join(str(review or "").split())[:REVIEW_CHARS]
 
 
-def contrasts(books, spreads, d1, now, ask=ai.ask_all, ask_hc=hardcover):
-    """For the books of the sample with the largest spread → ([{title, author, sd, fans, kritik}], costs)"""
+def contrasts(books, spreads, d1, now, ask=ai.ask_all, ask_hc=hardcover, sleep=time.sleep):
+    """5★ against 1★ for your books with a spread (newest first, at most CONTRAST_PER_RUN new ones per night).
+    → ({hc id: {title, author, stars, sd, fans, kritik, p, k, notes}}, costs)"""
     from lookup import read, write
-    costs = {"calls": 0, "error": None}
-    chosen = sorted([b for b in books if _hc_id(b) in spreads], key=lambda b: -spreads[_hc_id(b)]["sd"])[:CONTRAST_BOOKS]
+    costs = {"calls": 0, "asked": 0, "error": None}
+    chosen = [b for b in reversed(books) if _hc_id(b) in spreads][:CONTRAST_BOOKS]
     keys = {f"contrast:{_hc_id(b)}": b for b in chosen}
     stored = {}
     for k, z in read(d1, "choice_test", "key", list(keys), "key, data").items():
@@ -350,14 +430,19 @@ def contrasts(books, spreads, d1, now, ask=ai.ask_all, ask_hc=hardcover):
             stored[k] = json.loads(z["data"])
         except (TypeError, ValueError):
             pass
+
+    def save(entries):
+        write(d1, "INSERT OR REPLACE INTO choice_test", ["key", "data", "checked"],
+              [[k, json.dumps(stored[k], ensure_ascii=False), now] for k in entries])
+
     todo = []
     for k, b in keys.items():
-        if k in stored:
+        if k in stored or len(todo) >= CONTRAST_PER_RUN:
             continue
         try:
             got = ask_hc(REVIEWS_QUERY, {"id": _hc_id(b), "limit": REVIEWS}) or {}
         except Exception as error:
-            costs["error"] = f"Hardcover: {str(error)[:160]}"
+            costs["error"] = f"Hardcover: {short_error(error)}"
             break
         fans = [_clean(r.get("review_raw")) for r in got.get("fans") or [] if _clean(r.get("review_raw"))]
         critics = [_clean(r.get("review_raw")) for r in got.get("critics") or [] if _clean(r.get("review_raw"))]
@@ -365,30 +450,68 @@ def contrasts(books, spreads, d1, now, ask=ai.ask_all, ask_hc=hardcover):
             todo.append({"key": k, "title": b["title"], "author": b.get("author", ""), "fans": fans, "critics": critics})
         else:
             stored[k] = {"none": True}
-            write(d1, "INSERT OR REPLACE INTO choice_test", ["key", "data", "checked"], [[k, json.dumps(stored[k]), now]])
-    if todo:
+            save([k])
+    for i in range(0, len(todo), CONTRAST_BATCH):
+        batch = todo[i:i + CONTRAST_BATCH]
         try:
-            text, _provider, _model = ask(contrast_question(todo), contrast_schema(), providers=AI_FOR["review_contrast"],
-                                          groq_hint=CONTRAST_HINT)
-            costs["calls"] += 1
-            rows = []
-            for e in ai.entries(text):
-                n = ai._whole(e.get("n"))
-                if 1 <= n <= len(todo) and ai.same_title(e.get("t"), todo[n - 1]["title"]):
-                    entry = {"fans": " ".join(str(e.get("fans") or "").split())[:300],
-                             "kritik": " ".join(str(e.get("kritik") or "").split())[:300]}
-                    stored[todo[n - 1]["key"]] = entry
-                    rows.append([todo[n - 1]["key"], json.dumps(entry, ensure_ascii=False), now])
-            write(d1, "INSERT OR REPLACE INTO choice_test", ["key", "data", "checked"], rows)
+            text, provider, _model = ask(contrast_question(batch), contrast_schema(), providers=AI_FOR["review_contrast"],
+                                         groq_hint=CONTRAST_HINT)
         except Exception as error:
-            costs["error"] = str(error)[:200]
-    out = []
+            costs["error"] = short_error(error)
+            break
+        costs["calls"] += 1
+        costs["asked"] += len(batch)
+        answers = read_contrasts(text, [b["title"] for b in batch])
+        for j, b in enumerate(batch, 1):
+            if j in answers:
+                stored[b["key"]] = answers[j]
+        save([b["key"] for j, b in enumerate(batch, 1) if j in answers])
+        if sleep:
+            ai.wait(provider, sleep)
+    out = {}
     for k, b in keys.items():
         e = stored.get(k)
         if e and not e.get("none"):
-            out.append({"title": b["title"], "author": b.get("author", ""), "sd": spreads[_hc_id(b)]["sd"],
-                        "stars": b["stars"], **e})
+            out[_hc_id(b)] = {"title": b["title"], "author": b.get("author", ""), "sd": spreads[_hc_id(b)]["sd"],
+                              "mean": spreads[_hc_id(b)]["mean"], "stars": float(b["stars"]),
+                              "notes": b.get("review_notes") or {}, "p": [], "k": [], **e}
     return out, costs
+
+
+def aspect_test(found, all_notes):
+    """Do the critics' complaints predict your stars, when they are what YOU often criticise in your reviews?
+    Your profile = how often you criticise (praise) each aspect in your other reviews (this book left out).
+    Score = sum of your shares for the critics' (fans') aspects. Compared with your stars beyond the online average."""
+    items = list(found.values())
+    if len(items) < 20:
+        return {"books": len(items)}
+    count = {"k": {}, "p": {}}
+    all_notes = [n for n in all_notes if n and (n.get("p") or n.get("k"))]   # all your reviews, not only these books
+    reviewed = len(all_notes)
+    for n in all_notes:
+        for side in ("k", "p"):
+            for a in n.get(side) or []:
+                count[side][a] = count[side].get(a, 0) + 1
+    if reviewed < 10:
+        return {"books": len(items), "reviewed": reviewed}
+    stars = np.array([e["stars"] for e in items])
+    rest = stars - np.array([e["mean"] for e in items])
+    rest = rest - rest.mean()
+
+    def score(e, mine, theirs):
+        own = e["notes"].get(mine) or []
+        return sum((count[mine].get(a, 0) - (a in own)) / max(1, reviewed - 1) for a in e[theirs])
+
+    critics = np.array([score(e, "k", "k") for e in items])
+    fans = np.array([score(e, "p", "p") for e in items])
+    rho = lambda a, b: None if np.ptp(a) == 0 or np.ptp(b) == 0 else float(spearmanr(a, b).statistic)
+    top = sorted(count["k"], key=lambda a: -count["k"][a])[:3]
+    hit = np.array([any(a in top for a in e["k"]) for e in items])
+    return {"books": len(items), "reviewed": reviewed, "rho_critics": rho(critics, rest), "rho_fans": rho(fans, rest),
+            "top_critique": [ASPECTS[a] for a in top],
+            "top_praise": [ASPECTS[a] for a in sorted(count["p"], key=lambda a: -count["p"][a])[:3]],
+            "hit": {"books": int(hit.sum()), "rest": float(rest[hit].mean()) if hit.any() else None},
+            "miss": {"books": int((~hit).sum()), "rest": float(rest[~hit].mean()) if (~hit).any() else None}}
 
 
 # ------------------------------------------------------------ All together
@@ -433,9 +556,12 @@ def run(inp, d1=d1_real, now=None, sleep=time.sleep):
     try:
         spreads, out["raw_format"] = fetch_spread(sorted({_hc_id(b) for b in rated}))
         out["spread"] = spread_test(rated, spreads)
-        out["contrast"], out["contrast_costs"] = contrasts(books, spreads, d1, now)
+        found, out["contrast_costs"] = contrasts(rated, spreads, d1, now, sleep=sleep)
+        out["contrast_count"] = len(found)
+        out["contrast"] = sorted(found.values(), key=lambda e: -e["sd"])[:CONTRAST_SHOWN]
+        out["aspects"] = aspect_test(found, [b.get("review_notes") for b in inp["books"] if b.get("stars") is not None])
     except Exception as error:
-        out["spread"] = {"error": f"{type(error).__name__}: {error}"[:200]}
+        out["spread"] = {"error": f"{type(error).__name__}: {short_error(error)}"[:200]}
     return out
 
 
@@ -482,11 +608,18 @@ def report(t):
             z.append(f"| {d['name']} ({d['books']}) | {_c(d['sd'])} | {_c(d['stars'])} | {'+' if d['rest'] >= 0 else ''}{_c(d['rest'])} "
                      f"| {round(d['liked'] * 100)} % |")
         z.append("")
+        est = s.get("estimate")
+        if est:
+            z += [f"**Sterne-Schätzung mit Streuung?** Jeweils nur aus den Büchern davor gelernt: nur Online-Schnitt "
+                  f"{_c(est['without'])} Sterne daneben, Online-Schnitt + Streuung {_c(est['with'])} "
+                  f"({'besser' if est['with'] < est['without'] - 0.02 else 'schlechter' if est['with'] > est['without'] + 0.02 else 'kein Unterschied'}).", ""]
     else:
         z += [f"**Streuung:** zu wenig Bücher mit Verteilung ({s.get('books', 0)})"
               + (f", Format unbekannt: `{t['raw_format']}`" if t.get("raw_format") else "") + ".", ""]
     if t.get("contrast"):
-        z += [f"**5★ gegen 1★** (Bücher der Stichprobe mit der größten Streuung, Zusammenfassung: nur {'/'.join(AI_FOR['review_contrast'])}):", ""]
+        cc = t.get("contrast_costs") or {}
+        z += [f"**5★ gegen 1★** ({t.get('contrast_count', 0)} von {CONTRAST_BOOKS} deiner Bücher fertig, heute {cc.get('asked', 0)} neu in "
+              f"{cc.get('calls', 0)} Anfragen, nur {'/'.join(AI_FOR['review_contrast'])}; hier die mit der größten Streuung):", ""]
         for e in t["contrast"]:
             z += [f"- **{e['title']}** ({e['author']}, Streuung {_c(e['sd'])}, du: {_c(e['stars'], 1)} ★)",
                   f"  - lieben: {e['fans']}", f"  - stört: {e['kritik']}"]
@@ -494,4 +627,17 @@ def report(t):
     cc = t.get("contrast_costs") or {}
     if cc.get("error"):
         z += [f"5★ gegen 1★: Fehler ({cc['error']})", ""]
+    a = t.get("aspects") or {}
+    if a.get("rho_critics") is not None or a.get("rho_fans") is not None:
+        h, m = a["hit"], a["miss"]
+        z += [f"**Kritik der anderen ↔ deine Rezensionen** ({a['books']} Bücher, {a['reviewed']} mit deiner Rezension). "
+              f"Was du oft kritisierst: {', '.join(a['top_critique']) or '–'}; oft lobst: {', '.join(a['top_praise']) or '–'}.", "",
+              f"- Enttäuschte bemängeln, was du oft kritisierst ↔ deine Sterne über dem Online-Schnitt: {_c(a['rho_critics'])} "
+              f"(erwartet: negativ)",
+              f"- Begeisterte loben, was du oft lobst ↔ deine Sterne über dem Online-Schnitt: {_c(a['rho_fans'])} (erwartet: positiv)",
+              f"- Kritik trifft einen deiner 3 Top-Kritikpunkte: {h['books']} Bücher, du im Schnitt {_c(h['rest'])} ★ "
+              f"über/unter Online · sonst {m['books']} Bücher, {_c(m['rest'])} ★ (unter ±0,1 = nichts)", ""]
+    elif a:
+        z += [f"**Kritik der anderen ↔ deine Rezensionen:** noch zu wenig ({a.get('books', 0)} Bücher, "
+              f"{a.get('reviewed', 0)} mit deiner Rezension).", ""]
     return z

@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.16 (December 2026)
+- Import from Reado: a profile can read its books from the Reado data file (JSON) instead of a Goodreads export
+  (Settings → Reado, or in the first setup). Books, shelves, ratings, read dates, pages and format come from the
+  library; start and end dates from the reading journal, whose "complete" day wins over `finishedOn` (often the day
+  of entry). Only real progress entries count; a backlog entered in one go (10+ books "finished" on their entry
+  day, outside the journal) counts as read without a date. Missing page counts are looked up on import, so the page
+  statistics include them. Account data in the file is never read or stored.
+- "Buch & Hörbuch" starts with the format entered in Reado and can still be changed per book; Goodreads books stay
+  open until you choose (their edition is often wrong).
+- Settings: "So funktioniert captra", a short guide to the app next to "Über die App".
+
 ## 4.15 (December 2026)
 - Report-only test on how books are picked (`engine/python/choice_test.py`, after studies on reading choice), for
   the largest profile and a small sample (last 60 read books), answers kept in D1 (`choice_test`) so every book is

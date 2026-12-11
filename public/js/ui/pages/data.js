@@ -10,6 +10,7 @@
 import * as backup from "../../data/backup.js";
 import { summary as gdprSummary } from "../../data/gdpr.js";
 import { titleKey } from "../../data/books.js";
+import { ID_PREFIX as READO_PREFIX } from "../../data/reado.js";
 import { notSaved } from "../../data/storage_room.js";
 import { formatDate, today } from "../../data/dates.js";
 import { userId } from "../../stats/live_shelf.js";
@@ -82,6 +83,26 @@ export function setup() {
     }
     await hooks.reload();
     setStatus("import-status", importText(result));
+    renderCurrentPage();
+  });
+
+  on("change", "#reado-input", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    setStatus("reado-status", "Lese die Reado-Datei …");
+    let result;
+    try {
+      result = await bookData.importReado(await file.text(), file.name, (text) => setStatus("reado-status", text));
+    } catch (error) {
+      setStatus("reado-status", error.message, true);
+      log.warning(`Reado-Datei nicht übernommen: ${error.message}`);
+      return;
+    }
+    await hooks.reload();
+    const extra = [`${num(result.sessions)} Lesedurchgänge mit Start und Ende.`];
+    if (result.pagesFilled) extra.push(`${num(result.pagesFilled)} fehlende Seitenzahlen ergänzt.`);
+    setStatus("reado-status", `${importText(result)} ${extra.join(" ")}`);
     renderCurrentPage();
   });
 
@@ -305,6 +326,8 @@ function renderMenu() {
   setText("dm-export", open ? `${num(open)} ${open === 1 ? "Buch fehlt" : "Bücher fehlen"} dort` : "Alles schon bei Goodreads");
   const liveData = live.saved();
   setText("dm-live", !settings.goodreads_id ? "Aus" : liveData ? `An, zuletzt ${live.fetchedText(liveData.fetched)}` : "An");
+  const reado = state.exportBooks.filter((b) => String(b.id).startsWith(READO_PREFIX)).length;
+  setText("dm-reado", reado ? `${num(reado)} Bücher aus Reado` : "Andere Lese-App");
   setText("dm-gdpr", state.gdpr ? `Bis ${state.gdpr.until ? formatDate(state.gdpr.until) : "?"}` : "Noch nicht eingelesen");
   setText("dm-profile", el("profile-name").value || "");
   setText("dm-sync", short(syncText()));

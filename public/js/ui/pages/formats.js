@@ -11,6 +11,7 @@ import { READING, isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
 import { formatDate, yearOf } from "../../data/dates.js";
 import { FORMATS, OPEN, formatOf, relevantBooks } from "../../stats/formats.js";
+import { ID_PREFIX as READO_PREFIX } from "../../data/reado.js";
 import { LANGUAGES, languageInfo } from "../../stats/languages.js";
 import { cover } from "../covers.js";
 import { el, esc, num, on, setHtml, setText, show, stars } from "../dom.js";
@@ -189,11 +190,14 @@ function renderCounts() {
   setText("fmt-open", num(c.open));
 }
 
+// where the edition comes from: the Goodreads export or the Reado file (data/reado.js)
+const sourceOf = (b) => (String(b.id).startsWith(READO_PREFIX) ? "Reado" : "Goodreads");
+
 const whenRead = (b) => (b.dateRead ? formatDate(b.dateRead) : isRead(b) ? "ohne Datum" : "liest du gerade");
 
 function row(b) {
   const chosen = kind().valueOf(b);
-  const binding = b.binding ? ` · Goodreads: ${esc(b.binding)}` : "";
+  const binding = b.binding ? ` · ${sourceOf(b)}: ${esc(b.binding)}` : "";
   const buttons = Object.entries(kind().values).map(([key, label]) =>
     `<button class="${chosen === key ? "on" : ""}" data-book="${esc(b.id)}" data-format="${key}" title="${label}">${kind().icons[key]}<span>${label}</span></button>`).join("");
   const rating = b.rating ? ` · <em class="stars">${stars(b.rating)}</em>` : "";
@@ -223,7 +227,7 @@ function card(b, top) {
     + `<b class="stamp stamp-book">${esc(Object.values(kind().values)[0])}</b><b class="stamp stamp-audio">${esc(Object.values(kind().values)[1])}</b>`
     + `${cover(b)}<strong translate="no">${esc(shownTitle(b))}</strong><span>${esc(b.author)}</span>`
     + `<small>${facts.filter(Boolean).join(" · ")}</small>${b.rating ? `<em class="stars">${stars(b.rating)}</em>` : ""}`
-    + `${b.review ? `<q>${esc(b.review)}</q>` : ""}${b.binding ? `<small class="g-binding">Goodreads-Ausgabe: ${esc(b.binding)}</small>` : ""}</div>`;
+    + `${b.review ? `<q>${esc(b.review)}</q>` : ""}${b.binding ? `<small class="g-binding">${sourceOf(b)}-Ausgabe: ${esc(b.binding)}</small>` : ""}</div>`;
 }
 
 function renderGame(cheer = "") {

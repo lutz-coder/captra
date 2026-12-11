@@ -2,9 +2,11 @@
 //
 // The export only knows the edition you chose on Goodreads (column "Binding").
 // That is often not the one you really read. So you set the format yourself:
-// settings.formats = { Book Id: "book" | "audio" }. Books without a choice count nowhere.
+// settings.formats = { Book Id: "book" | "audio" }. Books without a choice count nowhere, except books from
+// Reado (data/reado.js): there the format was entered in that app, so it is the starting value until you change it.
 
 import { READING, isRead } from "../data/books.js";
+import { ID_PREFIX as READO_PREFIX } from "../data/reado.js";
 import { yearOf } from "../data/dates.js";
 import { mean, round } from "./common.js";
 
@@ -13,7 +15,14 @@ export const OPEN = "open";   // not set yet
 
 export function formatOf(book, formats) {
   const value = (formats || {})[book.id] || "";
-  return value in FORMATS ? value : OPEN;
+  if (value in FORMATS) return value;
+  return enteredFormat(book);
+}
+
+// Format entered in another reading app (Reado): "Hörbuch" = audiobook, any other edition = book
+function enteredFormat(book) {
+  if (!String(book.id || "").startsWith(READO_PREFIX) || !book.binding) return OPEN;
+  return /hörbuch/i.test(book.binding) ? "audio" : "book";
 }
 
 // Books where a format makes sense: read or reading. First the ones you are

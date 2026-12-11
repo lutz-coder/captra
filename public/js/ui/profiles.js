@@ -219,7 +219,7 @@ function showSetupStep() {
   setText("setup-next", step === 3 ? "Fertig" : "Weiter");
   if (step === 3) {
     setText("setup-3-status", "");
-    setText("setup-3-text", "Auf Goodreads „Export Library“, dann die CSV hier auswählen. Geht auch später.");
+    setText("setup-3-text", "Auf Goodreads „Export Library“, dann die CSV hier auswählen. Oder die Datei aus Reado. Geht auch später.");
   }
 }
 
@@ -354,17 +354,19 @@ export function setup() {
   on("keydown", "#setup-name, #setup-goodreads", (event) => {
     if (event.key === "Enter") el("setup-next").click();
   });
-  on("change", "#setup-csv", async (event) => {
+  // Goodreads CSV or Reado JSON: the content decides (book_data.importFile)
+  on("change", "#setup-csv, #setup-reado", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file) return;
     setText("setup-3-status", "Lade deine Bücher hoch …");
     try {
-      await bookData.importCsv(await file.text(), file.name);
+      await bookData.importFile(await file.text(), file.name);
     } catch (error) {
       setText("setup-3-status", error.message);
       return;
     }
     await enter(setupState.profileId);
   });
+
 }

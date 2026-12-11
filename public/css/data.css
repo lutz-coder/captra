@@ -87,6 +87,9 @@ body.has-data .saved { display: flex; }
 .si-mode { background: #5e5ce6; }
 .si-lang { background: #30b0c7; }
 .si-about { background: #8e8e93; }
+.si-help { background: var(--c-pace); }
+.si-reado { background: #ff6b5a; }
+.help-card p { margin: .25rem 0 .5rem; }
 .si-spotify { background: #1db954; }
 /* "Neues Profil anlegen" and "Abmelden": plain centered actions, no "›" */
 .settings-actions > li > button { justify-content: center; color: var(--accent); }

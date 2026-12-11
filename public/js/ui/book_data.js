@@ -12,9 +12,10 @@
 // Moving from the old format: if the old export (goodreads_csv) is still in the browser but the
 // database is empty, the app sends it to the server once. The old export stays as a backup.
 
-import { withoutEdition } from "../data/books.js";
+import { shortTitle, withoutEdition } from "../data/books.js";
 import { parseGoodreadsCsv } from "../data/csv.js";
 import { readArchive } from "../data/gdpr.js";
+import { isReadoFile, parseReado } from "../data/reado.js";
 import { today } from "../data/dates.js";
 import { applyAppBooks, savedOnShelf } from "../stats/app_books.js";
 import { applyReadDates } from "../stats/corrections.js";
@@ -156,6 +157,45 @@ export async function importCsv(text, file) {
   await fetchBooks(true);
   log.info(`Export importiert: ${result.count} Bücher, ${result.added.length} neu, ${result.changed.length} geändert, ${result.removed.length} entfernt`);
   return result;
+}
+
+// Any book file: the Reado data file (JSON) or the Goodreads export (CSV), told apart by content.
+export const importFile = (text, file) => (isReadoFile(text) ? importReado(text, file) : importCsv(text, file));
+
+// Data file of the app Reado (JSON, data/reado.js): books plus start and end dates like the data copy.
+// The file itself is not stored on the server (it also holds account data), only what was read from it.
+// onStatus(text) reports the page lookup, which takes a moment.
+export async function importReado(text, file, onStatus = () => {}) {
+  const { books, gdpr } = parseReado(text);   // throws with an understandable text
+  const filled = await fillPages(books, onStatus);
+  const profile = currentProfile();
+  const result = await sendBooks(profile, books, file || "reado.json", "");
+  if (gdpr.sessions.length) await sendGdpr(profile, gdpr);
+  await fetchBooks(true);
+  log.info(`Reado-Datei importiert: ${result.count} Bücher, ${gdpr.sessions.length} Durchgänge, ${filled} Seitenzahlen ergänzt`);
+  return { ...result, sessions: gdpr.sessions.length, pagesFilled: filled };
+}
+
+// Books without a page count (often audiobooks) get it from the server (/api/bookinfo: Hardcover, Open Library,
+// Google Books; the server keeps the answers), so the page statistics count them too. Returns how many were found.
+const MAX_PAGE_LOOKUPS = 60;
+async function fillPages(books, onStatus) {
+  const missing = books.filter((b) => !b.pages && b.shelf !== "to-read").slice(0, MAX_PAGE_LOOKUPS);
+  let found = 0;
+  for (const [i, b] of missing.entries()) {
+    onStatus(`Suche Seitenzahlen (${i + 1} von ${missing.length}) …`);
+    try {
+      const response = await fetch(`api/bookinfo?${new URLSearchParams({ title: shortTitle(b), author: b.author })}`);
+      const data = response.ok ? await response.json() : {};
+      if (data.pages > 0) {
+        b.pages = data.pages;
+        found++;
+      }
+    } catch (error) {
+      log.warning(`Seitenzahl für ${b.title} nicht gefunden: ${error.message}`);
+    }
+  }
+  return found;
 }
 
 // Data copy as ZIP (Uint8Array). Returns the server's summary.

@@ -1,6 +1,6 @@
 # captra
 
-Reading statistics and book suggestions from a Goodreads library: a web app for phone and desktop, a small
+Reading statistics and book suggestions from a Goodreads (or Reado) library: a web app for phone and desktop, a small
 serverless API, and a nightly engine that looks books up and computes suggestions. German and English interface.
 
 **Live:** <https://captra.pages.dev> (sign-in by invitation; a password-protected demo with an invented library
@@ -15,11 +15,11 @@ The engine runs every night and after every deploy.
 
 ## At a glance
 
-- **What it does:** turns a Goodreads export into a reading overview (goal, pace, forecasts, charts, world map of
+- **What it does:** turns a Goodreads export (or a Reado data file) into a reading overview (goal, pace, forecasts, charts, world map of
   authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
-- **How it is checked:** about 370 JavaScript tests and 90 Python tests run on every push; the deploy only happens
+- **How it is checked:** about 390 JavaScript tests and 100 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
   they find books people really read afterwards.
 
@@ -28,6 +28,7 @@ The engine runs every night and after every deploy.
 ```mermaid
 flowchart LR
   GR[Goodreads<br/>CSV export, widgets] -->|import, widgets| APP[App<br/>public/]
+  RE[Reado<br/>data file JSON] -->|import| APP
   APP <-->|/api| API[API<br/>functions/ + server/]
   API <--> D1[(D1 database)]
   ENG[Engine, nightly<br/>engine/] <-->|D1 API| D1
@@ -35,7 +36,7 @@ flowchart LR
   ENG -->|report, errors| DC[Discord]
 ```
 
-1. You import your Goodreads export in the app; the API stores the books in D1.
+1. You import your Goodreads export (or Reado data file) in the app; the API stores the books in D1.
 2. Every night the engine reads all profiles from D1, looks up what it does not know yet (Hardcover, one AI "book
    brief" per work), computes the suggestion lanes and writes them back to D1.
 3. The app loads the finished results in one request and only displays and filters them.
@@ -76,9 +77,14 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
    (currently reading, the newest read books with stars and reviews, to-read, did-not-finish, favorites) and covers;
    the "Updates" widget, which the server reads, gives start days, read days, reading progress and likes. A profile
    with only a Goodreads link works from the widgets until an export arrives.
-4. **Books added in the app** (`settings.app_books`): win over Goodreads.
-5. **Spotify** (optional): an audiobook saved as your own playlist, with heard chapters deleted, gives your progress.
-6. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
+4. **Reado data file** (JSON, instead of Goodreads, `js/data/reado.js`): books, shelves, read dates, pages and
+   format from `library.books`, start and end dates from the journal (`newJournal`) like the data copy. Only real
+   progress entries are used (Reado spreads most of them evenly itself); a backlog entered in one go counts as read
+   without a date; missing page counts are looked up on import (`/api/bookinfo`). The format (book/audiobook) is the
+   starting value for "Buch & Hörbuch" and can be changed there. Account data in the file is never read or stored.
+5. **Books added in the app** (`settings.app_books`): win over Goodreads.
+6. **Spotify** (optional): an audiobook saved as your own playlist, with heard chapters deleted, gives your progress.
+7. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
    then Cloudflare Workers AI), Open Library trending (what is in demand right now).
 
 ### Where the data lives
@@ -136,7 +142,7 @@ captra/
 │   ├── login.html, invite.html   login with passkey or demo password, accepting an invite
 │   ├── css/                  colors.css (all colors, light and dark), layout, components, one file per area
 │   ├── js/main.js            entry point: loads data, sync, profile, router
-│   ├── js/data/              file formats and the shape of a book (csv, zip, gdpr, books, dates)
+│   ├── js/data/              file formats and the shape of a book (csv, reado, zip, gdpr, books, dates)
 │   ├── js/stats/             all computing in the app, one file per topic, no browser code
 │   ├── js/ui/                everything in the browser: state, sync, router, book window, sheets …
 │   ├── js/ui/pages/          one file per page (overview, timeline, published, authors, recap, recs, lists, data)

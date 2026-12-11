@@ -97,6 +97,7 @@
           <div id="setup-3-actions" class="setup-actions">
             <a id="setup-export" class="btn secondary" href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Export auf Goodreads holen</a>
             <label class="btn secondary file-btn"><input type="file" id="setup-csv" accept=".csv,text/csv">CSV-Datei auswählen</label>
+            <label class="btn secondary file-btn"><input type="file" id="setup-reado" accept=".json,application/json">Reado-Datei auswählen</label>
           </div>
           <p id="setup-3-status" class="note"></p>
         </div>
@@ -782,6 +783,7 @@
         <div id="data-menu" class="data-menu">
           <ul class="settings-list">
             <li><button data-section="goodreads"><span class="si-icon si-goodreads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg></span><span class="si-text"><b>Goodreads</b><small id="dm-goodreads"></small></span></button></li>
+            <li><button data-section="reado"><span class="si-icon si-reado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1 5.5-.6 8 1.2C14.5 4.4 17 4 20 5v13c-3-1-5.5-.6-8 1.2C9.5 17.4 7 17 4 18z"/><path d="M12 6.2v13"/></svg></span><span class="si-text"><b>Reado</b><small id="dm-reado"></small></span></button></li>
           </ul>
           <!-- look and language: switched right here, no own page -->
           <ul class="settings-list settings-inline">
@@ -802,6 +804,7 @@
           </ul>
           <ul class="settings-list">
             <li><button data-section="about"><span class="si-icon si-about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg></span><span class="si-text"><b>Über die App</b><small id="dm-about"></small></span></button></li>
+            <li><button data-section="help"><span class="si-icon si-help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17v.01"/></svg></span><span class="si-text"><b>So funktioniert captra</b><small>Kurze Anleitung</small></span></button></li>
           </ul>
           <!-- rarely needed, so at the end of the settings instead of in the profile menu -->
           <ul class="settings-list settings-actions">
@@ -891,6 +894,26 @@
             <p id="gdpr-status" class="note"></p>
             <!-- what is in the data copy (pages/data.js renderGdpr) -->
             <div id="gdpr-view" class="gdpr-view"></div>
+          </div>
+        </div>
+
+        <!-- another reading app instead of Goodreads: its data file (data/reado.js) -->
+        <div class="data-section" data-section="reado" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <div class="card downloads">
+            <h2>Import aus Reado</h2>
+            <p class="card-sub">Für ein Profil, das mit Reado statt Goodreads liest.</p>
+            <ol class="steps-list">
+              <li><span class="note">In Reado deine Daten anfordern. Du bekommst eine JSON-Datei.</span></li>
+              <li><label class="dropzone">
+                <input type="file" id="reado-input" accept=".json,application/json">
+                <strong>Reado-Datei auswählen</strong>
+                <span>….json</span>
+              </label>
+                <span class="note">Übernimmt Bücher, Regale, Lesedaten, Start- und Enddaten und Seiten. Fehlende Seitenzahlen sucht die App selbst. Konto, E-Mail und Suchverlauf aus der Datei werden nicht gelesen.</span></li>
+            </ol>
+            <p class="note">Buch oder Hörbuch kommt aus Reado und lässt sich unter „Buch & Hörbuch“ ändern. Eine neue Datei gleicht ab wie ein neuer Export; nur eine Quelle pro Profil (Reado oder Goodreads).</p>
+            <p id="reado-status"></p>
           </div>
         </div>
 
@@ -991,6 +1014,31 @@
               <label class="pill file-btn"><input type="file" id="backup-input" accept=".json,application/json">Sicherung einspielen</label>
             </div>
             <p id="backup-status" class="note"></p>
+          </div>
+        </div>
+
+        <!-- how to use the app, step by step (static text) -->
+        <div class="data-section" data-section="help" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <div class="card downloads help-card">
+            <h2>So funktioniert captra</h2>
+            <h3 class="sub-head">1. Bücher holen</h3>
+            <ul class="about-list">
+              <li>Goodreads: unter Einstellungen → Goodreads → Import den Export als CSV einlesen. Neue Exporte gleichen ab, deine Angaben in der App bleiben.</li>
+              <li>Reado: unter Einstellungen → Reado die JSON-Datei aus der App einlesen.</li>
+              <li>Optional für Goodreads: der Profil-Link (live, ohne neuen Export) und die Datenkopie (DSGVO) für Startdaten und Wiederholungen.</li>
+            </ul>
+            <h3 class="sub-head">2. Übersicht</h3>
+            <p>Dein Jahresziel, wie viel du liest und wie schnell. Unter „Gerade lese ich“ trägst du Fortschritt ein (antippen); die App schätzt daraus, wann du fertig bist. Ein Tipp auf eine Zahl oder ein Diagramm öffnet die Details.</p>
+            <h3 class="sub-head">3. Vorschläge</h3>
+            <p>Oben suchst du jedes Buch. Darunter Bücher, die zu dir passen könnten, in mehreren Reihen mit Grund. Auf der Buchseite entscheidest du: „Will ich lesen“, „Später“, „Nicht für mich“ oder „Schon gelesen“; das lernt das Rechenwerk in der nächsten Nacht. „Passt das zu dir?“ vergleicht die Schätzung mit deinen Sternen.</p>
+            <h3 class="sub-head">4. Entdecken</h3>
+            <p>Verlauf, Tempo, Buch & Hörbuch, Sprachen, Autor:innen, Genres, Erscheinungsjahre und die Weltkarte. Bei „Buch & Hörbuch“ legst du fest, wie du ein Buch gelesen hast; das zählt für Tempo und Prognosen.</p>
+            <h3 class="sub-head">5. Buchseite</h3>
+            <p>Ein Tipp auf ein Cover öffnet das Buch: Lesedaten, Reihe, Buch-DNA, und du kannst Sterne, Regal oder Datum ändern.</p>
+            <h3 class="sub-head">6. Mehrere Geräte und Personen</h3>
+            <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Lesevergleich“ siehst du, was du mit Freund:innen gemeinsam hast.</p>
+            <p class="note">Gut zu wissen: Neue Daten zeigt die App sofort, Schätzungen und Vorschläge erst nach dem nächsten nächtlichen Lauf.</p>
           </div>
         </div>
 

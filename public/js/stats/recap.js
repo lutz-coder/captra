@@ -45,7 +45,7 @@ export function recap(books, kind, year, month = null, today = todayDate()) {
   let topAuthor = null;
   let topCount = 0;
   for (const [author, n] of authorCounts) if (n > topCount) { topAuthor = author; topCount = n; }
-  const ebooks = items.filter((b) => /kindle|ebook/i.test(b.binding)).length;
+  const ebooks = items.filter((b) => /kindle|e-?book/i.test(b.binding)).length;
   const pages = items.reduce((n, b) => n + (b.pages || 0), 0);
   const lastDay = end < today ? end : today;
 

@@ -10,7 +10,15 @@ each version is one commit with a matching tag. Patch versions are folded into t
   all and ticks them off, everyone else sees their own. At most 10 per person and day; not in the demo.
 - "So funktioniert captra" is more visual: one card with an icon per area, and on top "captra als App" with the
   home-screen steps for iPhone/iPad, Android and computers (the current device first). Where the browser offers its
-  own install dialog, a button opens it.
+  own install dialog, a button opens it. "captra als App" sits below the cards (4.17.1).
+- Spotify audiobooks (4.17.1): a playlist counts as an audiobook also with few long chapters (8+ minutes on average,
+  stored per album as `trackMs`) or when its album name says so ("Ungekürzte Lesung", "Hörbuch", "Audiobook"); a
+  radio play ("Hörspiel") never counts as the book. Before, only an album with 30+ tracks did.
+- Vorschläge (4.17.1): every book a lane shows is checked on Spotify (before only the first 8 of 15), with the German
+  and the English title; the album's language comes from its name or from the title it matched. Author suffixes
+  ("Jr.") no longer break the match. The filter has two new parts: "Sprache" (all, German, English) shows titles,
+  covers and the Spotify mark in that language, "Hörbuch" shows only books free on Spotify.
+- A test no longer looks like a URL check to CodeQL (4.17.1).
 
 ## 4.16 (December 2026)
 - Import from Reado: a profile can read its books from the Reado data file (JSON) instead of a Goodreads export

@@ -31,8 +31,9 @@ export function seed(titles) {
 }
 
 // The language whose title a book shows: the one you set for this book, else the interface language
+// (or the language chosen for the suggestions, book.lang, ui/pages/recs.js)
 export function titleLanguage(book) {
-  const own = book && typeof book === "object" ? (settings.languages || {})[book.id] : "";
+  const own = book && typeof book === "object" ? (settings.languages || {})[book.id] || book.lang : "";
   return own === "de" || own === "en" ? own : LANG;
 }
 

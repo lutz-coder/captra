@@ -35,7 +35,7 @@ import { shownTitle } from "../titles.js";
 import { whoAmI } from "../access.js";
 import * as spotify from "../spotify.js";
 import { currentProfile } from "../storage.js";
-import { shelflessBooks } from "../../stats/spotify_progress.js";
+import { shelflessBooks, spotifyAlbumOf } from "../../stats/spotify_progress.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -86,8 +86,12 @@ const ownBook = (b) => state.books.find((own) => appKey(own.title, own.author) =
 function otherBook(b) {
   return { id: laneId(b.key), title: b.title, author: b.author, year: b.year || null, pages: b.pages || null, isbn: b.isbn || "",
     image: b.image || "", shelf: "", series_name: b.series_name || "", series_number: b.series_number || null,
-    titles: b.titles || null };   // German and English title (ui/titles.js)
+    titles: b.titles || null, lang: recLang() };   // German and English title, the chosen language (ui/titles.js)
 }
+
+// the language chosen in the filter ("" = all, titles in the language of the interface)
+const recLang = () => (settings.rec_lang === "de" || settings.rec_lang === "en" ? settings.rec_lang : "");
+const spotifyOf = (b) => spotifyAlbumOf(b, recLang());
 
 // ------------------------------------------------------------ lanes
 
@@ -120,7 +124,7 @@ function tile(book, extra = "") {
   return `<li class="recs-tile" title="${esc(`${shownTitle(book)} von ${book.author}`)}" data-book-info="${esc(book.id)}">${cover(book)}${extra}</li>`;
 }
 
-const spotifyBadge = (b) => (b.spotify && b.spotify.link ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
+const spotifyBadge = (b) => (spotifyOf(b) ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
 
 // "Mehr" opens a page of its own (like "alle anzeigen" on the start page), always loading more at the bottom
 function openMore(title, books) {
@@ -128,7 +132,7 @@ function openMore(title, books) {
 }
 
 const laneBooks = (w, genres, hidden) => [...w.books, ...(w.more || [])]
-  .filter((b) => !hidden[b.key] && stillOpen(b) && !onSavedList(b) && inGenres(b, genres));
+  .filter((b) => !hidden[b.key] && stillOpen(b) && !onSavedList(b) && inGenres(b, genres) && (!settings.rec_audio || spotifyOf(b)));
 
 function drawLanes(data) {
   const box = el("recs-lanes");
@@ -143,7 +147,9 @@ function drawLanes(data) {
   const lanes = data.lanes.map((w) => ({ ...w, all_items: laneBooks(w, genres, hidden) })).filter((w) => w.all_items.length);
   addOtherBooks(data.lanes.flatMap((w) => [...w.books, ...(w.more || [])].map(otherBook)));
   lanesShown = lanes;
-  const filter = genres.length ? `<p class="note">Nur ${esc(genres.map((g) => GENRES.find(([id]) => id === g)?.[1] || g).join(", "))} (Filter).</p>` : "";
+  const filter = (genres.length ? `<p class="note">Nur ${esc(genres.map((g) => GENRES.find(([id]) => id === g)?.[1] || g).join(", "))} (Filter).</p>` : "")
+    + (recLang() === "de" ? '<p class="note">Titel und Spotify auf Deutsch (Filter).</p>' : recLang() === "en" ? '<p class="note">Titel und Spotify auf Englisch (Filter).</p>' : "")
+    + (settings.rec_audio ? '<p class="note">Nur Bücher, die es gratis als Hörbuch auf Spotify gibt (Filter).</p>' : "");
   const head = '<div class="recs-filter-bar lanes-bar">'
     + '<button type="button" class="recs-filter-btn" data-wege-filter><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>'
     + `<span class="note">Stand ${esc(time(data.computed || Date.now()))}</span></div>`;
@@ -160,7 +166,7 @@ function drawLanes(data) {
       ? `<li class="recs-tile recs-more"><button type="button" data-lane-more="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : "";
     return `<section class="genre-row lane"><h2 class="section-title"><button type="button" class="section-link" data-lane-more="${i}">${esc(w.name)}<span class="chev"></span></button></h2>`
       + `<ol class="recs-row">${tiles}${more}</ol></section>`;
-  }).join("") : '<p class="note">Mit diesem Filter ist in keinem Weg ein Buch. Ändere die Genres unter „Filter“.</p>');
+  }).join("") : '<p class="note">Mit diesem Filter ist in keinem Weg ein Buch. Ändere ihn unter „Filter“.</p>');
   box.hidden = false;
   return true;
 }
@@ -369,11 +375,16 @@ async function relearn() {
   drawSource();
 }
 
-// ------------------------------------------------------------ filter (genres only)
+// ------------------------------------------------------------ filter (genres, language, audiobook)
+
+const REC_LANGS = [["any", "Alle"], ["de", "Deutsch"], ["en", "Englisch"]];
 
 function drawGenreChips() {
   const chosen = settings.rec_genres || [];
   setHtml("recs-genres", GENRES.map(([id, label]) => `<button type="button" class="pill${chosen.includes(id) ? " active" : ""}" data-rec-genre="${id}">${esc(label)}</button>`).join(""));
+  const lang = recLang() || "any";
+  setHtml("recs-lang", REC_LANGS.map(([id, label]) => `<button type="button" class="pill${lang === id ? " active" : ""}" data-rec-lang="${id}">${esc(label)}</button>`).join(""));
+  setHtml("recs-audio", `<button type="button" class="pill${settings.rec_audio ? " active" : ""}" data-rec-audio>Gratis auf Spotify</button>`);
 }
 
 function openFilter() {
@@ -454,8 +465,9 @@ function detailHtml(entry) {
   const { match_kind, b } = entry;
   if (match_kind === "lane") {
     const facts = [entry.lane.name, b.source === "tbr" ? "von „Will ich lesen“" : b.source && !["catalog", "pool"].includes(b.source) ? b.source : "", onlineText(b)].filter(Boolean).join(" · ");
-    const sp = b.spotify && b.spotify.link
-      ? `<p class="note"><a href="${esc(b.spotify.link)}" target="_blank" rel="noopener">Gratis auf Spotify${b.spotify.name ? `: ${esc(b.spotify.name)}` : ""}</a></p>` : "";
+    const album = spotifyOf(b);
+    const sp = album
+      ? `<p class="note"><a href="${esc(album.link)}" target="_blank" rel="noopener">Gratis auf Spotify${album.name ? `: ${esc(album.name)}` : ""}</a></p>` : "";
     const tags = tagsHtml(b);
     return '<div class="bp-rec">'
       + `<div class="recs-head"><p class="recs-facts">${esc(facts)}</p></div>`
@@ -530,6 +542,18 @@ export function setup() {
     drawGenreChips();
     redraw();
   });
+  on("click", "[data-rec-lang]", (event, btn) => {
+    settings.rec_lang = btn.dataset.recLang;
+    saveSettings();
+    drawGenreChips();
+    redraw();
+  });
+  on("click", "[data-rec-audio]", () => {
+    settings.rec_audio = !settings.rec_audio;
+    saveSettings();
+    drawGenreChips();
+    redraw();
+  });
   setPopupExtra((book) => (shown.has(book.id) ? detailHtml(shown.get(book.id)) : ""));
   setPopupShelfActions(popupActions, popupShelf);
   on("click", "[data-rec-action]", (event, btn) => {
@@ -548,11 +572,11 @@ export function setup() {
     const w = lanesShown[Number(btn.dataset.laneMore)];
     if (!w) return;
     // with the Spotify mark as in the row (lists.js shows book.spotify)
-    const books = w.all_items.map((b) => { const book = otherBook(b); shown.set(book.id, { match_kind: "lane", lane: w, b }); return { ...book, spotify: b.spotify || null }; });
+    const books = w.all_items.map((b) => { const book = otherBook(b); shown.set(book.id, { match_kind: "lane", lane: w, b }); return { ...book, spotify: spotifyOf(b) }; });
     openMore(w.name, books);
   });
   on("click", "[data-recs-list]", () => {
-    const books = stackShown.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: b.spotify || null }; });
+    const books = stackShown.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; });
     openMore("Will ich lesen", books);
   });
   el("page-recs").addEventListener("toggle", (event) => {

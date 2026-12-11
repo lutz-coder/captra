@@ -1,7 +1,7 @@
 // Audiobook progress from Spotify playlists (stats/spotify_progress.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bookTitleOf, explainMatch, fits, isAudiobook, shelflessBooks, matchBook, mergeProgress, mergeSpotify, percentOf, spotifyEntries, updateBest } from "../../public/js/stats/spotify_progress.js";
+import { bookTitleOf, explainMatch, fits, isAudiobook, spotifyAlbumOf, shelflessBooks, matchBook, mergeProgress, mergeSpotify, percentOf, spotifyEntries, updateBest } from "../../public/js/stats/spotify_progress.js";
 
 const MIN = 60_000;
 
@@ -109,6 +109,14 @@ test("isAudiobook: few albums, one with many tracks; music and old rows without 
   assert.ok(!isAudiobook([]));
 });
 
+test("isAudiobook: few long chapters or a name that says audiobook count too, a radio play does not", () => {
+  assert.ok(isAudiobook([{ name: "Slaughterhouse 5", tracks: 6, trackMs: 55 * MIN }]), "6 chapters of almost an hour");
+  assert.ok(isAudiobook([{ name: "Der Teezauberer (Audiobook)", tracks: 16 }]), "the name says it, stored without lengths");
+  assert.ok(isAudiobook([{ name: "Zum Leuchtturm [Erzählbuch, Band 1 (Ungekürzt)]", tracks: 28 }]));
+  assert.ok(!isAudiobook([{ name: "Abbey Road", tracks: 17, trackMs: 3 * MIN }]), "songs are short");
+  assert.ok(!isAudiobook([{ name: "Momo (Hörspiel)", tracks: 40, trackMs: 4 * MIN }]), "a radio play is not the book");
+});
+
 test("shelflessBooks: audiobooks that are no book of yours yet, not music, not your choice \"kein Hörbuch\"", () => {
   const album = (name, tracks, artists = ["Ken Follett"]) => ({ name, tracks, artists, ms: 60 * MIN });
   const playlists = [
@@ -120,4 +128,14 @@ test("shelflessBooks: audiobooks that are no book of yours yet, not music, not y
   const books = [{ title: "Momo", author: "Michael Ende", shelf: "to-read" }];
   assert.deepEqual(shelflessBooks(playlists, { d: "" }, books),
     [{ title: "Die Säulen der Erde", author: "Ken Follett", playlist: "Die Säulen der Erde (Ungekürzt)", pct: 75 }]);
+});
+
+test("spotifyAlbumOf: the album in the chosen language, any language without a choice", () => {
+  const de = { name: "Stolz und Vorurteil (Ungekürzt)", link: "https://open.spotify.com/album/1" };
+  const b = { spotify: de, spotify_lang: { de, en: null } };
+  assert.equal(spotifyAlbumOf(b, ""), de);
+  assert.equal(spotifyAlbumOf(b, "de"), de);
+  assert.equal(spotifyAlbumOf(b, "en"), null, "no English audiobook");
+  assert.equal(spotifyAlbumOf({ spotify: de }, "en"), de, "computed before 4.17.1: no languages yet");
+  assert.equal(spotifyAlbumOf({ spotify: null }, ""), null);
 });

@@ -28,8 +28,8 @@ from analysis import LIKED, analyze, choose_by_order  # noqa: E402
 from content import WITHOUT_TEXT, fetch as fetch_content  # noqa: E402
 from time_travel import friends_list, time_travel  # noqa: E402
 from patterns import buttons, mood, tempo  # noqa: E402
-from spotify import check_saved as spotify_check  # noqa: E402
-from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes  # noqa: E402
+from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
+from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, PER_LANE  # noqa: E402
 from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
 from connection import d1  # noqa: E402
 import choice_test  # noqa: E402
@@ -366,7 +366,7 @@ def single_report(e, shown=8):
     return z
 
 
-SPOTIFY_PER_LANE = 8   # check this many books per lane on Spotify (remembered for 30 days)
+SPOTIFY_PER_LANE = PER_LANE   # every book a lane shows is checked on Spotify (remembered for 30 days)
 
 
 def main(folder):
@@ -434,7 +434,7 @@ def main(folder):
                 hits = spotify_check(items, d1)
                 if hits is not None:
                     for b, t in zip(items, hits):
-                        b["spotify"] = t
+                        spotify_apply(b, t)
                     result["spotify"] = True
             except Exception as error:
                 result["spotify"] = f"Fehler: {error}"[:200]

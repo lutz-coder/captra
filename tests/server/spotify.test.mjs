@@ -163,6 +163,7 @@ test("engine: the author at the tracks counts (album artist is only the narrator
   assert.equal(rows[0].book_key, "momo");
   assert.deepEqual(rows[0].albums[0].artists, ["Gert Westphal", "Michael Ende"]);
   assert.equal(rows[0].albums[0].tracks, 48, "the album's number of tracks (isAudiobook)");
+  assert.equal(rows[0].albums[0].trackMs, 5 * MIN, "the average length of its tracks in the playlist (isAudiobook)");
 });
 
 test("engine: an audiobook that is no book of yours yet gets its progress already; your book takes it over later", async () => {

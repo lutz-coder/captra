@@ -100,12 +100,19 @@ export function percentOf(total, left) {
   return Math.min(100, Math.max(0, Math.round(100 * (1 - left / total))));
 }
 
-// An audiobook, not music: at most 3 albums, one of them with many tracks (audiobooks come in chapters of a few
-// minutes; music albums rarely have 30 tracks). Rows stored before 4.13.3 have no track count: not yet.
+// An audiobook, not music: at most 3 albums, and one of them looks like a book: many tracks (chapters of a few minutes;
+// music albums rarely have 30), long tracks (on average at least 8 minutes, songs rarely are), or a name that says so
+// ("Ungekürzte Lesung", "Hörbuch", "Audiobook"). A radio play ("Hörspiel") is not the book.
+// Rows stored before 4.13.3 have no track count and before 4.17.1 no track length: only the name counts then.
 export const AUDIOBOOK_ALBUMS = 3;
 export const AUDIOBOOK_TRACKS = 30;
+export const AUDIOBOOK_TRACK_MS = 8 * 60 * 1000;
+const BOOK_WORDS = /\b(lesung|hörbuch|audiobook|ungekürzt|ungekürzte|gekürzt|gekürzte|unabridged)\b/i;
+export const isRadioPlay = (name) => /hörspiel/i.test(String(name || ""));
+const looksLikeBook = (a) => (a.tracks || 0) >= AUDIOBOOK_TRACKS || (a.trackMs || 0) >= AUDIOBOOK_TRACK_MS || BOOK_WORDS.test(a.name || "");
 export function isAudiobook(albums) {
-  return Boolean(albums && albums.length && albums.length <= AUDIOBOOK_ALBUMS && albums.some((a) => (a.tracks || 0) >= AUDIOBOOK_TRACKS));
+  return Boolean(albums && albums.length && albums.length <= AUDIOBOOK_ALBUMS
+    && !albums.some((a) => isRadioPlay(a.name)) && albums.some(looksLikeBook));
 }
 
 // Playlists → { titleKey: [[day, percent, "percent"], …] }. links: your own choice in the settings
@@ -231,4 +238,12 @@ export function shelflessBooks(playlists, links = {}, books = []) {
     out.push({ title, author: authorOf(p.albums), playlist: p.name, pct: last ? percentOf(totalMs(p), last[1]) : null });
   }
   return out;
+}
+
+// The Spotify album of a suggestion (Vorschläge): in the chosen language ("de", "en"), or in any language ("").
+// The engine searched with the German and the English title (engine/python/spotify.py); suggestions from before
+// 4.17.1 have no languages yet and keep their album.
+export function spotifyAlbumOf(b, lang = "") {
+  if (lang && b.spotify_lang) return b.spotify_lang[lang] && b.spotify_lang[lang].link ? b.spotify_lang[lang] : null;
+  return b.spotify && b.spotify.link ? b.spotify : null;
 }

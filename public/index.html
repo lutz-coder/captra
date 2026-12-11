@@ -543,9 +543,14 @@
              (pages/recs.js). Filter: genres only. Until the sheet is opened, the content waits here, hidden. -->
         <div id="recs-filter-holder" hidden>
           <div id="recs-filter-panel" class="recs-filter-panel">
-            <p class="card-sub">Mehrere möglich.</p>
             <h3 class="panel-title">Genres</h3>
+            <p class="card-sub">Mehrere möglich.</p>
             <div id="recs-genres" class="mood-chips"></div>
+            <h3 class="panel-title">Sprache</h3>
+            <p class="card-sub">Titel, Cover und Spotify in dieser Sprache.</p>
+            <div id="recs-lang" class="mood-chips"></div>
+            <h3 class="panel-title">Hörbuch</h3>
+            <div id="recs-audio" class="mood-chips"></div>
           </div>
         </div>
 
@@ -1024,6 +1029,31 @@
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <h2 class="section-title">So funktioniert captra</h2>
 
+          <div class="help-steps">
+            <div class="card help-step"><span class="si-icon si-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span>
+              <div><h3>Bücher holen</h3>
+                <p>Goodreads: unter Einstellungen → Goodreads → Import den Export als CSV einlesen. Neue Exporte gleichen ab, deine Angaben in der App bleiben.</p>
+                <p>Reado: unter Einstellungen → Reado die JSON-Datei aus der App einlesen.</p>
+                <p class="help-small">Optional für Goodreads: der Profil-Link (live, ohne neuen Export) und die Datenkopie (DSGVO) für Startdaten und Wiederholungen.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-pace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+              <div><h3>Übersicht</h3>
+                <p>Dein Jahresziel, wie viel du liest und wie schnell. Unter „Gerade lese ich“ trägst du Fortschritt ein (antippen); die App schätzt daraus, wann du fertig bist. Ein Tipp auf eine Zahl oder ein Diagramm öffnet die Details.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-recs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg></span>
+              <div><h3>Vorschläge</h3>
+                <p>Oben suchst du jedes Buch. Darunter Bücher, die zu dir passen könnten, in mehreren Reihen mit Grund. Auf der Buchseite entscheidest du: „Will ich lesen“, „Später“, „Nicht für mich“ oder „Schon gelesen“; das lernt das Rechenwerk in der nächsten Nacht. „Passt das zu dir?“ vergleicht die Schätzung mit deinen Sternen.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg></span>
+              <div><h3>Entdecken</h3>
+                <p>Verlauf, Tempo, Buch & Hörbuch, Sprachen, Autor:innen, Genres, Erscheinungsjahre und die Weltkarte. Bei „Buch & Hörbuch“ legst du fest, wie du ein Buch gelesen hast; das zählt für Tempo und Prognosen.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v17l-6.5-3.5L5 21V4a1 1 0 0 1 1-1z"/></svg></span>
+              <div><h3>Buchseite</h3>
+                <p>Ein Tipp auf ein Cover öffnet das Buch: Lesedaten, Reihe, Buch-DNA, und du kannst Sterne, Regal oder Datum ändern.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg></span>
+              <div><h3>Mehrere Geräte und Personen</h3>
+                <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Lesevergleich“ siehst du, was du mit Freund:innen gemeinsam hast.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
+              <div><h3>Wünsche</h3>
+                <p>Fehlt dir etwas oder stört dich etwas? Im Profilmenü oben rechts auf „Wunsch senden“ tippen. Unter Einstellungen → Wünsche siehst du, was daraus geworden ist.</p></div></div>
+          </div>
           <!-- Home screen: steps for the device you are on first (ui/install_help.js) -->
           <div class="card install-card">
             <div class="install-head">
@@ -1051,32 +1081,6 @@
               <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 7v6M9 10l3 3 3-3"/></svg></span><span>Chrome oder Edge: das Installieren-Symbol rechts in der Adressleiste anklicken.</span></li>
             </ol>
             <button type="button" id="install-now" class="pill primary install-now" hidden>Jetzt installieren</button>
-          </div>
-
-          <div class="help-steps">
-            <div class="card help-step"><span class="si-icon si-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span>
-              <div><h3>Bücher holen</h3>
-                <p>Goodreads: unter Einstellungen → Goodreads → Import den Export als CSV einlesen. Neue Exporte gleichen ab, deine Angaben in der App bleiben.</p>
-                <p>Reado: unter Einstellungen → Reado die JSON-Datei aus der App einlesen.</p>
-                <p class="help-small">Optional für Goodreads: der Profil-Link (live, ohne neuen Export) und die Datenkopie (DSGVO) für Startdaten und Wiederholungen.</p></div></div>
-            <div class="card help-step"><span class="si-icon si-pace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
-              <div><h3>Übersicht</h3>
-                <p>Dein Jahresziel, wie viel du liest und wie schnell. Unter „Gerade lese ich“ trägst du Fortschritt ein (antippen); die App schätzt daraus, wann du fertig bist. Ein Tipp auf eine Zahl oder ein Diagramm öffnet die Details.</p></div></div>
-            <div class="card help-step"><span class="si-icon si-recs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg></span>
-              <div><h3>Vorschläge</h3>
-                <p>Oben suchst du jedes Buch. Darunter Bücher, die zu dir passen könnten, in mehreren Reihen mit Grund. Auf der Buchseite entscheidest du: „Will ich lesen“, „Später“, „Nicht für mich“ oder „Schon gelesen“; das lernt das Rechenwerk in der nächsten Nacht. „Passt das zu dir?“ vergleicht die Schätzung mit deinen Sternen.</p></div></div>
-            <div class="card help-step"><span class="si-icon si-explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg></span>
-              <div><h3>Entdecken</h3>
-                <p>Verlauf, Tempo, Buch & Hörbuch, Sprachen, Autor:innen, Genres, Erscheinungsjahre und die Weltkarte. Bei „Buch & Hörbuch“ legst du fest, wie du ein Buch gelesen hast; das zählt für Tempo und Prognosen.</p></div></div>
-            <div class="card help-step"><span class="si-icon si-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v17l-6.5-3.5L5 21V4a1 1 0 0 1 1-1z"/></svg></span>
-              <div><h3>Buchseite</h3>
-                <p>Ein Tipp auf ein Cover öffnet das Buch: Lesedaten, Reihe, Buch-DNA, und du kannst Sterne, Regal oder Datum ändern.</p></div></div>
-            <div class="card help-step"><span class="si-icon si-people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg></span>
-              <div><h3>Mehrere Geräte und Personen</h3>
-                <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Lesevergleich“ siehst du, was du mit Freund:innen gemeinsam hast.</p></div></div>
-            <div class="card help-step"><span class="si-icon si-wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
-              <div><h3>Wünsche</h3>
-                <p>Fehlt dir etwas oder stört dich etwas? Im Profilmenü oben rechts auf „Wunsch senden“ tippen. Unter Einstellungen → Wünsche siehst du, was daraus geworden ist.</p></div></div>
           </div>
           <p class="note help-note">Gut zu wissen: Neue Daten zeigt die App sofort, Schätzungen und Vorschläge erst nach dem nächsten nächtlichen Lauf.</p>
         </div>

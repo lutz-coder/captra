@@ -60,7 +60,7 @@ test("books: shelves, ids, rating, first author, binding", () => {
   assert.equal(first.binding, "Taschenbuch");
   assert.equal(books[1].binding, "Hörbuch");
   assert.equal(books[1].pages, null);              // looked up at import (ui/book_data.js)
-  assert.ok(!JSON.stringify(books).includes("example.org"));
+  assert.doesNotMatch(JSON.stringify(books), /someone@/);   // the account in the file never reaches a book
 });
 
 test("read date: journal before finishedOn before completions", () => {

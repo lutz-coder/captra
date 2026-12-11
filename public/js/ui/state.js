@@ -70,7 +70,8 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   rec_moods: [],         // chosen moods, e.g. ["leicht", "feministisch"] (no longer used)
   rec_avoid: [],         // content warnings (from Hardcover) for which a book is not suggested
   rec_genres: [],        // genre rows on the suggestions (stats/recommend.js GENRES); empty = automatic
-  rec_lang: "any",       // language of the suggestions: "any", "de" or "en"
+  rec_lang: "any",       // language of the suggestions (titles, covers, Spotify): "any", "de" or "en"
+  rec_audio: false,      // suggestions: only books free as an audiobook album on Spotify
   taste_unit: "year",    // Rückblick "Geschmack über die Zeit" per "year" or "month"
   rec_feedback: {},      // what you said about a suggestion: {key: ["saved" | "later" | "never", day, title, author]}
   new_titles: {},        // widget book id → title key, so settings move to the export book (ui/live.js)

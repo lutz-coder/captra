@@ -74,14 +74,20 @@ async function albumLength(api, id) {
   return ms;
 }
 
-// one entry per album, with the artists of all its tracks
+// one entry per album, with the artists of all its tracks and the average length of its tracks in the playlist
+// (trackMs: audiobook chapters are long, songs short; stats/spotify_progress.js isAudiobook)
 function uniqueAlbums(tracks) {
   const byId = new Map();
+  const lengths = new Map();
   for (const t of tracks) {
     const old = byId.get(t.albumId);
     byId.set(t.albumId, old ? { ...old, artists: [...new Set([...old.artists, ...t.album.artists])] } : t.album);
+    lengths.set(t.albumId, [...(lengths.get(t.albumId) || []), t.ms]);
   }
-  return [...byId.values()];
+  return [...byId.values()].map((a) => {
+    const list = lengths.get(a.id) || [];
+    return { ...a, trackMs: list.length ? Math.round(list.reduce((sum, ms) => sum + ms, 0) / list.length) : 0 };
+  });
 }
 
 // Which book is this playlist? Your own choice wins ("" = none). Then a book of yours: kept once found
@@ -144,10 +150,10 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     const linked = p.id in links ? links[p.id] : null;
     if (before && before.snapshot === p.snapshot_id) {
       // unchanged: read again only if a book needs the albums' lengths, or it may be an audiobook stored without
-      // track counts (before 4.13.3); otherwise a book gets today's (same) rest
+      // track counts or lengths (before 4.17.1); otherwise a book gets today's (same) rest
       const key = onlyReading ? (linked ?? before.book_key) : keyOf({ name: p.name, albums: before.albums, linked, before: before.book_key, books, own });
       const lengthsMissing = !before.albums.length || before.albums.some((a) => !a.ms);
-      const oldRow = !key && linked === null && before.albums.length <= AUDIOBOOK_ALBUMS && before.albums.some((a) => !("tracks" in a));
+      const oldRow = !key && linked === null && before.albums.length <= AUDIOBOOK_ALBUMS && before.albums.some((a) => !("tracks" in a) || !("trackMs" in a));
       if (!(key && lengthsMissing) && !oldRow) {
         const row = { ...before, name: p.name || before.name, book_key: key };
         if (row.book_key && row.history.length) row.history = withDay(row.history, today, row.history[row.history.length - 1][1]);

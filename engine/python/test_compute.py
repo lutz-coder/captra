@@ -370,11 +370,41 @@ class Tests(unittest.TestCase):
         self.assertTrue(fits("Der Name des Windes", "Patrick Rothfuss", "Der Name des Windes - Die Königsmörder-Chronik 1", ["Patrick Rothfuss"]))
         self.assertFalse(fits("Der Name des Windes", "Patrick Rothfuss", "Der Name der Rose", ["Umberto Eco"]))
         self.assertFalse(fits("Es", "Stephen King", "Es war einmal", ["Irgendwer"]))
+        self.assertTrue(fits("Slaughterhouse-Five", "Kurt Vonnegut Jr.", "Slaughterhouse-Five", ["Kurt Vonnegut"]), "Jr. is no name")
+        self.assertFalse(fits("Momo", "Michael Ende", "Momo (Hörspiel)", ["Michael Ende"]), "a radio play is not the book")
         import os
         old = os.environ.pop("SPOTIFY_CLIENT_ID", None)
         self.assertIsNone(check([{"title": "X", "author": "Y"}]))
         if old:
             os.environ["SPOTIFY_CLIENT_ID"] = old
+
+    def test_spotify_per_language(self):
+        import spotify
+        from spotify import album_language, apply
+        self.assertEqual(album_language("Die schönste Version (Ungekürzte Lesung)", "Die schönste Version", "Die schönste Version"), "de")
+        self.assertEqual(album_language("Pride and Prejudice (Unabridged)", "Stolz und Vorurteil", "Pride and Prejudice"), "en")
+        self.assertEqual(album_language("Stolz und Vorurteil", "Stolz und Vorurteil", "Pride and Prejudice"), "de")
+        self.assertEqual(album_language("Momo", "Momo", "Momo"), "", "same title, no hint: unknown")
+        albums = {"stolz vorurteil": [{"match_kind": "Album", "name": "Stolz und Vorurteil (Ungekürzt)", "link": "de"}],
+                  "pride prejudice": [{"match_kind": "Album", "name": "Pride and Prejudice", "link": "en"}]}
+        searched = []
+        old = spotify.search_spotify, spotify.PAUSE
+        spotify.search_spotify = lambda title, author: searched.append(title) or albums.get(" ".join(spotify.words(title)), [])
+        spotify.PAUSE = 0
+        try:
+            found = spotify.find({"title": "Pride and Prejudice", "author": "Jane Austen", "titles": {"de": "Stolz und Vorurteil"}})
+            self.assertEqual(searched, ["Stolz und Vorurteil", "Pride and Prejudice"])
+            self.assertEqual((found["de"]["link"], found["en"]["link"], found["any"]["link"]), ("de", "en", "de"))
+            searched.clear()
+            self.assertIsNone(spotify.find({"title": "Momo", "author": "Michael Ende"})["en"])
+            self.assertEqual(searched, ["Momo"], "one search when both titles are the same")
+        finally:
+            spotify.search_spotify, spotify.PAUSE = old
+        b = {}
+        apply(b, found)
+        self.assertEqual((b["spotify"]["link"], b["spotify_lang"]["en"]["link"]), ("de", "en"))
+        apply(b, None)
+        self.assertIsNone(b["spotify"])
 
     def test_time_travel_new_lanes(self):
         import numpy as np

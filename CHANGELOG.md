@@ -3,6 +3,15 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.17 (December 2026)
+- Wishes: "Wunsch senden" in the profile menu opens a small window for change wishes and bug reports. Each wish is
+  stored with the page it came from and the app version (`wishes` table, `/api/wishes`) and posted to a Discord
+  channel when `DISCORD_WEBHOOK_WUENSCHE` is set (mentions disabled). Settings → Wünsche lists them: the admin sees
+  all and ticks them off, everyone else sees their own. At most 10 per person and day; not in the demo.
+- "So funktioniert captra" is more visual: one card with an icon per area, and on top "captra als App" with the
+  home-screen steps for iPhone/iPad, Android and computers (the current device first). Where the browser offers its
+  own install dialog, a button opens it.
+
 ## 4.16 (December 2026)
 - Import from Reado: a profile can read its books from the Reado data file (JSON) instead of a Goodreads export
   (Settings → Reado, or in the first setup). Books, shelves, ratings, read dates, pages and format come from the

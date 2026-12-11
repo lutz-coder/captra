@@ -89,7 +89,6 @@ body.has-data .saved { display: flex; }
 .si-about { background: #8e8e93; }
 .si-help { background: var(--c-pace); }
 .si-reado { background: #ff6b5a; }
-.help-card p { margin: .25rem 0 .5rem; }
 .si-spotify { background: #1db954; }
 /* "Neues Profil anlegen" and "Abmelden": plain centered actions, no "›" */
 .settings-actions > li > button { justify-content: center; color: var(--accent); }
@@ -149,3 +148,67 @@ body.has-data .saved { display: flex; }
 .access-list li.muted { color: var(--muted); border-bottom: 0; }
 .invite-result { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .invite-result .text-input { flex: 1; min-width: 14rem; }
+
+/* Wünsche (ui/wishes.js): the window from the profile menu and the list under Einstellungen */
+.si-wishes { background: #ffcc00; color: #3a2a00; }
+.wish-sheet { width: min(480px, calc(100% - 2rem)); }
+.wish-intro { margin: 0 0 .8rem; color: var(--muted); font-size: .92rem; }
+.wish-form textarea {
+  width: 100%; box-sizing: border-box; min-height: 8rem; padding: .7rem .8rem; resize: vertical;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 1rem;
+}
+
+.wish-form textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.wish-row { display: flex; align-items: center; gap: .8rem; margin-top: .7rem; }
+.wish-row .pill { margin-left: auto; }
+.wish-count { color: var(--muted); font-size: .8rem; }
+.wish-error { margin: .6rem 0 0; color: var(--error); font-size: .88rem; }
+.wish-thanks { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .3rem; padding: .5rem 0 .2rem; }
+.wish-thanks p { margin: 0; }
+.wish-check { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #34c759; color: #fff; font-size: 1.6rem; font-weight: 700; }
+.wish-more { font-size: .88rem; margin-bottom: .6rem !important; }
+.wishes-card > .pill { margin: .3rem 0 .4rem; }
+.wish-items { list-style: none; margin: .6rem 0 0; padding: 0; }
+.wish-item { padding: .75rem 0; border-top: 1px solid var(--line); }
+.wish-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wish-item.done .wish-text { color: var(--muted); }
+.wish-badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; background: #34c759; color: #fff; font-size: .72rem; font-weight: 600; vertical-align: .1em; }
+.wish-meta { margin: .25rem 0 0; color: var(--muted); font-size: .8rem; }
+.wish-actions { display: flex; gap: 1.2rem; margin: .35rem 0 0; font-size: .85rem; }
+
+/* "So funktioniert captra": the home-screen box (ui/install_help.js) and one card per area */
+.install-card { margin-top: 1rem; }
+.install-head { display: flex; gap: 1rem; align-items: center; }
+.install-head h3 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.install-head p { margin: 0; color: var(--muted); font-size: .9rem; }
+.install-icon { flex: none; width: 56px; height: 56px; border-radius: 13px; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.install-done { margin: .8rem 0 0; color: #34c759; font-weight: 600; font-size: .9rem; }
+.install-tabs { margin: 1rem 0 .4rem; background: var(--surface-2); }
+.install-tabs button { flex: 1; padding: .4rem .7rem; font-size: .85rem; white-space: nowrap; }
+.install-steps { list-style: none; counter-reset: install; margin: .4rem 0 0; padding: 0; }
+.install-steps[hidden], .install-note[hidden] { display: none; }
+.install-steps li { counter-increment: install; display: flex; align-items: center; gap: .75rem; padding: .55rem 0; }
+.install-steps li + li { border-top: 1px solid var(--line); }
+.install-steps li::before {
+  content: counter(install); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: .75rem; font-weight: 700;
+}
+.step-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--surface-2); color: var(--accent); }
+.step-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.install-note { margin: .5rem 0 0; font-size: .8rem; }
+.install-now { margin-top: .8rem; }
+.help-steps { display: grid; gap: .8rem; margin-top: .8rem; }
+@media (min-width: 760px) { .help-steps { grid-template-columns: 1fr 1fr; } }
+.help-step { display: flex; gap: .9rem; align-items: flex-start; margin: 0; }
+.help-step .si-icon { width: 36px; height: 36px; border-radius: 10px; }
+.help-step .si-icon svg { width: 20px; height: 20px; }
+.help-step h3 { margin: .35rem 0 .3rem; font-size: 1rem; }
+.help-step p { margin: 0 0 .45rem; font-size: .9rem; line-height: 1.45; }
+.help-step p:last-child { margin-bottom: 0; }
+.help-small { color: var(--muted); font-size: .82rem !important; }
+.si-pace { background: var(--c-pages); }
+.si-recs { background: #ff9f0a; }
+.si-explore { background: #30b0c7; }
+.si-book { background: #a0784a; }
+.si-people { background: #34c759; }
+.help-note { margin: 1rem .2rem 0; }

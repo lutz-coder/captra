@@ -143,6 +143,7 @@
             </button>
             <button data-page="news">Neuigkeiten <span id="news-count" class="news-count"></span></button>
             <button id="switch-profile">Profil wechseln</button>
+            <button id="wish-open" class="no-demo">Wunsch senden</button>
             <button data-page="data">Einstellungen</button>
           </div>
         </div>
@@ -804,7 +805,8 @@
           </ul>
           <ul class="settings-list">
             <li><button data-section="about"><span class="si-icon si-about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg></span><span class="si-text"><b>Über die App</b><small id="dm-about"></small></span></button></li>
-            <li><button data-section="help"><span class="si-icon si-help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17v.01"/></svg></span><span class="si-text"><b>So funktioniert captra</b><small>Kurze Anleitung</small></span></button></li>
+            <li><button data-section="help"><span class="si-icon si-help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17v.01"/></svg></span><span class="si-text"><b>So funktioniert captra</b><small>Anleitung und App auf den Home-Bildschirm</small></span></button></li>
+            <li class="no-demo"><button data-section="wishes"><span class="si-icon si-wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span><span class="si-text"><b>Wünsche</b><small id="dm-wishes">Ideen und Fehler melden</small></span></button></li>
           </ul>
           <!-- rarely needed, so at the end of the settings instead of in the profile menu -->
           <ul class="settings-list settings-actions">
@@ -1020,25 +1022,72 @@
         <!-- how to use the app, step by step (static text) -->
         <div class="data-section" data-section="help" hidden>
           <button class="back-link" data-section-back>‹ Einstellungen</button>
-          <div class="card downloads help-card">
-            <h2>So funktioniert captra</h2>
-            <h3 class="sub-head">1. Bücher holen</h3>
-            <ul class="about-list">
-              <li>Goodreads: unter Einstellungen → Goodreads → Import den Export als CSV einlesen. Neue Exporte gleichen ab, deine Angaben in der App bleiben.</li>
-              <li>Reado: unter Einstellungen → Reado die JSON-Datei aus der App einlesen.</li>
-              <li>Optional für Goodreads: der Profil-Link (live, ohne neuen Export) und die Datenkopie (DSGVO) für Startdaten und Wiederholungen.</li>
-            </ul>
-            <h3 class="sub-head">2. Übersicht</h3>
-            <p>Dein Jahresziel, wie viel du liest und wie schnell. Unter „Gerade lese ich“ trägst du Fortschritt ein (antippen); die App schätzt daraus, wann du fertig bist. Ein Tipp auf eine Zahl oder ein Diagramm öffnet die Details.</p>
-            <h3 class="sub-head">3. Vorschläge</h3>
-            <p>Oben suchst du jedes Buch. Darunter Bücher, die zu dir passen könnten, in mehreren Reihen mit Grund. Auf der Buchseite entscheidest du: „Will ich lesen“, „Später“, „Nicht für mich“ oder „Schon gelesen“; das lernt das Rechenwerk in der nächsten Nacht. „Passt das zu dir?“ vergleicht die Schätzung mit deinen Sternen.</p>
-            <h3 class="sub-head">4. Entdecken</h3>
-            <p>Verlauf, Tempo, Buch & Hörbuch, Sprachen, Autor:innen, Genres, Erscheinungsjahre und die Weltkarte. Bei „Buch & Hörbuch“ legst du fest, wie du ein Buch gelesen hast; das zählt für Tempo und Prognosen.</p>
-            <h3 class="sub-head">5. Buchseite</h3>
-            <p>Ein Tipp auf ein Cover öffnet das Buch: Lesedaten, Reihe, Buch-DNA, und du kannst Sterne, Regal oder Datum ändern.</p>
-            <h3 class="sub-head">6. Mehrere Geräte und Personen</h3>
-            <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Lesevergleich“ siehst du, was du mit Freund:innen gemeinsam hast.</p>
-            <p class="note">Gut zu wissen: Neue Daten zeigt die App sofort, Schätzungen und Vorschläge erst nach dem nächsten nächtlichen Lauf.</p>
+          <h2 class="section-title">So funktioniert captra</h2>
+
+          <!-- Home screen: steps for the device you are on first (ui/install_help.js) -->
+          <div class="card install-card">
+            <div class="install-head">
+              <img class="install-icon" src="icons/icon-192.png" alt="">
+              <div><h3>captra als App</h3><p>Leg captra auf deinen Home-Bildschirm: Es öffnet sich dann wie eine App, ohne Browserleiste und mit eigenem Symbol.</p></div>
+            </div>
+            <p id="install-done" class="install-done" hidden>✓ Auf diesem Gerät läuft captra schon als App.</p>
+            <div class="segmented install-tabs" role="tablist">
+              <button type="button" data-install="ios">iPhone & iPad</button><button type="button" data-install="android">Android</button><button type="button" data-install="desktop">Computer</button>
+            </div>
+            <ol class="install-steps" data-install-steps="ios">
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></span><span>captra in Safari öffnen.</span></li>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg></span><span>Neben der Adresse auf „…“ tippen, dann auf „Teilen“.</span></li>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span><span>Nach unten wischen und „Zum Home-Bildschirm“ wählen.</span></li>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3" fill="currentColor"/></svg></span><span>„Als Web-App öffnen“ eingeschaltet lassen und auf „Hinzufügen“ tippen.</span></li>
+            </ol>
+            <p class="note install-note" data-install-steps="ios">Ältere iOS-Versionen: direkt das Teilen-Symbol in der Leiste antippen.</p>
+            <ol class="install-steps" data-install-steps="android" hidden>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M8.9 13.8 5 7M15 13.8 11 20.8"/></svg></span><span>captra in Chrome öffnen.</span></li>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="18.5" r="1.3" fill="currentColor"/></svg></span><span>Oben rechts auf „⋮“ tippen.</span></li>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.5l3 3 3-3"/></svg></span><span>„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen und bestätigen.</span></li>
+            </ol>
+            <ol class="install-steps" data-install-steps="desktop" hidden>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span>Safari auf dem Mac: Menü „Ablage“ → „Zum Dock hinzufügen“.</span></li>
+              <li><span class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 7v6M9 10l3 3 3-3"/></svg></span><span>Chrome oder Edge: das Installieren-Symbol rechts in der Adressleiste anklicken.</span></li>
+            </ol>
+            <button type="button" id="install-now" class="pill primary install-now" hidden>Jetzt installieren</button>
+          </div>
+
+          <div class="help-steps">
+            <div class="card help-step"><span class="si-icon si-import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span>
+              <div><h3>Bücher holen</h3>
+                <p>Goodreads: unter Einstellungen → Goodreads → Import den Export als CSV einlesen. Neue Exporte gleichen ab, deine Angaben in der App bleiben.</p>
+                <p>Reado: unter Einstellungen → Reado die JSON-Datei aus der App einlesen.</p>
+                <p class="help-small">Optional für Goodreads: der Profil-Link (live, ohne neuen Export) und die Datenkopie (DSGVO) für Startdaten und Wiederholungen.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-pace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+              <div><h3>Übersicht</h3>
+                <p>Dein Jahresziel, wie viel du liest und wie schnell. Unter „Gerade lese ich“ trägst du Fortschritt ein (antippen); die App schätzt daraus, wann du fertig bist. Ein Tipp auf eine Zahl oder ein Diagramm öffnet die Details.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-recs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg></span>
+              <div><h3>Vorschläge</h3>
+                <p>Oben suchst du jedes Buch. Darunter Bücher, die zu dir passen könnten, in mehreren Reihen mit Grund. Auf der Buchseite entscheidest du: „Will ich lesen“, „Später“, „Nicht für mich“ oder „Schon gelesen“; das lernt das Rechenwerk in der nächsten Nacht. „Passt das zu dir?“ vergleicht die Schätzung mit deinen Sternen.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-explore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg></span>
+              <div><h3>Entdecken</h3>
+                <p>Verlauf, Tempo, Buch & Hörbuch, Sprachen, Autor:innen, Genres, Erscheinungsjahre und die Weltkarte. Bei „Buch & Hörbuch“ legst du fest, wie du ein Buch gelesen hast; das zählt für Tempo und Prognosen.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a1 1 0 0 1 1 1v17l-6.5-3.5L5 21V4a1 1 0 0 1 1-1z"/></svg></span>
+              <div><h3>Buchseite</h3>
+                <p>Ein Tipp auf ein Cover öffnet das Buch: Lesedaten, Reihe, Buch-DNA, und du kannst Sterne, Regal oder Datum ändern.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg></span>
+              <div><h3>Mehrere Geräte und Personen</h3>
+                <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Lesevergleich“ siehst du, was du mit Freund:innen gemeinsam hast.</p></div></div>
+            <div class="card help-step"><span class="si-icon si-wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
+              <div><h3>Wünsche</h3>
+                <p>Fehlt dir etwas oder stört dich etwas? Im Profilmenü oben rechts auf „Wunsch senden“ tippen. Unter Einstellungen → Wünsche siehst du, was daraus geworden ist.</p></div></div>
+          </div>
+          <p class="note help-note">Gut zu wissen: Neue Daten zeigt die App sofort, Schätzungen und Vorschläge erst nach dem nächsten nächtlichen Lauf.</p>
+        </div>
+
+        <div class="data-section" data-section="wishes" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <div class="card downloads wishes-card">
+            <h2>Wünsche</h2>
+            <p id="wish-sub" class="card-sub"></p>
+            <button type="button" class="pill primary" data-wish-new>Neuen Wunsch senden</button>
+            <div id="wish-list" class="wish-list"></div>
           </div>
         </div>
 

@@ -42,6 +42,7 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `GOOGLE_BOOKS_KEY` | Google Cloud → Books API key (blurbs, covers); without it the shared daily limit is often used up | optional |
 | `DISCORD_WEBHOOK_BERICHT` | Discord webhook for engine reports and invite links | recommended |
 | `DISCORD_WEBHOOK_FEHLER` | Discord webhook for failed runs | recommended |
+| `DISCORD_WEBHOOK_WUENSCHE` | Discord webhook for wishes sent from the app (profile menu → "Wunsch senden"); without it they are only stored | optional |
 | `APP_CREDIT` | who made the app, shown under the version and in "Über captra" (e.g. `von Vorname Nachname`); kept out of the code | optional |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify developer app, to find free audiobook albums. The client id also enables audiobook progress from your playlists (see below) | optional |
 

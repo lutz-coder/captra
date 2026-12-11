@@ -399,6 +399,20 @@ CREATE TABLE IF NOT EXISTS reactions (
 CREATE INDEX IF NOT EXISTS reactions_created ON reactions (created);
 CREATE UNIQUE INDEX IF NOT EXISTS reactions_one_like ON reactions (owner, target, author) WHERE kind = 'like';
 
+-- Change wishes from the app (server/wishes.js creates it on first use too)
+CREATE TABLE IF NOT EXISTS wishes (
+  id       TEXT    PRIMARY KEY,
+  user_id  TEXT    NOT NULL,              -- account that sent it
+  name     TEXT    NOT NULL DEFAULT '',   -- account name at the time
+  profile  TEXT    NOT NULL DEFAULT '',   -- profile open at the time
+  text     TEXT    NOT NULL,
+  page     TEXT    NOT NULL DEFAULT '',   -- page of the app it was sent from
+  version  TEXT    NOT NULL DEFAULT '',
+  created  INTEGER NOT NULL,
+  done     INTEGER NOT NULL DEFAULT 0     -- ticked off by the admin
+);
+CREATE INDEX IF NOT EXISTS wishes_user ON wishes (user_id, created);
+
 -- Books from the Goodreads widgets, a source of each person's book data (server/widget_books.js creates them on first use too)
 CREATE TABLE IF NOT EXISTS widget_books (
   profile    TEXT    NOT NULL,

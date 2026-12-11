@@ -26,6 +26,7 @@ import { register, renderCurrentPage } from "../router.js";
 import { allItems, saveGlobal } from "../storage.js";
 import { saveSettings, settings, state } from "../state.js";
 import * as storeView from "../store_view.js";
+import * as wishes from "../wishes.js";
 import * as sync from "../sync.js";
 import { LOCALE, t } from "../../i18n.js";
 import * as engineState from "../engine_state.js";
@@ -61,6 +62,7 @@ export function openSection(name) {
   document.querySelector("#page-data > .lead").hidden = Boolean(name);
   for (const box of document.querySelectorAll("#page-data .data-section")) box.hidden = box.dataset.section !== name;
   if (name === "store") storeView.open();
+  if (name === "wishes") wishes.open();
   window.scrollTo({ top: 0 });
 }
 
@@ -334,6 +336,7 @@ function renderMenu() {
   setText("dm-backup", "Alles als eine Datei");
   setText("dm-store", "Buch-DNA, Pool, Orte … nur ansehen");
   setText("dm-about", `Version ${VERSION}`);
+  wishes.renderList();
 }
 
 // "Über die App": version and when the engine last computed

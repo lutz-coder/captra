@@ -48,6 +48,8 @@ import * as recsPage from "./ui/pages/recs.js";
 import "./ui/pages/authors.js";
 import { VERSION } from "./version.js";
 import * as timelinePage from "./ui/pages/timeline.js";
+import * as wishes from "./ui/wishes.js";
+import * as installHelp from "./ui/install_help.js";
 
 export { VERSION } from "./version.js";
 
@@ -205,6 +207,8 @@ async function start() {
   bookSearch.setup();     // search books (page Vorschläge)
   edgeBack.setup();       // swipe from the left edge = back
   progressSheet.setup();
+  wishes.setup();         // "Wunsch senden" in the profile menu, Einstellungen → Wünsche
+  installHelp.setup();    // home-screen steps in "So funktioniert captra"
   profiles.setup();
   accessPage.setup();     // Settings → Access, sign-out
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)

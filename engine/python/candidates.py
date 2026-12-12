@@ -78,17 +78,27 @@ def shelf(inp, content=None, friends=None):
     shelf.series_names = 0
     shelf.series_names_titles = []
 
+    shelf.next_volumes = []   # the next volumes of your series (engine/next_volumes.mjs) that fell out here, and why
+
+    def dropped(e, why):
+        if e.get("source") == "series":
+            shelf.next_volumes.append({"title": e["title"], "why": why})
+
     def add(e):
-        if e["key"] in known_ids or e["work"] in known_ids or e["work"] in seen or e["dna_v"] is None:
-            return
+        if e["key"] in known_ids or e["work"] in known_ids:
+            return dropped(e, "schon gelesen (gleiches Werk)")
+        if e["work"] in seen:
+            return dropped(e, "steht schon auf Will ich lesen")
+        if e["dna_v"] is None:
+            return dropped(e, "noch keine Buch-DNA")
         if e["hc"].get("id") and e["hc"]["id"] in known_hc:
-            return
+            return dropped(e, "gleiche Hardcover-Nummer wie ein gelesenes Buch")
         # The name of a series is not a book ("Die Gilde der Schwarzen Magier").
         # Also with a volume number from 2 on: then Hardcover found a later volume for the series name
         if is_series(e):
             shelf.series_names += 1
             shelf.series_names_titles.append(e["title"])
-            return
+            return dropped(e, "Titel ist ein Reihenname")
         seen.add(e["work"])
         candidates.append(e)
 

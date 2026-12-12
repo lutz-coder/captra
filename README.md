@@ -52,6 +52,8 @@ flowchart LR
 | Measure before building | Ideas such as a personal star estimate were tested on real data first and dropped when they did not help |
 | Forecast ranges are calibrated, not assumed | An "80 % range" is checked on the reader's past: how often did the real result fall inside? The variant with the best interval score is used, even if it is the old, simple one |
 | Passkeys, invite-only accounts, roles checked on the server | No passwords to leak, no open sign-up, nobody edits another person's profile |
+| Database migrations only rename or add, and may run any number of times (`server/migrations.js`) | Every deploy and every engine run can start with them; a step that finds old and new data side by side leaves both alone and warns |
+| The demo has its own database | Visitors with the demo password can change everything there and nothing of the real profiles; it is rebuilt every night |
 | Logs without personal data | GitHub Actions logs show only counts; the detailed report goes to a private Discord channel |
 
 ## Architecture

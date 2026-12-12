@@ -158,8 +158,7 @@
 
 /* Leute wie du + Stapel-Check (pages/recs.js) */
 .recs-search-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
-.stack-group-title { margin: .9rem .25rem .1rem; font-size: 1rem; font-weight: 600; }
-.stack-group-title .fold-count { margin-left: .4rem; }
+.list-groups { margin: .2rem 0 1rem; }   /* "Will ich lesen" by reason (pages/lists.js) */
 .recs-stack details { border-top: 1px solid var(--line); padding: .7rem 0 .2rem; }
 .recs-stack details:first-child { border-top: 0; }
 .recs-stack summary { cursor: pointer; font-weight: 600; }

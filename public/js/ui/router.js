@@ -4,7 +4,7 @@
 // its draw function. Every card gets its own guard (safely): if something goes wrong in a
 // chart, only this card shows a hint, the rest of the page keeps going.
 
-import { esc } from "./dom.js";
+import { esc, scroller } from "./dom.js";
 import * as log from "./log.js";
 import { settings, state } from "./state.js";
 
@@ -75,7 +75,7 @@ export function showPage(name, view = "main") {
   const slot = document.querySelector(`#page-${name} .filter-slot`);
   if (slot) slot.appendChild(document.getElementById("filters"));
   // scroll to the top only on a real page change (otherwise the page jumps up e.g. after every sync)
-  if (changed) document.querySelector("main").scrollTo(0, 0);
+  if (changed) scroller().scrollTo(0, 0);
   renderCurrentPage();
 }
 
@@ -119,12 +119,12 @@ function setMiniTitle() {
 
 // The bar fades in while scrolling (like Apple's), --bar goes from 0 (top) to 1 (after 44 px)
 function onScroll() {
-  const main = document.querySelector("main");
-  const bar = Math.max(0, Math.min(1, (main.scrollTop - 8) / 36));
-  const title = Math.max(0, Math.min(1, (main.scrollTop - 34) / 16));   // small title only when the big one is gone
+  const top = scroller().scrollTop;
+  const bar = Math.max(0, Math.min(1, (top - 8) / 36));
+  const title = Math.max(0, Math.min(1, (top - 34) / 16));   // small title only when the big one is gone
   document.body.style.setProperty("--bar", bar.toFixed(2));
   document.body.style.setProperty("--bar-title", title.toFixed(2));
-  document.body.classList.toggle("scrolled", main.scrollTop > 44);
+  document.body.classList.toggle("scrolled", top > 44);
 }
 
 export function setup() {
@@ -141,7 +141,7 @@ export function setup() {
     // Tapping the tab of the page that is already open = scroll gently to the top (as in iOS)
     const tab = state.page in TAB_OF ? TAB_OF[state.page] : "explore";
     if (button.closest(".nav") && button.dataset.page === tab && state.page === button.dataset.page && (state.view || "main") === "main") {
-      document.querySelector("main").scrollTo({ top: 0, behavior: "smooth" });
+      scroller().scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     // Verlauf always opens with books, only via the tile "Seiten" (data-metric) with pages.
@@ -152,5 +152,7 @@ export function setup() {
     }
     showPage(button.dataset.page, button.dataset.view || "main");
   });
+  // phone: main scrolls, desktop: the document (layout.css); both listened to, a resized window can switch
   document.querySelector("main").addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
 }

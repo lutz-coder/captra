@@ -241,7 +241,7 @@ function stackTile(b) {
 // predecessor is long ago at the back), "Lies lieber nicht mehr" as the last section above the grey part
 let stackShown = [];
 let stackGroupsShown = [];
-const GROUP_SIZE = 10;   // covers per group of "Will ich lesen", the rest under "Mehr"
+const GROUP_SIZE = 10;   // covers in the row "Will ich lesen", all of them (by reason) behind "Mehr"
 
 function drawStack(data) {
   const card = el("recs-stack-card");
@@ -254,14 +254,10 @@ function drawStack(data) {
   card.hidden = !top.length;
   setText("recs-stack-count", top.length ? String(top.length) : "");
   stackGroupsShown = groupsOf(top, (st && st.groups) || []);
-  setHtml("recs-stack", stackGroupsShown.map((g, i) => {
-    const row = g.books.slice(0, GROUP_SIZE).map(stackTile).join("")
-      + (g.books.length > GROUP_SIZE ? `<li class="recs-tile recs-more"><button type="button" data-recs-list="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : "");
-    // one group (computed before 4.19, or everything has the same reason): no heading, as before
-    const head = stackGroupsShown.length > 1
-      ? `<h3 class="stack-group-title"><button type="button" class="section-link" data-recs-list="${i}">${esc(g.name)}<span class="fold-count">${g.books.length}</span><span class="chev"></span></button></h3>` : "";
-    return `${head}<ol class="recs-row">${row}</ol>`;
-  }).join(""));
+  // one row (the best by estimated stars); the groups by reason are on the page behind the arrow and "Mehr"
+  setHtml("recs-stack", `<ol class="recs-row">${top.slice(0, GROUP_SIZE).map(stackTile).join("")}`
+    + (top.length > GROUP_SIZE ? '<li class="recs-tile recs-more"><button type="button" data-recs-list="saved"><span>Mehr</span><span class="chev"></span></button></li>' : "")
+    + "</ol>");
   el("recs-notmore-card").hidden = !notAnymore.length;
   setHtml("recs-notmore", notAnymore.map(stackTile).join(""));
 }
@@ -610,11 +606,13 @@ export function setup() {
     openMore(SPOTIFY_LANE.name, books);
   });
   // the heading "Will ich lesen" opens everything, a group's heading or "Mehr" only that group
-  on("click", "[data-recs-list]", (event, btn) => {
-    const group = stackGroupsShown[Number(btn.dataset.recsList)];
-    const list = group ? group.books : stackShown;
-    const books = list.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; });
-    openMore(group && stackGroupsShown.length > 1 ? group.name : "Will ich lesen", books);
+  // "Will ich lesen" → all books, with the groups by reason as buttons on top ("Alle" first, pages/lists.js)
+  on("click", "[data-recs-list]", () => {
+    const asBook = (b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; };
+    const books = stackShown.map(asBook);
+    const groups = stackGroupsShown.length > 1
+      ? [{ name: "Alle", books }, ...stackGroupsShown.map((g) => ({ name: g.name, books: g.books.map(asBook) }))] : null;
+    openList("books", { title: "Will ich lesen", sub: "", books, groups, back: "Vorschläge" });
   });
   el("page-recs").addEventListener("toggle", (event) => {
     const card = event.target;

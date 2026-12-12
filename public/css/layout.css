@@ -120,6 +120,17 @@ h3 { font-size: .95rem; font-weight: 600; margin: 0 0 .75rem; }
 main > #filters { display: none; }   /* only visible when moved into a chart page */
 #fs-content[hidden] { display: none !important; }
 
+/* ---------- Desktop: the whole page scrolls ----------
+   so "screenshot of the whole page" and the browser's own scrolling work; the top bar stays on top (sticky).
+   On the phone main keeps scrolling by itself (pull to refresh, edge swipe and the status bar rely on it).
+   Who scrolls: ui/dom.js scroller() */
+@media (min-width: 761px) {
+  html, body { height: auto; min-height: 100%; }
+  .app { height: auto; min-height: 100vh; }
+  .topbar { position: sticky; top: 0; background: var(--bg); }
+  main { overflow-y: visible; }
+}
+
 /* ---------- Phone ---------- */
 @media (max-width: 760px) {
   /* top: no bar, only the profile picture to the right of the big title */

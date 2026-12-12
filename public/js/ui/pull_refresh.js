@@ -5,6 +5,8 @@
 const THRESHOLD = 70;   // pull this far (px)
 const MAX = 110;        // the circle does not follow further than this
 
+import { scroller } from "./dom.js";
+
 export function setup(onRefresh) {
   const main = document.querySelector("main");
   if (!main || !("ontouchstart" in window)) return;
@@ -25,7 +27,7 @@ export function setup(onRefresh) {
   };
 
   main.addEventListener("touchstart", (event) => {
-    if (busy || main.scrollTop > 0 || !document.body.classList.contains("has-data") || document.querySelector(".sheet")) { startY = null; return; }
+    if (busy || scroller().scrollTop > 0 || !document.body.classList.contains("has-data") || document.querySelector(".sheet")) { startY = null; return; }
     startY = event.touches[0].clientY;
     pull = 0;
   }, { passive: true });
@@ -33,7 +35,7 @@ export function setup(onRefresh) {
   main.addEventListener("touchmove", (event) => {
     if (startY === null) return;
     pull = Math.max(0, (event.touches[0].clientY - startY) * 0.55);   // a little stiffer than the finger, as in iOS
-    if (main.scrollTop > 0) pull = 0;
+    if (scroller().scrollTop > 0) pull = 0;
     place(pull);
   }, { passive: true });
 
@@ -41,15 +43,15 @@ export function setup(onRefresh) {
     if (startY === null) return;
     startY = null;
     if (pull < THRESHOLD) { spinner.style.opacity = "0"; return; }
+    // let go: the arrow disappears, the small circle next to the profile picture shows the loading
+    // (body.refreshing, main.js). Before, a second circle turned here at the same time.
     busy = true;
-    spinner.classList.add("busy");
-    place(THRESHOLD);
+    spinner.classList.remove("ready");
+    spinner.style.opacity = "0";
     try {
       await onRefresh();
     } finally {
       busy = false;
-      spinner.classList.remove("busy", "ready");
-      spinner.style.opacity = "0";
     }
   });
 }

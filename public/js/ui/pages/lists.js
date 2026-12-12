@@ -10,7 +10,7 @@ import { isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
 import { recentlyRead } from "../../stats/overview.js";
 import { cover } from "../covers.js";
-import { el, esc, num, on, setHtml, setText, show, starIcons } from "../dom.js";
+import { el, esc, num, on, scroller, setHtml, setText, show, starIcons } from "../dom.js";
 import { readingNow } from "../forecasts.js";
 import { TAB_OF, register, showPage } from "../router.js";
 import { state } from "../state.js";
@@ -23,7 +23,7 @@ const view = { kind: "reading", limit: PAGE_SIZE, backScroll: 0, from: ["overvie
 // list (only for kind "books"): { title, sub, books, back }
 export function openList(kind, list = null) {
   // also from "Entdecken" (tile "Alle Bücher"): back leads to where you came from
-  Object.assign(view, { kind, list, limit: kind === "books" ? BOOKS_PAGE : PAGE_SIZE, backScroll: document.querySelector("main").scrollTop,
+  Object.assign(view, { kind, list, group: 0, limit: kind === "books" ? BOOKS_PAGE : PAGE_SIZE, backScroll: scroller().scrollTop,
     from: [state.page, state.view || "main"] });
   TAB_OF.list = state.page === "recs" ? "recs" : "overview";   // welcher Reiter unten leuchtet
   history.pushState({ page: "list" }, "");
@@ -35,6 +35,11 @@ export function setup() {
   on("click", "#recent-count", () => openList("recent"));
   on("click", "#explore-all-books", () => openList("recent"));
   on("click", "#list-back", () => history.back());   // fires popstate, see below
+  on("click", "[data-list-group]", (event, btn) => {
+    view.group = Number(btn.dataset.listGroup) || 0;
+    view.limit = BOOKS_PAGE;
+    render();
+  });
   on("click", "#list-more", () => {
     view.limit += view.kind === "books" ? BOOKS_PAGE : PAGE_SIZE;
     render();
@@ -42,7 +47,7 @@ export function setup() {
   window.addEventListener("popstate", () => {
     if (state.page !== "list") return;
     showPage(...view.from);
-    setTimeout(() => document.querySelector("main").scrollTo(0, view.backScroll), 30);
+    setTimeout(() => scroller().scrollTo(0, view.backScroll), 30);
   });
 }
 
@@ -52,8 +57,14 @@ function render() {
   more.hidden = true;
   show("list-reading", view.kind === "reading");
   show("list-shelf", view.kind === "recent" || view.kind === "books");
+  // groups (e.g. "Will ich lesen" by reason): buttons on top, "Alle" first; a tap shows only that group
+  const groups = view.kind === "books" && view.list && view.list.groups ? view.list.groups : null;
+  el("list-groups").hidden = !groups;
+  setHtml("list-groups", groups ? groups.map((g, i) => `<button type="button" class="pill${i === (view.group || 0) ? " active" : ""}" data-list-group="${i}">`
+    + `${esc(g.name)} <span class="muted">${g.books.length}</span></button>`).join("") : "");
   if (view.kind === "books") {
-    const { title, sub, books } = view.list || { books: [] };
+    const { title, sub } = view.list || {};
+    const books = groups ? (groups[view.group || 0] || groups[0]).books : (view.list || {}).books || [];
     setText("list-title", title || "");
     setText("list-sub", sub || "");
     const shown = books.slice(0, view.limit);

@@ -97,3 +97,12 @@ export function barsHtml(rows, color = "") {
     + `<span class="bar-value">${esc(r.shown)}</span></li>`).join("");
 }
 
+
+// What scrolls the page: on the phone main (layout.css), on the desktop the whole document.
+// scrollTop, scrollTo and the scroll event work the same on both.
+export function scroller() {
+  const main = document.querySelector("main");
+  return main && getComputedStyle(main).overflowY === "auto" ? main : document.scrollingElement || document.documentElement;
+}
+// where the scroll event of scroller() arrives (the document's comes on window)
+export const scrollTarget = () => (scroller() === document.querySelector("main") ? scroller() : window);

@@ -70,3 +70,12 @@ test("migrate reports old and new table both holding data and leaves both alone"
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM wege").first()).n, 1);
   assert.equal((await db.prepare("SELECT profile FROM rec_lanes").first()).profile, "new");
 });
+
+test("migrate reports how many rows a JSON rename changed and skips a column whose new name exists", async () => {
+  const db = oldDatabase();
+  db.raw.exec("INSERT INTO steckbrief VALUES ('c|d', 'w2', '{\"quellen\":{}}', 1, 1); ALTER TABLE werke ADD COLUMN title_en TEXT;");
+  const done = await migrate(db);
+  assert.ok(done.includes("json book_briefs.data $.quellen → $.sources (2 rows)"), done.join("\n"));
+  assert.ok(!done.some((d) => d.startsWith("column works.titel_en")), "title_en already there: titel_en stays");
+  assert.ok(done.includes("column works.autor → author"));
+});

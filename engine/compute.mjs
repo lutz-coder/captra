@@ -25,7 +25,7 @@ import { READ, DNF, READING, TO_READ, shortTitle, titleKey, withoutEdition } fro
 import { publicLine, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
 import { candidateKey, setWorkLookup } from "../public/js/stats/recommend.js";
-import { originalOf, setSeriesLookup } from "../public/js/stats/series.js";
+import { originalOf, seriesOf, setSeriesLookup } from "../public/js/stats/series.js";
 import { seriesToSize } from "../public/js/stats/shelf_stats.js";
 import { readAll } from "../server/books.js";
 import { cachedDna } from "../server/dna.js";
@@ -447,7 +447,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // the next volumes of your series (origin "series": only the lane "Reihe weiterlesen" takes later volumes)
   const nextVolumeCandidates = (p) => p.nextVolumes.map((b) => ({ key: b.key, title: b.title, author: b.author, year: null, pages: null,
     langs: [], source: "series", origin: "series", dnaId: nextVolumeId(b.key), hc: hcInfo[b.key] || null,
-    series_name: b.series_name, series_number: b.series_number }));
+    // the series name as Python sees the volume before (with its book DNA, as python_input.mjs seriesFields):
+    // before, the name came from the title alone and differed from the AI's name, so the volume before was not found
+    series_name: seriesOf(b.from, dna[b.from.id])?.name || b.series_name, series_number: b.series_number }));
 
   // 3. + 4. learn and save per profile
   for (const p of prepared) {

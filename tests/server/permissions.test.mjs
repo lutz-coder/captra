@@ -172,3 +172,50 @@ test("DEV_NO_LOGIN set online by mistake still asks for a login", async () => {
   const response = await middleware.onRequest({ request, env, data: {}, next: async () => new Response("data") });
   assert.equal(response.status, 401);
 });
+
+// Edges found by a mutation test (each check below once let a deliberately broken rule pass)
+test("routes: admin paths only for the admin, demo blocks only changing requests to the listed paths", () => {
+  const member = { role: "member", profile: "person-2" };
+  const admin = { role: "admin", profile: "person-1" };
+  const demo = { role: "demo", profile: "demo" };
+  assert.equal(checkRoute(admin, "GET", "/api/admin/users"), "");
+  assert.notEqual(checkRoute(member, "POST", "/api/admin"), "");
+  assert.equal(checkRoute(member, "GET", "/api/administration-notes"), "", "only /api/admin and below");
+  assert.equal(checkRoute(member, "POST", "/api/ai"), "", "members may ask the AI");
+  assert.equal(checkRoute(demo, "GET", "/api/ai"), "", "reading stays open in the demo");
+  assert.equal(checkRoute(demo, "POST", "/api/sync"), "", "the demo may change its own data");
+  assert.notEqual(checkRoute(demo, "POST", "/api/engine"), "");
+});
+
+test("canEditProfile refuses missing users and odd profile values", () => {
+  assert.equal(canEditProfile(null, "person-2"), false);
+  assert.equal(canEditProfile({ role: "admin" }, ""), false, "not even the admin edits an empty profile");
+  assert.equal(canEditProfile({ role: "admin" }, 42), false);
+  assert.equal(canEditProfile({ role: "member", profile: "person-2" }, ["person-2"]), false);
+});
+
+test("mergeOwnProfileRow ignores broken rows and rows without an id", () => {
+  const server = JSON.stringify([{ id: "person-1", name: "A" }, null, "text", { name: "no id" }]);
+  const merged = JSON.parse(mergeOwnProfileRow(server, JSON.stringify([{ id: "person-2", name: "B" }]), "person-2"));
+  assert.deepEqual(merged, [{ id: "person-1", name: "A" }, { id: "person-2", name: "B" }]);
+});
+
+test("sync: the admin writes shared entries, a member cannot empty or replace the list of profiles", async () => {
+  const list = JSON.stringify([{ id: "person-1" }, { id: "person-2" }]);
+  const readCurrent = async () => list;
+  const admin = { role: "admin", profile: "person-1" };
+  const member = { role: "member", profile: "person-2" };
+  const shared = [{ key: "settings_shared", value: "{}" }, { key: "lesestatistik_profiles", value: null }];
+  assert.deepEqual((await filterSyncChanges(admin, shared, readCurrent)).allowed, shared);
+  // without their own row, or deleting the list: refused, the list stays
+  const withoutOwn = await filterSyncChanges(member, [{ key: "lesestatistik_profiles", value: JSON.stringify([{ id: "person-1" }]) }], readCurrent);
+  assert.deepEqual(withoutOwn, { allowed: [], denied: ["lesestatistik_profiles"] });
+  const deleting = await filterSyncChanges(member, [{ key: "lesestatistik_profiles", value: null }], readCurrent);
+  assert.deepEqual(deleting.denied, ["lesestatistik_profiles"]);
+  // a member without a profile changes nothing shared
+  const none = await filterSyncChanges({ role: "member", profile: "" }, [{ key: "lesestatistik_profiles", value: list }], readCurrent);
+  assert.deepEqual(none.denied, ["lesestatistik_profiles"]);
+  // another shared key with a value that looks like a profile list: still the admin's
+  const other = await filterSyncChanges(member, [{ key: "settings_shared", value: JSON.stringify([{ id: "person-2" }]) }], readCurrent);
+  assert.deepEqual(other.denied, ["settings_shared"]);
+});

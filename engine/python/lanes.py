@@ -64,17 +64,26 @@ otherwise later volumes by authors you like."""
     so_far = _earlier_volumes(before_books)
     authors = author_info(before_books)
     points = []
+    series_continue.why = {}   # next volumes of your series (source "series") that got no points, and why (report)
     for e in shelf_:
         e["vorband"] = None
         if not e["sequel"] or not e.get("series_fresh", True):   # not for old series
+            if e.get("source") == "series":
+                series_continue.why[e["key"]] = "Band davor vor über einem halben Jahr gelesen" if e["sequel"] else "keine Bandnummer ab 2"
             points.append(np.nan)
             continue
         before_date = _previous_volume(e, so_far)
         if before_date:
             e["vorband"] = before_date
             # only if exactly the volume before was read and liked
-            points.append(before_date["stars"] + 1 if before_date["series_number"] >= e["series_number"] - 1 and before_date["stars"] >= LIKED else np.nan)
+            ok = before_date["series_number"] >= e["series_number"] - 1 and before_date["stars"] >= LIKED
+            if not ok and e.get("source") == "series":
+                series_continue.why[e["key"]] = (f"Band davor nur {before_date['stars']:g} ★" if before_date["stars"] < LIKED
+                                                 else f"Band {e['series_number'] - 1} fehlt")
+            points.append(before_date["stars"] + 1 if ok else np.nan)
             continue
+        if e.get("source") == "series":
+            series_continue.why[e["key"]] = f"Band davor nicht gefunden (Reihe „{e['series_name']}“)"
         a = authors.get(_author(e["author"]))
         mean_value = np.mean([v["stars"] for v in a]) if a else 0
         points.append(mean_value if a and mean_value >= LIKED and e["series_ok"] else np.nan)
@@ -145,6 +154,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
     before_books, candidates = shelf(inp, content, friends)
     series_names_off = shelf.series_names
     series_names_titles = sorted(set(shelf.series_names_titles))
+    next_volumes = list(inp.get("next_volumes_dropped") or []) + list(shelf.next_volumes)   # report: what became of the next volumes of your series
     fresh_sequels(before_books, candidates, today)
     lane_keys, never, saved = buttons(inp, today)
     # what is on your wish list is shown by the app at the top, not again in the lanes
@@ -153,6 +163,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
     spotify = {e["key"]: round(estimate(e), 2) for e in candidates if e["source"] == "spotify"}
     # the wish list books with friends and the volume before (for its groups by reason, wishlist.stack)
     wish_entries = {e["work"]: e for e in candidates}
+    next_volumes += [{"title": e["title"], "why": "von dir ausgeblendet"} for e in candidates if e["source"] == "series" and e["key"] in lane_keys]
     candidates = [e for e in candidates if e["key"] not in lane_keys and e["source"] not in ("tbr", "spotify")]
     authors = author_info(before_books)
     last = [v for v in sorted(before_books, key=lambda v: v["read_at"]) if v["dna_v"] is not None][-3:]
@@ -230,6 +241,12 @@ def lanes(inp, content=None, friends=None, time_travel=None):
         w["more"] = more
     for w in result:
         w.pop("_entry", None)
+    in_series_lane = {b["key"] for w in result if w["id"] == "series" for b in w["books"] + w.get("more", [])}
+    why = getattr(series_continue, "why", {})
+    for e in candidates:
+        if e["source"] == "series":
+            next_volumes.append({"title": e["title"], "why": "in „Reihe weiterlesen“" if e["key"] in in_series_lane
+                                 else why.get(e["key"], "Weg schon voll")})
     # Display: measured lanes by their factor, unmeasured ones after them (in fixed order)
     order = [w[0] for w in LANES]
     result.sort(key=lambda w: (-(w["factor"] if w["factor"] is not None else 0), order.index(w["id"])))
@@ -238,6 +255,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
             "buttons": {"aus": len(lane_keys), "nicht_fuer_mich": len(never), "saved": len(saved)},
             "series_names": series_names_off,   # this many entries were only the name of a series
             "series_names_titles": series_names_titles,   # which ones (for the report)
+            "next_volumes": next_volumes,   # [{title, why}]: next volumes of your series and what became of them (report)
             # Python computes everything the app shows (JavaScript only displays)
             "stack": stack(inp, content, before_books, estimate, authors, last, wish_entries, [w["id"] for w in result], today),
             "spotify": spotify,   # {key: estimated stars} (ui/pages/recs.js sorts the Spotify row by it)
@@ -287,6 +305,9 @@ def report(w, show_items=5):
          f"{w['buttons']['saved']}× „Will ich lesen“ fließen in die Sortierung ein."
          + (f" {w['series_names']} Einträge waren nur der Name einer Reihe und fallen weg"
             + (f" ({', '.join(w['series_names_titles'][:10])})" if w.get("series_names_titles") else "") + "." if w.get("series_names") else ""), ""]
+    if w.get("next_volumes"):
+        z += [f"**Nächste Bände deiner Reihen** ({len(w['next_volumes'])}): "
+              + "; ".join(f"{v['title']} ({v['why']})" for v in w["next_volumes"][:30]), ""]
     for lane in w["lanes"]:
         f = f" · {lane['factor']:.1f}× besser als Zufall".replace(".", ",") if lane.get("factor") else " · noch nicht gemessen"
         z.append(f"**{lane['name']}** ({len(lane['books'])} Bücher{f})")

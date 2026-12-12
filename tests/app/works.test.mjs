@@ -37,6 +37,17 @@ test("translation from the pool: similar but not equal DNA, year missing → the
   assert.equal(sameWorkByDna({ title: "Das Volk der Bäume", author: "Hanya Yanagihara", pages: 600 }, other, byAuthor, dnaById), null);
 });
 
+test("the next volume of a series with the same book DNA is not the volume you read", () => {
+  // the AI often gives every volume of a series the same axes and tags ("A Court of Thorns and Roses" 1–3)
+  const axes = { known: true, axes: [3, 4, 3, 3, 4, 3, 2, 3], tags: ["fantasy", "liebe"] };
+  const read = makeBook({ id: "a2", title: "Flammen und Finsternis (Das Reich der sieben Höfe, #2)", author: "Sarah J. Maas", rating: 4, shelf: "read", dateRead: "2026-08-25" });
+  const byAuthor = readByAuthor([read]);
+  const dnaById = { a2: axes };
+  const next = { title: "A Court of Wings and Ruin", author: "Sarah J. Maas", source: "series", series_name: "Das Reich der sieben Höfe", series_number: 3 };
+  assert.equal(sameWorkByDna(next, axes, byAuthor, dnaById), null, "volume 3 is another book than volume 2");
+  assert.ok(sameWorkByDna({ ...next, series_number: 2 }, axes, byAuthor, dnaById), "the same volume number still counts as the same work");
+});
+
 test("the AI's original title recognises the translation, whatever the year", async () => {
   const { findWork } = await import("../../public/js/stats/recommend.js");
   setSeriesLookup((b) => ({ "Ein wenig Leben": { name: "", n: 0, original: "A Little Life" } })[b.title] || null);

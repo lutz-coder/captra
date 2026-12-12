@@ -113,3 +113,55 @@ test("sign-out ends the session", async () => {
 test("without a secret the login refuses to start", () => {
   assert.throws(() => createAuth({ DB: fakeD1() }, new Request(ORIGIN)), /BETTER_AUTH_SECRET/);
 });
+
+// Edges found by a mutation test
+test("the demo password: empty, too long or wrong are refused", async () => {
+  const env = setup({ DEMO_PASSWORD: "x".repeat(200) });
+  const visitor = browser(env);
+  assert.equal((await visitor.call("POST", "/api/auth/demo/sign-in", { password: "" })).status, 401);
+  assert.equal((await visitor.call("POST", "/api/auth/demo/sign-in", { password: "x".repeat(201) })).status, 401, "over 200 characters");
+  assert.equal((await visitor.call("POST", "/api/auth/demo/sign-in", { password: "x".repeat(200) })).status, 200, "exactly 200 is fine");
+});
+
+test("closed auth paths: unknown ones 404, user paths need a login", async () => {
+  const visitor = browser(setup());
+  assert.equal((await visitor.call("POST", "/api/auth/sign-up/email", { email: "a@b.c", password: "12345678", name: "A" })).status, 404);
+  assert.equal((await visitor.call("GET", "/api/auth/passkey/list-user-passkeys")).status, 401);
+  assert.equal((await visitor.call("GET", "/api/auth/list-sessions")).status, 401);
+});
+
+test("the secret must have at least 32 characters", () => {
+  assert.throws(() => createAuth({ DB: fakeD1(), BETTER_AUTH_SECRET: "x".repeat(31) }, new Request("https://a.example")), /too short/);
+  assert.ok(createAuth({ DB: fakeD1(), BETTER_AUTH_SECRET: "x".repeat(32) }, new Request("https://b.example")));
+});
+
+test("invites: checked role, profile and token, used once, cancelled by its short id", async () => {
+  const { findInvite, useInvite, cancelInvite, openInvites, withdrawOthers, INVITE_DAYS } = await import("../../server/invites.js");
+  const db = fakeD1();
+  await assert.rejects(createInvite(db, { role: "demo" }), /Unknown role/);
+  await assert.rejects(createInvite(db, { profile: "Person 2" }), /Invalid profile/);
+  await assert.rejects(createInvite(db, { profile: "x-person-2!" }), /Invalid profile/);
+  const now = Date.UTC(2026, 11, 1);
+  const { token, expires } = await createInvite(db, { name: "Ben", email: "Ben@Example.org", profile: "person-2", now });
+  assert.equal(expires, now + INVITE_DAYS * 24 * 60 * 60 * 1000);
+  assert.equal((await findInvite(db, token, now)).email, "ben@example.org");
+  assert.equal(await findInvite(db, `${token}0`, now), null, "65 characters");
+  assert.equal(await findInvite(db, `x${token.slice(1)}`, now), null, "not hex");
+  assert.equal(await findInvite(db, 12, now), null);
+  assert.equal(await findInvite(db, token, expires), null, "expired at the end");
+  const [open] = await openInvites(db, now);
+  assert.equal(open.id.length, 16);
+  assert.equal(await cancelInvite(db, open.id.slice(0, 15)), false);
+  assert.equal(await cancelInvite(db, `${open.id}0`), false);
+  assert.equal(await cancelInvite(db, "g".repeat(16)), false);
+  assert.equal(await useInvite(db, token, now), true);
+  assert.equal(await useInvite(db, token, now), false, "only once");
+  assert.equal(await cancelInvite(db, open.id), false, "a used invite is not cancelled");
+  // an invite for a new device withdraws nothing, an unnamed one neither
+  assert.equal(await withdrawOthers(db, { name: "Ben", user_id: "u1", token_hash: "h" }), 0);
+  assert.equal(await withdrawOthers(db, { name: "", user_id: "", token_hash: "h" }), 0);
+  const second = await createInvite(db, { name: "Clara", now });
+  const [openSecond] = await openInvites(db, now);
+  assert.equal(await cancelInvite(db, openSecond.id), true);
+  assert.equal(await findInvite(db, second.token, now), null);
+});

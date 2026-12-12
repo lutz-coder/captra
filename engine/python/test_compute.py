@@ -123,6 +123,15 @@ class Since4135(unittest.TestCase):
         self.assertIn("k1", w["spotify"])
         self.assertIsInstance(w["spotify"]["k1"], float)
 
+    def test_next_volumes_in_the_report(self):
+        # what became of the next volumes of your series (engine/next_volumes.mjs), with the reason
+        from lanes import lanes, report
+        e = inp(120)
+        e["next_volumes_dropped"] = [{"title": "Band 3", "why": "gleiche Buch-DNA wie ein Buch von dir"}]
+        w = lanes(e)
+        self.assertEqual(w["next_volumes"][0], {"title": "Band 3", "why": "gleiche Buch-DNA wie ein Buch von dir"})
+        self.assertIn("Band 3 (gleiche Buch-DNA wie ein Buch von dir)", "\n".join(report(w)))
+
     def test_estimate_numbers_for_the_app(self):
         # "Wie wird das berechnet?" on Vorschläge shows your deviation and average (stats/rec_formulas.js)
         from lanes import lanes

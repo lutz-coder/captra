@@ -135,15 +135,19 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
   const candidates = [];
   const feedbackDna = {};   // book DNA of the books where you pressed a button (learning signal for the lanes)
   const seen = new Set();
+  const nextVolumesDropped = [];
   for (const c of [...candidatesOf(input).map((c) => ({ ...c, hc: hcByKey[c.key] || null })), ...extra]) {
-    if (seen.has(c.key) || knownWork(c, byAuthor)) continue;
+    // the next volumes of your series that fall out here, and why (Python adds them to the report: lanes.py)
+    const drop = (why) => { if (c.source === "series") nextVolumesDropped.push({ title: c.title, why }); };
+    if (seen.has(c.key)) { drop("schon unter den Kandidaten"); continue; }
+    if (knownWork(c, byAuthor)) { drop("schon gelesen oder auf deinen Regalen (Titel)"); continue; }
     seen.add(c.key);
     const fb = feedback[c.key];
     const dna = dnaById[c.dnaId];
     if (fb && dna && dna.known && dna.axes) feedbackDna[c.key] = dna.axes;
-    if (fb && fb[0] === "never") continue;
-    if (!dna || !dna.known || !dna.axes || dna.axes.length < AXES.length - 1) continue;
-    if (sameWorkByDna(c, dna, byAuthor, dnaById)) continue;
+    if (fb && fb[0] === "never") { drop("„Nicht für mich“"); continue; }
+    if (!dna || !dna.known || !dna.axes || dna.axes.length < AXES.length - 1) { drop("noch keine Buch-DNA"); continue; }
+    if (sameWorkByDna(c, dna, byAuthor, dnaById)) { drop("gleiche Buch-DNA wie ein Buch von dir"); continue; }
     const gate = seriesGate(c, dna, mine, dnaById);
     candidates.push({
       key: c.key, title: c.title, author: c.author, source: c.source, origin: c.origin || "", work: workOf(c, briefs, groups),
@@ -170,6 +174,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     // your entered progress as points, to test how much an entry tells (engine/python/entry_progress.py)
     progress_checkpoints: progressCheckpoints(books, input.current || [], settings.formats, today, progressOf(settings)),
     candidates,
+    next_volumes_dropped: nextVolumesDropped,
     // your buttons on the suggestions (Gemerkt / Später / Nicht für mich), as a learning signal
     feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),
     // keys that according to Hardcover are only the name of a series (also books of friends)

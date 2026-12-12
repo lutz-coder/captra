@@ -145,7 +145,9 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
   const mine = byAuthor.get(lastNameKey(candidate.author));
   if (!mine || !candidateDna || !candidateDna.known || !candidateDna.axes) return null;
   const a = candidateDna;
-  const sa = seriesOf(candidate, a);
+  // the next volume of your series brings its number (engine/next_volumes.mjs): the AI often gives every volume of a
+  // series the same book DNA, so without the number volume 3 looked like the volume 2 you read
+  const sa = seriesOf(candidate, a) || (candidate.series_number ? { name: candidate.series_name || "", n: candidate.series_number } : null);
   return mine.find((book) => {
     // only for wish list books: the pool often has the year of a later edition
     if (candidate.source === "tbr" && candidate.year && book.year && Math.abs(candidate.year - book.year) > 1) return false;

@@ -6,9 +6,10 @@ each version is one commit with a matching tag. Patch versions are folded into t
 ## 4.19 (December 2026)
 - "Will ich lesen" on Vorschläge is split into groups by reason, the same reasons as the lanes: continue a series,
   friends love, more by authors you like, new releases, classics, fits you, more. Each group keeps the order by
-  estimated stars, shows up to 10 covers and opens its own page; the groups follow the order in which the lanes hit
-  best for the person. The engine assigns the groups (`engine/python/wishlist.py` `stack_group`); the app only
-  splits the list (`public/js/stats/stack_groups.js`).
+  estimated stars; the groups follow the order in which the lanes hit best for the person. Vorschläge keeps a single
+  row of 10 covers; its "Mehr" opens the whole list with the groups as buttons on top ("Alle" first), so the page
+  stays short. The engine assigns the groups (`engine/python/wishlist.py` `stack_group`); the app only splits the
+  list (`public/js/stats/stack_groups.js`).
 - "Wie wird das berechnet?" at the bottom of Vorschläge, collapsed like the other explanations: the rule of every
   lane, the star estimate, the buttons, the time-travel order and the wish-list groups as short formulas, followed by
   the person's own numbers from the last engine run (deviation from the online rating, average, candidates, factor
@@ -31,6 +32,16 @@ each version is one commit with a matching tag. Patch versions are folded into t
   (`devNoLogin` in `server/permissions.js`), so it does nothing should it ever reach Cloudflare; members wait 30
   minutes between "Jetzt neu berechnen" runs and cannot start one while a run is going (`memberPause` in
   `server/engine_start.js`), the admin always can.
+- "Reihe weiterlesen" now keeps next volumes the engine found: the book DNA gives every volume of a series the same
+  axes, so the check against works already read (`sameWorkByDna`) mistook the next volume for the one before; the
+  volume number from the series list now counts as well. The engine report lists every next volume with the reason
+  it is shown or left out (already read, on the wish list, volume before read over half a year ago, liked less, …).
+- Pull to refresh on the phone shows one loading circle (next to the profile picture) instead of two.
+- On the computer the whole page scrolls instead of an inner area, with the top bar kept in place, so full-page
+  screenshots of the browser work. The phone layout is unchanged.
+- More tests found with a mutation test (Stryker, not part of the repo): routes for admin, demo and members, editing
+  profiles, the shared list of profiles, invites, the demo password, closed login paths, the secret length and
+  renamed JSON fields in migrations.
 
 ## 4.18 (December 2026)
 - New profiles without any import are usable right away: Vorschläge works without books (search to add the first

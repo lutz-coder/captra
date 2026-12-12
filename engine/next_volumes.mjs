@@ -29,7 +29,9 @@ export function nextVolumes(books, dnaById, today, sizeOf) {
     const lastSeries = last ? seriesOf(last.book, dnaById[last.book.id]) : null;
     if (!lastSeries || !lastSeries.name) continue;
     const author = last.book.author || s.author;
-    out.push({ key: candidateKey(title, author), title, author, series_name: lastSeries.name, series_number: s.next });
+    // from: the last read volume. Its series name is set again once the book DNA is known (engine/compute.mjs
+    // nextVolumeCandidates), so it is exactly the name Python gives that book (python_input.mjs seriesFields)
+    out.push({ key: candidateKey(title, author), title, author, series_name: lastSeries.name, series_number: s.next, from: last.book });
   }
   return out;
 }

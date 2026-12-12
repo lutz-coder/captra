@@ -75,7 +75,8 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 2. **Goodreads data copy** (GDPR ZIP): start dates, progress, rereads.
 3. **Goodreads widgets** (official, public, no scraping): the grid and custom widgets give the shelves
    (currently reading, the newest read books with stars and reviews, to-read, did-not-finish, favorites) and covers;
-   the "Updates" widget, which the server reads, gives start days, read days, reading progress and likes. A profile
+   the "Updates" widget, which the server reads, gives start days, read days, reading progress and likes. A book
+   the updates report as finished counts as read on that day even before the read shelf widget lists it. A profile
    with only a Goodreads link works from the widgets until an export arrives.
 4. **Reado data file** (JSON, instead of Goodreads, `js/data/reado.js`): books, shelves, read dates, pages and
    format from `library.books`, start and end dates from the journal (`newJournal`) like the data copy. Only real

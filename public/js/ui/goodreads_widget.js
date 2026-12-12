@@ -7,9 +7,8 @@
 // For the shelf "read" the app takes the "Custom Widget" instead (custom: true): it also has your stars, your review
 // and the author. It writes into the element "gr_custom_widget_<widget_id>".
 // Only one widget at a time: all write into the same element.
-// Goodreads keeps a finished Custom Widget per widget_id for a long time and ignores "_" (measured 2026-12-12:
-// with widget_id=captra a book finished an hour before was missing, with another widget_id it was there).
-// So every load gets its own widget_id.
+// Goodreads caches a rendered Custom Widget per widget_id and ignores "_": with a fixed widget_id a book finished
+// an hour earlier was still missing, with a new one it was there. So every load gets its own widget_id.
 let queue = Promise.resolve();
 let loads = 0;
 const customId = () => `captra${Date.now().toString(36)}${(loads++).toString(36)}`;

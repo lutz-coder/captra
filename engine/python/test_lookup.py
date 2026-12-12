@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import os
 import unittest
+import unittest.mock
 import urllib.error
 from pathlib import Path
 
@@ -589,3 +590,42 @@ class AuthorsByTitle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadLimit(unittest.TestCase):
+    """The engine's share of the D1 day limit (connection.py, like engine/read_budget.mjs)."""
+
+    def test_no_query_once_the_limit_is_reached(self):
+        import tempfile
+        import connection
+        with tempfile.TemporaryDirectory() as folder:
+            file = os.path.join(folder, "reads.txt")
+            Path(file).write_text("500")
+            env = {"CLOUDFLARE_ACCOUNT_ID": "a", "CLOUDFLARE_API_TOKEN": "t", "D1_DATABASE_ID": "d",
+                   "ENGINE_READ_LIMIT": "500", "ENGINE_READS_FILE": file}
+            sent = []
+            with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(connection, "_post", lambda *a, **k: sent.append(a)):
+                with self.assertRaises(connection.ReadLimitReached) as caught:
+                    connection.d1("SELECT 1")
+            self.assertIn(connection.READ_LIMIT_MARK, str(caught.exception))
+            self.assertEqual(sent, [])
+
+    def test_rows_read_are_added_to_the_shared_counter(self):
+        import tempfile
+        import connection
+        with tempfile.TemporaryDirectory() as folder:
+            file = os.path.join(folder, "reads.txt")
+            env = {"CLOUDFLARE_ACCOUNT_ID": "a", "CLOUDFLARE_API_TOKEN": "t", "D1_DATABASE_ID": "d",
+                   "ENGINE_READ_LIMIT": "1000", "ENGINE_READS_FILE": file}
+            answer = {"success": True, "result": [{"results": [{"n": 1}], "meta": {"rows_read": 300}}]}
+            with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(connection, "_post", lambda *a, **k: answer):
+                self.assertEqual(connection.d1("SELECT 1"), [{"n": 1}])
+                connection.d1("SELECT 2")
+            self.assertEqual(Path(file).read_text(), "600")
+            # without a limit nothing is written
+            os.remove(file)
+            env.pop("ENGINE_READ_LIMIT")
+            with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(connection, "_post", lambda *a, **k: answer):
+                os.environ.pop("ENGINE_READ_LIMIT", None)
+                connection.d1("SELECT 3")
+            self.assertFalse(os.path.exists(file))

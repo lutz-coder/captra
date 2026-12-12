@@ -4,12 +4,16 @@
 // Needs three environment variables (GitHub secrets, see engine/README.md):
 //   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN (permission "D1: Edit"), D1_DATABASE_ID
 
+import { readBudget } from "./read_budget.mjs";
+
 const API = "https://api.cloudflare.com/client/v4";
 
-export function remoteD1({ accountId, token, databaseId, fetchFn = fetch, retries = 3 }) {
+// budget: counts the rows read and stops at the engine's share of the day limit (engine/read_budget.mjs)
+export function remoteD1({ accountId, token, databaseId, fetchFn = fetch, retries = 3, budget = readBudget() }) {
   if (!accountId || !token || !databaseId) throw new Error("CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN und D1_DATABASE_ID fehlen");
   const url = `${API}/accounts/${accountId}/d1/database/${databaseId}/query`;
   async function query(sql, params) {
+    if (budget) budget.check();
     for (let attempt = 0; ; attempt++) {
       let response;
       try {
@@ -23,7 +27,11 @@ export function remoteD1({ accountId, token, databaseId, fetchFn = fetch, retrie
         throw error;
       }
       const data = await response.json().catch(() => ({}));
-      if (response.ok && data.success) return (data.result && data.result[0]) || { results: [], meta: {} };
+      if (response.ok && data.success) {
+        const result = (data.result && data.result[0]) || { results: [], meta: {} };
+        if (budget) budget.add(result.meta && result.meta.rows_read);
+        return result;
+      }
       const message = (data.errors || []).map((e) => e.message).join("; ") || `HTTP ${response.status}`;
       // 429 / 5xx: wait a little and try again
       if ((response.status === 429 || response.status >= 500) && attempt < retries) { await pause(2000 * (attempt + 1)); continue; }

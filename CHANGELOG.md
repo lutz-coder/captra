@@ -39,6 +39,17 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - Pull to refresh on the phone shows one loading circle (next to the profile picture) instead of two.
 - On the computer the whole page scrolls instead of an inner area, with the top bar kept in place, so full-page
   screenshots of the browser work. The phone layout is unchanged.
+- The engine keeps the free D1 day limit (5 million rows read, for the app and the engine together) from running
+  out: it uses the account only up to 90 %. Before a run, `engine/gate.mjs` asks Cloudflare's analytics how many rows
+  were read today and does not start at 90 %; during the run every D1 query of the engine (JavaScript and Python)
+  adds the rows it read to one counter, and the run stops cleanly at the line, keeping what it finished
+  (`engine/read_budget.mjs`, `engine/python/connection.py`). The report says how much was read. The demo workflow
+  checks the same limit.
+- After a deploy the engine only computes when the push changed the code it runs (engine, server, stats and data
+  modules) or the last run is more than 3 hours old; a push that only changes the app's look no longer starts a
+  full run.
+- Migrations: a JSON rename that finds nothing left is marked done (`migrations_done`) and skipped from then on,
+  instead of reading every row of its table on every deploy and engine run.
 - More tests found with a mutation test (Stryker, not part of the repo): routes for admin, demo and members, editing
   profiles, the shared list of profiles, invites, the demo password, closed login paths, the secret length and
   renamed JSON fields in migrations.

@@ -58,11 +58,15 @@ before the app uses it:
 | nightly run | 1:17 UTC |
 | safety net | 4:07 UTC, computes only if no run succeeded in the last 6 hours (`ENGINE_ONLY_IF_NEEDED`) |
 | wake-up worker (`wakeup/`, Cloudflare cron) | 2:37 UTC, starts the engine if GitHub skipped the schedule |
-| after every successful deploy (push to `main`) | right away |
+| after every successful deploy (push to `main`) | right away, but only when the push changed the engine's code or the last run is more than 3 hours old (`engine/gate.mjs`) |
 | "Jetzt neu berechnen" in the app | on request (`/api/engine`, needs the GitHub secret `ENGINE_TOKEN`) |
 | demo (`.github/workflows/demo.yml`) | Mondays 8:37 UTC, against the demo database |
 
 Manually: **Actions → Engine → Run workflow**; tick "Only compute" to skip all lookups.
+
+Every run reads at most up to 90 % of the free D1 day limit (5 million rows, account-wide, reset at midnight UTC),
+so the app keeps working: it does not start beyond that and stops cleanly when its own reads reach the line
+(`engine/read_budget.mjs`). The report says how much was read.
 
 ## Secrets
 

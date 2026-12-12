@@ -31,7 +31,7 @@ from patterns import buttons, mood, tempo  # noqa: E402
 from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
 from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, start_lanes, START_PROFILE, PER_LANE  # noqa: E402
 from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
-from connection import d1  # noqa: E402
+from connection import ReadLimitReached, d1  # noqa: E402
 import choice_test  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 from models import clamp, best_model, final, backtest, top_features  # noqa: E402
@@ -484,4 +484,7 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "engine/output")
+    try:
+        main(sys.argv[1] if len(sys.argv) > 1 else "engine/output")
+    except ReadLimitReached as error:   # the engine's share of the D1 day limit is used up: stop, the app keeps the rest
+        public_log(f"Stopped: {error}. The rest follows in the next run.")

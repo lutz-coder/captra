@@ -105,8 +105,17 @@ export async function migrate(db, { columnAdds = COLUMN_ADDS } = {}) {
     await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();
     done.push(`column ${table}.${column} added`);
   }
+  // A JSON rename has to look at every row of its table, on every deploy and engine run. Once it finds nothing left,
+  // it is marked done in migrations_done and skipped from then on (since 4.0 nothing writes the old names).
+  if (!existing.has("migrations_done")) {
+    await db.prepare("CREATE TABLE IF NOT EXISTS migrations_done (step TEXT PRIMARY KEY)").run();
+  }
+  const { results: doneRows } = await db.prepare("SELECT step FROM migrations_done").all();
+  const finished = new Set((doneRows || []).map((r) => r.step));
   for (const [table, column, from, to] of JSON_RENAMES) {
     if (!existing.has(table)) continue;
+    const step = `json ${table}.${column} ${from}`;
+    if (finished.has(step)) continue;
     // the value as JSON text, whatever its type, so json_set keeps objects, strings and true/false as they were
     const value = `json(CASE json_type(${column}, '${from}') WHEN 'text' THEN json_quote(json_extract(${column}, '${from}'))
       WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' WHEN 'null' THEN 'null' ELSE json_extract(${column}, '${from}') END)`;
@@ -116,6 +125,7 @@ export async function migrate(db, { columnAdds = COLUMN_ADDS } = {}) {
     ).run();
     const changed = Number(((result || {}).meta || {}).changes || 0);
     if (changed) done.push(`json ${table}.${column} ${from} → ${to} (${changed} rows)`);
+    else await db.prepare("INSERT OR IGNORE INTO migrations_done (step) VALUES (?)").bind(step).run();
   }
   return done;
 }

@@ -33,6 +33,38 @@ def _post(url, payload, head, time_value=60):
 # D1 (like engine/d1.mjs)
 # ============================================================
 
+# The engine's share of the free D1 day limit (like engine/read_budget.mjs): ENGINE_READ_LIMIT rows in this run,
+# counted across all steps in the file ENGINE_READS_FILE. Without ENGINE_READ_LIMIT nothing is counted.
+READ_LIMIT_MARK = "D1 read limit for the engine reached"
+
+
+class ReadLimitReached(RuntimeError):
+    pass
+
+
+def _reads_used():
+    path = os.environ.get("ENGINE_READS_FILE") or ""
+    try:
+        return float(open(path).read() or 0) if path and os.path.exists(path) else 0.0
+    except (OSError, ValueError):
+        return 0.0
+
+
+def _read_limit():
+    try:
+        return float(os.environ["ENGINE_READ_LIMIT"])
+    except (KeyError, ValueError):
+        return None
+
+
+def _count_reads(rows):
+    path = os.environ.get("ENGINE_READS_FILE") or ""
+    if path and _read_limit() is not None:
+        total = int(_reads_used() + (rows or 0))   # before opening: "w" empties the file
+        with open(path, "w") as f:
+            f.write(str(total))
+
+
 def d1_ready():
     return all(os.environ.get(n) for n in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "D1_DATABASE_ID"))
 
@@ -41,6 +73,9 @@ def d1(sql, params=()):
     """One SQL statement. → list of rows (dicts) or None without credentials."""
     if not d1_ready():
         return None
+    limit = _read_limit()
+    if limit is not None and _reads_used() >= limit:
+        raise ReadLimitReached(f"{READ_LIMIT_MARK} ({int(_reads_used())} of {int(limit)} rows in this run)")
     url = (f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}"
            f"/d1/database/{os.environ['D1_DATABASE_ID']}/query")
     for attempt in range(4):
@@ -54,6 +89,7 @@ def d1(sql, params=()):
     if not answer.get("success"):
         raise RuntimeError(f"D1 hat die Anfrage abgelehnt: {answer.get('errors')}")
     result = answer.get("result") or [{}]
+    _count_reads((result[0].get("meta") or {}).get("rows_read"))
     return result[0].get("results") or []
 
 

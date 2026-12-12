@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import ai  # noqa: E402
 import themes  # noqa: E402
 from sources import DETAILS_PER_REQUEST, SEARCH, Hardcover, author_by_title, normal_title, pending as hardcover_pending, work_key  # noqa: E402
-from connection import d1 as d1_real  # noqa: E402
+from connection import ReadLimitReached, d1 as d1_real  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 
 MINUTES = 25
@@ -656,4 +656,7 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "engine/list.json")
+    try:
+        main(sys.argv[1] if len(sys.argv) > 1 else "engine/list.json")
+    except ReadLimitReached as error:   # the engine's share of the D1 day limit is used up: stop, the app keeps the rest
+        public_log(f"Stopped: {error}. The rest follows in the next run.")

@@ -79,3 +79,21 @@ test("migrate reports how many rows a JSON rename changed and skips a column who
   assert.ok(!done.some((d) => d.startsWith("column works.titel_en")), "title_en already there: titel_en stays");
   assert.ok(done.includes("column works.autor → author"));
 });
+
+test("a JSON rename that found nothing left is marked done and skipped from then on (no full table scan)", async () => {
+  const db = oldDatabase();
+  const sql = [];
+  const prepare = db.prepare.bind(db);
+  db.prepare = (text) => { sql.push(text); return prepare(text); };
+  const first = await migrate(db);
+  assert.ok(first.some((c) => c.startsWith("json book_briefs.data $.quellen")));   // changed rows: not marked yet
+  const updates = () => sql.filter((s) => /^UPDATE/.test(s.trim())).length;
+  sql.length = 0;
+  await migrate(db);   // found nothing: marked now
+  assert.ok(updates() > 0);
+  const marked = (await db.prepare("SELECT step FROM migrations_done").all()).results.map((r) => r.step);
+  assert.ok(marked.includes("json book_briefs.data $.quellen"));
+  sql.length = 0;
+  assert.deepEqual(await migrate(db), []);
+  assert.equal(updates(), 0);
+});

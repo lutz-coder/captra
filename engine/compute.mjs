@@ -22,6 +22,7 @@
 //        node engine/compute.mjs --list <file>    (only the list of books for engine/python/lookup.py)
 
 import { READ, DNF, READING, TO_READ, shortTitle, titleKey, withoutEdition } from "../public/js/data/books.js";
+import { isReadLimit } from "./read_budget.mjs";
 import { publicLine, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
 import { candidateKey, setWorkLookup } from "../public/js/stats/recommend.js";
@@ -528,10 +529,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // The log is public: only counts there. The detailed check report goes to Discord (engine/report.mjs).
       console.log(publicLine(report));
       if (listAt < 0) await writeReport(summary(report));
-      const failed = Object.values(report.profiles || {}).some((p) => p.error);
+      // profiles stopped by the engine's share of the D1 day limit are no error: the next run does them
+      const failed = Object.values(report.profiles || {}).some((p) => p.error && !isReadLimit(p.error));
       process.exitCode = failed ? 1 : 0;
     })
     .catch(async (error) => {
+      if (isReadLimit(error)) {   // engine/read_budget.mjs: stop cleanly, the app keeps the rest of the day
+        console.log(`Stopped: ${error.message}. The rest follows in the next run.`);
+        await writeReport(`### Angehalten\n\nDie Engine hat ihren Anteil am D1-Tageslimit (90 %) erreicht und aufgehört, damit die App weiterläuft. Was fertig war, ist gespeichert; der Rest kommt im nächsten Lauf.\n`);
+        return;
+      }
       console.error("Rechenwerk stopped with an error (details in the Discord report).");
       await writeReport(`### Error\n\n\`\`\`\n${error.stack || error.message}\n\`\`\`\n`);
       process.exitCode = 1;

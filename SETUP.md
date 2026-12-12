@@ -22,6 +22,9 @@ no key is ever written into the code or a chat: keys only go into GitHub secrets
 - **Cloudflare Pages**
 - **Workers Scripts**
 
+Plus **Account Analytics: Read**: the engine checks how much of the free D1 day limit is used before it starts
+(`engine/gate.mjs`). Without it the engine only counts its own reads.
+
 The Account ID is on the right side of the Cloudflare dashboard (or `npx wrangler whoami`).
 
 ## 3. GitHub secrets

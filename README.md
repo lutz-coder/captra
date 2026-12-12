@@ -54,6 +54,7 @@ flowchart LR
 | Passkeys, invite-only accounts, roles checked on the server | No passwords to leak, no open sign-up, nobody edits another person's profile |
 | Database migrations only rename or add, and may run any number of times (`server/migrations.js`) | Every deploy and every engine run can start with them; a step that finds old and new data side by side leaves both alone and warns |
 | The demo has its own database | Visitors with the demo password can change everything there and nothing of the real profiles; it is rebuilt every night |
+| The engine uses at most 90 % of the free D1 day limit (`engine/read_budget.mjs`) | When the 5 million daily rows run out, every query fails until midnight UTC, the login too; the app keeps the rest |
 | Logs without personal data | GitHub Actions logs show only counts; the detailed report goes to a private Discord channel |
 
 ## Architecture

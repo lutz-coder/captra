@@ -58,36 +58,40 @@ jobs:
         run: echo "D1_DATABASE_ID=$(node scripts/d1_id.mjs captra-demo)" >> "$GITHUB_ENV"
       - name: Rebuild the demo
         run: node scripts/demo_reset.mjs
+      # the demo shares the account's D1 day limit with the app: at most 90 % (engine/gate.mjs)
+      - name: Read limit
+        id: gate
+        run: node engine/gate.mjs
       - name: Compute tonight?
         id: check
         run: node scripts/demo_check.mjs
       # The demo's own books are looked up once (then they are in the demo database's caches) and computed
       - name: List of books to look up
-        if: steps.check.outputs.compute == 'true'
+        if: steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true'
         run: node engine/compute.mjs --list engine/list.json
       - name: Look up (Python)
         id: lookup
-        if: steps.check.outputs.compute == 'true'
+        if: steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true'
         continue-on-error: true
         timeout-minutes: 15
         run: python engine/python/lookup.py engine/list.json
       - name: Compute (JavaScript)
-        if: steps.check.outputs.compute == 'true'
+        if: steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true'
         run: node engine/compute.mjs
       - name: Compute (Python, recommendations)
         id: python
-        if: steps.check.outputs.compute == 'true'
+        if: steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true'
         continue-on-error: true
         run: python engine/python/compute.py engine/output
       # red when the demo has no suggestions at the end (before, a failed Python step stayed invisible)
       - name: Suggestions there?
-        if: steps.check.outputs.compute == 'true'
+        if: steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true'
         run: node scripts/demo_check.mjs --verify
       - name: Remember what was computed
-        if: steps.check.outputs.compute == 'true'
+        if: steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true'
         run: node scripts/demo_check.mjs --save
       - name: Send to Discord
-        if: ${{ always() && (steps.check.outputs.compute == 'true' || failure()) }}
+        if: ${{ always() && ((steps.check.outputs.compute == 'true' && steps.gate.outputs.compute == 'true') || failure()) }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node engine/discord.mjs ${{ job.status }} ${{ steps.lookup.outcome == 'failure' && 'lookup' || '' }} ${{ steps.python.outcome == 'failure' && 'python' || '' }}

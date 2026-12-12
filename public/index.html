@@ -547,18 +547,6 @@
       <section id="page-recs" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Vorschläge</h1>
-        <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
-        <div class="card start-card empty-hint">
-          <h2>Willkommen bei captra</h2>
-          <p class="card-sub">So kommen deine Bücher in die App:</p>
-          <ul class="start-ways">
-            <li><button type="button" data-start="search"><b>Buch suchen und eintragen</b><small>Gelesen, lese ich gerade oder will ich lesen, mit Sternen</small></button></li>
-            <li><button type="button" data-start="import"><b>Goodreads-Export importieren</b><small>Die CSV-Datei mit allen deinen Büchern</small></button></li>
-            <li><button type="button" data-start="reado"><b>Reado-Datei importieren</b><small>Aus der anderen Lese-App</small></button></li>
-          </ul>
-          <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
-        </div>
-
         <!-- Only the engine computes (Python, engine/python/wege.py), the page displays
              (pages/recs.js). Filter: genres only. Until the sheet is opened, the content waits here, hidden. -->
         <div id="recs-filter-holder" hidden>
@@ -584,6 +572,17 @@
           <h3 id="book-search-online-head" class="search-head" hidden>Online</h3>
           <p id="book-search-note" class="note" hidden></p>
           <ol id="book-search-results" class="recs-row" hidden></ol>
+        </div>
+        <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
+        <div class="card start-card empty-hint">
+          <h2>Willkommen bei captra</h2>
+          <p class="card-sub">So kommen deine Bücher in die App:</p>
+          <ul class="start-ways">
+            <li><button type="button" data-start="search"><b>Buch suchen und eintragen</b><small>Gelesen, lese ich gerade oder will ich lesen, mit Sternen</small></button></li>
+            <li><button type="button" data-start="import"><b>Goodreads-Export importieren</b><small>Die CSV-Datei mit allen deinen Büchern</small></button></li>
+            <li><button type="button" data-start="reado"><b>Reado-Datei importieren</b><small>Aus der anderen Lese-App</small></button></li>
+          </ul>
+          <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
         </div>
 
         <!-- at the very top "Will ich lesen" (wish list and saved suggestions, one list since 4.5), sorted by the engine -->

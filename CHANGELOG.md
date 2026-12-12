@@ -14,6 +14,7 @@ each version is one commit with a matching tag. Patch versions are folded into t
   profiles get their own lanes. Without own books only the friends, new and classics lanes run.
 - A classic's reason no longer ends in a stray comma when no favourite is similar.
 - The note "Titel und Spotify auf Deutsch/Englisch (Filter)" under the lanes is gone.
+- On Vorschläge the search stays at the very top, the welcome card sits below it (4.18.1).
 
 ## 4.17 (December 2026)
 - Wishes: "Wunsch senden" in the profile menu opens a small window for change wishes and bug reports. Each wish is

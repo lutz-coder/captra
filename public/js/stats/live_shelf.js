@@ -9,6 +9,7 @@
 
 import { decodeEntities, htmlToText } from "../data/text.js";
 import { DNF, READ, READING, TO_READ, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
+import { sameAuthor, sameTitleWithoutAuthor } from "./recommend.js";
 
 export const NEW_PREFIX = "gr-review-";   // Book Id for books that exist only in the widget
 
@@ -96,6 +97,15 @@ export function newestRated(seen, live) {
   return [...newer, ...older.filter((x) => !ids.has(x.reviewId))];
 }
 
+// Books by the same author whose title is the same once the author's name is left out: the widget shows the edition
+// you shelved ("Tagebuch"), the export may have another one ("Das Tagebuch der Anne Frank"). The widget has no
+// author, it comes from the lookup (info) or the updates feed.
+function sameBookOtherTitle(books, title, author) {
+  if (!author) return [];
+  return books.filter((b) => sameAuthor(b.author, author) && sameTitleWithoutAuthor(b.title, title, author));
+}
+const authorOf = (item, info) => (info[titleKey(item.title)] || {}).author || item.author || "";
+
 // Matches the live shelf with the export.
 //   info: { titleKey: { pages, author } } for books not yet in the export (looked up by the server)
 //   firstSeen: { reviewId: "2026-11-06" }, when the app first saw a book in the widget.
@@ -116,7 +126,8 @@ export function merge(books, live, firstSeen, today, info = {}) {
     // "" = known as not fresh (widget source, server/widget_books.js): read, but without a date ("früher gelesen")
     if (!(item.reviewId in firstSeen) || firstSeen[item.reviewId] == null) firstSeen[item.reviewId] = today;
     const seen = firstSeen[item.reviewId] || null;
-    const candidates = byKey.get(titleKey(item.shortTitle)) || byKey.get(titleKey(item.title)) || [];
+    const candidates = byKey.get(titleKey(item.shortTitle)) || byKey.get(titleKey(item.title))
+      || sameBookOtherTitle(books, item.title, authorOf(item, info));
     // preferably the book that is also on "currently-reading" in the export
     const match = candidates.find((b) => b.shelf === READING) || candidates[0];
     if (match && !used.has(match.id)) {
@@ -150,23 +161,26 @@ export function merge(books, live, firstSeen, today, info = {}) {
 // export already knows as read. Everything below is older. So nothing is counted twice.
 // Result: { books: the whole list with the additions, finished: only the newly finished ones }
 export function finished(books, readItems, firstSeen, today, info = {}) {
-  const readKeys = new Set(books.filter(isRead).map((b) => titleKey(b.title)));
+  const readBooks = books.filter(isRead);
+  const readKeys = new Set(readBooks.map((b) => titleKey(b.title)));
   const byKey = new Map();
   for (const b of books) if (!isRead(b) && !byKey.has(titleKey(b.title))) byKey.set(titleKey(b.title), b);
+  const unread = books.filter((b) => !isRead(b));
   const changed = new Map();
   const added = [];
   const done = [];
   for (const item of readItems) {
     const keys = [titleKey(item.title), titleKey(item.shortTitle)];
     // a book from the updates feed (withFeedFinished) is checked on its own: it says nothing about the ones below
-    if (keys.some((k) => readKeys.has(k))) {
+    const author = authorOf(item, info);
+    if (keys.some((k) => readKeys.has(k)) || sameBookOtherTitle(readBooks, item.title, author).length) {
       if (item.feed) continue;
       break;
     }
     // "" = known as not fresh (widget source, server/widget_books.js): read, but without a date ("früher gelesen")
     if (!(item.reviewId in firstSeen) || firstSeen[item.reviewId] == null) firstSeen[item.reviewId] = today;
     const seen = firstSeen[item.reviewId] || null;
-    const match = keys.map((k) => byKey.get(k)).find(Boolean);
+    const match = keys.map((k) => byKey.get(k)).find(Boolean) || sameBookOtherTitle(unread, item.title, author)[0];
     let book;
     if (match && !changed.has(match.id)) {
       book = { ...match, shelf: READ, dateRead: seen, readCount: Math.max(1, match.readCount) };

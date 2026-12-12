@@ -24,6 +24,12 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - `npm run bump X.Y.Z` (`scripts/version.mjs`) sets the version in `sw.js`, `version.js`, `package.json` and
   `package-lock.json` and writes the service worker's JS/CSS list from the files, so neither is kept by hand.
   `package.json` had stayed at 4.0.0; a test now checks that all versions agree and that the list is complete (4.18.4).
+- Fix: an edition whose title leaves out the author's name was not recognised as the same book ("Tagebuch" vs.
+  "Das Tagebuch der Anne Frank"), so it showed up twice (4.18.5). For books by the same author, titles are now also
+  compared without the author's name and articles, when one of them contains the name (`recommend.js`
+  `titleWithoutAuthor`). Used by the live shelf (currently reading and finished), known-book checks (suggestions,
+  wish list, friends) and the engine's work groups (`linkTitlesWithoutAuthor`). Checked on all stored books: no
+  false matches.
 
 ## 4.17 (December 2026)
 - Wishes: "Wunsch senden" in the profile menu opens a small window for change wishes and bug reports. Each wish is

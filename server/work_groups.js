@@ -11,7 +11,7 @@
 // If a book lacks something (book DNA, Hardcover, series), it gets it from another book of the same group.
 // That costs no AI request and repairs old cases too.
 
-import { candidateKey, coreTitle, matchKey } from "../public/js/stats/recommend.js";
+import { candidateKey, coreTitle, matchKey, titleWithoutAuthor } from "../public/js/stats/recommend.js";
 import { shortTitle, titleKey } from "../public/js/data/books.js";
 
 const K = (key) => `k:${key}`;
@@ -114,6 +114,32 @@ export function linkSubtitles(groups, books) {
       }
     }
   }
+}
+
+// A title that names the author is the same work as the title without the name ("Das Tagebuch der Anne Frank" =
+// "Tagebuch" by Anne Frank). Only when at least one of the two titles contains the name.
+// books: [{ key, title, author }] → number of new connections
+export function linkTitlesWithoutAuthor(groups, books) {
+  const byRest = new Map();
+  for (const b of books) {
+    if (!b || !b.title || !b.author) continue;
+    const t = titleWithoutAuthor(b.title, b.author);
+    if (!t.key) continue;
+    const k = `${t.key}|${candidateKey("x", b.author).split("|")[1]}`;
+    if (!byRest.has(k)) byRest.set(k, []);
+    byRest.get(k).push({ key: b.key, named: t.named });
+  }
+  let linked = 0;
+  for (const list of byRest.values()) {
+    const named = list.filter((b) => b.named);
+    if (!named.length) continue;
+    for (const b of list) {
+      if (groups.of(b.key) === groups.of(named[0].key)) continue;
+      groups.sameKeys(named[0].key, b.key);
+      linked += 1;
+    }
+  }
+  return linked;
 }
 
 // Titles by the same author that differ only in one or two letters are the same work

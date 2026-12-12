@@ -32,6 +32,22 @@ test("a book in the export without a page count (audiobook) takes the looked-up 
   assert.equal(merge(withPages, live, {}, "2026-12-06", info).reading[0].pages, 640, "the export's own count wins");
 });
 
+test("another edition whose title leaves out the author's name is the same book (\"Tagebuch\" = \"Das Tagebuch der Anne Frank\")", () => {
+  const books = [makeBook({ id: "1210534", title: "Das Tagebuch der Anne Frank", author: "Anne Frank", shelf: "to-read" })];
+  const live = [{ reviewId: "9", title: "Tagebuch", shortTitle: "Tagebuch" }];
+  const info = { [titleKey("Tagebuch")]: { pages: 333, author: "Anne Frank" } };
+  const result = merge(books, live, {}, "2026-12-12", info);
+  assert.equal(result.new.length, 0);
+  assert.equal(result.reading[0].id, "1210534");
+  assert.equal(result.reading[0].shelf, "currently-reading");
+  // without a known author no guess
+  assert.equal(merge(books, live, {}, "2026-12-12").new.length, 1);
+  // finished: the to-read book becomes read, no second book
+  const done = finished(books, [{ reviewId: "9", title: "Tagebuch", shortTitle: "Tagebuch" }], {}, "2026-12-20", info);
+  assert.equal(done.books.length, 1);
+  assert.equal(done.books[0].shelf, "read");
+});
+
 // The "Custom Widget" as Goodreads sends it (shortened, invented books): stars as pictures, review as text
 const CUSTOM = `<div class="gr_custom_container_captra"><h2 class="gr_custom_header_captra"><a href="https://www.goodreads.com/review/list/1-person-1?shelf=read">read</a></h2>
   <div class="gr_custom_each_container_captra">

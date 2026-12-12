@@ -40,7 +40,7 @@ import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
 import { readWidget } from "../server/widget_books.js";
-import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
+import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, linkTitlesWithoutAuthor, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
@@ -158,6 +158,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const worksRows = await readWorks(db);
   const groups = workGroups(knownBriefs, worksRows);
   linkSubtitles(groups, keyed);
+  // a title that names the author ("Das Tagebuch der Anne Frank" = "Tagebuch")
+  linkTitlesWithoutAuthor(groups, keyed);
   // almost identical titles by the same author ("Der zerbrochne Krug" = "Der zerbrochene Krug")
   const similarLinked = linkSimilarTitles(groups, keyed);
   // the best brief per work (valid book DNA before "known" before "unknown to the AI")

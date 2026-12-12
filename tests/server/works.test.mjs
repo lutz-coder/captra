@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeEntries } from "../../server/store.js";
 import { candidateKey } from "../../public/js/stats/recommend.js";
-import { fillByWork, linkSubtitles, workGroups, editDistance, linkSimilarTitles, similarTitles, WorkGroups, linkSameHardcover } from "../../server/work_groups.js";
+import { fillByWork, linkSubtitles, linkTitlesWithoutAuthor, workGroups, editDistance, linkSimilarTitles, similarTitles, WorkGroups, linkSameHardcover } from "../../server/work_groups.js";
 import { wake } from "../../wakeup/index.js";
 
 const axes = [3, 2, 4, 4, 2, 1, 1, 4];
@@ -76,6 +76,19 @@ test("work: a meaningless subtitle links (\": Roman\"), a real one does not (\"D
     { key: key("Dune: Messiah", "Frank Herbert"), title: "Dune: Messiah", author: "Frank Herbert" },
   ];
   linkSubtitles(g, books);
+  assert.equal(g.of(books[0].key), g.of(books[1].key));
+  assert.notEqual(g.of(books[2].key), g.of(books[3].key));
+});
+
+test("work: a title naming the author links to the title without the name", () => {
+  const g = workGroups();
+  const books = [
+    { key: key("Das Tagebuch der Anne Frank", "Anne Frank"), title: "Das Tagebuch der Anne Frank", author: "Anne Frank" },
+    { key: key("Tagebuch", "Anne Frank"), title: "Tagebuch", author: "Anne Frank" },
+    { key: key("Der Prozess", "Franz Kafka"), title: "Der Prozess", author: "Franz Kafka" },
+    { key: key("Prozess", "Franz Kafka"), title: "Prozess", author: "Franz Kafka" },
+  ];
+  assert.equal(linkTitlesWithoutAuthor(g, books), 1);
   assert.equal(g.of(books[0].key), g.of(books[1].key));
   assert.notEqual(g.of(books[2].key), g.of(books[3].key));
 });

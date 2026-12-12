@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeBook } from "../../public/js/data/books.js";
 import { FEATURES, featureVector, TAGS, inSeries, popularity, setReadersLookup, usable, useNewTags } from "../../public/js/stats/dna.js";
-import { candidateKey, coreTitle, knownWork, readByAuthor } from "../../public/js/stats/recommend.js";
+import { candidateKey, coreTitle, knownWork, readByAuthor, sameTitleWithoutAuthor, titleWithoutAuthor } from "../../public/js/stats/recommend.js";
 import { backtest, enjoyment, fitTaste, predict, readerNorms, solve, spearman, tasteProfile, trainingRows, rowWeight } from "../../public/js/stats/taste.js";
 import { axesByYear, likedByPeriod, tagShift } from "../../public/js/stats/taste_change.js";
 import { readFileSync } from "node:fs";
@@ -100,6 +100,20 @@ test("recognising already read books, also in another edition or language", () =
   assert.equal(knownWork({ title: "The Bell Jar", author: "Sylvia Plath", year: 1963 }, read), true);
   assert.equal(knownWork({ title: "Bartleby, the Scrivener", author: "Herman Melville", year: 1853 }, read), false);
   assert.equal(knownWork({ title: "Kairos", author: "Jenny Erpenbeck", year: 2021 }, read), false);   // wish list: may be suggested
+});
+
+test("a title that names the author is the same book as the title without the name", () => {
+  assert.deepEqual(titleWithoutAuthor("Das Tagebuch der Anne Frank", "Anne Frank"), { key: "tagebuch", named: true });
+  assert.equal(sameTitleWithoutAuthor("Tagebuch", "Das Tagebuch der Anne Frank", "Anne Frank"), true);
+  assert.equal(sameTitleWithoutAuthor("Stefan Zweig: Sternstunden der Menschheit", "Sternstunden der Menschheit", "Stefan Zweig"), true);
+  assert.equal(sameTitleWithoutAuthor("Train by Danny M. Cohen (2015-01-13)", "Train", "Danny M. Cohen"), true);
+  // neither title names the author: left to the other rules ("Der Prozess" ≠ "Prozess" is not decided here)
+  assert.equal(sameTitleWithoutAuthor("Der Prozess", "Prozess", "Franz Kafka"), false);
+  // a title that is only the name says nothing
+  assert.equal(sameTitleWithoutAuthor("Kafka", "Franz Kafka", "Franz Kafka"), false);
+  assert.equal(sameTitleWithoutAuthor("Das Urteil", "Das Tagebuch der Anne Frank", "Anne Frank"), false);
+  const read = readByAuthor([makeBook({ title: "Tagebuch", author: "Anne Frank", shelf: "currently-reading" })]);
+  assert.equal(knownWork({ title: "Das Tagebuch der Anne Frank", author: "Anne Frank" }, read), true);
 });
 
 test("newer books count more (3 years = half as much, never below a fifth)", () => {

@@ -75,6 +75,30 @@ let workLookup = () => "";
 export function setWorkLookup(fn) { workLookup = fn || (() => ""); }
 export const workIdOf = (book) => (book && book.title && book.author ? String(workLookup(candidateKey(book.title, book.author)) || "") : "");
 
+// Title without the author's name and without articles, for books whose title names the author:
+// "Das Tagebuch der Anne Frank" = "Tagebuch" (Anne Frank), "Stefan Zweig: Sternstunden der Menschheit" =
+// "Sternstunden der Menschheit". Only for comparing books by the same author.
+const FILLERS = new Set(["der", "die", "das", "des", "dem", "den", "ein", "eine", "einer", "eines", "von", "vom",
+  "the", "a", "an", "of", "by"]);
+const words = (text) => String(text || "").toLocaleLowerCase("de").normalize("NFC").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+// → { key, named }: key = the remaining words ("" when fewer than 4 letters are left), named = the title contained
+// a part of the author's name
+export function titleWithoutAuthor(title, author) {
+  const name = new Set(words(author));
+  const all = words(shortTitle(String(title || "")));
+  const rest = all.filter((w) => !name.has(w) && !FILLERS.has(w)).join("");
+  return { key: rest.length >= 4 ? rest : "", named: all.some((w) => name.has(w)) };
+}
+
+// Same book by the same author when one of the titles names the author ("Tagebuch" = "Das Tagebuch der Anne Frank").
+// Titles without the name are left to the other rules.
+export function sameTitleWithoutAuthor(a, b, author) {
+  const x = titleWithoutAuthor(a, author);
+  const y = titleWithoutAuthor(b, author);
+  return Boolean(x.key && x.key === y.key && (x.named || y.named));
+}
+
 // Core of the title: without subtitle and additions like "oder Der Wal", "; or, The Whale", "(Roman)"
 export function coreTitle(title) {
   const main = String(title || "").split(/\s*[:;(]\s*|\s+[-–—]\s+|,?\s+(?:oder|or)[\s,]/i)[0];
@@ -104,6 +128,7 @@ export function findWork(candidate, byAuthor) {
     if (original && (original === other || original === otherOriginal)) return true;
     if (otherOriginal && otherOriginal === core) return true;
     if (core.length >= 5 && other.length >= 5 && (core.startsWith(other) || other.startsWith(core))) return true;
+    if (sameTitleWithoutAuthor(candidate.title, b.title, candidate.author || b.author)) return true;
     return Boolean(candidate.year && b.year && candidate.year === b.year);
   }) || null;
 }

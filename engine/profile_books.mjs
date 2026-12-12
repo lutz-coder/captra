@@ -3,8 +3,18 @@
 
 import { titleKey } from "../public/js/data/books.js";
 import { candidateKey } from "../public/js/stats/recommend.js";
+import { PROFILES_KEY } from "../server/permissions.js";   // the profile list the app syncs (rows {id, name, …})
 
 export { liveData, prepareBooks, profileSettings } from "../public/js/stats/profile_books.js";
+
+// Profiles to compute: those with an uploaded file (table book_updates) plus every profile in the app's list, so a
+// new profile without any import gets suggestions from the next run on. entries: readEntries() of server/store.js
+export function engineProfiles(uploaded, entries) {
+  let rows = [];
+  try { rows = JSON.parse((entries[PROFILES_KEY] && entries[PROFILES_KEY].v) || "[]"); } catch { rows = []; }
+  const listed = (Array.isArray(rows) ? rows : []).map((r) => String((r && r.id) || "")).filter((id) => /^[a-z0-9-]{1,60}$/.test(id));
+  return [...new Set([...uploaded, ...listed])];
+}
 
 // Books on the live shelf (Goodreads widget) that are not in the export yet. The widget knows no author: it comes
 // from the page count lookup of the app (settings.live_info). Without an author they wait for the next run.

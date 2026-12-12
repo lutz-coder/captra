@@ -444,3 +444,27 @@ test("live shelf of a friend: titles without an author go to the lookup, its ans
   assert.deepEqual(titlesWithoutAuthor(raw, raw[0].data.books, byTitle), []);
   assert.deepEqual(liveBooks(raw, byTitle), [{ title: "Neu ohne Autor", author: "Jemand" }]);
 });
+
+test("a profile without any upload (only in the profile list) still gets an input file for Python", async () => {
+  const db = await filledDb();
+  await writeEntries(db, [{ key: "lesestatistik_profiles", value: JSON.stringify([{ id: PROFILE, name: "Eins" }, { id: "person-2-c3d4", name: "Zwei" }]), t: 1 }]);
+  const outputDir = await mkdtemp(join(tmpdir(), "engine-"));
+  await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {}, outputDir });
+  assert.deepEqual((await readdir(outputDir)).sort(), [`${PROFILE}.json`, "person-2-c3d4.json"]);
+  const empty = JSON.parse(await readFile(join(outputDir, "person-2-c3d4.json"), "utf8"));
+  assert.equal(empty.books.length, 0);
+});
+
+test("a profile the engine has not computed yet gets the start suggestions, its own lanes win later", async () => {
+  const db = fakeD1();
+  assert.equal(await readEngineState(db, "person-3-e5f6"), null, "before any run: nothing");
+  await db.prepare("CREATE TABLE IF NOT EXISTS rec_lanes (profile TEXT PRIMARY KEY, computed INTEGER NOT NULL, data TEXT NOT NULL)").run();
+  await db.prepare("INSERT INTO rec_lanes (profile, computed, data) VALUES (?, ?, ?)").bind("_start", 7, JSON.stringify({ lanes: [{ id: "new", books: [] }], start: true })).run();
+  const fresh = await readEngineState(db, "person-3-e5f6");
+  assert.equal(fresh.computed, 7);
+  assert.equal(fresh.data, null, "the app still looks things up itself");
+  assert.equal(fresh.lanes.start, true);
+  await db.prepare("INSERT INTO engine_state (profile, computed, training, hardcover, report) VALUES (?, ?, ?, ?, ?)").bind("person-3-e5f6", 9, "{}", "{}", "{}").run();
+  await db.prepare("INSERT INTO rec_lanes (profile, computed, data) VALUES (?, ?, ?)").bind("person-3-e5f6", 9, JSON.stringify({ lanes: [{ id: "friends", books: [] }] })).run();
+  assert.equal((await readEngineState(db, "person-3-e5f6")).lanes.start, undefined, "own lanes after the first run");
+});

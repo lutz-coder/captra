@@ -50,6 +50,7 @@ import { VERSION } from "./version.js";
 import * as timelinePage from "./ui/pages/timeline.js";
 import * as wishes from "./ui/wishes.js";
 import * as installHelp from "./ui/install_help.js";
+import * as startCard from "./ui/start_card.js";
 
 export { VERSION } from "./version.js";
 
@@ -94,11 +95,12 @@ async function openApp() {
   profiles.renderAvatar();
   reactions.renderBadge();
   reactions.load(true);   // likes and comments for the dot on the profile picture
-  router.showPage(state.books.length ? "overview" : "data");
+  // an empty profile starts on Vorschläge: search and the first suggestions are there
+  router.showPage(state.books.length ? "overview" : "recs");
   const fresh = await bookData.fetchBooks();
   if (fresh) {
     redraw();
-    if (state.page === "data" && state.books.length) router.showPage("overview");
+    if (state.page === "recs" && state.books.length) router.showPage("overview");
   } else if (state.booksError) {
     router.renderCurrentPage();   // show the hint "Server nicht erreichbar"
   }
@@ -110,7 +112,7 @@ async function openApp() {
   if (state.page === "overview" && engineState.lanes()) router.renderCurrentPage();
   // a profile with only the Goodreads link (no export, 4.14): its books come from the widgets, then the overview
   const firstLive = refreshLive(false).then(() => {
-    if (state.page === "data" && state.books.length && !state.exportBooks.length) router.showPage("overview");
+    if (state.page === "recs" && state.books.length && !state.exportBooks.length) router.showPage("overview");
   });
   if (engineState.fresh()) newOrigins();
   else {
@@ -209,6 +211,7 @@ async function start() {
   progressSheet.setup();
   wishes.setup();         // "Wunsch senden" in the profile menu, Einstellungen → Wünsche
   installHelp.setup();    // home-screen steps in "So funktioniert captra"
+  startCard.setup();      // "Willkommen bei captra" while a profile has no books
   profiles.setup();
   accessPage.setup();     // Settings → Access, sign-out
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)

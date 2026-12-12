@@ -101,8 +101,8 @@ def _calculation(lane, before_books, shelf_, today):
         return series_continue(before_books, shelf_)
     if lane == "friends":
         return friends_love(before_books, shelf_)
-    if not before_books:
-        return None
+    if not before_books and lane not in ("new", "klassiker"):
+        return None   # without books of your own only what is well known: new and popular, classics (by fame)
     if lane == "authors":   # only authors you like on average (not all you know)
         p = authors_new(before_books, shelf_, None)
         return np.where(np.nan_to_num(p, nan=0) >= LIKED - 0.25, p, np.nan)
@@ -240,6 +240,27 @@ def lanes(inp, content=None, friends=None, time_travel=None):
             "spotify": spotify,   # {key: estimated stars} (ui/pages/recs.js sorts the Spotify row by it)
             "fits": fit_check(inp, content, before_books),
             "profile": reading_profile(before_books)}
+
+
+START_PROFILE = "_start"   # row in rec_lanes for profiles the engine has not computed yet (server/engine_state.js)
+
+
+def start_lanes(inputs, content=None, friends=None):
+    """Suggestions for a brand-new profile, before its first run: the lanes of a profile without books (friends'
+    favourites, new and popular, classics by fame) over the pool and catalog of all profiles. Nobody's wish list,
+    Spotify playlists or buttons go in."""
+    candidates, seen = [], set()
+    for e in inputs:
+        for k in e.get("candidates") or []:
+            if k.get("source") in ("tbr", "spotify") or k.get("saved") or k["key"] in seen:
+                continue
+            seen.add(k["key"])
+            candidates.append(k)
+    first = inputs[0]
+    inp = {"profile": START_PROFILE, "today": first.get("today"), "axes": first.get("axes"), "tags": first.get("tags"),
+           "books": [], "candidates": candidates, "feedback": [], "series_only": first.get("series_only")}
+    w = lanes(inp, content, friends, None)
+    return {"lanes": w["lanes"], "candidates": w["candidates"], "start": True}
 
 
 # ------------------------------------------------------------ Save and report

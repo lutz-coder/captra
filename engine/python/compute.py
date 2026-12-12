@@ -29,7 +29,7 @@ from content import WITHOUT_TEXT, fetch as fetch_content  # noqa: E402
 from time_travel import friends_list, time_travel  # noqa: E402
 from patterns import buttons, mood, tempo  # noqa: E402
 from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
-from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, PER_LANE  # noqa: E402
+from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, start_lanes, START_PROFILE, PER_LANE  # noqa: E402
 from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
 from connection import d1  # noqa: E402
 import choice_test  # noqa: E402
@@ -461,6 +461,12 @@ def main(folder):
         results.append(result)
         stored = save(result)
         public_log(f"Profile {len(results)}: {'error' if result.get('note', '').startswith('Fehler') else 'done'}{', saved' if stored else ''}")
+    try:   # suggestions for profiles created after this run (lanes.py start_lanes), until their own first run
+        start = start_lanes(inputs, content, [f for f in inputs if rated_books(f) >= 20])
+        stored = save_lanes(d1, START_PROFILE, start)
+        public_log(f"Start suggestions: {sum(len(w['books']) for w in start['lanes'])} books{', saved' if stored else ''}")
+    except Exception as error:
+        public_log(f"Start suggestions failed: {type(error).__name__}")
     text = report(results)
     if choice_test.enabled():   # test for the report only: how you pick books (choice_test.py), largest profile
         largest_inp = max(inputs, key=rated_books)

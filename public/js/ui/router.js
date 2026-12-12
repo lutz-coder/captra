@@ -29,6 +29,9 @@ export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", da
 // "formats:language" = sort languages (pages/formats.js), back to "Sprachen"
 const BACK_TO = { news: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
 
+// Pages that also work without books: settings (import) and Vorschläge (search, suggestions for new profiles)
+const OPEN_PAGES = new Set(["data", "recs"]);
+
 export function register(name, render) {
   renderers.set(name, render);
 }
@@ -80,7 +83,7 @@ export function showPage(name, view = "main") {
 export function renderCurrentPage() {
   document.body.classList.toggle("has-data", state.books.length > 0);
   const render = renderers.get(state.page);
-  if (render && (state.books.length || state.page === "data")) {
+  if (render && (state.books.length || OPEN_PAGES.has(state.page))) {
     safely(`Seite ${state.page}`, render, document.getElementById(`page-${state.page}`));
   }
 }

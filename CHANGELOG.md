@@ -3,6 +3,18 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.18 (December 2026)
+- New profiles without any import are usable right away: Vorschläge works without books (search to add the first
+  ones, lanes), and Übersicht and Vorschläge show a "Willkommen bei captra" card with the three ways in (search and
+  add, Goodreads export, Reado file). An empty profile opens on Vorschläge.
+- Start suggestions: every engine run also stores lanes for a profile without books (`rec_lanes` row `_start`):
+  the other profiles' 4–5 star books, new and popular books, and well-known classics, ranked by fame. A profile the
+  engine has not computed yet gets them from `/api/engine_state` until its own first run.
+- The engine also computes profiles that never uploaded a file (taken from the profile list), so empty and app-only
+  profiles get their own lanes. Without own books only the friends, new and classics lanes run.
+- A classic's reason no longer ends in a stray comma when no favourite is similar.
+- The note "Titel und Spotify auf Deutsch/Englisch (Filter)" under the lanes is gone.
+
 ## 4.17 (December 2026)
 - Wishes: "Wunsch senden" in the profile menu opens a small window for change wishes and bug reports. Each wish is
   stored with the page it came from and the app version (`wishes` table, `/api/wishes`) and posted to a Discord

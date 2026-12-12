@@ -107,5 +107,5 @@ def reason(lane, e, before_books, authors, last):
     if lane == "klassiker":
         origin = e.get("origin", "")
         topic = origin[len("Vorrat: "):] if origin.startswith("Vorrat: ") and origin not in TRENDING_SOURCES else ""
-        return (f"{topic}, " if topic else "Klassiker, ") + (f"ähnlich wie {_how(near[:1])}" if near else "")
+        return ", ".join(x for x in (topic or "Klassiker", f"ähnlich wie {_how(near[:1])}" if near else "") if x)
     return f"ähnlich wie {_how(near)}" if near else ""

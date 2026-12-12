@@ -46,6 +46,18 @@ async function readData(db, profile) {
 
 const parse = (text, fallback) => { try { return JSON.parse(text); } catch { return fallback; } };
 
+// Suggestions for a profile the engine has not computed yet (engine/python/lanes.py start_lanes, row "_start")
+export const START_PROFILE = "_start";
+
+async function readLanes(db, profile) {
+  try {
+    const w = await db.prepare("SELECT computed, data FROM rec_lanes WHERE profile = ?").bind(profile).first();
+    return w ? { computed: w.computed, ...parse(w.data, {}) } : null;
+  } catch {
+    return null;   // exists only after the engine's first run
+  }
+}
+
 export async function readEngineState(db, profile) {
   let row;
   try {
@@ -53,16 +65,13 @@ export async function readEngineState(db, profile) {
   } catch {
     return null;   // table does not exist yet (before the first deploy)
   }
-  if (!row) return null;
+  // The lanes to new books (engine/python/lanes.py writes them into the table rec_lanes); a new profile gets the
+  // start suggestions until its own first run
+  const lanes = (await readLanes(db, profile)) || (await readLanes(db, START_PROFILE));
+  if (!row) return lanes ? { computed: lanes.computed, training: null, hardcover: {}, report: {}, data: null, lanes } : null;
   let data = null;
   try {
     data = await readData(db, profile);
-  } catch { /* exists only after the engine's first run */ }
-  // The lanes to new books (engine/python/wege.py writes them into the table wege)
-  let lanes = null;
-  try {
-    const w = await db.prepare("SELECT computed, data FROM rec_lanes WHERE profile = ?").bind(profile).first();
-    if (w) lanes = { computed: w.computed, ...parse(w.data, {}) };
   } catch { /* exists only after the engine's first run */ }
   return { computed: row.computed, training: parse(row.training, null), hardcover: parse(row.hardcover, {}), report: parse(row.report, {}), data, lanes };
 }

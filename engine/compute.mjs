@@ -46,7 +46,7 @@ import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
 import { spotifyStep } from "./spotify.mjs";
 import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
-import { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
+import { engineProfiles, profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
 
 // also from here, as before the split
@@ -109,8 +109,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // without AI (for lookups that should only read the tables)
   const cacheOnly = { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
   const { results: profileRows } = await db.prepare("SELECT profile FROM book_updates").all();
-  const profiles = profileRows.map((r) => r.profile);
   const entries = await readEntries(db, 0);
+  // also profiles that never uploaded a file (no books yet, or only entered in the app): they get suggestions too
+  const profiles = engineProfiles(profileRows.map((r) => r.profile), entries);
   const pool = await poolBooks(db);
   report.pool = pool.length;
   // 0a. Catalog. With the Python lookup only in the list run (otherwise twice per night)

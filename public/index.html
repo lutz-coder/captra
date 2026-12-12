@@ -165,7 +165,17 @@
             <ul id="data-status-list"></ul>
           </details>
         </div>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
+        <div class="card start-card empty-hint">
+          <h2>Willkommen bei captra</h2>
+          <p class="card-sub">So kommen deine Bücher in die App:</p>
+          <ul class="start-ways">
+            <li><button type="button" data-start="search"><b>Buch suchen und eintragen</b><small>Gelesen, lese ich gerade oder will ich lesen, mit Sternen</small></button></li>
+            <li><button type="button" data-start="import"><b>Goodreads-Export importieren</b><small>Die CSV-Datei mit allen deinen Büchern</small></button></li>
+            <li><button type="button" data-start="reado"><b>Reado-Datei importieren</b><small>Aus der anderen Lese-App</small></button></li>
+          </ul>
+          <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
+        </div>
 
         <!-- reading goal as a ring (like the activity ring); tapping opens the view "Leseziel" -->
         <button id="goal-ring-card" class="card ring-card needs-data" data-views="main" data-page="overview" data-view="goal" type="button">
@@ -283,7 +293,7 @@
            The tiles open the pages or a view of them (ui/router.js VIEWS). -->
       <section id="page-explore" class="page">
         <h1>Entdecken</h1>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <p class="empty-hint">Noch keine Bücher. Unter Vorschläge suchen und eintragen oder unter Einstellungen importieren.</p>
         <div class="explore-grid needs-data">
           <button class="explore-tile" type="button" data-page="timeline" data-view="main">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4.5" height="9" rx="1.5"/><rect x="9.75" y="6" width="4.5" height="15" rx="1.5"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.5"/></svg></span>
@@ -389,7 +399,7 @@
       <section id="page-timeline" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Verlauf</h1>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <p class="empty-hint">Noch keine Bücher. Unter Vorschläge suchen und eintragen oder unter Einstellungen importieren.</p>
         <div class="filter-slot"></div>
         <div class="controls needs-data">
           <div class="segmented" data-views="main formats language">
@@ -482,7 +492,7 @@
         <h1 data-view-title>Erscheinungsjahr</h1>
         <p class="lead" data-views="main"></p>
         <p class="lead" data-views="places"></p>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <p class="empty-hint">Noch keine Bücher. Unter Vorschläge suchen und eintragen oder unter Einstellungen importieren.</p>
         <div class="filter-slot"></div>
         <p id="published-empty" class="note" hidden>Im gewählten Zeitraum gibt es keine passenden Bücher.</p>
 
@@ -537,7 +547,17 @@
       <section id="page-recs" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Vorschläge</h1>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
+        <div class="card start-card empty-hint">
+          <h2>Willkommen bei captra</h2>
+          <p class="card-sub">So kommen deine Bücher in die App:</p>
+          <ul class="start-ways">
+            <li><button type="button" data-start="search"><b>Buch suchen und eintragen</b><small>Gelesen, lese ich gerade oder will ich lesen, mit Sternen</small></button></li>
+            <li><button type="button" data-start="import"><b>Goodreads-Export importieren</b><small>Die CSV-Datei mit allen deinen Büchern</small></button></li>
+            <li><button type="button" data-start="reado"><b>Reado-Datei importieren</b><small>Aus der anderen Lese-App</small></button></li>
+          </ul>
+          <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
+        </div>
 
         <!-- Only the engine computes (Python, engine/python/wege.py), the page displays
              (pages/recs.js). Filter: genres only. Until the sheet is opened, the content waits here, hidden. -->
@@ -555,7 +575,7 @@
         </div>
 
         <!-- search books (Hardcover, Open Library) and add them in the app (ui/book_search.js) -->
-        <div id="book-search" class="book-search needs-data" data-views="main">
+        <div id="book-search" class="book-search" data-views="main">
           <input id="book-search-input" type="search" placeholder="Buch oder Autor:in suchen" autocomplete="off" enterkeyhint="search">
           <!-- recent searches (tap searches again, x removes), hits in your books and online -->
           <ul id="book-search-recent" class="search-recent" hidden></ul>
@@ -567,14 +587,14 @@
         </div>
 
         <!-- at the very top "Will ich lesen" (wish list and saved suggestions, one list since 4.5), sorted by the engine -->
-        <section id="recs-stack-card" class="genre-row weg merk needs-data" data-views="main" hidden>
+        <section id="recs-stack-card" class="genre-row weg merk" data-views="main" hidden>
           <h2 class="section-title"><button type="button" class="section-link" data-recs-list="saved">Will ich lesen<span id="recs-stack-count" class="fold-count" hidden></span><span class="chev"></span></button></h2>
           <ol id="recs-stack" class="recs-row"></ol>
         </section>
 
         <!-- the lanes to new books (pages/recs.js drawWege), with "Mehr" (own page) -->
-        <div id="recs-lanes" class="genre-rows lanes needs-data" data-views="main" hidden></div>
-        <p id="recs-empty" class="note needs-data" data-views="main" hidden></p>
+        <div id="recs-lanes" class="genre-rows lanes" data-views="main" hidden></div>
+        <p id="recs-empty" class="note" data-views="main" hidden></p>
 
         <!-- from the saved list, what the estimate puts clearly below your average (last section above the grey part) -->
         <section id="recs-notmore-card" class="genre-row weg needs-data" data-views="main" hidden>
@@ -628,7 +648,7 @@
           <p id="taste-note" class="note"></p>
         </div>
 
-        <div class="card needs-data recs-about" data-views="main">
+        <div class="card recs-about" data-views="main">
           <h2>Über die Vorschläge</h2>
           <p id="recs-source" class="note recs-source"></p>
         </div>
@@ -639,7 +659,7 @@
       <section id="page-authors" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1 data-view-title>Autor:innen</h1>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <p class="empty-hint">Noch keine Bücher. Unter Vorschläge suchen und eintragen oder unter Einstellungen importieren.</p>
         <div class="filter-slot"></div>
         <div class="controls needs-data" data-views="main">
           <div class="segmented">
@@ -707,7 +727,7 @@
         <button class="view-back" type="button" hidden>‹ <span>Buch &amp; Hörbuch</span></button>
         <h1>Buch oder Hörbuch?</h1>
         <p class="lead">Gelesen oder gehört? Goodreads kennt nur die gewählte Ausgabe.</p>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <p class="empty-hint">Noch keine Bücher. Unter Vorschläge suchen und eintragen oder unter Einstellungen importieren.</p>
         <div class="kpis format-kpis needs-data">
           <div class="kpi"><b id="fmt-book">0</b><span>als Buch</span></div>
           <div class="kpi"><b id="fmt-audio">0</b><span>als Hörbuch</span></div>
@@ -764,7 +784,7 @@
       <section id="page-recap" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
         <h1>Rückblick</h1>
-        <p class="empty-hint">Noch keine Daten. CSV unter Einstellungen importieren.</p>
+        <p class="empty-hint">Noch keine Bücher. Unter Vorschläge suchen und eintragen oder unter Einstellungen importieren.</p>
         <div class="controls needs-data">
           <label class="field"><span>Zeitraum</span><select id="recap-select"></select></label>
         </div>

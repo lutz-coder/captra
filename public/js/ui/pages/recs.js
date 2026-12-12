@@ -68,6 +68,7 @@ function draw() {
   const empty = el("recs-empty");
   empty.hidden = hasLanes;
   empty.textContent = data ? "Gerade keine Wege (alle Bücher ausgeblendet oder schon bekannt)."
+    : !state.books.length ? "Deine ersten Vorschläge kommen mit dem nächsten Rechenlauf (spätestens nachts). Bis dahin oben ein Buch suchen."
     : "Noch nichts vom Rechenwerk da. Es rechnet jede Nacht, oder unten auf „Jetzt neu berechnen“ tippen.";
   drawCheck(data);
   drawProfile(data);
@@ -147,8 +148,9 @@ function drawLanes(data) {
   const lanes = data.lanes.map((w) => ({ ...w, all_items: laneBooks(w, genres, hidden) })).filter((w) => w.all_items.length);
   addOtherBooks(data.lanes.flatMap((w) => [...w.books, ...(w.more || [])].map(otherBook)));
   lanesShown = lanes;
-  const filter = (genres.length ? `<p class="note">Nur ${esc(genres.map((g) => GENRES.find(([id]) => id === g)?.[1] || g).join(", "))} (Filter).</p>` : "")
-    + (recLang() === "de" ? '<p class="note">Titel und Spotify auf Deutsch (Filter).</p>' : recLang() === "en" ? '<p class="note">Titel und Spotify auf Englisch (Filter).</p>' : "")
+  // a profile without its own engine run yet gets the start suggestions (engine/python/lanes.py start_lanes)
+  const start = data.start ? '<p class="note">Start-Vorschläge: was gerade beliebt ist und was andere hier mögen. Ab dem nächsten Rechenlauf passend zu dir.</p>' : "";
+  const filter = start + (genres.length ? `<p class="note">Nur ${esc(genres.map((g) => GENRES.find(([id]) => id === g)?.[1] || g).join(", "))} (Filter).</p>` : "")
     + (settings.rec_audio ? '<p class="note">Nur Bücher, die es gratis als Hörbuch auf Spotify gibt (Filter).</p>' : "");
   const head = '<div class="recs-filter-bar lanes-bar">'
     + '<button type="button" class="recs-filter-btn" data-wege-filter><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>'

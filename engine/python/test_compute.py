@@ -795,3 +795,39 @@ class FamousFirst(unittest.TestCase):
         self.assertFalse(old["trending"])
         self.assertNotIn("gerade viel gelesen", reason("new", old, [], {}, []))
         self.assertTrue(reason("new", now, [], {}, []).startswith("gerade viel gelesen · erschienen 2025"))
+
+
+class EmptyProfile(unittest.TestCase):
+    """A profile without books of its own still gets lanes: friends' favourites, new and popular, classics."""
+
+    def test_lanes_without_own_books(self):
+        from lanes import lanes
+        e = inp(0)
+        e["candidates"] = [{"key": f"n{i}", "work": f"n{i}", "title": f"Neu {i}", "author": f"Neue {i}", "source": "catalog", "series_ok": True,
+                            "year": 2026, "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 10 * (i + 1)}} for i in range(5)] \
+            + [{"key": f"c{i}", "work": f"c{i}", "title": f"Klassiker {i}", "author": f"Alt {i}", "source": "catalog", "klassiker": True,
+                "series_ok": True, "year": 1850 + i, "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 100 * (i + 1)}} for i in range(5)]
+        friend = {"profile": "person-2-aprg", "books": [{"key": "f1", "work": "f1", "title": "Liebling", "author": "M", "shelf": "read", "stars": 5,
+                                                     "date_read": "2026-01-01", "dna": {"axes": [2] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}}]}
+        w = lanes(e, None, [friend], None)
+        by_lane = {lane["id"]: lane["books"] for lane in w["lanes"]}
+        self.assertEqual(set(by_lane), {"friends", "new", "klassiker"})
+        self.assertEqual(by_lane["klassiker"][0]["key"], "c4", "the best known classic first")
+        self.assertEqual(by_lane["new"][0]["key"], "n4", "the most read new book first")
+        self.assertTrue(all(b["reason"] and not b["reason"].endswith(", ") for books in by_lane.values() for b in books))
+
+    def test_start_lanes_for_new_profiles(self):
+        from lanes import start_lanes
+        a = inp(30)
+        a["candidates"] = [{"key": "wish", "work": "wish", "title": "Wunsch", "author": "W", "source": "tbr", "series_ok": True, "year": 2026,
+                            "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 999}},
+                           {"key": "n1", "work": "n1", "title": "Neu", "author": "N", "source": "catalog", "series_ok": True, "year": 2026,
+                            "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}}]
+        for b in a["books"]:
+            b["key"] = b["work"] = f"b{b['id']}"
+        s = start_lanes([a], None, [a])
+        self.assertTrue(s["start"])
+        keys = {b["key"] for w in s["lanes"] for b in w["books"]}
+        self.assertIn("n1", keys)
+        self.assertNotIn("wish", keys, "nobody's wish list")
+        self.assertTrue(any(w["id"] == "friends" for w in s["lanes"]), "favourites of the other profiles")

@@ -97,3 +97,9 @@ test("a JSON rename that found nothing left is marked done and skipped from then
   assert.deepEqual(await migrate(db), []);
   assert.equal(updates(), 0);
 });
+
+test("schema: briefs can be looked up by work through an index (no full table read)", async () => {
+  const db = fakeD1();
+  const plan = db.raw.prepare("EXPLAIN QUERY PLAN SELECT work, data FROM book_briefs WHERE work IN (?, ?)").all("a", "b");
+  assert.ok(plan.some((row) => /book_briefs_work/.test(row.detail)), JSON.stringify(plan));
+});

@@ -50,6 +50,9 @@ each version is one commit with a matching tag. Patch versions are folded into t
   full run.
 - Migrations: a JSON rename that finds nothing left is marked done (`migrations_done`) and skipped from then on,
   instead of reading every row of its table on every deploy and engine run.
+- Fewer rows read, found with Cloudflare's query statistics: an index on `book_briefs.work` (the engine looks up
+  briefs by work; each such query read the whole table), and the catalog counts what an insert added from the
+  insert itself instead of counting the whole catalog before and after.
 - A Python test that should run without a database no longer reaches the real one when the workflow has its
   credentials set (it failed the deploy while the day limit was used up).
 - More tests found with a mutation test (Stryker, not part of the repo): routes for admin, demo and members, editing

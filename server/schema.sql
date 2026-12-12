@@ -265,6 +265,8 @@ CREATE TABLE IF NOT EXISTS book_briefs (
   tries   INTEGER NOT NULL,      -- how often asked (the AI did not know it: at most twice)
   checked INTEGER NOT NULL
 );
+-- the engine reads briefs by work (engine/python/content.py); without it every such query read the whole table
+CREATE INDEX IF NOT EXISTS book_briefs_work ON book_briefs (work);
 
 -- A work = a book in all languages (server/works.js).
 CREATE TABLE IF NOT EXISTS works (

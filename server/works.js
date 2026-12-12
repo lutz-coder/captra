@@ -170,10 +170,10 @@ export const isTrending = (trending) => (c) => Boolean(trending && (trending.key
 
 async function insert(db, books, source, now) {
   if (!books.length) return 0;
-  const before = (await db.prepare("SELECT COUNT(*) AS n FROM catalog").first()).n;
-  await db.batch(books.map((b) => db.prepare("INSERT OR IGNORE INTO catalog (key, title, author, year, source, created) VALUES (?, ?, ?, ?, ?, ?)")
+  // the rows each insert added (meta.changes), not COUNT(*) before and after: that reads the whole catalog twice
+  const results = await db.batch(books.map((b) => db.prepare("INSERT OR IGNORE INTO catalog (key, title, author, year, source, created) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(candidateKey(b.title, b.author), b.title, b.author, b.year || 0, b.source || source, now)));
-  return (await db.prepare("SELECT COUNT(*) AS n FROM catalog").first()).n - before;
+  return (results || []).reduce((n, r) => n + (Number(r && r.meta && r.meta.changes) || 0), 0);
 }
 
 // Books for a topic from the AI. Original titles go straight into book_facts (then the Hardcover search knows them).

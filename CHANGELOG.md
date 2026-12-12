@@ -50,6 +50,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
   full run.
 - Migrations: a JSON rename that finds nothing left is marked done (`migrations_done`) and skipped from then on,
   instead of reading every row of its table on every deploy and engine run.
+- A Python test that should run without a database no longer reaches the real one when the workflow has its
+  credentials set (it failed the deploy while the day limit was used up).
 - More tests found with a mutation test (Stryker, not part of the repo): routes for admin, demo and members, editing
   profiles, the shared list of profiles, invites, the demo password, closed login paths, the secret length and
   renamed JSON fields in migrations.

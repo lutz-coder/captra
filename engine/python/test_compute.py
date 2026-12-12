@@ -536,8 +536,13 @@ class Tests(unittest.TestCase):
         self.assertEqual(clean_title("1984"), "1984")
 
     def test_brief_texts_without_database(self):
+        import os
+        import unittest.mock
         from content import fetch
-        vectors, pending, problem = fetch([{"key": "a", "title": "A", "author": "B"}])
+        # without credentials even where the workflow sets them (Deploy, Engine): a test never asks the real database
+        without = {k: v for k, v in os.environ.items() if k not in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "D1_DATABASE_ID", "GEMINI_API_KEY")}
+        with unittest.mock.patch.dict(os.environ, without, clear=True):
+            vectors, pending, problem = fetch([{"key": "a", "title": "A", "author": "B"}])
         self.assertEqual(vectors, {})
 
 

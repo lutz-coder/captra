@@ -19,9 +19,24 @@ function headers(env) {
   };
 }
 
-// → { ok, error? }
-export async function startEngine(env, { fetchFn = fetch } = {}) {
+// Members wait this long after the last run started (each run reads D1 rows, free tier 5 million a day);
+// the admin can always start one
+export const MEMBER_PAUSE_MINUTES = 30;
+
+// Not now for this user? → the reason, or "" (admin, or no run lately)
+export async function memberPause(env, user, { fetchFn = fetch, now = Date.now() } = {}) {
+  if (!user || user.role === "admin") return "";
+  const last = await engineStatus(env, { fetchFn }).catch(() => ({}));
+  if (last.status === "queued" || last.status === "in_progress") return "Das Rechenwerk rechnet gerade schon";
+  const wait = Math.ceil((last.started + MEMBER_PAUSE_MINUTES * 60_000 - now) / 60_000);
+  return last.started && wait > 0 ? `Es hat gerade erst gerechnet, wieder in ${wait} Minuten` : "";
+}
+
+// → { ok, error? }   user: who presses "Jetzt neu berechnen" (members wait MEMBER_PAUSE_MINUTES between runs)
+export async function startEngine(env, { fetchFn = fetch, user = null, now = Date.now() } = {}) {
   if (!engineReady(env)) return { ok: false, ready: false, error: "Das Starten von hier ist noch nicht eingerichtet." };
+  const pause = await memberPause(env, user, { fetchFn, now });
+  if (pause) return { ok: false, ready: true, error: pause };
   const response = await fetchFn(`${API}/repos/${env.ENGINE_REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: "POST",
     headers: { ...headers(env), "Content-Type": "application/json" },

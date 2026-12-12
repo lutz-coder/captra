@@ -5,9 +5,9 @@ import { engineStatus, startEngine } from "../../server/engine_start.js";
 import { scope } from "../../server/scope.js";
 
 export async function onRequestPost(context) {
-  const { env } = scope(context);
+  const { env, data } = scope(context);
   try {
-    return json(200, await startEngine(env));
+    return json(200, await startEngine(env, { user: data.user }));
   } catch (error) {
     return json(200, { ok: false, ready: true, error: `GitHub nicht erreichbar: ${error.message}` });
   }

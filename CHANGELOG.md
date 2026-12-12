@@ -25,6 +25,12 @@ each version is one commit with a matching tag. Patch versions are folded into t
   over the last 150 books (fine themes for at most 300 books per night). New: stars from similar books (the 8 closest
   earlier books by fine themes, by book DNA axes and both, against the plain average), to see whether fine themes
   help the estimate. "5★ against 1★" and the review comparison collect up to 250 books.
+- Hardening after a review of login, permissions and migrations: `server/migrations.js` can now add columns to
+  existing tables (`COLUMN_ADDS`; `schema.sql` only creates missing tables) and reports old and new table both holding
+  data as a warning on the deploy run instead of skipping silently; `DEV_NO_LOGIN` only works on localhost
+  (`devNoLogin` in `server/permissions.js`), so it does nothing should it ever reach Cloudflare; members wait 30
+  minutes between "Jetzt neu berechnen" runs and cannot start one while a run is going (`memberPause` in
+  `server/engine_start.js`), the admin always can.
 
 ## 4.18 (December 2026)
 - New profiles without any import are usable right away: Vorschläge works without books (search to add the first

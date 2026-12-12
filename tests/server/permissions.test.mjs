@@ -12,7 +12,7 @@ import * as me from "../../functions/api/me.js";
 import * as ai from "../../functions/api/ai.js";
 import * as adminInvites from "../../functions/api/admin/invites.js";
 import * as adminUsers from "../../functions/api/admin/users.js";
-import { canEditProfile, checkRoute, filterSyncChanges, mergeOwnProfileRow } from "../../server/permissions.js";
+import { canEditProfile, checkRoute, devNoLogin, filterSyncChanges, mergeOwnProfileRow } from "../../server/permissions.js";
 import { writeEntries } from "../../server/store.js";
 import { account, browser, ORIGIN, setup } from "./login_helpers.mjs";
 
@@ -156,4 +156,19 @@ test("requests from another site are refused", async () => {
   });
   const context = { request, env, data: {}, next: async () => new Response("reached") };
   assert.equal((await middleware.onRequest(context)).status, 403);
+});
+
+test("the preview without login only works on this computer", () => {
+  const on = { DEV_NO_LOGIN: "1" };
+  assert.equal(devNoLogin(on, new URL("http://localhost:8787/api/books")), true);
+  assert.equal(devNoLogin(on, new URL("http://127.0.0.1:8787/api/books")), true);
+  assert.equal(devNoLogin(on, new URL("https://captra.pages.dev/api/books")), false, "online it does nothing");
+  assert.equal(devNoLogin({}, new URL("http://localhost:8787/api/books")), false);
+});
+
+test("DEV_NO_LOGIN set online by mistake still asks for a login", async () => {
+  const env = { DEV_NO_LOGIN: "1", BETTER_AUTH_SECRET: "x".repeat(40) };
+  const request = new Request("https://captra.pages.dev/api/books");
+  const response = await middleware.onRequest({ request, env, data: {}, next: async () => new Response("data") });
+  assert.equal(response.status, 401);
 });

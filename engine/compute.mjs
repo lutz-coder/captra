@@ -518,7 +518,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // --list <file> only writes the list of books for the Python lookup (engine/python/lookup.py)
   const listAt = process.argv.indexOf("--list");
   // bring an older database up to the current table names first (server/migrations.js)
-  migrate(env.DB).then((changes) => { if (changes.length) console.log(`Database migrated: ${changes.length} changes.`); })
+  migrate(env.DB).then((changes) => { for (const change of changes) console.log(`Database migration: ${change}`); })
     .then(() => run(env, { lookups, minutes: Number(process.env.ENGINE_MINUTES) || 40, outputDir: process.env.ENGINE_OUTPUT || "",
     onlyIfNeeded: process.env.ENGINE_ONLY_IF_NEEDED === "1",
     pythonLookups: process.env.ENGINE_LOOKUP === "python", items: listAt > 0 ? process.argv[listAt + 1] || "" : "" }))

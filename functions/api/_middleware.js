@@ -3,7 +3,7 @@
 import { createAuth, currentUser } from "../../server/auth.js";
 import { useGoogleKey } from "../../server/cover_sources.js";
 import { json } from "../../server/http.js";
-import { checkRoute } from "../../server/permissions.js";
+import { checkRoute, devNoLogin } from "../../server/permissions.js";
 
 // The login itself, the invite page and the way back from Spotify's sign-in (server/spotify.js) work without a session
 const PUBLIC = [/^\/api\/auth\//, /^\/api\/invite$/, /^\/api\/spotify\/callback$/];
@@ -25,7 +25,7 @@ export async function onRequest(context) {
 
   let user = null;
   try {
-    user = env.DEV_NO_LOGIN === "1" ? DEV_USER : await currentUser(createAuth(env, request), request);
+    user = devNoLogin(env, url) ? DEV_USER : await currentUser(createAuth(env, request), request);
   } catch (error) {
     console.error("Login could not be checked:", error.message);
   }

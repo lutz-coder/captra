@@ -51,3 +51,22 @@ test("an empty new table made by schema.sql is replaced by the old one with data
 test("a new database needs nothing", async () => {
   assert.deepEqual(await migrate(fakeD1()), []);
 });
+
+test("migrate adds a new column to an existing table, once, and keeps the rows", async () => {
+  const db = fakeD1();
+  db.raw.exec("CREATE TABLE IF NOT EXISTS notes_test (id TEXT PRIMARY KEY); INSERT INTO notes_test VALUES ('a');");
+  const columnAdds = [["notes_test", "language", "TEXT NOT NULL DEFAULT ''"], ["missing_table", "x", "TEXT"]];
+  assert.deepEqual(await migrate(db, { columnAdds }), ["column notes_test.language added"]);
+  assert.deepEqual({ ...(await db.prepare("SELECT id, language FROM notes_test").first()) }, { id: "a", language: "" });
+  assert.deepEqual(await migrate(db, { columnAdds }), [], "the second time nothing");
+});
+
+test("migrate reports old and new table both holding data and leaves both alone", async () => {
+  const db = fakeD1();
+  db.raw.exec(`CREATE TABLE wege (profile TEXT PRIMARY KEY, computed INTEGER, data TEXT); INSERT INTO wege VALUES ('old', 1, '{}');
+    CREATE TABLE IF NOT EXISTS rec_lanes (profile TEXT PRIMARY KEY, computed INTEGER NOT NULL, data TEXT NOT NULL); INSERT INTO rec_lanes VALUES ('new', 2, '{}');`);
+  const done = await migrate(db);
+  assert.ok(done.includes("conflict: tables wege and rec_lanes both hold data, left both as they are"));
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM wege").first()).n, 1);
+  assert.equal((await db.prepare("SELECT profile FROM rec_lanes").first()).profile, "new");
+});

@@ -26,6 +26,10 @@ export function checkRoute(user, method, path) {
   return "";
 }
 
+// The preview without login (scripts/preview.mjs, PREVIEW_NO_LOGIN=1) only on this computer: should DEV_NO_LOGIN ever
+// reach Cloudflare by mistake, it does nothing there (functions/api/_middleware.js)
+export const devNoLogin = (env, url) => env.DEV_NO_LOGIN === "1" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+
 export function canEditProfile(user, profile) {
   if (!user || typeof profile !== "string" || !profile) return false;
   if (user.role === "admin") return true;

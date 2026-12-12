@@ -11,7 +11,7 @@ import { bookKey } from "../../server/places.js";
 import { readEngineState, saveData } from "../../server/engine_state.js";
 import { writeEntries, readEntries } from "../../server/store.js";
 import { remoteD1 } from "../../engine/d1.mjs";
-import { engineStatus, startEngine } from "../../server/engine_start.js";
+import { engineStatus, MEMBER_PAUSE_MINUTES, startEngine } from "../../server/engine_start.js";
 import { mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -245,6 +245,20 @@ test("\"compute now\" starts the workflow on GitHub", async () => {
   const result = await startEngine(env, { fetchFn: failing });
   assert.equal(result.ok, false);
   assert.match(result.error, /401/);
+});
+
+test("\"compute now\": members wait between runs, the admin never", async () => {
+  const env = { GITHUB_ENGINE_TOKEN: "t", ENGINE_REPO: "name/captra" };
+  const started = Date.parse("2026-12-01T20:00:00Z");
+  const github = (status) => async (url, init = {}) => (init.method === "POST" ? new Response(null, { status: 204 })
+    : new Response(JSON.stringify({ workflow_runs: [{ status, conclusion: "", created_at: "2026-12-01T20:00:00Z", updated_at: "2026-12-01T20:01:00Z" }] }), { status: 200 }));
+  const member = { role: "member" };
+  const admin = { role: "admin" };
+  const soon = started + 10 * 60_000;
+  assert.equal((await startEngine(env, { fetchFn: github("completed"), user: member, now: soon })).error, "Es hat gerade erst gerechnet, wieder in 20 Minuten");
+  assert.equal((await startEngine(env, { fetchFn: github("in_progress"), user: member, now: soon })).error, "Das Rechenwerk rechnet gerade schon");
+  assert.equal((await startEngine(env, { fetchFn: github("completed"), user: member, now: started + MEMBER_PAUSE_MINUTES * 60_000 })).ok, true);
+  assert.equal((await startEngine(env, { fetchFn: github("in_progress"), user: admin, now: soon })).ok, true, "the admin can always start");
 });
 
 test("the engine writes one input file per profile for Python", async () => {

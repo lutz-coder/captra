@@ -2,6 +2,8 @@
 //
 // Version 4.0 renamed tables, columns and a few JSON fields from German to English. migrate() renames them in place,
 // so no data is lost. It is safe to run any number of times: every step first checks whether it is still needed.
+// New columns on tables that already exist go into COLUMN_ADDS: server/schema.sql only creates missing tables
+// (CREATE TABLE IF NOT EXISTS), so a column added there alone would never reach the online database.
 // It runs before server/schema.sql on every deploy (.github/workflows/deploy.yml) and at the start of every engine
 // run (engine/compute.mjs), so whichever comes first does the work.
 
@@ -37,6 +39,11 @@ export const COLUMN_RENAMES = [
   ["book_updates", "stand", "updated"],
 ];
 
+// New columns on existing tables: [table, column, definition]. SQLite adds a column only without PRIMARY KEY or
+// UNIQUE, and NOT NULL only with a DEFAULT, e.g. ["books", "language", "TEXT NOT NULL DEFAULT ''"].
+// Put the same column into the table's CREATE TABLE in server/schema.sql for new databases.
+export const COLUMN_ADDS = [];
+
 // JSON fields inside stored rows: [table, column, old path, new path]
 export const JSON_RENAMES = [
   ["book_briefs", "data", "$.quellen", "$.sources"],
@@ -64,15 +71,21 @@ async function rowCount(db, table) {
   return row ? Number(row.n) : 0;
 }
 
-// → list of what was changed (empty when the database is already up to date)
-export async function migrate(db) {
+// A step that was left alone because a person has to look at it (starts with this word, see scripts/migrate_remote.mjs)
+export const CONFLICT = "conflict:";
+
+// → list of what was changed (empty when the database is already up to date), plus CONFLICT lines
+export async function migrate(db, { columnAdds = COLUMN_ADDS } = {}) {
   const done = [];
   let existing = await tables(db);
   for (const [from, to] of TABLE_RENAMES) {
     if (!existing.has(from)) continue;
     // schema.sql may already have created the new table empty: then the old one with the data wins
     if (existing.has(to)) {
-      if (await rowCount(db, to)) continue;   // both have data: leave it alone, something unexpected happened
+      if (await rowCount(db, to)) {   // both have data: leave it alone, something unexpected happened
+        done.push(`${CONFLICT} tables ${from} and ${to} both hold data, left both as they are`);
+        continue;
+      }
       await db.prepare(`DROP TABLE ${to}`).run();
     }
     await db.prepare(`ALTER TABLE ${from} RENAME TO ${to}`).run();
@@ -85,6 +98,12 @@ export async function migrate(db) {
     if (!cols.has(from) || cols.has(to)) continue;
     await db.prepare(`ALTER TABLE ${table} RENAME COLUMN ${from} TO ${to}`).run();
     done.push(`column ${table}.${from} → ${to}`);
+  }
+  for (const [table, column, definition] of columnAdds) {
+    if (!existing.has(table)) continue;   // schema.sql creates the table with the column
+    if ((await columns(db, table)).has(column)) continue;
+    await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();
+    done.push(`column ${table}.${column} added`);
   }
   for (const [table, column, from, to] of JSON_RENAMES) {
     if (!existing.has(table)) continue;

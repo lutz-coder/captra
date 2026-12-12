@@ -1535,4 +1535,9 @@ export const EN = {
   "Kandidaten im letzten Rechenlauf: {n1}": "Candidates in the last engine run: {n1}",
   "{t1}: {t2}× so viele Treffer wie Zufall": "{t1}: {t2}× as many hits as random",
   "{t1}: noch nicht gemessen": "{t1}: not measured yet",
+  // 4.19: members wait between engine runs (server/engine_start.js)
+  "Das Rechenwerk rechnet gerade schon": "The engine is already running",
+  "Es hat gerade erst gerechnet, wieder in {n1} Minuten": "It just ran, again in {n1} minutes",
+  "Ließ sich nicht starten (Das Rechenwerk rechnet gerade schon).": "Couldn't start (the engine is already running).",
+  "Ließ sich nicht starten (Es hat gerade erst gerechnet, wieder in {n1} Minuten).": "Couldn't start (it just ran, again in {n1} minutes).",
 };

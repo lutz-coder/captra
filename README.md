@@ -217,15 +217,17 @@ python -m unittest discover -s engine/python -p "test_*.py"   # Python engine (a
 ```
 
 Test files are named by topic (`forecast`, `series`, `works`, `briefs`, `permissions` …), so the tests for one part
-of the app are in one place. The structure tests also check that every JS and CSS file is listed in `sw.js`, that every `import` points to a
+of the app are in one place. The structure tests also check that the file list in `sw.js` matches the real JS and CSS files, that all version numbers agree, that every `import` points to a
 real file and that there are no empty or duplicate folders.
 
 ## Making a change
 
 1. Change it and look at it with `npm start` (desktop and phone width).
-2. New JS or CSS file? Add it to `APP_FILES` in `public/sw.js` (CSS also to `index.html`).
+2. New CSS file? Link it in `index.html`.
 3. `npm test`
-4. Raise `VERSION` in `public/sw.js` and `public/js/version.js`, so installed apps fetch the new files.
+4. `npm run bump X.Y.Z`: sets the version in `public/sw.js`, `public/js/version.js`, `package.json` and
+   `package-lock.json` (a new version makes installed apps fetch the new files) and rewrites the service worker's
+   file list from `public/js` and `public/css`.
 5. Note it in `CHANGELOG.md`.
 6. Commit and push to `main` (one commit per version, with a tag).
 

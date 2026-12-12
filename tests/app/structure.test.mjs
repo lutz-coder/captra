@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
+import { appCodeFiles, withAppFiles, withVersion } from "../../scripts/version.mjs";
 import { fileURLToPath } from "node:url";
 import { makeBook, READ, READING, TO_READ, withoutEdition, DNF } from "../../public/js/data/books.js";
 import { highlights } from "../../public/js/stats/highlights.js";
@@ -305,4 +306,24 @@ test("no real names in the repository", { skip: !existsSync(join(ROOT, ".private
     for (const name of names) if (words.has(name)) found.push(`${relative(ROOT, path)}: ${name}`);
   }
   assert.deepEqual(found, []);
+});
+
+test("sw.js, version.js, package.json and package-lock.json carry the same version", () => {
+  const sw = readPublic("sw.js").match(/const VERSION = "([^"]+)"/)[1];
+  const app = readPublic("js/version.js").match(/export const VERSION = "([^"]+)"/)[1];
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  const lock = JSON.parse(readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"));
+  assert.deepEqual([app, pkg.version, lock.version, lock.packages[""].version], [sw, sw, sw, sw]);
+});
+
+test("APP_FILES in sw.js is exactly what `npm run bump` writes", () => {
+  const sw = readPublic("sw.js");
+  assert.equal(withAppFiles(sw, appCodeFiles()), sw, "run `npm run bump` to rewrite the file list");
+});
+
+test("bump keeps icons and data entries and splits entries that share a line", () => {
+  const sw = 'const APP_FILES = [\n  "./",\n  "js/b.js", "js/old.js",\n  "css/a.css",\n  "icons/x.png",\n  "data/m.json",   // map\n];';
+  const out = withAppFiles(sw, ["css/a.css", "js/a.js", "js/b.js"]);
+  assert.equal(out, 'const APP_FILES = [\n  "./",\n  "css/a.css",\n  "js/a.js",\n  "js/b.js",\n  "icons/x.png",\n  "data/m.json",   // map\n];');
+  assert.equal(withVersion('const VERSION = "1.0";', /(const VERSION = ")[^"]*"/, "1.1"), 'const VERSION = "1.1";');
 });

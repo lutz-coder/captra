@@ -21,6 +21,9 @@ each version is one commit with a matching tag. Patch versions are folded into t
   once it left "currently-reading") counts as read from that day (`settings.gr_finished`), in the app and in the
   engine, until the widget or the export lists it. Stars and review follow as soon as the widget shows them.
 - README: "Where the data comes from" describes the safety net for finished books (4.18.3).
+- `npm run bump X.Y.Z` (`scripts/version.mjs`) sets the version in `sw.js`, `version.js`, `package.json` and
+  `package-lock.json` and writes the service worker's JS/CSS list from the files, so neither is kept by hand.
+  `package.json` had stayed at 4.0.0; a test now checks that all versions agree and that the list is complete (4.18.4).
 
 ## 4.17 (December 2026)
 - Wishes: "Wunsch senden" in the profile menu opens a small window for change wishes and bug reports. Each wish is

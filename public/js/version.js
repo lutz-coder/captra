@@ -1,2 +1,2 @@
-// Version of the app, shown in the settings. Count up together with VERSION in sw.js.
-export const VERSION = "4.18.3";
+// Version of the app, shown in the settings. Set with `npm run bump X.Y.Z` (scripts/version.mjs).
+export const VERSION = "4.18.4";

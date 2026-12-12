@@ -35,7 +35,7 @@ import { poolBooks } from "../server/pool.js";
 import { saveData, saveEngineState } from "../server/engine_state.js";
 import { cachedTone } from "../server/review_tone.js";
 import { cachedSeries } from "../server/series_check.js";
-import { cachedSizes } from "../server/series_sizes.js";
+import { cachedSizes, sizeKey } from "../server/series_sizes.js";
 import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
@@ -45,6 +45,7 @@ import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
 import { spotifyStep } from "./spotify.mjs";
+import { nextVolumes } from "./next_volumes.mjs";
 import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
 import { engineProfiles, profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
@@ -64,6 +65,7 @@ const BRIEF_PAUSE_MS = 25_000;         // pause after every Groq request (Groq c
 const ALREADY_COMPUTED_HOURS = 6;          // the safety net does not compute if a run succeeded this recently
 export const catalogId = (key) => `v:${key}`;
 export const spotifyId = (key) => `s:${key}`;   // audiobook on a Spotify playlist, no book of yours yet
+export const nextVolumeId = (key) => `r:${key}`;   // next volume of one of your series (engine/next_volumes.mjs)
 
 // today as in the app (local time; TZ=Europe/Malta in the workflow)
 export function localToday(now = new Date()) {
@@ -232,6 +234,21 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // 2a. Audiobook progress from Spotify playlists (engine/spotify.mjs): added to the entered progress of this run
   report.spotify = await spotifyStep(db, prepared, { clientId: env.SPOTIFY_CLIENT_ID || "", today, fetchFn, log, now })
     .catch((error) => ({ error: error.message }));
+  // 2b. The next volume of your series (engine/next_volumes.mjs), from the volume lists asked earlier (only read here,
+  // step 1e asks for new series). Before the lookups, so they get a brief, book DNA and Hardcover like your books.
+  const seriesKnown = [];
+  for (const p of prepared) {
+    for (const s of seriesToSize(p.books, {}, today)) seriesKnown.push(s);
+    for (const b of p.books) {
+      const f = facts[candidateKey(b.title, b.author)];
+      if (f && f.n > 0 && f.name) seriesKnown.push({ name: f.name, author: b.author });
+    }
+  }
+  const readOnly = { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
+  const knownSizes = (await cachedSizes(readOnly, seriesKnown, { ...opts, now }).catch(() => ({}))).sizes || {};
+  const sizeOfKnown = (name, author) => knownSizes[sizeKey(name, author)] || null;
+  for (const p of prepared) p.nextVolumes = nextVolumes(p.books, {}, today, sizeOfKnown);
+  report.nextVolumes = prepared.reduce((n, p) => n + p.nextVolumes.length, 0);
   // Books that only appear while preparing (e.g. only in the Goodreads widget, from the GDPR copy or with a
   // differently spelled title) were not on the list for briefs and never got book DNA
   const addition = [];
@@ -244,9 +261,10 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       addition.push({ key: k, title: shortTitle(b), author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) });
     }
   }
-  // audiobooks on your Spotify playlists that are no book of yours yet: briefs and book DNA like your books
+  // audiobooks on your Spotify playlists that are no book of yours yet, and the next volumes of your series:
+  // briefs and book DNA like your books
   for (const p of prepared) {
-    for (const b of p.spotifyBooks || []) {
+    for (const b of [...(p.spotifyBooks || []), ...p.nextVolumes]) {
       if (!b.title || !b.author) continue;
       const k = candidateKey(b.title, b.author);
       if (listedKeys.has(k)) continue;
@@ -274,6 +292,12 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     for (const b of p.spotifyBooks || []) {
       const id = spotifyId(candidateKey(b.title, b.author));
       if (b.author && !seenDna.has(id)) { seenDna.add(id); dnaBooks.push({ id, title: b.title, author: b.author, year: null }); }
+    }
+  }
+  for (const p of prepared) {
+    for (const b of p.nextVolumes) {
+      const id = nextVolumeId(b.key);
+      if (!seenDna.has(id)) { seenDna.add(id); dnaBooks.push({ id, title: b.title, author: b.author, year: null }); }
     }
   }
   for (const b of pool) dnaBooks.push({ id: poolId(b.key), title: b.title, author: b.author, year: b.year || null });
@@ -328,6 +352,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (!seenHc.has(key)) { seenHc.add(key); hcList.push({ key, title: shortTitle(b), author: b.author, original: originalOf(b) }); }
     }
   }
+  for (const p of prepared) for (const b of p.nextVolumes) if (!seenHc.has(b.key)) { seenHc.add(b.key); hcList.push({ key: b.key, title: b.title, author: b.author, original: b.title }); }
   for (const b of pool) if (!seenHc.has(b.key)) { seenHc.add(b.key); hcList.push({ key: b.key, title: b.title, author: b.author, original: originalOf(b) }); }
   for (const b of catalog) if (!seenHc.has(b.key)) { seenHc.add(b.key); hcList.push({ key: b.key, title: b.title, author: b.author, original: originalOf(b) }); }
   // only write the list for the Python lookup, then stop (the second run computes)
@@ -419,6 +444,11 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       dnaId: spotifyId(key), hc: hcInfo[key] || null };
   });
 
+  // the next volumes of your series (origin "series": only the lane "Reihe weiterlesen" takes later volumes)
+  const nextVolumeCandidates = (p) => p.nextVolumes.map((b) => ({ key: b.key, title: b.title, author: b.author, year: null, pages: null,
+    langs: [], source: "series", origin: "series", dnaId: nextVolumeId(b.key), hc: hcInfo[b.key] || null,
+    series_name: b.series_name, series_number: b.series_number }));
+
   // 3. + 4. learn and save per profile
   for (const p of prepared) {
     const started = Date.now();
@@ -455,7 +485,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (outputDir) {
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
-        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending })));
+        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;

@@ -468,12 +468,16 @@ def main(folder):
     except Exception as error:
         public_log(f"Start suggestions failed: {type(error).__name__}")
     text = report(results)
-    if choice_test.enabled():   # test for the report only: how you pick books (choice_test.py), largest profile
+    if choice_test.enabled():   # test for the report only: how you pick books (choice_test.py)
+        # every profile with enough books (people choose differently: some read in theme phases); the parts with
+        # Hardcover requests (spread, 5★ against 1★, reviews) only for the largest
         largest_inp = max(inputs, key=rated_books)
-        try:
-            text += "\n".join(choice_test.report(choice_test.run(largest_inp))) + "\n"
-        except Exception as error:
-            text += f"\n## Test: Wie du auswählst\n\nAbgebrochen: {type(error).__name__}: {str(error)[:200]}\n"
+        budget = {"left": choice_test.FINE_PER_RUN}
+        for e in sorted([e for e in inputs if choice_test.eligible(e)], key=lambda e: e is not largest_inp):
+            try:
+                text += "\n".join(choice_test.report(choice_test.run(e, full=e is largest_inp, budget=budget))) + "\n"
+            except Exception as error:
+                text += f"\n## Test: Wie du auswählst\n\nAbgebrochen: {type(error).__name__}: {str(error)[:200]}\n"
         public_log("Choice test: done")
     write_report(text)   # titles and profiles only in the Discord report, never in the public log
     return results

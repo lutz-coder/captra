@@ -123,6 +123,14 @@ class Since4135(unittest.TestCase):
         self.assertIn("k1", w["spotify"])
         self.assertIsInstance(w["spotify"]["k1"], float)
 
+    def test_estimate_numbers_for_the_app(self):
+        # "Wie wird das berechnet?" on Vorschläge shows your deviation and average (stats/rec_formulas.js)
+        from lanes import lanes
+        n = lanes(inp(120))["estimate"]
+        self.assertEqual(set(n), {"deviation", "mean", "online_books"})
+        self.assertGreaterEqual(n["online_books"], 0)
+        self.assertTrue(1 <= n["mean"] <= 5)
+
 
 class Since3213(unittest.TestCase):
     def test_wishlist_not_in_lanes_and_more_to_load(self):
@@ -831,3 +839,32 @@ class EmptyProfile(unittest.TestCase):
         self.assertIn("n1", keys)
         self.assertNotIn("wish", keys, "nobody's wish list")
         self.assertTrue(any(w["id"] == "friends" for w in s["lanes"]), "favourites of the other profiles")
+
+
+class WishListGroups(unittest.TestCase):
+    """"Will ich lesen" in groups by reason, ordered like your lanes"""
+
+    def entry(self, **more):
+        e = {"sequel": False, "vorband": None, "friends": [], "author": "A B", "year": 1990, "klassiker": False}
+        e.update(more)
+        return e
+
+    def test_first_reason_wins(self):
+        from wishlist import stack_group
+        authors = {"a b": [{"stars": 4.5}], "x c": [{"stars": 2}]}
+        g = lambda e, stars=4.0: stack_group(e, authors, stars, 3.8, 2026)
+        self.assertEqual(g(self.entry(sequel=True, vorband={"stars": 4}, friends=[{"stars": 5}])), "series")
+        self.assertEqual(g(self.entry(sequel=True, vorband={"stars": 3}, friends=[{"stars": 5}])), "friends")
+        self.assertEqual(g(self.entry()), "authors")
+        self.assertEqual(g(self.entry(author="X C", year=2026)), "new")
+        self.assertEqual(g(self.entry(author="X C", klassiker=True)), "klassiker")
+        self.assertEqual(g(self.entry(author="X C")), "similar")
+        self.assertEqual(g(self.entry(author="X C"), stars=3.0), "rest")
+
+    def test_groups_follow_lane_order_rest_last(self):
+        from wishlist import stack_groups
+        items = [{"key": "a", "group": "rest"}, {"key": "b", "group": "klassiker"}, {"key": "c", "group": "friends"},
+                 {"key": "d", "group": "klassiker"}]
+        groups = stack_groups(items, ["klassiker", "similar", "friends"])
+        self.assertEqual([g["id"] for g in groups], ["klassiker", "friends", "rest"])
+        self.assertEqual(groups[0]["keys"], ["b", "d"])

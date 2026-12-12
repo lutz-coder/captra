@@ -28,13 +28,15 @@ import ai
 from connection import d1 as d1_real, gemini_embeddings, hardcover
 from features import read_date
 
-SAMPLE = 60              # your last this many read books (with a read date) get fine themes
+SAMPLE = 150             # your last this many read books (with a read date) get fine themes
+MIN_BOOKS = 40           # profiles with at least this many read books with stars and a date take part
+FINE_PER_RUN = 300       # at most this many books get fine themes per night (all profiles), the rest the next nights
 LAST = 3                 # "phase" = close to your last this many books (like time_travel.PHASE)
 BATCH = 15               # books per AI question
 DESCRIPTION_CHARS = 300  # this much of the brief goes into the question
 SPREAD_BOOKS = 400       # spread: your last this many rated books with a Hardcover id (no AI, one request per 100)
 MIN_DISTRIBUTION = 20    # only books with at least this many ratings in the distribution
-CONTRAST_BOOKS = 100     # 5★ against 1★ for your last this many books with a spread (kept in D1, asked once)
+CONTRAST_BOOKS = 250     # 5★ against 1★ for your last this many books with a spread (kept in D1, asked once)
 CONTRAST_PER_RUN = 40    # at most this many new ones per night (Hardcover reviews + Groq), the rest the next nights
 CONTRAST_BATCH = 4       # books per Groq question (each with 6 reviews)
 CONTRAST_SHOWN = 4       # shown in the report: the ones with the largest spread
@@ -137,7 +139,7 @@ def embed_with_wait(embed, texts, sleep):
     return []
 
 
-def fine_themes(books, d1, now, ask=ai.ask_all, embed=gemini_embeddings, sleep=time.sleep, descriptions=None):
+def fine_themes(books, d1, now, ask=ai.ask_all, embed=gemini_embeddings, sleep=time.sleep, descriptions=None, budget=None):
     """→ ({key: {"themes": [...], "vectors": [...]}}, costs). Known answers from D1, only new books are asked
     (newest first). Themes are saved right away; their embeddings may come in a later night (limit reached)."""
     from lookup import read, write   # lookup imports a lot: only when needed
@@ -155,6 +157,9 @@ def fine_themes(books, d1, now, ask=ai.ask_all, embed=gemini_embeddings, sleep=t
               [[f"fine:{k}", json.dumps(stored[k], ensure_ascii=False), now] for k in entries])
 
     todo = [b for b in reversed(books) if b["key"] not in stored]
+    if budget is not None:   # shared by all profiles of one night (run(): FINE_PER_RUN)
+        todo = todo[:max(0, budget["left"])]
+        budget["left"] -= len(todo)
     if todo and descriptions:
         texts = descriptions([b["key"] for b in todo])
         todo = [{**b, "description": texts.get(b["key"], "")} for b in todo]
@@ -246,6 +251,43 @@ def phase_test(seq, last=LAST):
             result[name]["hits"] += place >= 1 - TOP
     return {"books": len(seq), "steps": steps, "methods": [
         {"name": name, "place": float(np.mean(r["place"])), "hits": r["hits"] / steps} for name, r in result.items()]}
+
+
+# ------------------------------------------------------------ 2b. Stars from similar books
+
+STAR_START = 20   # the first this many books only teach
+NEIGHBOURS = 8    # the closest this many earlier books
+
+
+def star_test(seq):
+    """Does closeness in fine themes predict your stars? For every book (from STAR_START on), only with the books
+    before it: the average stars of the NEIGHBOURS closest earlier books, by fine themes, by axes, and both,
+    against simply your average so far. → {"books", "methods": [{name, error, rho}]} (error in stars, rho = order)"""
+    seq = [e for e in seq if e.get("stars") is not None and e.get("axes") is not None and e.get("fine") is not None and len(e["fine"])]
+    if len(seq) < STAR_START + 10:
+        return {"books": len(seq), "methods": []}
+    methods = {"Schnitt bisher (zum Vergleich)": None, "Achsen (Buch-DNA)": [sim_axes], "feine Themen": [sim_fine],
+               "Achsen + feine Themen": [sim_axes, sim_fine]}
+    guesses = {name: [] for name in methods}
+    truth = []
+    for i in range(STAR_START, len(seq)):
+        before = seq[:i]
+        stars = np.array([e["stars"] for e in before])
+        truth.append(seq[i]["stars"])
+        for name, sims in methods.items():
+            if sims is None:
+                guesses[name].append(float(stars.mean()))
+                continue
+            score = sum(_ranks(np.array([s(seq[i], e) for e in before])) for s in sims)
+            near = np.argsort(-score, kind="stable")[:NEIGHBOURS]
+            guesses[name].append(float(stars[near].mean()))
+    truth = np.array(truth)
+    out = []
+    for name, g in guesses.items():
+        g = np.array(g)
+        rho = None if np.ptp(g) == 0 else float(spearmanr(g, truth).statistic)
+        out.append({"name": name, "error": float(np.mean(np.abs(g - truth))), "rho": rho})
+    return {"books": len(seq), "steps": len(truth), "methods": out}
 
 
 # ------------------------------------------------------------ 3. Spread
@@ -533,25 +575,33 @@ def briefs(d1):
     return get
 
 
-def run(inp, d1=d1_real, now=None, sleep=time.sleep):
-    """The whole test for one profile → dict for report()"""
+def eligible(inp):
+    return len(sample(inp, size=10 ** 6)) >= MIN_BOOKS
+
+
+def run(inp, d1=d1_real, now=None, sleep=time.sleep, full=True, budget=None):
+    """The whole test for one profile → dict for report(). full: also spread, 5★ against 1★ and reviews
+    (Hardcover requests, only for the largest profile); otherwise fine themes, phase and stars only."""
     now = now or int(time.time() * 1000)
     if d1(TABLE) is None:
         return {"error": "keine Datenbank"}
-    out = {"profile": inp.get("profile", "?")}
+    out = {"profile": inp.get("profile", "?"), "full": full}
     books = sample(inp)
-    fine, out["costs"] = fine_themes(books, d1, now, sleep=sleep, descriptions=briefs(d1))
+    fine, out["costs"] = fine_themes(books, d1, now, sleep=sleep, descriptions=briefs(d1), budget=budget)
     seq = []
     for b in books:
         dna = b.get("dna") or {}
         f = fine.get(b["key"]) or {}
         vectors = [v for v in (_vector(x) for x in f.get("vectors") or []) if v is not None]
         axes = dna.get("axes")
-        seq.append({"title": b["title"], "themes": dna.get("themes") or [], "fine_text": f.get("themes") or [],
+        seq.append({"title": b["title"], "stars": b.get("stars"), "themes": dna.get("themes") or [], "fine_text": f.get("themes") or [],
                     "axes": np.asarray(axes, dtype=float) if axes and all(x is not None for x in axes) else None,
                     "fine": np.array(vectors) if vectors else None})
     out["examples"] = [{"title": e["title"], "themes": e["themes"], "fine": e["fine_text"]} for e in seq[-10:]]
     out["phase"] = phase_test(seq)
+    out["stars"] = star_test(seq)
+    if not full:
+        return out
     rated = sorted([b for b in inp["books"] if b.get("stars") is not None and _hc_id(b)], key=read_date)[-SPREAD_BOOKS:]
     try:
         spreads, out["raw_format"] = fetch_spread(sorted({_hc_id(b) for b in rated}))
@@ -577,7 +627,7 @@ def report(t):
     if t.get("error"):
         return z + [f"Abgebrochen: {t['error']}", ""]
     c = t.get("costs") or {}
-    z += [f"Profil {t['profile']}, Stichprobe: deine letzten {SAMPLE} gelesenen Bücher. KI heute: feine Themen für "
+    z += [f"Profil {t['profile']}, Stichprobe: die letzten {SAMPLE} gelesenen Bücher. KI heute: feine Themen für "
           f"{c.get('asked', 0)} Bücher ({c.get('calls', 0)} Anfragen, nur {'/'.join(AI_FOR['fine_themes'])}), "
           f"{c.get('embedded', 0)} Embeddings" + (f". Fehler: {c['error']}" if c.get("error") else "."), ""]
     if t.get("examples"):
@@ -596,6 +646,16 @@ def report(t):
         z.append("")
     elif p:
         z += [f"**Phase-Test:** noch zu wenig Bücher mit feinen Themen ({p.get('books', 0)}).", ""]
+    st = t.get("stars") or {}
+    if st.get("methods"):
+        z += [f"**Sterne aus ähnlichen Büchern** ({st['steps']} Bücher, jedes nur mit den Büchern davor): Schnitt der "
+              f"{NEIGHBOURS} nächsten früheren Bücher. Kleiner daneben und größere Reihenfolge = besser.", "",
+              "| Nähe nach | daneben | Reihenfolge |", "|---|---|---|"]
+        for m in sorted(st["methods"], key=lambda m: m["error"]):
+            z.append(f"| {m['name']} | {_c(m['error'])} | {_c(m['rho'])} |")
+        z.append("")
+    if not t.get("full", True):
+        return z
     s = t.get("spread") or {}
     if s.get("error"):
         z += [f"**Streuung:** abgebrochen ({s['error']})", ""]

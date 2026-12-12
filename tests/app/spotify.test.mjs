@@ -127,7 +127,7 @@ test("shelflessBooks: audiobooks that are no book of yours yet, not music, not y
   ];
   const books = [{ title: "Momo", author: "Michael Ende", shelf: "to-read" }];
   assert.deepEqual(shelflessBooks(playlists, { d: "" }, books),
-    [{ title: "Die Säulen der Erde", author: "Ken Follett", playlist: "Die Säulen der Erde (Ungekürzt)", pct: 75 }]);
+    [{ title: "Die Säulen der Erde", author: "Ken Follett", playlist: "Die Säulen der Erde (Ungekürzt)", playlistId: "a", pct: 75 }]);
 });
 
 test("spotifyAlbumOf: the album in the chosen language, any language without a choice", () => {

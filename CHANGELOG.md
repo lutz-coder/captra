@@ -3,6 +3,29 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.19 (December 2026)
+- "Will ich lesen" on Vorschläge is split into groups by reason, the same reasons as the lanes: continue a series,
+  friends love, more by authors you like, new releases, classics, fits you, more. Each group keeps the order by
+  estimated stars, shows up to 10 covers and opens its own page; the groups follow the order in which the lanes hit
+  best for the person. The engine assigns the groups (`engine/python/wishlist.py` `stack_group`); the app only
+  splits the list (`public/js/stats/stack_groups.js`).
+- "Wie wird das berechnet?" at the bottom of Vorschläge, collapsed like the other explanations: the rule of every
+  lane, the star estimate, the buttons, the time-travel order and the wish-list groups as short formulas, followed by
+  the person's own numbers from the last engine run (deviation from the online rating, average, candidates, factor
+  per lane; `engine/python/reasons.py` `estimator`, `public/js/stats/rec_formulas.js`).
+- "Auf deinen Spotify-Playlists" gets the arrow and "Mehr" like every lane: a page with all of them, in the same
+  order (estimated stars), each linked to its playlist.
+- "Reihe weiterlesen" finds the next volume itself (`engine/next_volumes.mjs`): every series a person has read a
+  volume of gets its next volume as a candidate, taken from the volume lists of the series view (`series_volumes`),
+  with a brief, book DNA and Hardcover like the person's own books. Before, only later volumes that happened to be
+  in the pool or the stock could be suggested. The rules stay: only when the volume before was liked and read in
+  the last half year, or the new volume is recent. Finished series, volumes already on "Will ich lesen" and names
+  that bundle an author's books without an order of volumes ("…verse", "universe") are left out.
+- Choice test (report only): runs for every profile with at least 40 dated, rated books instead of only the largest,
+  over the last 150 books (fine themes for at most 300 books per night). New: stars from similar books (the 8 closest
+  earlier books by fine themes, by book DNA axes and both, against the plain average), to see whether fine themes
+  help the estimate. "5★ against 1★" and the review comparison collect up to 250 books.
+
 ## 4.18 (December 2026)
 - New profiles without any import are usable right away: Vorschläge works without books (search to add the first
   ones, lanes), and Übersicht and Vorschläge show a "Willkommen bei captra" card with the three ways in (search and

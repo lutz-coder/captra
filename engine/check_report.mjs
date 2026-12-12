@@ -130,7 +130,7 @@ export function catalogLines(report) {
 export function summary(report) {
   if (report.skipped) return `## Rechenwerk ${report.today}\n\nSicherheitsnetz: schon gerechnet um ${new Date(report.lastRun).toISOString().slice(11, 16)} UTC, nichts zu tun.\n`;
   const lines = [`## Rechenwerk ${report.today}`, "",
-    `Dauer: ${report.minutes} Minuten · KI: ${report.ai ? "ja" : "nein"} · Hardcover: ${report.hardcover ? "ja" : "nein"} · Pool: ${report.pool} Bücher`, "",
+    `Dauer: ${report.minutes} Minuten · KI: ${report.ai ? "ja" : "nein"} · Hardcover: ${report.hardcover ? "ja" : "nein"} · Pool: ${report.pool} Bücher${report.nextVolumes ? ` · nächste Bände deiner Reihen: ${report.nextVolumes}` : ""}`, "",
     "**Noch offen** (kommt beim nächsten Lauf dran): " + [["Reihen/Originaltitel", report.factsOpen], ["Buch-DNA", report.dnaOpen],
       ["Rezensionen", report.reviewsOpen], ["Hardcover", report.hardcoverOpen], ["Bände der Reihen", report.volumesOpen]]
       // Hardcover is looked up in Python (see "Nachschlagen (Python)" above): no number here

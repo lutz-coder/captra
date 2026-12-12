@@ -227,3 +227,43 @@ class Report(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StarsFromSimilarBooks(unittest.TestCase):
+    def test_close_fine_themes_predict_stars(self):
+        import numpy as np
+        from choice_test import star_test
+        rng = np.random.default_rng(1)
+        seq = []
+        for i in range(60):
+            liked = i % 2 == 0   # two kinds of books: one theme you love, one you do not
+            theme = np.array([1.0, 0.0]) if liked else np.array([0.0, 1.0])
+            seq.append({"stars": 5 if liked else 2, "axes": rng.normal(size=4), "fine": np.array([theme])})
+        result = star_test(seq)
+        by = {m["name"]: m for m in result["methods"]}
+        self.assertLess(by["feine Themen"]["error"], by["Schnitt bisher (zum Vergleich)"]["error"])
+        self.assertGreater(by["feine Themen"]["rho"], 0.9)
+
+    def test_too_few_books(self):
+        from choice_test import star_test
+        self.assertEqual(star_test([])["methods"], [])
+
+    def test_fine_theme_budget_is_shared(self):
+        from choice_test import fine_themes
+        budget = {"left": 2}
+        asked = []
+
+        def ask(q, schema, providers=None):
+            asked.append(q)
+            return '{"buecher": []}', "gemini", "m"
+        books = [{"key": f"k{i}", "title": f"T{i}", "author": "A"} for i in range(5)]
+        d1 = lambda sql, params=None: {"results": []} if sql else None
+        import lookup
+        old_read, old_write = lookup.read, lookup.write
+        lookup.read, lookup.write = (lambda *a, **k: {}), (lambda *a, **k: None)
+        try:
+            _, costs = fine_themes(books, d1, 0, ask=ask, embed=lambda texts: [], sleep=None, budget=budget)
+        finally:
+            lookup.read, lookup.write = old_read, old_write
+        self.assertEqual(costs["asked"], 2)
+        self.assertEqual(budget["left"], 0)

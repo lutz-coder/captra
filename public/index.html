@@ -588,7 +588,7 @@
         <!-- at the very top "Will ich lesen" (wish list and saved suggestions, one list since 4.5), sorted by the engine -->
         <section id="recs-stack-card" class="genre-row weg merk" data-views="main" hidden>
           <h2 class="section-title"><button type="button" class="section-link" data-recs-list="saved">Will ich lesen<span id="recs-stack-count" class="fold-count" hidden></span><span class="chev"></span></button></h2>
-          <ol id="recs-stack" class="recs-row"></ol>
+          <div id="recs-stack" class="stack-groups"></div>
         </section>
 
         <!-- the lanes to new books (pages/recs.js drawWege), with "Mehr" (own page) -->
@@ -650,6 +650,27 @@
         <div class="card recs-about" data-views="main">
           <h2>Über die Vorschläge</h2>
           <p id="recs-source" class="note recs-source"></p>
+          <!-- how the suggestions are computed, with your numbers from the engine (pages/recs.js drawFormulas) -->
+          <details class="explain recs-formulas"><summary>Wie wird das berechnet?</summary>
+            <div class="explain-body">
+              <p><strong>Kandidaten:</strong> alle Bücher, die du noch nicht kennst: Bücher-Vorrat, Bücher deiner Freund:innen, die nächsten Bände deiner Reihen. Gleiche Bücher in anderer Sprache oder Schreibweise zählen als ein Werk.</p>
+              <p><strong>Jeder Weg wählt seine Bücher nach einer eigenen Regel:</strong></p>
+              <ul>
+                <li>Reihe weiterlesen: der nächste Band, wenn dir der Band davor mindestens 4 ★ wert war und du ihn im letzten halben Jahr gelesen hast oder der neue Band im letzten Jahr erschienen ist.</li>
+                <li>Freund:innen lieben: beste Sterne einer Freund:in + 0,3 × Zahl der Freund:innen mit 4 oder 5 ★.</li>
+                <li>Mehr von Autor:innen, die du magst: dein Ø bei der Autor:in, ab 3,75 ★, ohne Folgebände.</li>
+                <li>Passt zu dir: Nähe zu deinen Lieblingsbüchern (ab 4 ★) in der Buch-DNA, mit Inhaltsangabe auch nach Inhalt.</li>
+                <li>Passt zu deiner Phase gerade: kleinster Abstand in der Buch-DNA zu einem deiner letzten 3 Bücher.</li>
+                <li>Neu erschienen: aus den letzten 2 Jahren, 50 % Bekanntheit + 50 % Nähe zu deinen Lieblingsbüchern, +0,3 für gerade viel Gelesenes.</li>
+                <li>Klassiker für dich: 60 % Bekanntheit + 40 % Nähe zu deinen Lieblingsbüchern.</li>
+              </ul>
+              <p><strong>Sterne-Schätzung</strong> (Sortierung in jedem Weg) = Online-Bewertung + deine Ø Abweichung davon. Die Abweichung kommt aus deinen letzten 100 Büchern mit Online-Bewertung, neuere zählen bis zu 3× so viel. Ohne Online-Bewertung: dein Ø der letzten 50 Bücher.</p>
+              <p><strong>Knöpfe:</strong> −0,5 ★ für Bücher nah an „Nicht für mich“, +0,2 ★ für Bücher nah an „Will ich lesen“.</p>
+              <p><strong>Reihenfolge der Wege:</strong> Zeitreise-Test. Das Rechenwerk tut so, als wäre heute ein früherer Monat, und zählt, wie viele Vorschläge jedes Wegs du danach gelesen und mit mindestens 4 ★ bewertet hast. Faktor = Treffer des Wegs ÷ Treffer zufälliger Bücher.</p>
+              <p><strong>Will ich lesen:</strong> nach der Sterne-Schätzung sortiert, in Gruppen nach dem ersten passenden Grund (Reihe, Freund:innen, Autor:in, neu, Klassiker, Passt zu dir, sonst Weitere). „Lies lieber nicht mehr“: Schätzung mindestens 0,4 ★ unter deinem Ø.</p>
+              <div id="recs-formulas"></div>
+            </div>
+          </details>
         </div>
         </div>
       </section>

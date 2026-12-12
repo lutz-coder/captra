@@ -235,7 +235,7 @@ export function shelflessBooks(playlists, links = {}, books = []) {
     if (!title || own.has(titleKey(title)) || seen.has(titleKey(title))) continue;
     seen.add(titleKey(title));
     const last = (p.history || [])[(p.history || []).length - 1];
-    out.push({ title, author: authorOf(p.albums), playlist: p.name, pct: last ? percentOf(totalMs(p), last[1]) : null });
+    out.push({ title, author: authorOf(p.albums), playlist: p.name, playlistId: p.id, pct: last ? percentOf(totalMs(p), last[1]) : null });
   }
   return out;
 }

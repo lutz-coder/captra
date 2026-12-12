@@ -31,7 +31,12 @@ more, people rate more strictly over time). Without an online rating: your avera
         dev = float(np.average([e["stars"] - e["online"] for e in mit], weights=weight))
     else:
         dev = 0.0
-    return lambda e: float(np.clip(e["online"] + dev, 1, 5)) if e["online"] is not None else mean_value
+
+    def estimate(e):
+        return float(np.clip(e["online"] + dev, 1, 5)) if e["online"] is not None else mean_value
+    # your numbers for "Wie wird das berechnet?" on Vorschläge (ui/pages/recs.js drawFormulas)
+    estimate.numbers = {"deviation": round(dev, 2), "mean": round(mean_value, 2), "online_books": len(mit)}
+    return estimate
 
 
 def buttons(inp, today):

@@ -8,6 +8,8 @@ import { backtest, enjoyment, fitTaste, predict, readerNorms, solve, spearman, t
 import { axesByYear, likedByPeriod, tagShift } from "../../public/js/stats/taste_change.js";
 import { readFileSync } from "node:fs";
 import { findMine, remember } from "../../public/js/stats/search_mine.js";
+import { groupsOf } from "../../public/js/stats/stack_groups.js";
+import { formulaNumbers } from "../../public/js/stats/rec_formulas.js";
 import { checkFraction, fractionToPercent, prefill } from "../../public/js/stats/own_progress.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 
@@ -203,4 +205,27 @@ test("a review that sounds more excited than the stars raises the enjoyment scor
   assert.ok(better.value > plain);
   assert.ok(worse.value < plain);
   assert.ok(better.signals.some(([text]) => text.includes("begeisterter")));
+});
+
+test("\"Will ich lesen\" in groups by reason: list order kept, ungrouped books in the last group", () => {
+  const books = ["a", "b", "c", "d"].map((key) => ({ key }));
+  const groups = [{ id: "friends", name: "Freund:innen lieben", keys: ["c", "a"] }, { id: "rest", name: "Weitere", keys: ["b"] }];
+  assert.deepEqual(groupsOf(books, groups).map((g) => [g.name, g.books.map((b) => b.key)]),
+    [["Freund:innen lieben", ["a", "c"]], ["Weitere", ["b", "d"]]]);
+  assert.deepEqual(groupsOf(books, []).map((g) => g.books.length), [4], "computed before: one group");
+  assert.deepEqual(groupsOf([], []), []);
+});
+
+test("Wie wird das berechnet?: your numbers from the engine's last run", () => {
+  assert.equal(formulaNumbers(null), null);
+  const n = formulaNumbers({
+    candidates: 812,
+    estimate: { deviation: -0.18, mean: 3.81, online_books: 97 },
+    lanes: [{ name: "Reihe weiterlesen", factor: 3.04 }, { name: "Neu erschienen", factor: null }],
+  });
+  assert.equal(n.estimate, "Deine Abweichung von der Online-Bewertung: −0,18 ★ (aus 97 Büchern). Dein Ø: 3,81 ★.");
+  assert.equal(n.candidates, "Kandidaten im letzten Rechenlauf: 812");
+  assert.deepEqual(n.lanes, ["Reihe weiterlesen: 3,0× so viele Treffer wie Zufall", "Neu erschienen: noch nicht gemessen"]);
+  assert.equal(formulaNumbers({ lanes: [], estimate: { deviation: 0, mean: 3.8, online_books: 0 } }, ".").estimate,
+    "Dein Ø: 3.80 ★ (noch keine Bücher mit Online-Bewertung).");
 });

@@ -36,6 +36,8 @@ import { whoAmI } from "../access.js";
 import * as spotify from "../spotify.js";
 import { currentProfile } from "../storage.js";
 import { shelflessBooks, spotifyAlbumOf } from "../../stats/spotify_progress.js";
+import { groupsOf } from "../../stats/stack_groups.js";
+import { formulaNumbers } from "../../stats/rec_formulas.js";
 
 const FOLD_KEY = "lesestatistik_recs_folds";
 const LANE_SIZE = 15;   // this many covers per lane on the page, the rest under "Mehr"
@@ -74,7 +76,17 @@ function draw() {
   drawProfile(data);
   safely("Geschmack über die Zeit", drawTaste, el("taste-card"));   // in the reading profile
   drawSource();
+  drawFormulas(data);
   restoreFolds();
+}
+
+// "Wie wird das berechnet?" at the bottom: the formulas stand in index.html, here only your numbers
+function drawFormulas(data) {
+  const n = formulaNumbers(data, DECIMAL);
+  if (!n) { setHtml("recs-formulas", ""); return; }
+  const lines = [n.estimate, n.candidates].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join("");
+  const lanes = n.lanes.length ? `<p>Zeitreise-Faktoren:</p><ul>${n.lanes.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+  setHtml("recs-formulas", lines || lanes ? `<p><strong>Deine Zahlen</strong></p>${lines}${lanes}` : "");
 }
 
 // ------------------------------------------------------------ register books for the book window
@@ -182,7 +194,7 @@ const SPOTIFY_LANE = { name: "Auf deinen Spotify-Playlists" };
 // engine's star estimate (it looks them up like your books: lanes.spotify), unknown ones last. Only in your own profile.
 export function spotifyBooks(playlists, links, books, stars = {}) {
   return shelflessBooks(playlists, links, books)
-    .map((b) => ({ key: appKey(b.title, b.author), title: b.title, author: b.author, source: "",
+    .map((b) => ({ key: appKey(b.title, b.author), title: b.title, author: b.author, source: "", playlistId: b.playlistId,
       stars: stars[candidateKey(b.title, b.author)] ?? null,
       reason: `als Playlist „${b.playlist}“ bei Spotify gespeichert${b.pct ? `, ${b.pct} % gehört` : ""}` }))
     .sort((x, y) => (y.stars ?? -1) - (x.stars ?? -1));
@@ -194,13 +206,19 @@ function spotifyRow() {
     .filter((b) => stillOpen(b) && !(settings.rec_feedback || {})[b.key]);
   if (!list.length) return "";
   addOtherBooks(list.map(otherBook));
-  const tiles = list.map((b) => {
+  spotifyShown = list;
+  const tiles = list.slice(0, LANE_SIZE).map((b) => {
     const book = otherBook(b);
     shown.set(book.id, { match_kind: "lane", lane: SPOTIFY_LANE, b });
     return tile(book, '<span class="recs-tile-badge spotify">Spotify</span>');
   }).join("");
-  return `<section class="genre-row lane"><h2 class="section-title">${esc(SPOTIFY_LANE.name)}</h2><ol class="recs-row">${tiles}</ol></section>`;
+  // like every lane: the title and "Mehr" open a page with all of them, in the same order (estimated stars)
+  const more = list.length > LANE_SIZE
+    ? '<li class="recs-tile recs-more"><button type="button" data-spotify-more><span>Mehr</span><span class="chev"></span></button></li>' : "";
+  return `<section class="genre-row lane"><h2 class="section-title"><button type="button" class="section-link" data-spotify-more>${esc(SPOTIFY_LANE.name)}<span class="chev"></span></button></h2>`
+    + `<ol class="recs-row">${tiles}${more}</ol></section>`;
 }
+let spotifyShown = [];
 
 // ------------------------------------------------------------ "Will ich lesen" (from the engine)
 
@@ -222,6 +240,9 @@ function stackTile(b) {
 // Saved list at the very top (sorted, what you will probably like most first; later volumes whose
 // predecessor is long ago at the back), "Lies lieber nicht mehr" as the last section above the grey part
 let stackShown = [];
+let stackGroupsShown = [];
+const GROUP_SIZE = 10;   // covers per group of "Will ich lesen", the rest under "Mehr"
+
 function drawStack(data) {
   const card = el("recs-stack-card");
   const st = data && data.stack;
@@ -232,8 +253,15 @@ function drawStack(data) {
   stackShown = top;
   card.hidden = !top.length;
   setText("recs-stack-count", top.length ? String(top.length) : "");
-  setHtml("recs-stack", top.length ? top.slice(0, LANE_SIZE).map(stackTile).join("")
-    + (top.length > LANE_SIZE ? '<li class="recs-tile recs-more"><button type="button" data-recs-list="saved"><span>Mehr</span><span class="chev"></span></button></li>' : "") : "");
+  stackGroupsShown = groupsOf(top, (st && st.groups) || []);
+  setHtml("recs-stack", stackGroupsShown.map((g, i) => {
+    const row = g.books.slice(0, GROUP_SIZE).map(stackTile).join("")
+      + (g.books.length > GROUP_SIZE ? `<li class="recs-tile recs-more"><button type="button" data-recs-list="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : "");
+    // one group (computed before 4.19, or everything has the same reason): no heading, as before
+    const head = stackGroupsShown.length > 1
+      ? `<h3 class="stack-group-title"><button type="button" class="section-link" data-recs-list="${i}">${esc(g.name)}<span class="fold-count">${g.books.length}</span><span class="chev"></span></button></h3>` : "";
+    return `${head}<ol class="recs-row">${row}</ol>`;
+  }).join(""));
   el("recs-notmore-card").hidden = !notAnymore.length;
   setHtml("recs-notmore", notAnymore.map(stackTile).join(""));
 }
@@ -577,9 +605,16 @@ export function setup() {
     const books = w.all_items.map((b) => { const book = otherBook(b); shown.set(book.id, { match_kind: "lane", lane: w, b }); return { ...book, spotify: spotifyOf(b) }; });
     openMore(w.name, books);
   });
-  on("click", "[data-recs-list]", () => {
-    const books = stackShown.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; });
-    openMore("Will ich lesen", books);
+  on("click", "[data-spotify-more]", () => {
+    const books = spotifyShown.map((b) => { const book = otherBook(b); shown.set(book.id, { match_kind: "lane", lane: SPOTIFY_LANE, b }); return { ...book, spotify: { link: `https://open.spotify.com/playlist/${b.playlistId}` } }; });
+    openMore(SPOTIFY_LANE.name, books);
+  });
+  // the heading "Will ich lesen" opens everything, a group's heading or "Mehr" only that group
+  on("click", "[data-recs-list]", (event, btn) => {
+    const group = stackGroupsShown[Number(btn.dataset.recsList)];
+    const list = group ? group.books : stackShown;
+    const books = list.map((b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; });
+    openMore(group && stackGroupsShown.length > 1 ? group.name : "Will ich lesen", books);
   });
   el("page-recs").addEventListener("toggle", (event) => {
     const card = event.target;

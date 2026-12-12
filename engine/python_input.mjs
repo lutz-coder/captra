@@ -146,7 +146,9 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     if (sameWorkByDna(c, dna, byAuthor, dnaById)) continue;
     const gate = seriesGate(c, dna, mine, dnaById);
     candidates.push({
-      key: c.key, title: c.title, author: c.author, source: c.source, origin: c.origin || "", work: workOf(c, briefs, groups), ...seriesFields(c, dna),
+      key: c.key, title: c.title, author: c.author, source: c.source, origin: c.origin || "", work: workOf(c, briefs, groups),
+      // the next volume of your series brings its series name (engine/next_volumes.mjs), so Python finds the volume before
+      ...(c.series_name ? { series_name: c.series_name, series_number: c.series_number || 0 } : seriesFields(c, dna)),
       titles: (titlesOf && titlesOf(c.key)) || null,   // German and English title, for the app (ui/titles.js)
       classic: isClassicSource(c.origin || ""),
       trending: Boolean(trending && trending({ ...c, hc: c.hc || hcByKey[c.key] })),   // read a lot right now (server/works.js)

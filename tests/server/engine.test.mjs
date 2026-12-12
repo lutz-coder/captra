@@ -468,3 +468,22 @@ test("a profile the engine has not computed yet gets the start suggestions, its 
   await db.prepare("INSERT INTO rec_lanes (profile, computed, data) VALUES (?, ?, ?)").bind("person-3-e5f6", 9, JSON.stringify({ lanes: [{ id: "friends", books: [] }] })).run();
   assert.equal((await readEngineState(db, "person-3-e5f6")).lanes.start, undefined, "own lanes after the first run");
 });
+
+test("next volumes: the volume after your last read one, not for finished series, wished volumes or umbrella names", async () => {
+  const { nextVolumes } = await import("../../engine/next_volumes.mjs");
+  const read = (title, author, n, extra = {}) => makeBook({ id: title, title: `${title} (${extra.series || "Die Reihe"}, #${n})`, author, shelf: "read", rating: 4, dateRead: "2026-11-01", ...extra });
+  const titles = [["One", "Eins"], ["Two", "Zwei"], ["Three", "Drei"], ["Four", "Vier"]];
+  const sizes = { "Die Reihe": { total: 4, finished: true, titles }, Fertig: { total: 2, finished: true, titles: titles.slice(0, 2) },
+    Gemerkt: { total: 3, finished: true, titles }, Reidverse: { total: 5, finished: true, titles } };
+  const sizeOf = (name) => sizes[name] || null;
+  const books = [
+    read("Eins", "Anna Autor", 1), read("Zwei", "Anna Autor", 2),
+    read("A", "Bea Beispiel", 1, { series: "Fertig" }), read("B", "Bea Beispiel", 2, { series: "Fertig" }),
+    read("X", "Cara Code", 1, { series: "Gemerkt" }),
+    makeBook({ id: "w", title: "Zwei (Gemerkt, #2)", author: "Cara Code", shelf: "to-read" }),
+    read("Evelyn", "Dana Dorf", 1, { series: "Reidverse" }), read("Daisy", "Dana Dorf", 2, { series: "Reidverse" }),
+  ];
+  const next = nextVolumes(books, {}, "2026-12-12", sizeOf);
+  assert.deepEqual(next.map((b) => [b.title, b.author, b.series_name, b.series_number]), [["Drei", "Anna Autor", "Die Reihe", 3]]);
+  assert.equal(next[0].key, candidateKey("Drei", "Anna Autor"));
+});

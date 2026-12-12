@@ -49,11 +49,13 @@ export function saved() {
 export function applyFinished(books) {
   carryOverSettings(books);
   const data = saved();
-  if (!settings.goodreads_id || !data || !(data.read || []).length) {
+  // books your Goodreads updates call finished count even before the widget "read" shows them (it lags behind)
+  const read = data ? liveShelf.withFeedFinished(data.read || [], settings.gr_finished, settings.live_read_seen, data.items) : [];
+  if (!settings.goodreads_id || !read.length) {
     state.liveFinished = [];
     return books;
   }
-  const result = liveShelf.finished(books, data.read, settings.live_read_seen, today(), settings.live_info);
+  const result = liveShelf.finished(books, read, settings.live_read_seen, today(), settings.live_info);
   state.liveFinished = result.finished;
   rememberNew(result.finished);
   return result.books;

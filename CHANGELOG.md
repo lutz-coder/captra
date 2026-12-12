@@ -15,6 +15,11 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - A classic's reason no longer ends in a stray comma when no favourite is similar.
 - The note "Titel und Spotify auf Deutsch/Englisch (Filter)" under the lanes is gone.
 - On Vorschläge the search stays at the very top, the welcome card sits below it (4.18.1).
+- A book finished on Goodreads shows up under "Gelesen" right away (4.18.2). Goodreads kept the Custom Widget of
+  the shelf "read" per `widget_id` for a long time, so a finished book left "Gerade lese ich" but did not appear as
+  read; every load now uses its own `widget_id`. As a safety net, books your Goodreads updates call finished (or
+  reviewed/rated once they left "currently-reading") count as read from that day (`settings.gr_finished`), in the
+  app and in the engine, until the widget or the export knows them.
 
 ## 4.17 (December 2026)
 - Wishes: "Wunsch senden" in the profile menu opens a small window for change wishes and bug reports. Each wish is

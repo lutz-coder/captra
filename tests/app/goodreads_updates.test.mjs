@@ -22,10 +22,21 @@ test("goodreads updates: start days, read days of live-shelf books, progress; ea
   settings.started_seen.kafkaamstrand = "2026-12-01";
   assert.equal(applyUpdates(settings, entries, read), false);
   assert.equal(settings.started_seen.kafkaamstrand, "2026-12-01");
-  // a book not yet on the live shelf "read" waits for it
-  assert.ok(!settings.gr_applied.some((id) => id.startsWith("rated:2471572")));
-  assert.equal(applyUpdates(settings, entries, [...read, { reviewId: "79", title: "Der silberne Sessel", shortTitle: "Der silberne Sessel" }]), true);
-  assert.equal(settings.live_read_seen[79], "2026-12-08");
+  // a book not yet on the live shelf "read" is remembered as finished right away (the widget lags behind)
+  assert.ok(settings.gr_applied.some((id) => id.startsWith("rated:2471572")));
+  assert.deepEqual(settings.gr_finished["book-2471572"], {
+    day: "2026-12-08", title: "Der silberne Sessel (Die Chroniken von Narnia, #6)", author: "C.S. Lewis", kind: "rated", rating: 3.25, review: "",
+  });
+  assert.equal(settings.gr_finished["9151512200"].review, "gute Kapitel");   // by review number when the feed has one
+});
+
+test("goodreads updates: finished wins over an earlier review; old finished books are forgotten", () => {
+  const settings = { gr_finished: { 5: { day: "2026-06-01", title: "Alt", kind: "finished" } } };
+  applyUpdates(settings, [
+    { id: "finished:9:2026-12-10", day: "2026-12-10", who: "1", kind: "finished", bookId: "9", title: "Neu", reviewId: "50" },
+    { id: "rated:9:2026-12-06", day: "2026-12-06", who: "1", kind: "rated", bookId: "9", title: "Neu", reviewId: "50", rating: null, review: "schön" },
+  ]);
+  assert.deepEqual(settings.gr_finished, { 50: { day: "2026-12-10", title: "Neu", author: "", kind: "finished", rating: null, review: "schön" } });
 });
 
 test("goodreads updates: page and percent become progress, your own entry of the day wins", () => {

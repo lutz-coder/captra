@@ -158,7 +158,11 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
   const done = [];
   for (const item of readItems) {
     const keys = [titleKey(item.title), titleKey(item.shortTitle)];
-    if (keys.some((k) => readKeys.has(k))) break;
+    // a book from the updates feed (withFeedFinished) is checked on its own: it says nothing about the ones below
+    if (keys.some((k) => readKeys.has(k))) {
+      if (item.feed) continue;
+      break;
+    }
     // "" = known as not fresh (widget source, server/widget_books.js): read, but without a date ("früher gelesen")
     if (!(item.reviewId in firstSeen) || firstSeen[item.reviewId] == null) firstSeen[item.reviewId] = today;
     const seen = firstSeen[item.reviewId] || null;
@@ -178,6 +182,41 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
     done.push(book);
   }
   return { books: withLiveRatings([...books.map((b) => changed.get(b.id) || b), ...added], readItems), finished: done };
+}
+
+// Books your Goodreads updates call finished (settings.gr_finished, stats/goodreads_updates.js) that the widget of
+// the shelf "read" does not show yet: Goodreads updates that widget later than "currently-reading", so a finished
+// book would vanish from "Gerade lese ich" without showing up under "Gelesen". They go on top of readItems
+// (marked feed: true, see finished()), and their day becomes the read day in firstSeen (the object is changed).
+// Only a review or rating ("rated") is no proof: while the book is still on "currently-reading" it is left out.
+//   readingItems: the live shelf "currently-reading" (may be empty)
+// → the read items for finished()
+export function withFeedFinished(readItems, feed, firstSeen, readingItems = []) {
+  // review number by review number and by title: { id → id, titleKey → id }
+  const index = (items) => {
+    const map = new Map();
+    for (const x of items || []) {
+      for (const k of [String(x.reviewId), titleKey(x.title), titleKey(x.shortTitle)]) if (k && !map.has(k)) map.set(k, String(x.reviewId));
+    }
+    return map;
+  };
+  const read = index(readItems);
+  const reading = index(readingItems);
+  const extra = [];
+  for (const [id, x] of Object.entries(feed || {})) {
+    if (!x || !x.title || !x.day) continue;
+    const keys = [id, titleKey(x.title), titleKey(shortTitle(x.title))];
+    if (x.kind !== "finished" && keys.some((k) => reading.has(k))) continue;
+    // the day from the feed is the read day, also for a book the widget shows already ("" = not fresh is wrong then)
+    const shown = keys.map((k) => read.get(k)).find(Boolean);
+    const target = shown || id;
+    if (!firstSeen[target] || firstSeen[target] > x.day) firstSeen[target] = x.day;
+    if (shown) continue;
+    extra.push({ reviewId: id, title: x.title, shortTitle: shortTitle(x.title), author: x.author || "", rating: x.rating ?? null,
+      review: x.review || "", day: x.day, feed: true });
+  }
+  extra.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));   // newest first, like the widget
+  return [...extra.map(({ day, ...item }) => item), ...(readItems || [])];
 }
 
 // Goodreads cover addresses, by title: { titleKey: url }. The widget delivers small

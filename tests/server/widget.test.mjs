@@ -71,6 +71,23 @@ test("widget source: its books are part of the person's books, fresh ones with t
   assert.equal(books.filter((b) => b.title === "Alt").length, 1, "the export knows it: nothing twice");
 });
 
+test("widget source: what the Goodreads updates call finished is read for the engine too (4.18.2)", () => {
+  const settings = { ...structuredClone(DEFAULTS), goodreads_id: "1",
+    gr_finished: { 50: { day: "2026-12-12", title: "Fertig", kind: "rated", rating: null, review: "gut" },
+      51: { day: "2026-12-12", title: "Dran", kind: "rated", rating: null, review: "" } } };
+  const exportBooks = [makeBook({ id: "e1", title: "Fertig", author: "A. Autorin", shelf: "currently-reading" }),
+    makeBook({ id: "e2", title: "Dran", author: "A. Autorin", shelf: "currently-reading" })];
+  const widget = {
+    "finished|1": { kind: "finished", reviewId: "1", title: "Alt", date: "", position: 0 },
+    "started|51": { kind: "started", reviewId: "51", title: "Dran", date: "", position: 0 },
+    "started|50": { kind: "started", reviewId: "50", title: "Fertig", date: "", position: 1, gone: 1 },
+  };
+  const { books } = prepareBooks({ exportBooks, gdpr: null, settings, live: null, widget, today: "2026-12-13" });
+  const by = Object.fromEntries(books.map((b) => [b.title, b]));
+  assert.deepEqual([by.Fertig.shelf, by.Fertig.dateRead, by.Fertig.review], [READ, "2026-12-12", "gut"]);
+  assert.equal(by.Dran.shelf, "currently-reading", "only a review while still reading: stays");
+});
+
 test("/api/widget: every logged-in person reports and reads, not without login", async () => {
   const env = setup();
   const person2 = await account(env, { role: "member", profile: "person-2" });

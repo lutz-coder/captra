@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { makeBook, titleKey } from "../../public/js/data/books.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 import { enjoyment } from "../../public/js/stats/taste.js";
-import { finished, merge, newestRated, parseWidget, withLiveRatings } from "../../public/js/stats/live_shelf.js";
+import { finished, merge, newestRated, parseWidget, withFeedFinished, withLiveRatings } from "../../public/js/stats/live_shelf.js";
 
 const readBook = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
@@ -142,4 +142,40 @@ test("favorites are a taste signal for the engine (python_input starsOf)", async
   assert.equal(starsOf({ shelf: "read", rating: 3 }), 3);
   assert.equal(starsOf({ shelf: "to-read", favorite: true }), null);
   assert.equal(starsOf({ shelf: "did-not-finish" }), 1.5);
+});
+
+test("updates feed: a finished book counts as read before the widget \"read\" shows it (4.18.2)", () => {
+  const books = [
+    makeBook({ id: "10", title: "Der große Entwurf: Eine neue Erklärung des Universums", shelf: "currently-reading", pages: 200 }),
+    makeBook({ id: "11", title: "Die Phantasie der Schildkröte", shelf: "read", dateRead: "2026-12-09" }),
+    makeBook({ id: "12", title: "Alt gelesen", shelf: "read", dateRead: "2020-01-01" }),
+  ];
+  const widget = [{ reviewId: "1", title: "Die Phantasie der Schildkröte", shortTitle: "Die Phantasie der Schildkröte" }];
+  const feed = {
+    9168026156: { day: "2026-12-12", title: "Der große Entwurf: Eine neue Erklärung des Universums", kind: "rated", rating: null, review: "voller liebe" },
+    "book-7": { day: "2026-12-11", title: "Alt gelesen", kind: "rated", rating: 4 },        // an old book rated again
+    "book-8": { day: "2026-12-10", title: "Ganz neu (Reihe, #2)", author: "B", kind: "finished", rating: null },
+    "book-9": { day: "2026-12-12", title: "Noch dran", kind: "rated", review: "bis hier gut" },   // review while reading
+  };
+  const reading = [{ reviewId: "99", title: "Noch dran", shortTitle: "Noch dran" }];
+  const seen = {};
+  const read = withFeedFinished(widget, feed, seen, reading);
+  assert.deepEqual(read.map((x) => x.reviewId), ["9168026156", "book-7", "book-8", "1"]);
+  const result = finished(books, read, seen, "2026-12-12");
+  const byTitle = Object.fromEntries(result.books.map((b) => [b.title, b]));
+  assert.equal(byTitle["Der große Entwurf: Eine neue Erklärung des Universums"].shelf, "read");
+  assert.equal(byTitle["Der große Entwurf: Eine neue Erklärung des Universums"].dateRead, "2026-12-12");
+  assert.equal(byTitle["Der große Entwurf: Eine neue Erklärung des Universums"].review, "voller liebe");
+  assert.equal(byTitle["Alt gelesen"].dateRead, "2020-01-01");          // known as read: untouched, the loop goes on
+  assert.equal(byTitle["Ganz neu (Reihe, #2)"].dateRead, "2026-12-10");  // only in the feed: added
+  assert.equal(byTitle["Noch dran"], undefined);                         // still on "currently-reading"
+  assert.deepEqual(result.finished.map((b) => b.title).sort(), ["Der große Entwurf: Eine neue Erklärung des Universums", "Ganz neu (Reihe, #2)"]);
+  // the widget catches up: no second book, the feed day stays the read day (also over "" = not fresh)
+  const later = [{ reviewId: "9168026156", title: "Der große Entwurf: Eine neue Erklärung des Universums", shortTitle: "Der große Entwurf: Eine neue Erklärung des Universums", rating: 5 }, ...widget];
+  const seen2 = { 9168026156: "" };
+  const again = finished(books, withFeedFinished(later, feed, seen2, reading), seen2, "2026-12-14");
+  const entwurf = again.books.filter((b) => b.title.startsWith("Der große Entwurf"));
+  assert.equal(entwurf.length, 1);
+  assert.equal(entwurf[0].dateRead, "2026-12-12");
+  assert.equal(entwurf[0].rating, 5);
 });

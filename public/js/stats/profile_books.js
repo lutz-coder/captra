@@ -43,6 +43,10 @@ export function widgetRead(widget) {
   };
 }
 
+// The shelf "currently-reading" from the widget source (server/widget_books.js): [{ reviewId, title, shortTitle }]
+export const widgetReading = (widget) => Object.values(widget || {}).filter((x) => x && x.kind === "started" && !x.gone)
+  .map((x) => ({ reviewId: x.reviewId, title: x.fullTitle || x.title, shortTitle: x.title }));
+
 // widget: the books the widgets showed (server/widget_books.js readWidget, one profile), a source like live
 // → { books, current }
 export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null, today }) {
@@ -53,10 +57,13 @@ export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null,
   // finished on Goodreads but not in the export yet (ui/live.js applyFinished)
   // The widget source and the own device's live shelf say the same; the device's own first-seen days win.
   const shared = widgetRead(widget);
-  const read = live && (live.read || []).length ? live.read : shared.read;
+  const seen = { ...shared.seen, ...(settings.live_read_seen || {}) };
+  // books the Goodreads updates call finished, before the widget "read" shows them (ui/live.js applyFinished)
+  const read = liveShelf.withFeedFinished(live && (live.read || []).length ? live.read : shared.read, settings.gr_finished, seen,
+    live ? live.items : widgetReading(widget));
   // also without an export (a profile with only the Goodreads link, since 4.14: those books have no date)
   if (settings.goodreads_id && read.length) {
-    books = liveShelf.finished(books, read, { ...shared.seen, ...(settings.live_read_seen || {}) }, today, settings.live_info).books;
+    books = liveShelf.finished(books, read, seen, today, settings.live_info).books;
   }
   // "did-not-finish", "to-read", "favorites" (ui/live.js refreshShelves)
   if (settings.goodreads_id && live && live.shelves) books = liveShelf.withLiveShelves(books, live.shelves);

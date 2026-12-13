@@ -46,7 +46,8 @@ import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
 import { spotifyStep } from "./spotify.mjs";
-import { nextVolumes } from "./next_volumes.mjs";
+import { seriesPlan } from "./next_volumes.mjs";
+import { addSeriesVolumes } from "../server/series_stock.js";
 import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
 import { engineProfiles, profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
@@ -118,7 +119,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const pool = await poolBooks(db);
   report.pool = pool.length;
   // 0a. Catalog. With the Python lookup only in the list run (otherwise twice per night)
-  if (lookups && (!pythonLookups || items)) {
+  const growStock = lookups && (!pythonLookups || items);
+  if (growStock) {
     try { report.catalog = await seedCatalog(env, { ...opts, now: Date.now() }); } catch (error) { report.catalog = { error: error.message }; }
   }
   // for the list only extend the catalog, everything else is asked by Python or the second run
@@ -237,19 +239,36 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     .catch((error) => ({ error: error.message }));
   // 2b. The next volume of your series (engine/next_volumes.mjs), from the volume lists asked earlier (only read here,
   // step 1e asks for new series). Before the lookups, so they get a brief, book DNA and Hardcover like your books.
+  // With the book DNA known so far (only read): series that only the book DNA names (no "#2" in the Goodreads title)
+  // were missing before, so their volume count was never read and no next volume came
+  const readOnly = { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
+  const ownForDna = new Map();
+  for (const p of prepared) for (const b of p.books) if (b.title && b.author) ownForDna.set(b.id, { id: b.id, title: b.title, author: b.author });
+  const knownDna = (await cachedDna(readOnly, [...ownForDna.values()], { ...opts, now }).catch(() => ({}))).dna || {};
   const seriesKnown = [];
   for (const p of prepared) {
-    for (const s of seriesToSize(p.books, {}, today)) seriesKnown.push(s);
+    for (const s of seriesToSize(p.books, knownDna, today)) seriesKnown.push(s);
     for (const b of p.books) {
       const f = facts[candidateKey(b.title, b.author)];
       if (f && f.n > 0 && f.name) seriesKnown.push({ name: f.name, author: b.author });
     }
   }
-  const readOnly = { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
   const knownSizes = (await cachedSizes(readOnly, seriesKnown, { ...opts, now }).catch(() => ({}))).sizes || {};
   const sizeOfKnown = (name, author) => knownSizes[sizeKey(name, author)] || null;
-  for (const p of prepared) p.nextVolumes = nextVolumes(p.books, {}, today, sizeOfKnown);
+  const stockVolumes = [];
+  for (const p of prepared) {
+    const plan = seriesPlan(p.books, knownDna, today, sizeOfKnown);
+    p.nextVolumes = plan.next;
+    p.seriesSkipped = plan.skipped;
+    stockVolumes.push(...plan.volumes);
+  }
   report.nextVolumes = prepared.reduce((n, p) => n + p.nextVolumes.length, 0);
+  // all volumes of your series into the stock (a few dozen per night): then they get a brief, book DNA and Hardcover
+  // like every stock book, and the next volume is known before you get there
+  if (growStock) {
+    const series = await addSeriesVolumes(db, stockVolumes, { now }).catch((error) => ({ named: 0, added: 0, error: error.message }));
+    report.catalog = { ...(report.catalog || {}), series };
+  }
   // Books that only appear while preparing (e.g. only in the Goodreads widget, from the GDPR copy or with a
   // differently spelled title) were not on the list for briefs and never got book DNA
   const addition = [];
@@ -488,7 +507,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (outputDir) {
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
-        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending })));
+        await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending,
+          seriesSkipped: p.seriesSkipped || [], seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;

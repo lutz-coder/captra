@@ -66,16 +66,21 @@ function parseCustom(html) {
 
 // Stars and review from the live shelf "read" are newer than the export: they win (your app entries still win
 // over both, stats/app_books.js). Matched by title like finished(). Returns the books (changed ones are copies).
-export function withLiveRatings(books, readItems) {
+//   info: { titleKey: { author } } from the lookup: an edition with another title ("Tagebuch" for "Das Tagebuch der
+//   Anne Frank") is found by author like in finished(); without it the stars of a finished book stayed empty
+export function withLiveRatings(books, readItems, info = {}) {
   const live = new Map();
+  const rated = [];
   for (const item of readItems || []) {
     if (item.rating == null && !item.review) continue;
+    rated.push(item);
     for (const key of [titleKey(item.title), titleKey(item.shortTitle)]) if (!live.has(key)) live.set(key, item);
   }
   if (!live.size) return books;
+  const otherTitle = (b) => rated.find((item) => sameBookOtherTitle([b], item.title, authorOf(item, info)).length);
   return books.map((b) => {
     if (!isRead(b)) return b;
-    const item = live.get(titleKey(b.title));
+    const item = live.get(titleKey(b.title)) || otherTitle(b);
     if (!item) return b;
     const rating = item.rating ?? b.rating;
     const review = item.review || b.review || "";
@@ -126,16 +131,17 @@ export function merge(books, live, firstSeen, today, info = {}) {
     // "" = known as not fresh (widget source, server/widget_books.js): read, but without a date ("früher gelesen")
     if (!(item.reviewId in firstSeen) || firstSeen[item.reviewId] == null) firstSeen[item.reviewId] = today;
     const seen = firstSeen[item.reviewId] || null;
-    const candidates = byKey.get(titleKey(item.shortTitle)) || byKey.get(titleKey(item.title))
-      || sameBookOtherTitle(books, item.title, authorOf(item, info));
+    const sameTitle = byKey.get(titleKey(item.shortTitle)) || byKey.get(titleKey(item.title));
+    const candidates = sameTitle || sameBookOtherTitle(books, item.title, authorOf(item, info));
     // preferably the book that is also on "currently-reading" in the export
     const match = candidates.find((b) => b.shelf === READING) || candidates[0];
     if (match && !used.has(match.id)) {
       used.add(match.id);
       // if it is elsewhere in the export (e.g. "read" and you are rereading it), the day counts
       // on which the app first saw it on the shelf
-      // without a page count in the export (often audiobooks): the one the app looked up
-      const looked = match.pages ? null : (info[titleKey(item.title)] || {}).pages;
+      // without a page count in the export (often audiobooks), or another edition (found by author under another
+      // title, the one you shelved now): the one the app looked up for the edition on the shelf
+      const looked = match.pages && sameTitle ? null : (info[titleKey(item.title)] || {}).pages;
       const book = looked ? { ...match, pages: looked } : match;
       reading.push(book.shelf === READING ? book
         : { ...book, shelf: READING, dateAdded: seen, dateStarted: seen, progress: [] });
@@ -183,7 +189,9 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
     const match = keys.map((k) => byKey.get(k)).find(Boolean) || sameBookOtherTitle(unread, item.title, author)[0];
     let book;
     if (match && !changed.has(match.id)) {
-      book = { ...match, shelf: READ, dateRead: seen, readCount: Math.max(1, match.readCount) };
+      // matched by author under another title = another edition: its page count is the one you read
+      const other = !keys.some((k) => byKey.get(k) === match) && (info[titleKey(item.title)] || {}).pages;
+      book = { ...match, shelf: READ, dateRead: seen, readCount: Math.max(1, match.readCount), ...(other ? { pages: other } : {}) };
       changed.set(match.id, book);
     } else {
       const extra = info[titleKey(item.title)] || {};
@@ -195,7 +203,7 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
     }
     done.push(book);
   }
-  return { books: withLiveRatings([...books.map((b) => changed.get(b.id) || b), ...added], readItems), finished: done };
+  return { books: withLiveRatings([...books.map((b) => changed.get(b.id) || b), ...added], readItems, info), finished: done };
 }
 
 // Books your Goodreads updates call finished (settings.gr_finished, stats/goodreads_updates.js) that the widget of

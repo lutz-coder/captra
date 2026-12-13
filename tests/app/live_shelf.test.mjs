@@ -46,6 +46,12 @@ test("another edition whose title leaves out the author's name is the same book 
   const done = finished(books, [{ reviewId: "9", title: "Tagebuch", shortTitle: "Tagebuch" }], {}, "2026-12-20", info);
   assert.equal(done.books.length, 1);
   assert.equal(done.books[0].shelf, "read");
+  // the edition on the shelf counts: its pages, and its stars from the widget
+  const export320 = [{ ...books[0], pages: 320 }];
+  assert.equal(merge(export320, live, {}, "2026-12-12", info).reading[0].pages, 333);
+  const rated = finished(export320, [{ reviewId: "9", title: "Tagebuch", shortTitle: "Tagebuch", rating: 4.5 }], {}, "2026-12-20", info);
+  assert.equal(rated.books[0].pages, 333);
+  assert.equal(rated.books[0].rating, 4.5);
 });
 
 // The "Custom Widget" as Goodreads sends it (shortened, invented books): stars as pictures, review as text

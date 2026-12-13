@@ -981,7 +981,7 @@ export const EN = {
   "Passkey anlegen": "Create passkey",
   // texts from the engine (engine/python/lanes.py) and a few more
   "Reihe weiterlesen": "Continue a series",
-  "Der nächste Band von Reihen, deren Band davor dir gefallen hat.": "The next volume of series whose previous volume you liked.",
+  "Der nächste Band deiner Reihen, die dir bisher gefallen haben (im Schnitt ab 3,5 ★) und die du im letzten Jahr gelesen hast.": "The next volume of your series that you have liked so far (3.5 ★ on average or more) and read in the last year.",
   "Freund:innen lieben": "Friends love",
   "Was deine Freund:innen mit 4 oder 5 Sternen bewertet haben.": "What your friends rated with 4 or 5 stars.",
   "Mehr von Autor:innen, die du magst": "More by authors you like",

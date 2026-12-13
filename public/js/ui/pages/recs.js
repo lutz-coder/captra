@@ -29,7 +29,7 @@ import { openSheet } from "../sheet.js";
 import { saveSettings, settings, state } from "../state.js";
 import { request } from "../sync.js";
 import { drawTaste } from "./recap.js";
-import { openList } from "./lists.js";
+import { ROW_SIZE, openList } from "./lists.js";
 import { LOCALE, DECIMAL } from "../../i18n.js";
 import { shownTitle } from "../titles.js";
 import { whoAmI } from "../access.js";
@@ -605,14 +605,14 @@ export function setup() {
     const books = spotifyShown.map((b) => { const book = otherBook(b); shown.set(book.id, { match_kind: "lane", lane: SPOTIFY_LANE, b }); return { ...book, spotify: { link: `https://open.spotify.com/playlist/${b.playlistId}` } }; });
     openMore(SPOTIFY_LANE.name, books);
   });
-  // the heading "Will ich lesen" opens everything, a group's heading or "Mehr" only that group
-  // "Will ich lesen" → all books, with the groups by reason as buttons on top ("Alle" first, pages/lists.js)
+  // "Will ich lesen" → a page of rows like this one: "Alle" first, then one row per reason; each row's arrow or
+  // "Mehr" opens all its books (pages/lists.js)
   on("click", "[data-recs-list]", () => {
     const asBook = (b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; };
-    const books = stackShown.map(asBook);
-    const groups = stackGroupsShown.length > 1
-      ? [{ name: "Alle", books }, ...stackGroupsShown.map((g) => ({ name: g.name, books: g.books.map(asBook) }))] : null;
-    openList("books", { title: "Will ich lesen", sub: "", books, groups, back: "Vorschläge" });
+    const row = (name, items) => ({ name, books: items.map(asBook), tiles: items.slice(0, ROW_SIZE).map(stackTile).join("") });
+    const groups = stackGroupsShown.length > 1 ? stackGroupsShown : [];
+    const rows = [row("Alle", stackShown), ...groups.map((g) => row(g.name, g.books))];
+    openList("books", { title: "Will ich lesen", sub: "", rows, back: "Vorschläge" });
   });
   el("page-recs").addEventListener("toggle", (event) => {
     const card = event.target;

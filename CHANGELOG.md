@@ -3,6 +3,29 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.20 (December 2026)
+- "Reihe weiterlesen" finds the series the book DNA names. The next volumes were looked for before the book DNA was
+  read, so only series with a volume number in the Goodreads title counted; series like Pippi Långstrump or A Court
+  of Thorns and Roses never got a next volume. The engine now reads the stored book DNA first (read only, no AI).
+- New rule for "Reihe weiterlesen": the volumes read and rated in the series average at least 3.5 stars (one weak
+  volume in between no longer ends a series), the last volume read has more than 2 stars, and it was read within
+  the last year (was half a year). Liked series come first, among equal ones the ones read more recently. Only real
+  series count, i.e. those with a known number of volumes: a book DNA guess that puts two books of one author into a
+  series ("The Midnight Train" as volume 2 of "The Midnight Library") is no longer suggested.
+- All volumes of every real series a person reads go into the stock (`server/series_stock.js`, source "Vorrat:
+  Reihen", 40 new volumes per night, original titles first). They get a brief, book DNA and Hardcover data like
+  every stock book, so the next volume is ready before a person gets there.
+- The report says why a series gets no next volume (number of volumes unknown, title of the volume unknown, already
+  on "Will ich lesen", loose collection) and why a found next volume is not suggested (average, last volume, too
+  long ago, not a confirmed series).
+- "Will ich lesen": the arrow and "Mehr" open a page of rows like Vorschläge, "Alle" first, then one row per reason;
+  each row's arrow or "Mehr" opens all of its books, and back returns to the rows. Replaces the group buttons.
+- Spotify: a playlist the engine could not match yet (the book was put on "Lese ich" after the last run) is matched
+  in the app right away, with the engine's rules, so its progress counts at once instead of the next morning.
+- Goodreads edition with another title ("Tagebuch" on the shelf, "Das Tagebuch der Anne Frank" in the export): the
+  page count of the shelved edition counts while reading and once finished, and the stars from the Goodreads widget
+  reach the book (they only matched by title before, so the finished book stayed without stars).
+
 ## 4.19 (December 2026)
 - "Will ich lesen" on Vorschläge is split into groups by reason, the same reasons as the lanes: continue a series,
   friends love, more by authors you like, new releases, classics, fits you, more. Each group keeps the order by

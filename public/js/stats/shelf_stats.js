@@ -325,7 +325,9 @@ export function seriesProgress(books, dnaById, today, sizeOf = () => null) {
       : days !== null && days > PAUSE_DAYS ? "pausiert" : "dran";
     // Titles of the volumes (German, otherwise original) for the missing ones
     const titleOf = (n) => (titles[n - 1] ? titles[n - 1][1] || titles[n - 1][0] : "");
-    result.push({ name, sizeName: askedName, author, extras, total, finished: total ? size.finished : null, volumes, read, reading, wished, next, lastRead, days, status, titleOf });
+    // original title first (external lookups search it first, engine/next_volumes.mjs seriesPlan)
+    const originalTitleOf = (n) => (titles[n - 1] ? titles[n - 1][0] || titles[n - 1][1] : "");
+    result.push({ name, sizeName: askedName, author, extras, total, finished: total ? size.finished : null, volumes, read, reading, wished, next, lastRead, days, status, titleOf, originalTitleOf });
   }
   const order = { "liest du gerade": 0, current: 1, pausiert: 2, "fertig gelesen": 3 };
   return result.sort((a, b) => order[a.status] - order[b.status] || (b.lastRead || "").localeCompare(a.lastRead || ""));

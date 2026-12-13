@@ -2,7 +2,8 @@
 // overview longer and longer.
 //     reading  everything you are reading (with forecast)
 //     recent   all read books as a cover grid, newest first
-//     books    a ready list (a lane or the saved list from "Vorschläge"), loading more at the bottom
+//     books    a ready list (a lane or the saved list from "Vorschläge"), loading more at the bottom; with rows
+//              (the saved list by reason): one row per group like on "Vorschläge", each opening its full list
 // Back goes with the button at the top or the browser's back gesture; the overview is then
 // at the same place again.
 
@@ -18,34 +19,49 @@ import { readingItem, sortedItems } from "./overview.js";
 
 const PAGE_SIZE = 60;   // not all covers at once: otherwise the server must search hundreds at the same time
 const BOOKS_PAGE = 30;   // suggestions (the server searches covers only when they are shown)
+const ROW_SIZE = 10;     // covers per row on a page of rows, all of them behind "Mehr"
 const view = { kind: "reading", limit: PAGE_SIZE, backScroll: 0, from: ["overview", "main"], list: null };
+const below = [];        // lists opened from a list (a row's "Mehr"): back shows the list before again
 
-// list (only for kind "books"): { title, sub, books, back }
+// list (only for kind "books"): { title, sub, books, back } or { title, sub, rows: [{ name, books, tiles }], back }
+// (tiles: the covers of the row as HTML, made by the page that knows the books, e.g. ui/pages/recs.js)
 export function openList(kind, list = null) {
+  const scrollTop = scroller().scrollTop;
+  if (state.page === "list") below.push({ ...view, scrollTop });
+  else below.length = 0;
   // also from "Entdecken" (tile "Alle Bücher"): back leads to where you came from
-  Object.assign(view, { kind, list, group: 0, limit: kind === "books" ? BOOKS_PAGE : PAGE_SIZE, backScroll: scroller().scrollTop,
-    from: [state.page, state.view || "main"] });
-  TAB_OF.list = state.page === "recs" ? "recs" : "overview";   // welcher Reiter unten leuchtet
+  Object.assign(view, { kind, list, limit: kind === "books" ? BOOKS_PAGE : PAGE_SIZE, backScroll: scrollTop,
+    from: state.page === "list" ? view.from : [state.page, state.view || "main"] });
+  if (state.page !== "list") TAB_OF.list = state.page === "recs" ? "recs" : "overview";   // which tab at the bottom lights up
   history.pushState({ page: "list" }, "");
   showPage("list");
 }
+
+export { ROW_SIZE };
 
 export function setup() {
   on("click", "#reading-count", () => openList("reading"));
   on("click", "#recent-count", () => openList("recent"));
   on("click", "#explore-all-books", () => openList("recent"));
   on("click", "#list-back", () => history.back());   // fires popstate, see below
-  on("click", "[data-list-group]", (event, btn) => {
-    view.group = Number(btn.dataset.listGroup) || 0;
-    view.limit = BOOKS_PAGE;
-    render();
-  });
   on("click", "#list-more", () => {
     view.limit += view.kind === "books" ? BOOKS_PAGE : PAGE_SIZE;
     render();
   });
+  // a row's arrow or "Mehr" on a page of rows: its full list
+  on("click", "[data-list-row]", (event, btn) => {
+    const row = ((view.list && view.list.rows) || [])[Number(btn.dataset.listRow)];
+    if (row) openList("books", { title: row.name, sub: "", books: row.books, back: view.list.title });
+  });
   window.addEventListener("popstate", () => {
     if (state.page !== "list") return;
+    if (below.length) {
+      const { scrollTop, ...before } = below.pop();
+      Object.assign(view, before);
+      render();
+      setTimeout(() => scroller().scrollTo(0, scrollTop), 30);
+      return;
+    }
     showPage(...view.from);
     setTimeout(() => scroller().scrollTo(0, view.backScroll), 30);
   });
@@ -57,14 +73,21 @@ function render() {
   more.hidden = true;
   show("list-reading", view.kind === "reading");
   show("list-shelf", view.kind === "recent" || view.kind === "books");
-  // groups (e.g. "Will ich lesen" by reason): buttons on top, "Alle" first; a tap shows only that group
-  const groups = view.kind === "books" && view.list && view.list.groups ? view.list.groups : null;
-  el("list-groups").hidden = !groups;
-  setHtml("list-groups", groups ? groups.map((g, i) => `<button type="button" class="pill${i === (view.group || 0) ? " active" : ""}" data-list-group="${i}">`
-    + `${esc(g.name)} <span class="muted">${g.books.length}</span></button>`).join("") : "");
+  const rows = view.kind === "books" && view.list && view.list.rows ? view.list.rows : null;
+  el("list-rows").hidden = !rows;
+  setHtml("list-rows", rows ? rows.map((row, i) => `<section class="genre-row lane"><h2 class="section-title">`
+    + `<button type="button" class="section-link" data-list-row="${i}">${esc(row.name)}<span class="chev"></span></button></h2>`
+    + `<ol class="recs-row">${row.tiles}${row.books.length > ROW_SIZE
+      ? `<li class="recs-tile recs-more"><button type="button" data-list-row="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : ""}</ol></section>`).join("") : "");
+  if (rows) {
+    setText("list-title", view.list.title || "");
+    setText("list-sub", view.list.sub || "");
+    show("list-shelf", false);
+    return;
+  }
   if (view.kind === "books") {
     const { title, sub } = view.list || {};
-    const books = groups ? (groups[view.group || 0] || groups[0]).books : (view.list || {}).books || [];
+    const books = (view.list || {}).books || [];
     setText("list-title", title || "");
     setText("list-sub", sub || "");
     const shown = books.slice(0, view.limit);

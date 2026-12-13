@@ -121,6 +121,7 @@ export function catalogLines(report) {
     if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.named ?? 0} genannt, ${v.hardcover.added} neu${v.hardcover.authorsFixed ? `, ${v.hardcover.authorsFixed} Autor:innen korrigiert` : ""}${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
     if (v && v.hardcoverNew) parts.push(`Hardcover neu und beliebt: ${v.hardcoverNew.named} genannt, ${v.hardcoverNew.added} neu${v.hardcoverNew.error ? ` (Fehler: ${v.hardcoverNew.error})` : ""}`);
     if (v && v.openlibrary) parts.push(`Open Library gerade gefragt: ${v.openlibrary.named} genannt, ${v.openlibrary.added} neu${v.openlibrary.error ? ` (Fehler: ${v.openlibrary.error})` : ""}`);
+    if (v && v.series) parts.push(`Bände deiner Reihen: ${v.series.named ?? 0} genannt, ${v.series.added ?? 0} neu${v.series.open ? `, noch offen ${v.series.open}` : ""}${v.series.error ? ` (Fehler: ${v.series.error})` : ""}`);
     if (v && v.error) parts.push(`Fehler: ${v.error}`);
     lines.push(`**Bücher-Vorrat:** ${report.catalogTotal ?? "?"} Bücher${parts.length ? ` · heute: ${parts.join(" · ")}` : ""}`, "");
   }

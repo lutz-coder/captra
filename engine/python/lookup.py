@@ -635,6 +635,10 @@ def report_text(b):
         if (v or {}).get("openlibrary"):
             o = v["openlibrary"]
             parts.append(f"Open Library gerade gefragt: {o.get('named', 0)} genannt, {o.get('added', 0)} neu" + (f" (Fehler: {o['error']})" if o.get("error") else ""))
+        if (v or {}).get("series"):
+            r = v["series"]
+            parts.append(f"Bände deiner Reihen: {r.get('named', 0)} genannt, {r.get('added', 0)} neu"
+                         + (f", noch offen {r['open']}" if r.get("open") else "") + (f" (Fehler: {r['error']})" if r.get("error") else ""))
         z.append(f"**Bücher-Vorrat:** {b.get('catalogTotal', '?')} Bücher" + (f" · heute: {' · '.join(parts)}" if parts else ""))
         z.append("")
     return "\n".join(z) + "\n"

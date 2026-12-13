@@ -106,7 +106,8 @@ export function starsOf(b) {
 }
 
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
-export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null, trending = null } = {}) {
+export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null, trending = null,
+  seriesSkipped = [], seriesConfirmed = null } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
   const notes = input.notes || {};   // what your review praises (p) and criticises (k), server/review_tone.js
 
@@ -135,7 +136,8 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
   const candidates = [];
   const feedbackDna = {};   // book DNA of the books where you pressed a button (learning signal for the lanes)
   const seen = new Set();
-  const nextVolumesDropped = [];
+  // series without a next volume, and why (engine/next_volumes.mjs seriesPlan), then the next volumes that fall out here
+  const nextVolumesDropped = [...seriesSkipped];
   for (const c of [...candidatesOf(input).map((c) => ({ ...c, hc: hcByKey[c.key] || null })), ...extra]) {
     // the next volumes of your series that fall out here, and why (Python adds them to the report: lanes.py)
     const drop = (why) => { if (c.source === "series") nextVolumesDropped.push({ title: c.title, why }); };
@@ -179,5 +181,7 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     feedback: Object.entries(feedback).map(([key, f]) => ({ key, match_kind: f[0], day: f[1] || "", title: f[2] || "", author: f[3] || "", dna: feedbackDna[key] || null })),
     // keys that according to Hardcover are only the name of a series (also books of friends)
     series_only: [...seriesOnly],
+    // names of the real series (with a known number of volumes): only their later volumes are "Reihe weiterlesen"
+    series_confirmed: seriesConfirmed,
   };
 }

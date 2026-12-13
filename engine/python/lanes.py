@@ -38,7 +38,7 @@ SELECTION = 30          # this many are picked by a lane before the estimate sor
 PER_LANE_MORE = 60     # this many per lane for "Mehr" (a page of its own in the app, loading more and more)
 # (id, name, explanation, name in the time-travel test)
 LANES = [
-    ("series", "Reihe weiterlesen", "Der nächste Band von Reihen, deren Band davor dir gefallen hat.",
+    ("series", "Reihe weiterlesen", "Der nächste Band deiner Reihen, die dir bisher gefallen haben (im Schnitt ab 3,5 ★) und die du im letzten Jahr gelesen hast.",
      "Autor:innen, die du magst: Reihe weiterlesen"),
     ("friends", "Freund:innen lieben", "Was deine Freund:innen mit 4 oder 5 Sternen bewertet haben.", "Freund:innen lieben"),
     ("authors", "Mehr von Autor:innen, die du magst", "Andere Bücher von Autor:innen, die dir gefallen.",
@@ -58,35 +58,64 @@ SPREAD = ["series", "friends", "authors", "new", "klassiker", "phase", "similar"
 
 # ------------------------------------------------------------ The lanes
 
+SERIES_MEAN = 3.5   # "Reihe weiterlesen": average of all volumes you read and rated in the series, from this on
+SERIES_BAD = 2      # ... unless the last volume you read got this many stars or fewer
+SERIES_CONFIRMED = None   # names (lower case) of the real series (engine/next_volumes.mjs seriesPlan), None = all
+
+
+def _series_days(before_date, today):
+    try:
+        return (date.fromisoformat(today[:10]) - date.fromisoformat(before_date["read_at"][:10])).days
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
 def series_continue(before_books, shelf_):
-    """Later volumes whose previous volume you read and liked (series name from the AI lookup),
-otherwise later volumes by authors you like."""
+    """Later volumes of your series: the volume right before is read, all volumes you rated average at least
+SERIES_MEAN (one weak volume in between does not end a series), and the last one was not very bad.
+Only real series (a known number of volumes): a book DNA guess like "volume 2 of The Midnight Library" is none."""
     so_far = _earlier_volumes(before_books)
-    authors = author_info(before_books)
     points = []
     series_continue.why = {}   # next volumes of your series (source "series") that got no points, and why (report)
     for e in shelf_:
         e["vorband"] = None
-        if not e["sequel"] or not e.get("series_fresh", True):   # not for old series
-            if e.get("source") == "series":
-                series_continue.why[e["key"]] = "Band davor vor über einem halben Jahr gelesen" if e["sequel"] else "keine Bandnummer ab 2"
+        mine = e.get("source") == "series"
+
+        def no(why):
+            if mine:
+                series_continue.why[e["key"]] = why
             points.append(np.nan)
+
+        if not e["sequel"] or not e.get("series_fresh", True):   # not for old series
+            no("Band davor vor über einem Jahr gelesen" if e["sequel"] else "keine Bandnummer ab 2")
+            continue
+        name = (e["series_name"] or "").lower()
+        if SERIES_CONFIRMED is not None and name not in SERIES_CONFIRMED:
+            no(f"keine bestätigte Reihe („{e['series_name']}“)")
             continue
         before_date = _previous_volume(e, so_far)
-        if before_date:
-            e["vorband"] = before_date
-            # only if exactly the volume before was read and liked
-            ok = before_date["series_number"] >= e["series_number"] - 1 and before_date["stars"] >= LIKED
-            if not ok and e.get("source") == "series":
-                series_continue.why[e["key"]] = (f"Band davor nur {before_date['stars']:g} ★" if before_date["stars"] < LIKED
-                                                 else f"Band {e['series_number'] - 1} fehlt")
-            points.append(before_date["stars"] + 1 if ok else np.nan)
+        if not before_date:
+            no(f"Band davor nicht gefunden (Reihe „{e['series_name']}“)")
             continue
-        if e.get("source") == "series":
-            series_continue.why[e["key"]] = f"Band davor nicht gefunden (Reihe „{e['series_name']}“)"
-        a = authors.get(_author(e["author"]))
-        mean_value = np.mean([v["stars"] for v in a]) if a else 0
-        points.append(mean_value if a and mean_value >= LIKED and e["series_ok"] else np.nan)
+        e["vorband"] = before_date
+        if before_date["series_number"] < e["series_number"] - 1:
+            no(f"Band {e['series_number'] - 1} fehlt")
+            continue
+        rated = [v["stars"] for v in so_far.get(name, []) if v["series_number"] < e["series_number"] and v["stars"]]
+        if not rated:
+            no("keine Sterne für die Bände davor")
+            continue
+        mean = float(np.mean(rated))
+        if before_date["stars"] and before_date["stars"] <= SERIES_BAD:
+            no(f"Band davor nur {before_date['stars']:g} ★")
+            continue
+        if mean < SERIES_MEAN:
+            no(f"Bände davor im Schnitt nur {mean:.2f} ★".replace(".", ","))
+            continue
+        # better liked series first, and among equal ones the series you read more recently
+        days = _series_days(before_date, series_continue.today) if getattr(series_continue, "today", None) else None
+        fresh = 0.5 * max(0.0, 1 - days / 365) if days is not None else 0.0
+        points.append(mean + 1 + fresh)
     return np.array(points)
 
 
@@ -148,9 +177,12 @@ def _core(e):
 
 def lanes(inp, content=None, friends=None, time_travel=None):
     """→ {wege: [{id, name, erklaerung, faktor, buecher: [{key, title, author, year, grund, sterne, quelle}]}], knoepfe}"""
-    global AXES
+    global AXES, SERIES_CONFIRMED
     AXES = len(inp.get("axes") or []) or AXES
     today = inp.get("today") or date.today().isoformat()
+    confirmed = inp.get("series_confirmed")
+    SERIES_CONFIRMED = {str(n).lower() for n in confirmed} if confirmed is not None else None
+    series_continue.today = today
     before_books, candidates = shelf(inp, content, friends)
     series_names_off = shelf.series_names
     series_names_titles = sorted(set(shelf.series_names_titles))

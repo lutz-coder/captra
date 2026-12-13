@@ -501,3 +501,38 @@ test("next volumes: the volume after your last read one, not for finished series
   assert.deepEqual(next.map((b) => [b.title, b.author, b.series_name, b.series_number]), [["Drei", "Anna Autor", "Die Reihe", 3]]);
   assert.equal(next[0].key, candidateKey("Drei", "Anna Autor"));
 });
+
+test("series plan: series named only by the book DNA, why a series gets no next volume, real series and all volumes", async () => {
+  const { seriesPlan } = await import("../../engine/next_volumes.mjs");
+  const titles = [["Pippi Longstocking", "Pippi Langstrumpf"], ["Pippi Goes on Board", "Pippi geht an Bord"], ["Pippi in the South Seas", "Pippi in Taka-Tuka-Land"]];
+  const sizes = { "Pippi Långstrump": { total: 3, finished: true, titles }, Gemerkt: { total: 2, finished: true, titles: titles.slice(0, 2) } };
+  const sizeOf = (name) => sizes[name] || null;
+  const books = [
+    makeBook({ id: "p1", title: "Pippi Langstrumpf", author: "Astrid Lindgren", shelf: "read", rating: 5, dateRead: "2026-11-01" }),
+    makeBook({ id: "g1", title: "Erster (Gemerkt, #1)", author: "Cara Code", shelf: "read", rating: 4, dateRead: "2026-11-01" }),
+    makeBook({ id: "g2", title: "Zweiter (Gemerkt, #2)", author: "Cara Code", shelf: "to-read" }),
+  ];
+  const dna = { p1: { known: true, axes: [], series: { name: "Pippi Långstrump", n: 1 } } };
+  // without the book DNA the series is unknown (that was why it was missing)
+  assert.equal(seriesPlan(books, {}, "2026-12-12", sizeOf).next.length, 0);
+  const plan = seriesPlan(books, dna, "2026-12-12", sizeOf);
+  assert.deepEqual(plan.next.map((b) => [b.title, b.series_name, b.series_number]), [["Pippi geht an Bord", "Pippi Långstrump", 2]]);
+  assert.deepEqual(plan.skipped, [{ title: "Reihe „Gemerkt“", why: "Band 2 steht schon auf Will ich lesen" }]);
+  assert.ok(plan.confirmed.includes("pippi långstrump"));
+  // the stock gets the original titles of every volume
+  assert.deepEqual(plan.volumes.filter((v) => v.series === "Pippi Långstrump").map((v) => [v.n, v.title]),
+    [[1, "Pippi Longstocking"], [2, "Pippi Goes on Board"], [3, "Pippi in the South Seas"]]);
+});
+
+test("series stock: new volumes once, existing ones skipped, a few per night", async () => {
+  const { addSeriesVolumes, SERIES_SOURCE } = await import("../../server/series_stock.js");
+  const db = fakeD1();
+  const volumes = [1, 2, 3, 4].map((n) => ({ title: `Band ${n}`, author: "Anna Autor", n, series: "Die Reihe" }));
+  const first = await addSeriesVolumes(db, volumes, { now: 1, max: 3 });
+  assert.deepEqual(first, { named: 4, added: 3, open: 1 });
+  const second = await addSeriesVolumes(db, volumes, { now: 2, max: 3 });
+  assert.deepEqual(second, { named: 4, added: 1, open: 0 });
+  const { results } = await db.prepare("SELECT source FROM catalog").all();
+  assert.equal(results.length, 4);
+  assert.ok(results.every((r) => r.source === SERIES_SOURCE));
+});

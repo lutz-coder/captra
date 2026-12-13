@@ -19,7 +19,7 @@ def profile_name(profile):
 
 
 # next volume only if you read the one before at most this many days ago …
-SERIES_FRESH_DAYS = 183
+SERIES_FRESH_DAYS = 365   # a series you have not continued for a year is not suggested any more
 # … or the new volume came out recently (this year or last year)
 SERIES_NEW_YEARS = 1
 

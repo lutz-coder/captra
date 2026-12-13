@@ -882,3 +882,35 @@ class WishListGroups(unittest.TestCase):
         groups = stack_groups(items, ["klassiker", "similar", "friends"])
         self.assertEqual([g["id"] for g in groups], ["klassiker", "friends", "rest"])
         self.assertEqual(groups[0]["keys"], ["b", "d"])
+
+
+class SeriesContinueTest(unittest.TestCase):
+    """"Reihe weiterlesen": average of all rated volumes, a very bad last volume, only real series."""
+
+    def _vol(self, series, n, stars, read_at="2026-11-01"):
+        return {"series_name": series, "series_number": n, "stars": stars, "read_at": read_at}
+
+    def _next(self, series, n, key):
+        return {"key": key, "title": key, "author": "A", "source": "series", "sequel": True, "series_fresh": True,
+                "series_name": series, "series_number": n}
+
+    def test_rule(self):
+        import lanes
+        lanes.series_continue.today = "2026-12-13"
+        before = [self._vol("Weak middle", 1, 5), self._vol("Weak middle", 2, 3), self._vol("Weak middle", 3, 4.5),
+                  self._vol("Bad last", 1, 5), self._vol("Bad last", 2, 2),
+                  self._vol("Low", 1, 3.25), self._vol("Low", 2, 3.25),
+                  self._vol("The Midnight Library", 1, 5)]
+        shelf_ = [self._next("Weak middle", 4, "a"), self._next("Bad last", 3, "b"), self._next("Low", 3, "c"),
+                  self._next("The Midnight Library", 2, "d")]
+        lanes.SERIES_CONFIRMED = {"weak middle", "bad last", "low"}
+        try:
+            points = lanes.series_continue(before, shelf_)
+        finally:
+            lanes.SERIES_CONFIRMED = None
+        self.assertFalse(points[0] != points[0], "one weak volume in between does not end the series")
+        self.assertTrue(all(p != p for p in points[1:]))
+        why = lanes.series_continue.why
+        self.assertEqual(why["b"], "Band davor nur 2 ★")
+        self.assertEqual(why["c"], "Bände davor im Schnitt nur 3,25 ★")
+        self.assertIn("keine bestätigte Reihe", why["d"])

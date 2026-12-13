@@ -176,9 +176,10 @@ export function seriesProgress(books, dnaById, today, sizeOf = () => null) {
   // "Das Vermächtnis der Drachenreiter" is contained in "Eragon – Das Vermächtnis der Drachenreiter".
   const volKey = (t) => titleKey(String(t || "").replace(/\s*\([^)]*\)\s*$/, ""));
   const matcher = (titles) => {
-    const volumeKeys = titles.map(([original, german]) => {
+    // every title of a volume: original, German, and further spellings (server/hardcover_series.js mergeVolumes)
+    const volumeKeys = titles.map((names) => {
       const keys = new Set();
-      for (const t of [original, german]) {
+      for (const t of Array.isArray(names) ? names : []) {
         if (volKey(t)) keys.add(volKey(t));
         // Part after a dash or colon ("Eragon – Der Auftrag des Ältesten" → "Der Auftrag des Ältesten")
         const parts = String(t || "").split(/\s+[-–—]\s+|:\s*/);

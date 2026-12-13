@@ -1015,6 +1015,7 @@ export const EN = {
   "Jetzt lesen": "Read now",
   "Neu und viel gelesen (Hardcover)": "New and widely read (Hardcover)",
   "Gerade viel gelesen (Hardcover)": "Widely read right now (Hardcover)",
+  "Meistgelesen (Hardcover)": "Most read (Hardcover)",
   "Bewertungen": "ratings",
   "({n1} Bewertungen)": "({n1} ratings)",
   "★ {n1} ({n2} Bewertungen)": "★ {n1} ({n2} ratings)",

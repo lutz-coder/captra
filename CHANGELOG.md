@@ -34,6 +34,12 @@ each version is one commit with a matching tag. Patch versions are folded into t
   once. Spotify playlists also match a book by series and volume number (another translation of the same volume)
   or by its original title. A series named after its first volume ("Pippi Långstrump", "Fourth Wing") no longer
   counts that volume as an omnibus of all volumes (it had marked such series as finished after the first book).
+- 4.20.4: the volumes of a series (number and titles) come from Hardcover first (`server/hardcover_series.js`,
+  searched with the series' original name and author, a few series per run); the AI's list stays as the fallback and
+  still decides whether something is a real series. The AI's German title of a volume is kept only where it belongs
+  to the same book; the report names where Hardcover and the AI disagree. A series Hardcover names for a single book
+  of yours counts once a volume list confirms it. The stock also takes the most read Hardcover books of all time, a
+  page per night.
 
 ## 4.19 (December 2026)
 - "Will ich lesen" on Vorschläge is split into groups by reason, the same reasons as the lanes: continue a series,

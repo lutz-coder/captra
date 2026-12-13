@@ -19,6 +19,8 @@ Time budget: ENGINE_LOOKUP_MINUTES (default 25), the rest comes up the next nigh
 """
 
 import json
+import re
+import unicodedata
 import os
 import sys
 import time
@@ -290,12 +292,16 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
                 d1("UPDATE book_facts SET series = '', n = 0 WHERE key = ?", [k])
                 result.setdefault("verworfen", []).append(f"{str(k).split('|')[0]} ({facts[k]['series']})")
     new_ones = [z for z in saved.values() if z["name"] and not (facts.get(z["key"]) or {}).get("series")]
+    # A series Hardcover names for only one book of yours ("Charlie and the Chocolate Factory") counts once the
+    # volume lists confirm a real series with at least two volumes (series_volumes from the AI with total ≥ 2, or
+    # series_hardcover). The engine asks for these series (engine/compute.mjs), so it takes one night longer.
+    confirmed = _confirmed_series(d1, {_size_key(z["name"], name_of(z["key"])) for z in new_ones})
     for z in new_ones:
         author = name_of(z["key"])
         same_new = sum(1 for y in new_ones if name_of(y["key"]) == author and same(y["name"], z["name"]))
         old = [s for s in known_ids.get(author, []) if same(s, z["name"])]
         show = f"{str(z['key']).split('|')[0]} ({z['name']} {int(z['n'])})"
-        if same_new + len(old) < 2:
+        if same_new + len(old) < 2 and _size_key(z["name"], author) not in confirmed:
             result.setdefault("single", []).append(show)
             continue
         before_books = d1("SELECT series FROM book_facts WHERE key = ?", [z["key"]]) or []
@@ -304,6 +310,33 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
             result["new"] += 1
             result.setdefault("zugeordnet", []).append(show)
     return result
+
+
+def _size_key(name, author_key):
+    """the key of a series in series_volumes / series_hardcover (stats/series.js seriesSizeKey)"""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", str(name or "").lower()) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]", "", plain) + "|" + str(author_key or "").strip().split(" ")[-1].lower()
+
+
+def _confirmed_series(d1, keys):
+    """series keys with a real volume list (at least two volumes) from the AI or Hardcover"""
+    keys = sorted(k for k in keys if k)
+    found = set()
+    for i in range(0, len(keys), 50):
+        part = keys[i:i + 50]
+        marks = ",".join("?" * len(part))
+        try:
+            found.update(z["key"] for z in d1(f"SELECT key FROM series_volumes WHERE total >= 2 AND key IN ({marks})", part) or [])
+            rows = d1(f"SELECT key, data FROM series_hardcover WHERE key IN ({marks})", part) or []
+        except Exception:
+            rows = []   # tables not there (series_hardcover before the deploy with it)
+        for z in rows:
+            try:
+                if (json.loads(z["data"]) or {}).get("total", 0) >= 2:
+                    found.add(z["key"])
+            except ValueError:
+                pass
+    return found
 
 
 def _num(n):

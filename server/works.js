@@ -28,6 +28,7 @@ export const PER_TOPIC = 30;
 const HARDCOVER_NEW = 40;   // this many much-read books from Hardcover per night
 export const OPENLIBRARY_SOURCE = "Vorrat: Gerade gefragt (Open Library)";
 export const NEW_POPULAR_SOURCE = "Vorrat: Neu und beliebt (Hardcover)";
+export const MOST_READ_SOURCE = "Vorrat: Meistgelesen (Hardcover)";
 const OPENLIBRARY_NEW = 40;   // at most this many new books from Open Library per night
 
 // [name, description for the AI, classic?]
@@ -295,6 +296,30 @@ async function seedHardcoverNew(env, { now, fetchFn }) {
   return { named: books.length, added: await insertHardcover(env.DB, books, HARDCOVER_NEW_POPULAR, now) };
 }
 
+// The most read books on Hardcover of all time, a page per night (MOST_READ_PER_NIGHT, by readers): "Gerade viel
+// gelesen" only names the last 30 days and rarely brings anything new. Where the list stands is kept as the topic
+// MOST_READ_TOPIC (asked = offset); at its end it starts again, then only books new to the list are added.
+const MOST_READ = `query MostRead($offset: Int!, $limit: Int!) {
+  books(where: {users_count: {_gte: 200}}, order_by: {users_count: desc}, limit: $limit, offset: $offset) {
+    id title slug rating ratings_count users_count release_year pages contributions { contribution author { name } }
+  }
+}`;
+export const MOST_READ_PER_NIGHT = 50;
+export const MOST_READ_TOPIC = "_hardcover_most_read_offset";
+
+export async function seedHardcoverMostRead(env, { now, fetchFn, perNight = MOST_READ_PER_NIGHT }) {
+  const db = env.DB;
+  const row = await db.prepare("SELECT asked FROM catalog_topics WHERE topic = ?").bind(MOST_READ_TOPIC).first();
+  const offset = row ? Number(row.asked) || 0 : 0;
+  const data = await hardcoverQuery(env, MOST_READ, { offset, limit: perNight }, fetchFn);
+  const page = (data && Array.isArray(data.books)) ? data.books.length : 0;
+  const books = trendingBooks(data, new Date(now).getUTCFullYear()).map((b) => ({ ...b, source: MOST_READ_SOURCE }));
+  const added = await insertHardcover(db, books, perNight, now);
+  const next = page < perNight ? 0 : offset + page;
+  await db.prepare("INSERT OR REPLACE INTO catalog_topics (topic, asked) VALUES (?, ?)").bind(MOST_READ_TOPIC, next).run();
+  return { named: books.length, added, from: offset + 1 };
+}
+
 // Open Library trending (/trending/monthly.json): { works: [{ title, author_name: [...], first_publish_year }] }
 // → [{title, author, year, source}], each work once, without study guides and collections
 export function openlibraryTrending(data, thisYear) {
@@ -347,6 +372,11 @@ export async function seedCatalog(env, { now = Date.now(), chatFn = ask, fetchFn
       report.hardcoverNew = await seedHardcoverNew(env, { now, fetchFn });
     } catch (error) {
       report.hardcoverNew = { named: 0, added: 0, error: error.message };
+    }
+    try {
+      report.hardcoverMostRead = await seedHardcoverMostRead(env, { now, fetchFn });
+    } catch (error) {
+      report.hardcoverMostRead = { named: 0, added: 0, error: error.message };
     }
   }
   try {

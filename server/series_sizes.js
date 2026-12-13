@@ -9,8 +9,11 @@
 // Plus the titles of all volumes in the order Goodreads uses (original and German). With them the app also finds
 // books without a volume number in the title ("Das Wunder von Narnia", "Eine Woche voller Samstage") and can name
 // the missing volumes. Table series_volumes.
+// Where Hardcover knows the series (table series_hardcover, filled by the engine), its volumes count first
+// (server/hardcover_series.js mergeVolumes); the AI still decides whether it is a real series.
 
 import { ask, hasAi } from "./llm.js";
+import { mergeVolumes, readSeriesHardcover } from "./hardcover_series.js";
 import { seriesSizeKey } from "../public/js/stats/series.js";
 
 export const SIZES_PER_CALL = 8;   // with titles the answers get long
@@ -71,8 +74,20 @@ export function parseSizes(text, names) {
   return result;
 }
 
-// series: [{ name, author }] → { sizes: { sizeKey: { total, finished } }, pending, unavailable? }
-export async function cachedSizes(env, series, { now = Date.now(), chatFn = ask, fetchFn = fetch } = {}) {
+// series: [{ name, author }] → { sizes: { sizeKey: { total, finished, titles, source?, disagree? } }, pending, unavailable? }
+export async function cachedSizes(env, series, options = {}) {
+  const result = await aiSizes(env, series, options);
+  // also series the AI was not asked about yet (Hardcover can be quicker)
+  const keys = [...new Set([...Object.keys(result.sizes), ...series.filter((s) => plain(s.name)).map((s) => sizeKey(s.name, s.author))])];
+  const hc = keys.length ? await readSeriesHardcover(env.DB, keys).catch(() => ({})) : {};
+  for (const key of keys) {
+    const merged = mergeVolumes(result.sizes[key], hc[key]);
+    if (merged) result.sizes[key] = merged;
+  }
+  return result;
+}
+
+async function aiSizes(env, series, { now = Date.now(), chatFn = ask, fetchFn = fetch } = {}) {
   const db = env.DB;
   const items = [];
   const seen = new Set();

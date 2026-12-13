@@ -120,6 +120,7 @@ export function catalogLines(report) {
     for (const t of (v && v.themes) || []) parts.push(`${t.name}: ${t.named ?? 0} genannt, ${t.added} neu${t.provider ? ` (${PROVIDER_NAMES[t.provider] || t.provider})` : ""}${t.error ? ` (Fehler: ${t.error})` : ""}`);
     if (v && v.hardcover) parts.push(`Hardcover viel gelesen: ${v.hardcover.named ?? 0} genannt, ${v.hardcover.added} neu${v.hardcover.authorsFixed ? `, ${v.hardcover.authorsFixed} Autor:innen korrigiert` : ""}${v.hardcover.error ? ` (Fehler: ${v.hardcover.error})` : ""}`);
     if (v && v.hardcoverNew) parts.push(`Hardcover neu und beliebt: ${v.hardcoverNew.named} genannt, ${v.hardcoverNew.added} neu${v.hardcoverNew.error ? ` (Fehler: ${v.hardcoverNew.error})` : ""}`);
+    if (v && v.hardcoverMostRead) parts.push(`Hardcover meistgelesen (ab Platz ${v.hardcoverMostRead.from ?? "?"}): ${v.hardcoverMostRead.named} genannt, ${v.hardcoverMostRead.added} neu${v.hardcoverMostRead.error ? ` (Fehler: ${v.hardcoverMostRead.error})` : ""}`);
     if (v && v.openlibrary) parts.push(`Open Library gerade gefragt: ${v.openlibrary.named} genannt, ${v.openlibrary.added} neu${v.openlibrary.error ? ` (Fehler: ${v.openlibrary.error})` : ""}`);
     if (v && v.series) parts.push(`Bände deiner Reihen: ${v.series.named ?? 0} genannt, ${v.series.added ?? 0} neu${v.series.open ? `, noch offen ${v.series.open}` : ""}${v.series.error ? ` (Fehler: ${v.series.error})` : ""}`);
     if (v && v.error) parts.push(`Fehler: ${v.error}`);
@@ -137,6 +138,12 @@ export function summary(report) {
       // Hardcover is looked up in Python (see "Nachschlagen (Python)" above): no number here
       .filter(([, n]) => n === undefined || n === null || typeof n === "number").map(([name, n]) => `${name} ${n || 0}`).join(" · "), ""];
   if (report.hardcoverError) lines.push(`Hardcover-Fehler: ${report.hardcoverError}`, "");
+  const hs = report.seriesHardcover;
+  if (hs || (report.seriesDisagree && report.seriesDisagree.length)) {
+    const d = report.seriesDisagree || [];
+    lines.push(`**Reihen von Hardcover** (Bände zuerst von dort, die KI nur als Ersatz): ${hs ? `${hs.asked} gefragt, ${hs.found} gefunden, noch offen ${hs.pending}${hs.error ? ` (Fehler: ${hs.error})` : ""}` : "nicht gefragt"}`
+      + (d.length ? ` · Hardcover und KI uneinig (${d.length}): ${d.slice(0, 12).join(" | ")}${d.length > 12 ? ` und ${d.length - 12} weitere` : ""}` : ""), "");
+  }
   // what was filled in from the work (other spelling or language), without AI
   const w = report.work;
   if (w && (w.dna || w.dnaFromBrief || w.facts || w.hardcover || w.book_brief || w.saved_requests || w.similar || w.hardcoverId)) {

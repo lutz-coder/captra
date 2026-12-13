@@ -231,6 +231,14 @@ CREATE TABLE IF NOT EXISTS series_volumes (
   checked  INTEGER NOT NULL
 );
 
+-- The volumes of a series according to Hardcover (server/hardcover_series.js); they count before the AI's list.
+-- data: JSON { total, finished, titles: [[title, ""], …], name } or { none: true }
+CREATE TABLE IF NOT EXISTS series_hardcover (
+  key     TEXT    PRIMARY KEY,
+  data    TEXT    NOT NULL,
+  checked INTEGER NOT NULL
+);
+
 -- What the engine (engine/compute.mjs, at night via GitHub Actions) learned, per profile.
 -- training: what was learned for the suggestions, hardcover: Hardcover data of your books
 -- (with your Hardcover library), report: check report (what looked odd to the engine). All JSON.

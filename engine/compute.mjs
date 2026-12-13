@@ -48,6 +48,7 @@ import { remoteD1 } from "./d1.mjs";
 import { spotifyStep } from "./spotify.mjs";
 import { seriesPlan } from "./next_volumes.mjs";
 import { addSeriesVolumes } from "../server/series_stock.js";
+import { hardcoverSeriesStep, readBookSeries } from "../server/hardcover_series.js";
 import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
 import { engineProfiles, profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
@@ -443,12 +444,42 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       if (!seenSeries.has(key)) { seenSeries.add(key); seriesList.push({ name: f.name, author: b.author }); }
     }
   }
+  // plus series Hardcover names for a single book of yours that has none from the AI ("Charlie and the Chocolate
+  // Factory"): once their volume list confirms a real series, the Python lookup takes them over (lookup.py)
+  const withoutSeries = [...new Set(prepared.flatMap((p) => p.books.filter((b) => b.title && b.author)
+    .map((b) => candidateKey(b.title, b.author)).filter((k) => !(facts[k] && facts[k].name))))];
+  const hcBookSeries = lookups ? await readBookSeries(db, withoutSeries).catch(() => ({})) : {};
+  for (const p of prepared) {
+    for (const b of p.books) {
+      const h = hcBookSeries[candidateKey(b.title, b.author)];
+      if (!h || !(h.n >= 1)) continue;
+      const key = `${h.name}|${b.author}`;
+      if (!seenSeries.has(key)) { seenSeries.add(key); seriesList.push({ name: h.name, author: b.author }); }
+    }
+  }
+  // the volumes from Hardcover first (a few series per run), with your books' titles as hints for the right series
+  if (lookups) {
+    const hints = {};
+    for (const p of prepared) {
+      for (const b of p.books) {
+        const f = facts[candidateKey(b.title, b.author)];
+        if (!f || !f.name) continue;
+        const k = sizeKey(f.name, b.author);
+        hints[k] = [...new Set([...(hints[k] || []), f.original || "", b.title.replace(/\s*\([^)]*\)\s*$/, "")].filter(Boolean))].slice(0, 12);
+      }
+    }
+    report.seriesHardcover = await hardcoverSeriesStep(env, seriesList.map((s) => ({ ...s, hints: hints[sizeKey(s.name, s.author)] || [] })), { now: Date.now(), fetchFn })
+      .catch((error) => ({ asked: 0, found: 0, pending: 0, error: error.message }));
+  }
   let sizes = {};
   // without lookups: only read the table (without an AI key cachedSizes asks nobody)
   const sizesEnv = lookups ? env : { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
   const sizesStep = async () => { const r = await cachedSizes(sizesEnv, seriesList, { ...opts, now: Date.now() }); sizes = { ...sizes, ...(r.sizes || {}) }; return r; };
   const sizesResult = lookups ? await untilDone("Series volumes", sizesStep, { rounds: 80, deadline, log }) : await sizesStep();
   report.volumesOpen = lookups ? sizesResult.pending || 0 : 0;
+  // where Hardcover and the AI disagree about a series' volumes (server/hardcover_series.js mergeVolumes)
+  report.seriesDisagree = seriesList.map((s) => [s.name, sizes[sizeKey(s.name, s.author)]])
+    .filter(([, v]) => v && v.disagree).map(([name, v]) => `${name}: ${v.disagree}`);
 
   // works (all languages of a book) and catalog for the Python engine (the lanes)
   const briefs = outputDir ? await readBriefs(db, keyed.map((b) => b.key)) : {};

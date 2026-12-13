@@ -77,6 +77,30 @@ class Since3213(unittest.TestCase):
         self.assertEqual(rows["solo|fremd"], ("", 0), "nur ein Buch in der Reihe: keine Übernahme")
         self.assertEqual(lookup.fetch_series(d1, HC(), now, lambda: 0, 1)["asked"], 0, "schon gefragt")
 
+    def test_single_book_series_once_a_volume_list_confirms_it(self):
+        d1 = fake_d1()
+        d1("CREATE TABLE series_volumes (key TEXT PRIMARY KEY, total INTEGER NOT NULL, finished INTEGER NOT NULL, titles TEXT NOT NULL, checked INTEGER NOT NULL)")
+        d1("CREATE TABLE series_hardcover (key TEXT PRIMARY KEY, data TEXT NOT NULL, checked INTEGER NOT NULL)")
+        now = 1_764_633_600_000
+        for key in ["charlie and the chocolate factory|dahl", "solo|fremd"]:
+            d1("INSERT INTO book_facts VALUES (?, '', 0, '', 0, 0, ?)", [key, now])
+        d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", ["charlie and the chocolate factory|dahl", json.dumps({"id": 31}), now])
+        d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", ["solo|fremd", json.dumps({"id": 32}), now])
+
+        class HC:
+            def details(self, ids):
+                return {31: {"series": "Charlie Bucket", "volume": 1}, 32: {"series": "Verlagsreihe", "volume": 7}}
+        r = lookup.fetch_series(d1, HC(), now, lambda: 0, 1)
+        self.assertEqual(r["new"], 0, "first night: the volume list is not asked yet")
+        # the engine asked for the series: Hardcover knows two volumes
+        d1("INSERT INTO series_hardcover VALUES (?, ?, ?)", ["charliebucket|dahl", json.dumps({"total": 2, "titles": [["a", ""], ["b", ""]]}), now])
+        d1("INSERT INTO series_volumes VALUES (?, 0, 0, '[]', ?)", ["verlagsreihe|fremd", now])
+        r = lookup.fetch_series(d1, HC(), now, lambda: 0, 1)
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["charlie and the chocolate factory|dahl"], ("Charlie Bucket", 1))
+        self.assertEqual(rows["solo|fremd"], ("", 0), "no real series according to the lists")
+        self.assertEqual(r["single"], ["solo (Verlagsreihe 7)"])
+
     def test_hardcover_volume_beats_the_ai_for_the_same_series(self):
         d1 = fake_d1()
         now = 1_764_633_600_000

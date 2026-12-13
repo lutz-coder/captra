@@ -19,11 +19,13 @@ let matched = { lists: null, books: null, value: [] };
 
 // The playlists with their book. One the engine could not match yet (the book was added after its last run, e.g.
 // just put on "Lese ich") is matched here with your books now, by the engine's rules (stats/spotify_progress.js
-// explainMatch), so its progress counts at once and not only after the next night.
+// explainMatch), so its progress counts at once and not only after the next night. The same for one the engine
+// kept as an audiobook not on any shelf yet (its key is no book of yours).
 // Again only when the playlists or the books change (a new list each time; this runs on every progress lookup).
 function current() {
   if (matched.lists !== playlists || matched.books !== state.books) {
-    const value = playlists.map((p) => (p.book_key ? p : { ...p, book_key: matchBook(p, state.books) }));
+    const own = new Set((state.books || []).filter((b) => b && b.title).map((b) => titleKey(b.title)));
+    const value = playlists.map((p) => (own.has(p.book_key) ? p : { ...p, book_key: matchBook(p, state.books) || p.book_key }));
     matched = { lists: playlists, books: state.books, value, version: (matched.version || 0) + 1 };
   }
   return matched.value;

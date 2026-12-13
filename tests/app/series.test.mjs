@@ -289,3 +289,20 @@ test("an omnibus counts as all its volumes: '#1-3', the series' name as title, '
   assert.equal(s.status, "fertig gelesen");
   setSeriesLookup(null);
 });
+
+test("a series named after its first volume: that book is volume 1, not an omnibus (Pippi, Fourth Wing)", async () => {
+  const { omnibusOf, seriesSizeKey, setSeriesLookup } = await import("../../public/js/stats/series.js");
+  setSeriesLookup((b) => (b.title === "Pippi Langstrumpf" ? { name: "Pippi Långstrump", n: 1, original: "Pippi Långstrump" } : null));
+  const titles = [["Pippi Långstrump", "Pippi Langstrumpf"], ["Pippi Långstrump går ombord", "Pippi Langstrumpf geht an Bord"],
+    ["Pippi Långstrump i Söderhavet", "Pippi in Taka-Tuka-Land"]];
+  const pippi = { title: "Pippi Langstrumpf", author: "Astrid Lindgren" };
+  assert.equal(omnibusOf(pippi, ["Pippi Långstrump"], titles), null);
+  assert.equal(omnibusOf({ title: "Flammengeküsst (Flammengeküsst, #1)", author: "Rebecca Yarros" }, ["Flammengeküsst"]), null);
+  const books = [makeBook({ id: "1", ...pippi, shelf: READ, rating: 5, dateRead: "2026-12-01" })];
+  const sizes = { [seriesSizeKey("Pippi Långstrump", "Astrid Lindgren")]: { total: 3, finished: true, titles } };
+  const [s] = seriesProgress(books, {}, "2026-12-08", (name, author) => sizes[seriesSizeKey(name, author)] || null);
+  assert.deepEqual(s.read, [1]);
+  assert.equal(s.next, 2);
+  assert.equal(s.titleOf(2), "Pippi Langstrumpf geht an Bord");
+  setSeriesLookup(null);
+});

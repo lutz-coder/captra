@@ -10,6 +10,7 @@
 
 import { READ, READING, TO_READ, titleKey } from "../data/books.js";
 import { shareOf } from "./own_progress.js";
+import { originalOf, seriesOf } from "./series.js";
 
 // words that say nothing about which book it is (same list as engine/python/spotify.py)
 const FILLER = new Set(["der", "die", "das", "the", "a", "an", "und", "and", "of", "ein", "eine", "hörbuch", "audiobook",
@@ -43,12 +44,34 @@ const MIN_CONTAINED = 8;   // "Momo" inside a name says too little
 
 const SHELF_ORDER = [READING, TO_READ, READ];
 
+// "Die Chroniken von Narnia Band 07: Der letzte Kampf" → { words: ["chroniken", "von", "narnia"], n: 7 }, else null
+const VOLUME_IN_NAME = /^(.*?)\b(?:band|teil|folge|vol\.?|volume|buch|book)\s*0*(\d+)\b/i;
+export function volumeOfName(name) {
+  const m = VOLUME_IN_NAME.exec(String(name || ""));
+  return m && Number(m[2]) >= 1 ? { words: words(m[1], true), n: Number(m[2]) } : null;
+}
+
+// Same series and volume: the book's series (Goodreads title, lookup) shares a word of at least 4 letters with
+// the part before "Band N", and N is the volume. For translations with another title
+// ("Der letzte Kampf" on Spotify, "Die letzte Schlacht" on the shelf, both Narnia volume 7).
+function sameVolume(book, names) {
+  const series = seriesOf(book);
+  if (!series || !series.name || !series.n) return false;
+  const seriesWords = words(series.name, true).filter((w) => w.length >= 4);
+  return names.some((n) => {
+    const v = volumeOfName(n);
+    return v && v.n === series.n && seriesWords.some((w) => v.words.includes(w));
+  });
+}
+
 // Which book is this playlist, and why (for the report)? Looks at the playlist's name and its albums' names.
 // Order: books you are reading, then "Will ich lesen", then read books; among several the longest title.
 //   1. all title words in a name and the author among the album artists (or no artists given)
 //   2. reading / Will ich lesen: the whole title (at least 8 letters) inside a name, author not needed
 //      (album artist is often only the narrator)
 //   3. reading: all title words of a title with at least two words, author not needed
+//   4. reading / Will ich lesen: the original title (lookup) like rule 1
+//   5. reading / Will ich lesen: same series and volume number (sameVolume)
 // → { key, rule, book } or { key: "", reason }
 export function explainMatch(playlist, books) {
   const names = [playlist.name, ...(playlist.albums || []).map((a) => a.name)].filter(Boolean);
@@ -60,6 +83,8 @@ export function explainMatch(playlist, books) {
       ["Titel und Autor:in", (b) => names.some((n) => fits(b.title, b.author, n, artists))],
       ["ganzer Titel im Namen", (b) => shelf !== READ && titleKey(b.title).length >= MIN_CONTAINED && names.some((n) => compact(n).includes(titleKey(b.title)))],
       ["Titelwörter", (b) => shelf === READING && words(b.title).length >= 2 && names.some((n) => fits(b.title, b.author, n, null))],
+      ["Originaltitel", (b) => shelf !== READ && Boolean(originalOf(b)) && names.some((n) => fits(originalOf(b), b.author, n, artists))],
+      ["Reihe und Band", (b) => shelf !== READ && sameVolume(b, names)],
     ];
     for (const [rule, test] of rules) {
       const hit = longest(onShelf.filter(test));

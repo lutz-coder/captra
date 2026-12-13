@@ -85,13 +85,17 @@ const plainTitle = (text) => String(text || "").replace(/\([^()]*\)\s*$/, "").to
 // Is the book several volumes in one (omnibus)? → { from, to } (to null = up to the last volume) or null.
 // Goodreads "#1-3"; or the title (also the original title) is the series' name ("Die New-York-Trilogie" =
 // "The New York Trilogy"); or words like "Trilogie", "Sammelband", "Box Set". seriesNames: names of the series.
-export function omnibusOf(book, seriesNames = []) {
+// Not when the series is named after its first volume: a title that is also one of the volume titles
+// (volumeTitles: [[original, german]], "Pippi Långstrump", "Fourth Wing") or has its own Goodreads number "#1" is one volume.
+export function omnibusOf(book, seriesNames = [], volumeTitles = []) {
   const title = String((book && book.title) || "");
   const range = title.match(GOODREADS_RANGE);
   if (range && Number(range[3]) > Number(range[2])) return { from: Number(range[2]), to: Number(range[3]) };
   const own = [plainTitle(title), plainTitle(originalOf(book))].filter(Boolean);
   const names = seriesNames.map(plainTitle).filter(Boolean);
-  if (own.some((t) => names.includes(t))) return { from: 1, to: null };
+  const volumes = new Set(volumeTitles.flat().map(plainTitle).filter(Boolean));
+  const oneVolume = GOODREADS.test(title) || own.some((t) => volumes.has(t));
+  if (!oneVolume && own.some((t) => names.includes(t))) return { from: 1, to: null };
   if (OMNIBUS_WORDS.test(title.replace(/\([^()]*\)\s*$/, "")) || OMNIBUS_WORDS.test(originalOf(book))) return { from: 1, to: null };
   return null;
 }

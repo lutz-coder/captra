@@ -284,7 +284,7 @@ export function seriesProgress(books, dnaById, today, sizeOf = () => null) {
     // Omnibus ("Die New-York-Trilogie", "#1-3"): one book, all its volumes. Free slots get the same book.
     const seriesNames = [askedName, ...g.names, ...g.shownNames].filter(Boolean);
     for (const e of [...byN.values()]) {
-      const omni = e.foreign ? null : omnibusOf(e.book, seriesNames);
+      const omni = e.foreign ? null : omnibusOf(e.book, seriesNames, titles);
       if (!omni) continue;
       const last = omni.to || (size && size.total > 0 ? size.total : null);
       for (let n = omni.from; last && n <= last; n++) if (!byN.has(n)) byN.set(n, { ...e, n });

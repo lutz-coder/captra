@@ -29,6 +29,11 @@ each version is one commit with a matching tag. Patch versions are folded into t
   lookup), and the search for stars under another title only looks at widget items no book has by title.
 - 4.20.2: fix for 4.20, where the app stopped at the loading screen (a name declared twice in `ui/pages/lists.js`).
   A new test checks the syntax of every JavaScript file, also the browser-only ones no other test imports.
+- 4.20.3: the cover search checks the author in answers from Google Books and Apple (a title-only match had
+  given a Narnia volume the cover of a history book); covers from those sources found before are searched again
+  once. Spotify playlists also match a book by series and volume number (another translation of the same volume)
+  or by its original title. A series named after its first volume ("Pippi Långstrump", "Fourth Wing") no longer
+  counts that volume as an omnibus of all volumes (it had marked such series as finished after the first book).
 
 ## 4.19 (December 2026)
 - "Will ich lesen" on Vorschläge is split into groups by reason, the same reasons as the lanes: continue a series,

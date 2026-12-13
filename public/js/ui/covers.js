@@ -17,6 +17,8 @@ import { shownTitle, titleLanguage, translated } from "./titles.js";
 // If the server finds nothing under the German title, it searches Hardcover with it (missing covers in the pool).
 // With the title in your language (ui/titles.js) the server searches the cover of that edition: no ISBN (that is
 // the edition you have) and its own entry in the cover table (id with the language).
+const COVER_VERSION = "2";   // 2: Google and Apple covers checked against the author (server/cover_cache.js)
+
 export function coverUrl(book) {
   const other = translated(book);
   const params = other
@@ -25,7 +27,8 @@ export function coverUrl(book) {
   // also with an ISBN: the server uses it only when nothing is found under your title ("Der Medicus" → "The Physician")
   const original = other ? "" : originalOf(book);
   if (original && original.toLowerCase() !== params.title.toLowerCase()) params.orig = original;
-  return `/api/cover?${new URLSearchParams(params)}`;
+  // v: new address when covers were searched again on the server (browser and app keep a cover 30 days)
+  return `/api/cover?${new URLSearchParams({ ...params, v: COVER_VERSION })}`;
 }
 
 // Cover for "Als Bild teilen" (share.js): the same image as in the app. The Goodreads cover goes

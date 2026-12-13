@@ -1,6 +1,7 @@
 // Audiobook progress from Spotify playlists (stats/spotify_progress.js)
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setSeriesLookup } from "../../public/js/stats/series.js";
 import { bookTitleOf, explainMatch, fits, isAudiobook, spotifyAlbumOf, shelflessBooks, matchBook, mergeProgress, mergeSpotify, percentOf, spotifyEntries, updateBest } from "../../public/js/stats/spotify_progress.js";
 
 const MIN = 60_000;
@@ -138,4 +139,25 @@ test("spotifyAlbumOf: the album in the chosen language, any language without a c
   assert.equal(spotifyAlbumOf(b, "en"), null, "no English audiobook");
   assert.equal(spotifyAlbumOf({ spotify: de }, "en"), de, "computed before 4.17.1: no languages yet");
   assert.equal(spotifyAlbumOf({ spotify: null }, ""), null);
+});
+
+test("match: another translation of a series volume by series + volume number, or by the original title", () => {
+  const book = { title: "Die letzte Schlacht", author: "C. S. Lewis", shelf: "to-read" };
+  const other = { title: "Der silberne Sessel", author: "C. S. Lewis", shelf: "to-read" };
+  const albums = [{ name: "Die Chroniken von Narnia Band 07: Der letzte Kampf", artists: ["Sprecher"], ms: 1 }];
+  const playlist = { name: "Die Chroniken von Narnia Band 07: Der letzte Kampf", albums };
+  setSeriesLookup((b) => ({ "Die letzte Schlacht": { name: "The Chronicles of Narnia", n: 7, original: "The Last Battle" },
+    "Der silberne Sessel": { name: "The Chronicles of Narnia", n: 6, original: "The Silver Chair" } })[b.title] || null);
+  try {
+    const found = explainMatch(playlist, [other, book]);
+    assert.equal(found.book, book);
+    assert.equal(found.rule, "Reihe und Band");
+    assert.equal(explainMatch({ name: "Die Chroniken von Narnia Band 05", albums: [] }, [book]).key, "", "other volume");
+    assert.equal(explainMatch({ name: "Harry Potter Band 7", albums: [] }, [book]).key, "", "other series");
+    assert.equal(explainMatch(playlist, [{ ...book, shelf: "read" }]).key, "", "read books not by series");
+    const english = explainMatch({ name: "The Last Battle (Unabridged)", albums: [{ name: "The Last Battle", artists: ["C.S. Lewis"] }] }, [book]);
+    assert.equal(english.rule, "Originaltitel");
+  } finally {
+    setSeriesLookup(null);
+  }
 });

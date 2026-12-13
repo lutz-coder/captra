@@ -54,8 +54,14 @@ export function googleQueryUrl(isbn, title, author) {
   return `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=3${key}`;
 }
 
-export function coverFromGoogle(data) {
-  for (const item of (data && data.items) || []) {
+// author: only books by this author (last name among the authors); Google's title search alone found
+// "Die letzte Schlacht – Leipzig 1945" for C. S. Lewis' Narnia volume
+const byAuthor = (names, author) => !lastName(author) || !names || !names.length
+  || names.some((name) => simple(name).includes(simple(lastName(author))));
+const googleItems = (data, author) => ((data && data.items) || []).filter((item) => byAuthor((item.volumeInfo || {}).authors, author));
+
+export function coverFromGoogle(data, author = "") {
+  for (const item of googleItems(data, author)) {
     const links = (item.volumeInfo || {}).imageLinks || {};
     const url = links.thumbnail || links.smallThumbnail || "";
     if (url) return url.replace("http://", "https://").replace("&edge=curl", "");
@@ -63,9 +69,9 @@ export function coverFromGoogle(data) {
   return "";
 }
 
-export function isbnsFromGoogle(data) {
+export function isbnsFromGoogle(data, author = "") {
   const found = [];
-  for (const item of (data && data.items) || []) {
+  for (const item of googleItems(data, author)) {
     for (const ident of (item.volumeInfo || {}).industryIdentifiers || []) {
       if (ident.type === "ISBN_13" && !found.includes(ident.identifier)) found.push(ident.identifier);
     }
@@ -133,10 +139,11 @@ function simple(text) {
   return (text || "").toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
 }
 
-// Big cover from Apple's answer, only if the title really matches
-export function coverFromItunes(data, title) {
+// Big cover from Apple's answer, only if the title really matches (and the author, when Apple names one)
+export function coverFromItunes(data, title, author = "") {
   const wanted = simple(searchTitle(title));
   for (const item of (data && data.results) || []) {
+    if (!byAuthor(item.artistName ? [item.artistName] : [], author)) continue;
     const name = simple(item.trackName || item.collectionName || "");
     const url = item.artworkUrl100 || "";
     if (url && wanted && (name.includes(wanted) || wanted.includes(name))) {

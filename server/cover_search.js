@@ -76,9 +76,10 @@ export async function findCover(isbn, title, author, fetchFn = fetch) {
       trouble.push("429");
       return null;
     }
+    // the answer is checked against the author also when the query leaves it out (title only, the last try)
     return image(await lookup(src.googleQueryUrl(queryIsbn, title, queryAuthor), (data) => {
-      remember(src.isbnsFromGoogle(data));
-      return src.coverFromGoogle(data);
+      remember(src.isbnsFromGoogle(data, queryIsbn ? "" : author));
+      return src.coverFromGoogle(data, queryIsbn ? "" : author);
     }));
   }
 
@@ -107,7 +108,7 @@ export async function findCover(isbn, title, author, fetchFn = fetch) {
   }
 
   async function apple(media) {
-    return image(await lookup(src.itunesSearchUrl(title, author, media), (data) => src.coverFromItunes(data, title)));
+    return image(await lookup(src.itunesSearchUrl(title, author, media), (data) => src.coverFromItunes(data, title, author)));
   }
 
   async function byFoundIsbns() {

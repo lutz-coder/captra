@@ -192,3 +192,36 @@ test("cover search: bilingual titles shortened, pool books again after 3 days", 
   await coverResponse(own, db, fetchFn, T + 9 * DAY);
   assert.ok(asked > 0, "after a week");
 });
+
+test("cover search: the author must match (Google and Apple), old unchecked covers searched again once", async () => {
+  const leipzig = { items: [
+    { volumeInfo: { authors: ["Kurt Müller"], imageLinks: { thumbnail: "https://books.google.com/leipzig" } } },
+    { volumeInfo: { authors: ["C. S. Lewis"], imageLinks: { thumbnail: "https://books.google.com/narnia" } } },
+  ] };
+  assert.equal(src.coverFromGoogle(leipzig, "C. S. Lewis"), "https://books.google.com/narnia");
+  assert.equal(src.coverFromGoogle({ items: [leipzig.items[0]] }, "C. S. Lewis"), "");
+  assert.equal(src.coverFromGoogle({ items: [leipzig.items[0]] }), "https://books.google.com/leipzig");   // no author known: as before
+  const noAuthors = { items: [{ volumeInfo: { imageLinks: { thumbnail: "https://books.google.com/x" } } }] };
+  assert.equal(src.coverFromGoogle(noAuthors, "C. S. Lewis"), "https://books.google.com/x");             // Google names none: keep
+  const apple = { results: [{ trackName: "Die letzte Schlacht", artistName: "Kurt Müller", artworkUrl100: "https://x/100x100bb.jpg" }] };
+  assert.equal(src.coverFromItunes(apple, "Die letzte Schlacht", "C. S. Lewis"), "");
+  assert.equal(src.coverFromItunes(apple, "Die letzte Schlacht", "Kurt Müller"), "https://x/600x600bb.jpg");
+
+  const { coverResponse, AUTHOR_CHECK_SINCE } = await import("../../server/cover_cache.js");
+  const db = fakeD1();
+  const id = src.cacheName("pool:die letzte schlacht|lewis");
+  await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)")
+    .bind(id, "https://books.google.com/leipzig", AUTHOR_CHECK_SINCE - 86_400_000).run();
+  const asked = [];
+  const fetchFn = async (url) => { asked.push(String(url)); return new Response("", { status: 404 }); };
+  const params = new URLSearchParams({ id: "pool:die letzte schlacht|lewis", title: "Die letzte Schlacht", author: "C. S. Lewis" });
+  await coverResponse(params, db, fetchFn, AUTHOR_CHECK_SINCE + 1000);
+  assert.ok(asked.some((u) => !u.includes("books.google.com/leipzig")), "searched again");
+  // an Open Library cover from before is kept
+  await db.prepare("INSERT OR REPLACE INTO covers (id, url, checked) VALUES (?1, ?2, ?3)")
+    .bind(id, "https://covers.openlibrary.org/b/id/1-M.jpg", AUTHOR_CHECK_SINCE - 86_400_000).run();
+  asked.length = 0;
+  const okFetch = async (url) => { asked.push(String(url)); return new Response(new Uint8Array(2000), { headers: { "content-type": "image/jpeg" } }); };
+  await coverResponse(params, db, okFetch, AUTHOR_CHECK_SINCE + 1000);
+  assert.deepEqual(asked, ["https://covers.openlibrary.org/b/id/1-M.jpg"]);
+});

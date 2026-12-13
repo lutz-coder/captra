@@ -77,7 +77,10 @@ export function withLiveRatings(books, readItems, info = {}) {
     for (const key of [titleKey(item.title), titleKey(item.shortTitle)]) if (!live.has(key)) live.set(key, item);
   }
   if (!live.size) return books;
-  const otherTitle = (b) => rated.find((item) => sameBookOtherTitle([b], item.title, authorOf(item, info)).length);
+  // only items no book has by title (rarely more than one or two): checking every book against every item is slow
+  const titles = new Set(books.map((b) => titleKey(b.title)));
+  const loose = rated.filter((item) => !titles.has(titleKey(item.title)) && !titles.has(titleKey(item.shortTitle)));
+  const otherTitle = (b) => loose.find((item) => sameBookOtherTitle([b], item.title, authorOf(item, info)).length);
   return books.map((b) => {
     if (!isRead(b)) return b;
     const item = live.get(titleKey(b.title)) || otherTitle(b);

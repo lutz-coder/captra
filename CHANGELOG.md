@@ -25,6 +25,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - Goodreads edition with another title ("Tagebuch" on the shelf, "Das Tagebuch der Anne Frank" in the export): the
   page count of the shelved edition counts while reading and once finished, and the stars from the Goodreads widget
   reach the book (they only matched by title before, so the finished book stayed without stars).
+- 4.20.1: the Spotify match in the app runs only when the playlists or the books change (it ran on every progress
+  lookup), and the search for stars under another title only looks at widget items no book has by title.
 
 ## 4.19 (December 2026)
 - "Will ich lesen" on Vorschläge is split into groups by reason, the same reasons as the lanes: continue a series,

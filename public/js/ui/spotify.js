@@ -8,22 +8,24 @@ import { saveSettings, settings, state } from "./state.js";
 import { today } from "../data/dates.js";
 import { currentProfile } from "./storage.js";
 import { request } from "./sync.js";
-import { READING, TO_READ, titleKey } from "../data/books.js";
+import { titleKey } from "../data/books.js";
 import { matchBook, mergeProgress, mergeSpotify, spotifyEntries, updateBest } from "../stats/spotify_progress.js";
 
 let playlists = [];
 let loadedFor = "";
 let memo = { key: "", value: null };
 let refreshError = "";   // last "Aktualisieren" that failed, shown in Settings → Spotify-Hörbücher
-let matched = { key: "", value: [] };
+let matched = { lists: null, books: null, value: [] };
 
 // The playlists with their book. One the engine could not match yet (the book was added after its last run, e.g.
 // just put on "Lese ich") is matched here with your books now, by the engine's rules (stats/spotify_progress.js
 // explainMatch), so its progress counts at once and not only after the next night.
+// Again only when the playlists or the books change (a new list each time; this runs on every progress lookup).
 function current() {
-  const open = state.books.filter((b) => b.shelf === READING || b.shelf === TO_READ).map((b) => `${b.shelf}:${b.title}`);
-  const key = JSON.stringify([loadedFor, playlists.length, state.books.length, open]);
-  if (matched.key !== key) matched = { key, value: playlists.map((p) => (p.book_key ? p : { ...p, book_key: matchBook(p, state.books) })) };
+  if (matched.lists !== playlists || matched.books !== state.books) {
+    const value = playlists.map((p) => (p.book_key ? p : { ...p, book_key: matchBook(p, state.books) }));
+    matched = { lists: playlists, books: state.books, value, version: (matched.version || 0) + 1 };
+  }
   return matched.value;
 }
 
@@ -39,7 +41,6 @@ export async function load({ again = false } = {}) {
     if (!/404|nicht/.test(error.message)) log.warning(`Spotify-Fortschritt nicht geladen: ${error.message}`);
   }
   memo = { key: "", value: null };
-  matched = { key: "", value: [] };
   keepBest();
   return playlists.length > 0;
 }
@@ -95,7 +96,7 @@ export function linkBook(key, id) {
 
 export function allProgress() {
   const lists = current();
-  const key = JSON.stringify([matched.key, settings.own_progress, settings.gr_progress, settings.spotify_links, settings.spotify_best]);
+  const key = JSON.stringify([loadedFor, matched.version, settings.own_progress, settings.gr_progress, settings.spotify_links, settings.spotify_best]);
   if (memo.key !== key) {
     // yours first, then your Goodreads updates (stats/goodreads_updates.js), then Spotify where it is higher (mergeSpotify)
     const own = mergeProgress(settings.own_progress, settings.gr_progress || {});

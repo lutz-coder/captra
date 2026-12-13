@@ -327,3 +327,21 @@ test("bump keeps icons and data entries and splits entries that share a line", (
   assert.equal(out, 'const APP_FILES = [\n  "./",\n  "css/a.css",\n  "js/a.js",\n  "js/b.js",\n  "icons/x.png",\n  "data/m.json",   // map\n];');
   assert.equal(withVersion('const VERSION = "1.0";', /(const VERSION = ")[^"]*"/, "1.1"), 'const VERSION = "1.1";');
 });
+
+// Browser-only modules are not imported by any test: a syntax error there (a name declared twice) stops the whole
+// app at the loading screen. Node checks the syntax of every file without running it.
+test("every JavaScript file of the app, the server and the engine parses", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const files = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(m?js)$/.test(name)) files.push(path);
+    }
+  };
+  for (const dir of ["public/js", "server", "functions", "engine"]) if (existsSync(join(ROOT, dir))) walk(join(ROOT, dir));
+  const broken = files.map((f) => [f, spawnSync(process.execPath, ["--check", f], { encoding: "utf8" })])
+    .filter(([, r]) => r.status !== 0).map(([f, r]) => `${relative(ROOT, f)}: ${(r.stderr.match(/SyntaxError.*/) || [r.stderr])[0]}`);
+  assert.deepEqual(broken, []);
+});

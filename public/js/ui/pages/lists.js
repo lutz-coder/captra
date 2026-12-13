@@ -73,13 +73,13 @@ function render() {
   more.hidden = true;
   show("list-reading", view.kind === "reading");
   show("list-shelf", view.kind === "recent" || view.kind === "books");
-  const rows = view.kind === "books" && view.list && view.list.rows ? view.list.rows : null;
-  el("list-rows").hidden = !rows;
-  setHtml("list-rows", rows ? rows.map((row, i) => `<section class="genre-row lane"><h2 class="section-title">`
+  const lanes = view.kind === "books" && view.list && view.list.rows ? view.list.rows : null;
+  el("list-rows").hidden = !lanes;
+  setHtml("list-rows", lanes ? lanes.map((row, i) => `<section class="genre-row lane"><h2 class="section-title">`
     + `<button type="button" class="section-link" data-list-row="${i}">${esc(row.name)}<span class="chev"></span></button></h2>`
     + `<ol class="recs-row">${row.tiles}${row.books.length > ROW_SIZE
       ? `<li class="recs-tile recs-more"><button type="button" data-list-row="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : ""}</ol></section>`).join("") : "");
-  if (rows) {
+  if (lanes) {
     setText("list-title", view.list.title || "");
     setText("list-sub", view.list.sub || "");
     show("list-shelf", false);

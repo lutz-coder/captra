@@ -32,6 +32,7 @@ from time_travel import LIKED, FAVORITES, _similar_to_favorites, _author, _rank,
 from candidates import AXES, _earlier_volumes, _entry, _name, _previous_volume, _stars, clean_title, fresh_sequels, series_entry_check, series_fresh, series_names, shelf  # noqa: F401 (also used from here)
 from reasons import estimator, buttons, button_effect, author_info, reason
 from wishlist import stack, fit_check, reading_profile
+from readers import liked_by_readers, match
 
 PER_LANE = 15          # this many books per lane
 SELECTION = 30          # this many are picked by a lane before the estimate sorts them
@@ -43,6 +44,8 @@ LANES = [
     ("friends", "Freund:innen lieben", "Was deine Freund:innen mit 4 oder 5 Sternen bewertet haben.", "Freund:innen lieben"),
     ("authors", "Mehr von Autor:innen, die du magst", "Andere Bücher von Autor:innen, die dir gefallen.",
      "Autor:innen, die du magst: andere Bücher"),
+    ("readers", "Leser:innen mochten auch", "Was die Leser:innen deiner Lieblingsbücher auch mochten (6 Millionen Bewertungen, goodbooks-10k).",
+     "Leser:innen mochten auch"),
     ("similar", "Passt zu dir", "Nah an deinen Lieblingsbüchern (Buch-DNA und Inhalt).", "Buch-DNA nah an deinen Lieblingen"),
     ("phase", "Passt zu deiner Phase gerade", "Wie deine letzten Bücher: Du bleibst gern eine Weile bei einer Art Buch.",
      "Wie deine letzten Bücher (Phase)"),
@@ -53,7 +56,7 @@ LANES = [
 ]
 
 
-SPREAD = ["series", "friends", "authors", "new", "klassiker", "phase", "similar"]   # who picks books first
+SPREAD = ["series", "friends", "authors", "readers", "new", "klassiker", "phase", "similar"]   # who picks books first
 
 
 # ------------------------------------------------------------ The lanes
@@ -119,6 +122,11 @@ Only real series (a known number of volumes): a book DNA guess like "volume 2 of
     return np.array(points)
 
 
+def readers_liked(before_books, shelf_):
+    """goodbooks-10k: how strongly the readers of your liked books liked the candidate too (server/goodbooks.js)"""
+    return np.array([e["readers"]["score"] if e.get("readers") else np.nan for e in shelf_])
+
+
 def friends_love(before_books, shelf_):
     return np.array([max(f["stars"] for f in e["friends"]) + 0.3 * len(e["friends"]) if e.get("friends") else np.nan for e in shelf_])
 
@@ -139,6 +147,8 @@ def _calculation(lane, before_books, shelf_, today):
         return series_continue(before_books, shelf_)
     if lane == "friends":
         return friends_love(before_books, shelf_)
+    if lane == "readers":
+        return readers_liked(before_books, shelf_)
     if not before_books and lane not in ("new", "klassiker"):
         return None   # without books of your own only what is well known: new and popular, classics (by fame)
     if lane == "authors":   # only authors you like on average (not all you know)
@@ -188,6 +198,9 @@ def lanes(inp, content=None, friends=None, time_travel=None):
     series_names_titles = sorted(set(shelf.series_names_titles))
     next_volumes = list(inp.get("next_volumes_dropped") or []) + list(shelf.next_volumes)   # report: what became of the next volumes of your series
     fresh_sequels(before_books, candidates, today)
+    liked = liked_by_readers(inp.get("goodbooks"), before_books)
+    for e in candidates:
+        e["readers"] = match(e, liked, inp.get("goodbooks"))
     lane_keys, never, saved = buttons(inp, today)
     # what is on your wish list is shown by the app at the top, not again in the lanes
     estimate = estimator(before_books)

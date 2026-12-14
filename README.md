@@ -32,7 +32,8 @@ flowchart LR
   APP <-->|/api| API[API<br/>functions/ + server/]
   API <--> D1[(D1 database)]
   ENG[Engine, nightly<br/>engine/] <-->|D1 API| D1
-  ENG -->|lookups| EXT[Hardcover, Gemini / Groq,<br/>Open Library, Spotify]
+  ENG -->|lookups| EXT[Hardcover, Gemini / Groq,<br/>Open Library, Spotify,<br/>DNB, Open-Meteo]
+  GB[goodbooks-10k<br/>data set, loaded once] -->|workflow goodbooks| D1
   ENG -->|report, errors| DC[Discord]
 ```
 
@@ -55,6 +56,8 @@ flowchart LR
 | Database migrations only rename or add, and may run any number of times (`server/migrations.js`) | Every deploy and every engine run can start with them; a step that finds old and new data side by side leaves both alone and warns |
 | The demo has its own database | Visitors with the demo password can change everything there and nothing of the real profiles; it is rebuilt every night |
 | The engine uses at most 90 % of the free D1 day limit (`engine/read_budget.mjs`) | When the 5 million daily rows run out, every query fails until midnight UTC, the login too; the app keeps the rest |
+| Weather and travel only measured, not shown | Whether weather, daylight or travel change how much someone reads is checked on their own history first (`engine/python/weather.py`, in the report); the app shows it only if an effect is real |
+| A place is a city, never an IP address | `request.cf` already names the city; coordinates are rounded to 0.1° and nothing finer is stored |
 | Logs without personal data | GitHub Actions logs show only counts; the detailed report goes to a private Discord channel |
 
 ## Architecture
@@ -90,6 +93,18 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 6. **Spotify** (optional): an audiobook saved as your own playlist, with heard chapters deleted, gives your progress.
 7. **Engine**: Hardcover (ratings, moods, series, descriptions), an AI "book brief" per work (Gemini, then Groq,
    then Cloudflare Workers AI), Open Library trending (what is in demand right now).
+8. **goodbooks-10k** ([zygmuntz/goodbooks-10k](https://github.com/zygmuntz/goodbooks-10k), CC BY-SA 4.0): six million
+   ratings of the 10,000 most rated Goodreads books (until 2017). Loaded once by hand (Actions → "goodbooks",
+   `engine/python/goodbooks.py`): for every book the 20 books its readers liked most often too (shared 4- and
+   5-star ratings, damped for very popular books, other authors only). The ratings themselves never reach D1. The
+   engine reads only the rows of a person's books: the lane "Leser:innen mochten auch", and the stock gets the
+   neighbours of liked books plus a few of the most rated books every night (`server/goodbooks.js`).
+9. **German National Library (DNB)**, SRU catalogue, metadata CC0: the AI's German title of a work is shown only
+   when the DNB has a German edition with that title (`engine/python/dnb.py`, a few minutes per night); otherwise the
+   app shows the original or English title. Found editions keep ISBN, publisher and year.
+10. **Place and weather**: the city of the request when the app opens (`request.cf`, never the IP address;
+   `server/day_places.js`) and the weather of each reading day from [Open-Meteo](https://open-meteo.com)'s archive
+   (free, no key; `engine/python/weather.py`). Days before places were recorded count at the most frequent place.
 
 ### Where the data lives
 
@@ -98,6 +113,8 @@ the engine, not in the browser and not in the API (the free Workers plan allows 
 | Books, reading sessions, progress, the last two exports | D1 tables `books`, `reading_sessions`, `reading_progress`, `exports` |
 | Profiles, settings, own progress, goal | browser (`localStorage`), synced between devices through `/api/sync` (table `entries`) |
 | Lookups: briefs, works, book DNA, places, Hardcover, series | D1 tables `book_briefs`, `works`, `book_dna`, `book_places`, `author_countries`, `hardcover_books`, `book_facts`, `series_volumes` … |
+| goodbooks-10k, German titles checked at the DNB | D1 tables `goodbooks`, `dnb_titles` |
+| Places per day, weather | D1 tables `day_places` (per profile, deleted with the profile), `weather_months` |
 | Engine results | D1 tables `engine_state`, `engine_data`, `rec_lanes`, `engine_python` |
 | Accounts | D1 tables `user`, `session`, `account`, `passkey`, `verification`, `rateLimit` (Better Auth) and `invites` |
 
@@ -169,7 +186,7 @@ captra/
 ├── scripts/                preview server, deploy helpers (Pages project, D1 id, wrangler.toml, secrets, migrations), invite
 ├── tests/app/              tests for js/data and js/stats, plus project structure checks
 ├── tests/server/           API, login, permissions and engine tests against an in-memory D1 (fake_d1.mjs)
-├── .github/workflows/      deploy.yml, engine.yml, demo.yml, invite.yml
+├── .github/workflows/      deploy.yml, engine.yml, demo.yml, invite.yml, goodbooks.yml (once, by hand)
 └── wrangler.template.toml  Cloudflare settings; deploy.yml fills in the ids (wrangler.toml is not in git)
 ```
 
@@ -246,3 +263,6 @@ Logs of the live website: `npm run log`.
 ## License
 
 All rights reserved (see `LICENSE`): the code is public to be read, not to be reused.
+
+Data used under their own licenses: goodbooks-10k by Zygmunt Zając (CC BY-SA 4.0), catalogue data of the Deutsche
+Nationalbibliothek (CC0 1.0), weather data by Open-Meteo (CC BY 4.0).

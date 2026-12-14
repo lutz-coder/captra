@@ -21,13 +21,18 @@ Actions are free (2,000 minutes a month for private repositories).
      title, titles in other languages, whether a series builds on itself, countries. Gemini with a fixed JSON
      schema, then Groq; answers that do not echo the asked title are dropped and asked again
    - saved in `book_briefs`, `works`, `book_dna`, `book_facts`, `book_places`, `hardcover_books`
+   - `dnb.py`: the AI's German titles checked at the German National Library (SRU, ~120 works per night, at most 4
+     minutes); table `dnb_titles`. A title the DNB does not know is not shown (`server/work_groups.js workTitles`)
    - time budget `ENGINE_LOOKUP_MINUTES` (default 25); what is left comes the next night
 4. **Prepare** (`node engine/compute.mjs`): per profile, the books exactly as the app sees them, plus book DNA,
    Hardcover data, reviews and candidates (`engine/python_input.mjs`). Data the app used to look up itself (pool,
    series, volumes, review notes) goes to `engine_state` and `engine_data`. `compute.mjs` runs the steps;
-   `profile_books.mjs` prepares a profile's books, `check_report.mjs` writes the check report.
+   `profile_books.mjs` prepares a profile's books, `check_report.mjs` writes the check report. The stock also gets
+   the goodbooks-10k neighbours of liked books (`server/goodbooks.js`, 40 + 20 most rated per night), once the table
+   `goodbooks` is loaded (workflow "goodbooks", once by hand, `engine/python/goodbooks.py`).
 5. **Compute** (`engine/python/compute.py`, scikit-learn): per profile
-   - `lanes.py`: **lanes to new books** (continue a series, friends love, more by favourite authors, fits you,
+   - `lanes.py`: **lanes to new books** (continue a series, friends love, more by favourite authors, readers also
+     liked (goodbooks-10k, `readers.py`), fits you,
      fits your current phase, new releases, classics for you), each book with its reason; the buttons in the app
      (save, later, not for me, already read) feed back into it. Table `rec_lanes`. Built from `candidates.py`
      (what can be suggested, series checks) and `reasons.py` (estimate, buttons, the reason per book)
@@ -46,6 +51,7 @@ before the app uses it:
 | `time_travel.py` | which method suggests the books that were actually read and liked afterwards |
 | `patterns.py` | mood and variety, pace against stars, use of the buttons |
 | `content.py` | content embeddings per book (from the brief or Hardcover), table `book_content` |
+| `weather.py` | weather, daylight, travel days and home network against pages per day, each day against its own month (places from `day_places`, weather from Open-Meteo, table `weather_months`) |
 | `people.py` | "Leute wie du": ratings of similar readers on Hardcover, held in memory only (`ENGINE_PEOPLE=1`) |
 
 **Privacy of the logs:** the Actions log only gets short, anonymous lines (`engine/report.mjs`,

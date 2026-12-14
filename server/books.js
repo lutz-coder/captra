@@ -177,6 +177,7 @@ export async function clear(db, profile, what, now = Date.now()) {
   if (what === "all") {
     statements.push(db.prepare("DELETE FROM exports WHERE profile = ?1").bind(profile));
     statements.push(db.prepare("DELETE FROM book_updates WHERE profile = ?1").bind(profile));
+    statements.push(db.prepare("DELETE FROM day_places WHERE profile = ?1").bind(profile));   // where you opened the app (server/day_places.js)
   } else {
     statements.push(db.prepare("UPDATE book_updates SET updated = ?2 WHERE profile = ?1").bind(profile, now));
   }

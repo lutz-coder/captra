@@ -10,6 +10,7 @@ At night (.github/workflows/engine.yml):
         itself, countries. What Hardcover knows comes first.
      d. Save like server/briefs.js: tables book_briefs, works, book_facts, book_dna, book_places.
         The Hardcover description goes into the brief as text; content.py makes the embedding from it.
+     f2. German titles checked at the German National Library (dnb.py): invented translations are dropped
      g. Book DNA, second round (themes.py): themes, setting in time, narrative form, original language;
         unknown books once more with their description, or through Google Search. A quarter of the time.
   3. JavaScript computes as usual (only reads what was saved here), then compute.py the lanes.
@@ -28,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ai  # noqa: E402
+import dnb  # noqa: E402
 import themes  # noqa: E402
 from sources import DETAILS_PER_REQUEST, SEARCH, Hardcover, author_by_title, normal_title, pending as hardcover_pending, work_key  # noqa: E402
 from connection import ReadLimitReached, d1 as d1_real  # noqa: E402
@@ -407,8 +409,9 @@ def descriptions_for(d1, hc, books, has_hc):
 
 
 def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=time.sleep, log=print, clock=time.time, hardcover_an=None,
-        search=themes.grounded):
-    """→ Bericht (dict)"""
+        search=themes.grounded, dnb_get=None):
+    """→ Bericht (dict). dnb_get: request to the German National Library (default: only with the real database, so tests
+never ask it)"""
     end = clock() + minutes * 60
     # the brief round leaves a quarter of the time for the second DNA round, if there is anything to do for it
     brief_end = end - (minutes * 60 * THEMES_SHARE if items.get("dna_more") else 0)
@@ -564,6 +567,11 @@ def run(items, d1=d1_real, hc=None, ask_ai=ai.ask_all, minutes=MINUTES, sleep=ti
     s["verworfen"] += [b["title"] for b in single]
     s["probleme"] = s["probleme"][:5]
 
+    # f2. German titles only if the German National Library knows them (dnb.py), a few minutes
+    dnb_get = dnb_get or (dnb.fetch if d1 is d1_real else None)
+    if dnb_get and clock() < end:
+        report["dnb"] = dnb.run(d1, now, clock=clock, end=end, sleep=sleep, get=dnb_get)
+
     # g. Book DNA, second round: themes, time, form, language (themes.py)
     if items.get("dna_more") and ki_an and clock() < end:
         report["themes"] = themes.run(d1, items, descriptions_for(d1, hc, items["dna_more"], has_hc), now, clock, end,
@@ -649,6 +657,14 @@ def report_text(b):
     for p in s["probleme"]:
         z.append(f"- Problem: {p}")
     z.append("")
+    n = b.get("dnb")
+    if n:
+        z.append(f"**Deutsche Titel bei der DNB geprüft:** {n['asked']} gefragt, {n['found']} gefunden, {n['missing']} nicht gefunden"
+                 + " (dort zeigt die App den Originaltitel)" + (f", {n['german_original']} deutschsprachige Originale" if n.get("german_original") else "")
+                 + (f" · Fehler: {n['error']}" if n.get("error") else ""))
+        if n.get("missing_titles"):
+            z.append(f"- nicht gefunden: {', '.join(n['missing_titles'][:12])}" + (f" und {len(n['missing_titles']) - 12} weitere" if len(n["missing_titles"]) > 12 else ""))
+        z.append("")
     t = b.get("themes")
     if t:
         z.append(f"**Buch-DNA, zweite Runde** (Themen, Zeit, Erzählform, Originalsprache): {t['done']} ergänzt"
@@ -672,6 +688,11 @@ def report_text(b):
             r = v["series"]
             parts.append(f"Bände deiner Reihen: {r.get('named', 0)} genannt, {r.get('added', 0)} neu"
                          + (f", noch offen {r['open']}" if r.get("open") else "") + (f" (Fehler: {r['error']})" if r.get("error") else ""))
+        g = (v or {}).get("goodbooks")
+        if g:
+            parts.append("goodbooks: Tabelle noch nicht geladen (Workflow „goodbooks“ einmal von Hand starten)" if g.get("missing")
+                         else f"goodbooks: {g.get('added', 0)} von Leser:innen deiner Lieblingsbücher, {g.get('popular', 0)} viel gelesene neu"
+                         + (f", noch offen {g['open']}" if g.get("open") else "") + (f" (Fehler: {g['error']})" if g.get("error") else ""))
         z.append(f"**Bücher-Vorrat:** {b.get('catalogTotal', '?')} Bücher" + (f" · heute: {' · '.join(parts)}" if parts else ""))
         z.append("")
     return "\n".join(z) + "\n"

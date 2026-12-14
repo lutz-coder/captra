@@ -3,6 +3,33 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.21 (December 2026)
+- New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads
+  books until 2017, CC BY-SA 4.0): books that the readers of your 4- and 5-star books also gave 4 or 5 stars, five
+  stars counting double, with the reason "Wer „…“ mochte, mochte es oft auch". The neighbours are computed once by
+  hand (Actions → "goodbooks", `engine/python/goodbooks.py`): 20 per book, at least 15 shared readers, very popular
+  books damped (otherwise Harry Potter was next to everything), books by the same author and in other languages left
+  out. One row per book in the table `goodbooks`; the ratings themselves never reach D1. Your books are found by every
+  title they have (shelved, original, English), so "Der kleine Prinz" finds "The Little Prince".
+- The lane has its own time-travel test (`time_travel.py`, only books read before the cut-off day count), so it is
+  ordered among the other lanes by how well it actually hit.
+- The stock grows from it: every night up to 40 neighbours of liked books and 20 of the most rated books of the data
+  set (`server/goodbooks.js`, sources "Vorrat: Leser:innen mochten auch (goodbooks)" and "Vorrat: Viel gelesen
+  (goodbooks)"); they get brief, book DNA and Hardcover like every stock book.
+- German titles are checked at the German National Library (DNB, SRU catalogue, `engine/python/dnb.py`, about 120
+  works per night): a German title the AI named is shown only when the DNB has a German edition with that title
+  and author; otherwise the app shows the original or English title. Found editions keep ISBN, publisher and year
+  (table `dnb_titles`); titles not found are checked again after 60 days.
+- Weather, daylight and places, as a measurement in the report only: when the app opens, the city of the request is
+  saved per profile and day (`server/day_places.js`; city, country, coordinates rounded to 0.1° and the network's
+  number, never the IP address; deleted with the profile). The engine fetches the weather of every reading day from
+  Open-Meteo's archive (table `weather_months`, one row per place and month) and compares pages per day on rainy,
+  sunny and warmer days, on travel days (more than 50 km from home) and in the home network, each day against its
+  own month, with a 90 % range from resampled weeks (`engine/python/weather.py`). Days before places were recorded
+  count at home. Nothing is shown in the app until an effect is real.
+- "Wie wird das berechnet?" explains the new lane and the series rule of 4.20; "So funktioniert captra" says what
+  is stored about places.
+
 ## 4.20 (December 2026)
 - "Reihe weiterlesen" finds the series the book DNA names. The next volumes were looked for before the book DNA was
   read, so only series with a volume number in the Goodreads title counted; series like Pippi Långstrump or A Court

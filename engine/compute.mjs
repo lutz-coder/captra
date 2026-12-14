@@ -48,8 +48,9 @@ import { remoteD1 } from "./d1.mjs";
 import { spotifyStep } from "./spotify.mjs";
 import { seriesPlan } from "./next_volumes.mjs";
 import { addSeriesVolumes } from "../server/series_stock.js";
+import { addGoodbooksStock, ownBooks, readersOf } from "../server/goodbooks.js";
 import { hardcoverSeriesStep, readBookSeries } from "../server/hardcover_series.js";
-import { knownBooks, poolId, pythonInput } from "./python_input.mjs";
+import { knownBooks, poolId, pythonInput, starsOf } from "./python_input.mjs";
 import { engineProfiles, profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
 import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
 
@@ -270,6 +271,25 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     const series = await addSeriesVolumes(db, stockVolumes, { now }).catch((error) => ({ named: 0, added: 0, error: error.message }));
     report.catalog = { ...(report.catalog || {}), series };
   }
+  // 2c. "Leser:innen mochten auch" (server/goodbooks.js): what the readers of your liked books liked too, by all titles
+  // of a book (the data set knows "The Little Prince", you maybe "Der kleine Prinz")
+  // German titles the German National Library does not know (engine/python/dnb.py): made up by the AI, not shown
+  const noGerman = new Set(((await db.prepare("SELECT work FROM dnb_titles WHERE found = 0").all().catch(() => ({}))).results || []).map((r) => r.work));
+  report.work = { ...(report.work || {}), noGerman: noGerman.size };
+  const titlesSoFar = workTitles(groups, worksRows, knownBriefs, noGerman);
+  const otherTitles = (b) => {
+    const key = candidateKey(b.title, b.author);
+    const t = titlesSoFar(key) || {};
+    return [t.en, t.de, knownBriefs[key] && knownBriefs[key].original];
+  };
+  for (const p of prepared) {
+    const own = ownBooks([...p.books, ...p.current].map((b) => ({ title: b.title, author: b.author, stars: starsOf(b) })), otherTitles);
+    p.goodbooks = await readersOf(db, own);
+  }
+  if (growStock) {
+    const goodbooks = await addGoodbooksStock(db, prepared.map((p) => p.goodbooks.readers), { now }).catch((error) => ({ added: 0, error: error.message }));
+    report.catalog = { ...(report.catalog || {}), goodbooks };
+  }
   // Books that only appear while preparing (e.g. only in the Goodreads widget, from the GDPR copy or with a
   // differently spelled title) were not on the list for briefs and never got book DNA
   const addition = [];
@@ -415,7 +435,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   report.work.hardcover = fillByWork(hcInfo, hcList.map((b) => ({ id: b.key, key: b.key })), groups, (h) => Boolean(h && (h.rating || h.id))).length;
   if (hcResult.error) report.hardcoverError = hcResult.error;
   // German and English title per work (the app shows titles in the language you chose). After all linking above.
-  const titlesOf = workTitles(groups, worksRows, knownBriefs);
+  const titlesOf = workTitles(groups, worksRows, knownBriefs, noGerman);
   // which books of all profiles are one work, for the app ("Du und …", who read a book) and findWork here
   setWorkLookup((key) => groups.of(key));
   const shared = sharedWorks(groups, Object.fromEntries(prepared.map((p) => [p.profile,
@@ -524,7 +544,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       for (const t of (notes[b.id] || {}).k || []) themes.critique[t] = (themes.critique[t] || 0) + 1;
     }
     const input = { books: p.books, current: p.current, settings: p.settings, dnaById: dna, hcByKey, pool: pool.filter((b) => !seriesOnly.has(b.key)), tones, themes, notes, today };
-    const profileReport = { books: p.books.length };
+    const profileReport = { books: p.books.length, goodbooks: { liked: p.goodbooks.liked, found: p.goodbooks.matched } };
     try {
       Object.assign(profileReport, checkReport(input, { briefOf, listed: listedKeys }), { seconds: Math.round((Date.now() - started) / 100) / 10 });
       // only send the Hardcover data of your books and the pool
@@ -539,7 +559,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending,
-          seriesSkipped: p.seriesSkipped || [], seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
+          seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;

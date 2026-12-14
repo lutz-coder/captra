@@ -31,8 +31,9 @@ from patterns import buttons, mood, tempo  # noqa: E402
 from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
 from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, start_lanes, START_PROFILE, PER_LANE  # noqa: E402
 from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
-from connection import ReadLimitReached, d1  # noqa: E402
+from connection import ReadLimitReached, d1, d1_ready  # noqa: E402
 import choice_test  # noqa: E402
+import weather  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 from models import clamp, best_model, final, backtest, top_features  # noqa: E402
 from forecast import report as forecast_report, year_forecast  # noqa: E402
@@ -150,6 +151,7 @@ def report(results):
         rows += time_travel_report(e.get("time_travel"))
         rows += friends_report(e.get("friends"))
         rows += patterns_report(e.get("patterns"))
+        rows += weather.report(e.get("weather"))
         if e.get("strongest"):
             rows.append("**Was am meisten zählt** (lineares Modell): " + ", ".join(f"{s['merkmal']} {'+' if s['wirkung'] > 0 else '−'}" for s in e["strongest"]))
             rows.append("")
@@ -388,6 +390,7 @@ def main(folder):
     # in the test it barely helped (1.1× better than chance), it costs 20 minutes of Hardcover requests every
     # night, and whether Hardcover allows using other people's ratings is unclear.
     largest = max(inputs, key=rated_books)["profile"] if inputs and os.environ.get("ENGINE_PEOPLE") == "1" else None
+    weather_budget = {"left": weather.MONTHS_PER_RUN}   # Open-Meteo months for all profiles together
     for inp in inputs:
         # the other profiles with enough ratings are "friends"
         friends = [f for f in inputs if f is not inp and rated_books(f) >= 20]
@@ -416,6 +419,10 @@ def main(folder):
                     result["patterns"][name] = calculation(inp)
                 except Exception as error:
                     result["patterns"][name] = {"error": f"{type(error).__name__}: {error}"[:200]}
+            try:   # weather, daylight and places against your pages per day (weather.py), only in the report
+                result["weather"] = weather.run(d1, inp, budget=weather_budget) if d1_ready() else None
+            except Exception as error:
+                result["weather"] = {"error": f"{type(error).__name__}: {error}"[:200]}
             try:   # time-travel test (time_travel.py)
                 result["time_travel"] = time_travel(inp, content, people, friends)
             except Exception as error:

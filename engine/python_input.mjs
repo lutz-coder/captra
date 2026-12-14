@@ -11,6 +11,7 @@ import { formatOf } from "../public/js/stats/formats.js";
 import { languageOf } from "../public/js/stats/languages.js";
 import { addDays } from "../public/js/data/dates.js";
 import { openBooks, progressCheckpoints, soloPaces } from "../public/js/stats/reading_forecast.js";
+import { dailyPages } from "../public/js/stats/pace.js";
 import { candidateKey, knownWork, readByAuthor, sameWorkByDna } from "../public/js/stats/recommend.js";
 import { mergeProgress } from "../public/js/stats/spotify_progress.js";
 import { originalOf, seriesGate, seriesOf, withFirstYear } from "../public/js/stats/series.js";
@@ -107,7 +108,7 @@ export function starsOf(b) {
 
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
 export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null, trending = null,
-  seriesSkipped = [], seriesConfirmed = null } = {}) {
+  seriesSkipped = [], seriesConfirmed = null, goodbooks = {} } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
   const notes = input.notes || {};   // what your review praises (p) and criticises (k), server/review_tone.js
 
@@ -173,6 +174,9 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     // for the year forecast with the books you are reading (engine/python/forecast_open.py)
     read_periods: readPeriods(books, input.current, settings.formats, today),
     open_books: openNow(books, input.current, settings, today),
+    // pages per day over your whole history (stats/pace.js, with the progress of your data copy), for the weather
+    // measurement (engine/python/weather.py): [[day, pages], …]
+    reading_days: dailyPages(books).map((d) => [d.date, d.pages]),
     // your entered progress as points, to test how much an entry tells (engine/python/entry_progress.py)
     progress_checkpoints: progressCheckpoints(books, input.current || [], settings.formats, today, progressOf(settings)),
     candidates,
@@ -183,5 +187,8 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     series_only: [...seriesOnly],
     // names of the real series (with a known number of volumes): only their later volumes are "Reihe weiterlesen"
     series_confirmed: seriesConfirmed,
+    // goodbooks-10k: your books found in the data set and the books their readers liked too
+    // { your key: { as: goodbooks key, near: [[key, score], …] } } (server/goodbooks.js, engine/python/readers.py)
+    goodbooks,
   };
 }

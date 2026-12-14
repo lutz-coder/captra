@@ -123,6 +123,8 @@ export function catalogLines(report) {
     if (v && v.hardcoverMostRead) parts.push(`Hardcover meistgelesen (ab Platz ${v.hardcoverMostRead.from ?? "?"}): ${v.hardcoverMostRead.named} genannt, ${v.hardcoverMostRead.added} neu${v.hardcoverMostRead.error ? ` (Fehler: ${v.hardcoverMostRead.error})` : ""}`);
     if (v && v.openlibrary) parts.push(`Open Library gerade gefragt: ${v.openlibrary.named} genannt, ${v.openlibrary.added} neu${v.openlibrary.error ? ` (Fehler: ${v.openlibrary.error})` : ""}`);
     if (v && v.series) parts.push(`Bände deiner Reihen: ${v.series.named ?? 0} genannt, ${v.series.added ?? 0} neu${v.series.open ? `, noch offen ${v.series.open}` : ""}${v.series.error ? ` (Fehler: ${v.series.error})` : ""}`);
+    if (v && v.goodbooks) parts.push(v.goodbooks.missing ? "goodbooks: Tabelle noch nicht geladen (Workflow „goodbooks“ einmal von Hand starten)"
+      : `goodbooks: ${v.goodbooks.added ?? 0} von Leser:innen deiner Lieblingsbücher, ${v.goodbooks.popular ?? 0} viel gelesene neu${v.goodbooks.open ? `, noch offen ${v.goodbooks.open}` : ""}${v.goodbooks.error ? ` (Fehler: ${v.goodbooks.error})` : ""}`);
     if (v && v.error) parts.push(`Fehler: ${v.error}`);
     lines.push(`**Bücher-Vorrat:** ${report.catalogTotal ?? "?"} Bücher${parts.length ? ` · heute: ${parts.join(" · ")}` : ""}`, "");
   }
@@ -166,7 +168,8 @@ export function summary(report) {
   for (const [profile, p] of Object.entries(report.profiles || {})) {
     lines.push(`### ${profile}`, "");
     if (p.error) { lines.push("**Fehler:**", "```", p.error, "```", ""); continue; }
-    lines.push(`${p.books} Bücher, ${p.withDna ?? "–"} mit Buch-DNA und Sternen · für Python vorbereitet in ${p.seconds} s`, "");
+    lines.push(`${p.books} Bücher, ${p.withDna ?? "–"} mit Buch-DNA und Sternen · für Python vorbereitet in ${p.seconds} s`
+      + (p.goodbooks && p.goodbooks.liked ? ` · goodbooks: ${p.goodbooks.found} von ${p.goodbooks.liked} Lieblingsbüchern (ab 4 ★) gefunden` : ""), "");
     // the app data was bigger than one D1 row (server/engine_state.js MAX_ROW) and was saved in parts
     if (p.dataParts > 1) lines.push(`App-Daten in ${p.dataParts} Teilen gespeichert (größer als eine Zeile in D1).`, "");
     lines.push(p.warnings && p.warnings.length ? `**Komisch:**\n${p.warnings.map((w) => `- ${w}`).join("\n")}` : "Nichts Komisches gefunden.", "");

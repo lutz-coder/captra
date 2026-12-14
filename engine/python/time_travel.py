@@ -19,6 +19,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from features import read_date
+from readers import liked_by_readers, match
 
 CUTOFFS = 6          # so viele Zeitpunkte
 SUGGESTIONS = 30       # this many suggestions per method and point in time
@@ -228,6 +229,16 @@ def friend_profiles(before_books, shelf, _, friends=None, day=None):
     return np.array([good.get(e["key"], np.nan) for e in shelf])
 
 
+def readers_liked(before_books, shelf, _, goodbooks=None):
+    """goodbooks-10k: what the readers of the books you liked until the cut-off date liked too (engine/python/readers.py)"""
+    if not goodbooks:
+        return None
+    liked = liked_by_readers(goodbooks, before_books)
+    if not liked:
+        return None
+    return np.array([(match(e, liked, goodbooks) or {}).get("score", np.nan) for e in shelf])
+
+
 NEW_YEARS = 2   # "newly published" = at most this many years before the cut-off date
 
 
@@ -329,6 +340,7 @@ METHODS = {
     "Autor:innen, die du magst: andere Bücher": authors_new,
     "Deine Lieblingsgenres": favorite_genres,
     "Freund:innen lieben": friend_profiles,
+    "Leser:innen mochten auch": readers_liked,
     "Wie deine letzten Bücher (Phase)": phase,
     "Klassiker, passend zu dir": classic,
     # well-known first: otherwise too many unknown classics, and new books that are not the ones read a lot right now
@@ -369,6 +381,8 @@ def time_travel(inp, content=None, ratings=None, friends=None):
                 p = method(before_books, shelf, ratings, day=day)
             elif method is friend_profiles:
                 p = method(before_books, shelf, ratings, friends=friends, day=day)
+            elif method is readers_liked:
+                p = method(before_books, shelf, ratings, goodbooks=inp.get("goodbooks"))
             else:
                 p = method(before_books, shelf, ratings)
             if p is not None and np.isfinite(p).sum() >= 5:

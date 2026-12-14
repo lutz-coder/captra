@@ -272,8 +272,11 @@ export function fillByWork(values, items, groups, good) {
 // German and English title of every work, for the app (it shows titles in the language you chose).
 //   works: rows of the table works, briefs: { key: { known, en, de } }
 // Returns key → { de, en } or null (only the languages that are known).
-export function workTitles(groups, works = [], briefs = {}) {
+// noGerman: works (works.work) whose German title the German National Library does not know (engine/python/dnb.py):
+// the AI made it up, so the app shows the original or English title.
+export function workTitles(groups, works = [], briefs = {}, noGerman = new Set()) {
   const byGroup = new Map();
+  const invented = new Set();
   const add = (group, en, de) => {
     const t = byGroup.get(group) || {};
     if (en && !t.en) t.en = String(en).trim();
@@ -282,9 +285,12 @@ export function workTitles(groups, works = [], briefs = {}) {
   };
   for (const w of works) {
     const title = [w.original, w.title_en, w.title_de].find(usable);
-    if (title) add(groups.of(candidateKey(title, w.author)), w.title_en, w.title_de);
+    if (!title) continue;
+    const group = groups.of(candidateKey(title, w.author));
+    if (noGerman.has(w.work)) invented.add(group);
+    add(group, w.title_en, noGerman.has(w.work) ? "" : w.title_de);
   }
-  for (const [key, brief] of Object.entries(briefs)) if (brief && brief.known) add(groups.of(key), brief.en, brief.de);
+  for (const [key, brief] of Object.entries(briefs)) if (brief && brief.known) add(groups.of(key), brief.en, invented.has(groups.of(key)) ? "" : brief.de);
   return (key) => {
     const t = byGroup.get(groups.of(key));
     return t && (t.en || t.de) ? { ...t } : null;

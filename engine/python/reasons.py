@@ -97,6 +97,9 @@ def reason(lane, e, before_books, authors, last):
     if lane == "friends":
         fr = e.get("friends") or []
         return " · ".join(f"{f['who']}: {_stars(f['stars'])}" for f in fr[:3])
+    if lane == "readers":
+        because = [f"„{t.split(' (')[0]}“" for t in ((e.get("readers") or {}).get("because") or [])[:2]]
+        return f"Wer {' und '.join(because)} mochte, mochte es oft auch" if because else ""
     if lane == "authors":
         a = authors.get(_author(e["author"])) or []
         return f"von {e['author']}: {len(a)} gelesen, Schnitt {_stars(np.mean([v['stars'] for v in a]))}" if a else ""

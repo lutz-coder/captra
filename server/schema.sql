@@ -310,6 +310,59 @@ CREATE TABLE IF NOT EXISTS catalog_topics (
   asked INTEGER NOT NULL
 );
 
+-- goodbooks-10k (engine/python/goodbooks.py, loaded by hand with the workflow "goodbooks"): the 10,000 most rated
+-- books on Goodreads until 2017, one row each, with the 20 books its readers liked most often too.
+-- key: English title|last name, alt: original title|last name ('' = same). similar: JSON [[key, score], …].
+-- stocked = 1: already offered to the book stock (server/goodbooks.js).
+CREATE TABLE IF NOT EXISTS goodbooks (
+  key     TEXT    PRIMARY KEY,
+  alt     TEXT    NOT NULL,
+  title   TEXT    NOT NULL,
+  author  TEXT    NOT NULL,
+  year    INTEGER NOT NULL,
+  ratings INTEGER NOT NULL,
+  similar TEXT    NOT NULL,
+  stocked INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS goodbooks_alt ON goodbooks (alt);
+CREATE INDEX IF NOT EXISTS goodbooks_stock ON goodbooks (stocked, ratings);
+
+-- German titles checked at the German National Library (engine/python/dnb.py). found = 0: no German edition with
+-- this title, the AI made it up; the app then shows the original or English title (server/work_groups.js workTitles).
+CREATE TABLE IF NOT EXISTS dnb_titles (
+  work      TEXT    PRIMARY KEY,   -- as works.work
+  title_de  TEXT    NOT NULL,      -- the title checked
+  found     INTEGER NOT NULL,
+  isbn      TEXT    NOT NULL,      -- of the German edition
+  publisher TEXT    NOT NULL,
+  year      INTEGER NOT NULL,
+  checked   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS dnb_titles_found ON dnb_titles (found);
+
+-- Where you opened the app, per day (server/day_places.js): the city from Cloudflare, never the IP address.
+-- Coordinates rounded to 0.1°, asn = the network's number (home Wi-Fi vs. mobile data). For engine/python/weather.py.
+CREATE TABLE IF NOT EXISTS day_places (
+  profile TEXT    NOT NULL,
+  day     TEXT    NOT NULL,
+  city    TEXT    NOT NULL,
+  country TEXT    NOT NULL,
+  lat     REAL    NOT NULL,
+  lon     REAL    NOT NULL,
+  asn     INTEGER NOT NULL,
+  PRIMARY KEY (profile, day, city, asn)
+);
+
+-- Weather of a place, one row per month (engine/python/weather.py, from Open-Meteo, free, no key).
+-- place: "lat,lon" rounded to 0.1°. data: JSON { "2026-12-01": [max °C, min °C, rain mm, sun h, daylight h, clouds %], … }
+CREATE TABLE IF NOT EXISTS weather_months (
+  place   TEXT    NOT NULL,
+  month   TEXT    NOT NULL,      -- "2026-12"
+  data    TEXT    NOT NULL,
+  checked INTEGER NOT NULL,
+  PRIMARY KEY (place, month)
+);
+
 -- The lanes to new books per profile (engine/python/wege.py), JSON.
 CREATE TABLE IF NOT EXISTS rec_lanes (
   profile  TEXT    PRIMARY KEY,

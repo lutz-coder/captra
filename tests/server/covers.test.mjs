@@ -49,6 +49,8 @@ test("helpers: reading answers from Google, Open Library, DNB and Apple", () => 
   assert.equal(src.coverFromOpenlibrarySearch({ docs: [{}] }), "");
   const xml = '<datafield tag="020" ind1=" "><subfield code="a">978-3-423-14789-1 kart.</subfield></datafield>';
   assert.deepEqual(src.isbnsFromDnb(xml), ["9783423147891"]);
+  // word by word, no phrase and no wildcards
+  assert.match(src.dnbSearchUrl("Ist das ein Mensch?", "Primo Levi"), /query=tit%3DIst\+and\+tit%3Ddas\+and\+tit%3Dein\+and\+tit%3DMensch\+and\+per%3DLevi&/);
   const apple = { results: [{ trackName: "Momo", artworkUrl100: "https://x/100x100bb.jpg" }] };
   assert.equal(src.coverFromItunes(apple, "Momo"), "https://x/600x600bb.jpg");
   assert.equal(src.coverFromItunes(apple, "Etwas anderes"), "");

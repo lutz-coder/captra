@@ -38,11 +38,12 @@ class Records(unittest.TestCase):
 
     def test_wildcards_left_out(self):
         url = dnb.search_url("Ist das ein Mensch?", "Primo Levi")
-        self.assertIn("tit%3D%22Ist+das+ein+Mensch%22+and+per%3DLevi", url)
+        self.assertIn("tit%3DIst+and+tit%3Ddas+and+tit%3Dein+and+tit%3DMensch+and+per%3DLevi", url)
         self.assertNotIn("%3F", url)
 
     def test_search_url(self):
-        self.assertIn("tit%3D%22Der+Steppenwolf%22+and+per%3DHesse", dnb.search_url("Der Steppenwolf: Roman", "Hermann Hesse"))
+        self.assertIn("tit%3DDer+and+tit%3DSteppenwolf+and+per%3DHesse", dnb.search_url("Der Steppenwolf: Roman", "Hermann Hesse"))
+        self.assertIn("per%3DExup%C3%A9ry", dnb.search_url("Der kleine Prinz", "Antoine de Saint-Exupéry"))
 
 
 class Run(unittest.TestCase):

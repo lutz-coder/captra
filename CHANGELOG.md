@@ -32,6 +32,10 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - 4.21.1: the DNB search leaves out the characters its search language reads as wildcards or syntax (`?`, `*`,
   quotes, brackets …). "Ist das ein Mensch?" was not found because the question mark stood for any one letter;
   German titles not found before this fix are checked again once.
+- 4.21.2: the DNB search asks for every title word and the author's last name instead of the exact phrase. The
+  catalogue's phrase search found nothing for titles such as "Mein Name ist Rot", although the edition is there;
+  word by word it is found. The cover search at the DNB works the same way. German titles not found before this fix
+  are checked again once.
 
 ## 4.20 (December 2026)
 - "Reihe weiterlesen" finds the series the book DNA names. The next volumes were looked for before the book DNA was

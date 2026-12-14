@@ -24,7 +24,7 @@ SRU = "https://services.dnb.de/sru/dnb"
 PER_NIGHT = 120        # works per night (the DNB throttles fast series of requests)
 PAUSE = 1.0            # seconds between requests
 RETRY_DAYS = 60        # a title not found is checked again after this many days
-SEARCH_FIXED = 1797292800000   # 4.21.1: "?" in a title was a wildcard for the DNB; titles not found before are checked again
+SEARCH_FIXED = 1797379200000   # 4.21.2: the search was a phrase (and "?" a wildcard); titles not found before are checked again
 CQL_SPECIAL = re.compile(r'[?*#"\\^=<>()/!]')   # masking and syntax characters of the DNB's search language (CQL)
 MINUTES = 4            # at most this much of the lookup time
 
@@ -36,16 +36,21 @@ INDEX = "CREATE INDEX IF NOT EXISTS dnb_titles_found ON dnb_titles (found)"   # 
 MARC = "{http://www.loc.gov/MARC21/slim}"
 
 
-def _plain(text):
-    """'Ist das ein Mensch?' → 'Ist das ein Mensch': "?" and "*" are wildcards in CQL, quotes and brackets syntax"""
-    return " ".join(CQL_SPECIAL.sub(" ", text or "").split())
+def _words(text):
+    """'Ist das ein Mensch?' → ['Ist', 'das', 'ein', 'Mensch']: only words, so nothing is read as CQL syntax
+("?" and "*" are wildcards there)"""
+    return re.findall(r"\w+", CQL_SPECIAL.sub(" ", text or ""))
 
 
 def search_url(title, author):
-    query = f'tit="{_plain(search_title(title))}"'
-    if _plain(last_name(author)):
-        query += f" and per={_plain(last_name(author))}"
-    params = {"version": "1.1", "operation": "searchRetrieve", "query": query, "recordSchema": "MARC21-xml", "maximumRecords": "10"}
+    # every word on its own (tit=Mein and tit=Name …): a quoted phrase found nothing for many titles that exist
+    # ("Mein Name ist Rot" by Pamuk: 0 records as a phrase, 9 word by word)
+    words = _words(search_title(title))[:8]
+    query = " and ".join(f"tit={w}" for w in words)
+    name = _words(last_name(author))
+    if name:
+        query += f" and per={name[-1]}"
+    params = {"version": "1.1", "operation": "searchRetrieve", "query": query, "recordSchema": "MARC21-xml", "maximumRecords": "20"}
     return f"{SRU}?{urllib.parse.urlencode(params)}"
 
 

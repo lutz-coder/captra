@@ -108,9 +108,13 @@ export function coverFromOpenlibrarySearch(data) {
 }
 
 // Catalogue search of the German National Library (SRU), answer as MARC21 XML
+// Every word on its own (tit=Mein and tit=Name …): a quoted phrase found nothing for many titles the DNB has, and
+// "?" or "*" would be wildcards (as engine/python/dnb.py)
+const dnbWords = (text) => String(text || "").match(/[\p{L}\p{N}]+/gu) || [];
 export function dnbSearchUrl(title, author) {
-  let query = `tit="${searchTitle(title)}"`;
-  if (lastName(author)) query += ` and per=${lastName(author)}`;
+  let query = dnbWords(searchTitle(title)).slice(0, 8).map((w) => `tit=${w}`).join(" and ");
+  const name = dnbWords(lastName(author)).pop();
+  if (name) query += ` and per=${name}`;
   const params = new URLSearchParams({
     version: "1.1", operation: "searchRetrieve", query, recordSchema: "MARC21-xml", maximumRecords: "8",
   });

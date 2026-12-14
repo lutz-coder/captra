@@ -29,6 +29,9 @@ each version is one commit with a matching tag. Patch versions are folded into t
   count at home. Nothing is shown in the app until an effect is real.
 - "Wie wird das berechnet?" explains the new lane and the series rule of 4.20; "So funktioniert captra" says what
   is stored about places.
+- 4.21.1: the DNB search leaves out the characters its search language reads as wildcards or syntax (`?`, `*`,
+  quotes, brackets …). "Ist das ein Mensch?" was not found because the question mark stood for any one letter;
+  German titles not found before this fix are checked again once.
 
 ## 4.20 (December 2026)
 - "Reihe weiterlesen" finds the series the book DNA names. The next volumes were looked for before the book DNA was

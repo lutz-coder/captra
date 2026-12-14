@@ -24,6 +24,8 @@ SRU = "https://services.dnb.de/sru/dnb"
 PER_NIGHT = 120        # works per night (the DNB throttles fast series of requests)
 PAUSE = 1.0            # seconds between requests
 RETRY_DAYS = 60        # a title not found is checked again after this many days
+SEARCH_FIXED = 1797292800000   # 4.21.1: "?" in a title was a wildcard for the DNB; titles not found before are checked again
+CQL_SPECIAL = re.compile(r'[?*#"\\^=<>()/!]')   # masking and syntax characters of the DNB's search language (CQL)
 MINUTES = 4            # at most this much of the lookup time
 
 TABLE = ("CREATE TABLE IF NOT EXISTS dnb_titles (work TEXT PRIMARY KEY, title_de TEXT NOT NULL, found INTEGER NOT NULL, "
@@ -34,10 +36,15 @@ INDEX = "CREATE INDEX IF NOT EXISTS dnb_titles_found ON dnb_titles (found)"   # 
 MARC = "{http://www.loc.gov/MARC21/slim}"
 
 
+def _plain(text):
+    """'Ist das ein Mensch?' → 'Ist das ein Mensch': "?" and "*" are wildcards in CQL, quotes and brackets syntax"""
+    return " ".join(CQL_SPECIAL.sub(" ", text or "").split())
+
+
 def search_url(title, author):
-    query = f'tit="{search_title(title)}"'
-    if last_name(author):
-        query += f" and per={last_name(author)}"
+    query = f'tit="{_plain(search_title(title))}"'
+    if _plain(last_name(author)):
+        query += f" and per={_plain(last_name(author))}"
     params = {"version": "1.1", "operation": "searchRetrieve", "query": query, "recordSchema": "MARC21-xml", "maximumRecords": "10"}
     return f"{SRU}?{urllib.parse.urlencode(params)}"
 
@@ -79,8 +86,9 @@ def fetch(url, timeout=20):
 
 
 def todo(d1, now, limit=PER_NIGHT):
-    """Works with a German title not checked yet (or not found long ago, or the title changed)."""
-    retry = now - RETRY_DAYS * 864e5
+    """Works with a German title not checked yet (or not found long ago or before the search was fixed, or the title
+changed)."""
+    retry = max(now - RETRY_DAYS * 864e5, SEARCH_FIXED) if now >= SEARCH_FIXED else now - RETRY_DAYS * 864e5
     return d1("SELECT w.work, w.original, w.title_de, w.author FROM works w LEFT JOIN dnb_titles d ON d.work = w.work "
               "WHERE w.title_de != '' AND (d.work IS NULL OR (d.found = 0 AND d.checked < ?) OR d.title_de != w.title_de) LIMIT ?",
               [retry, limit]) or []

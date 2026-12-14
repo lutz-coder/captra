@@ -36,6 +36,11 @@ class Records(unittest.TestCase):
         self.assertIsNone(dnb.best_match(found, "Der Steppenwolf", "Anna Müller"))
         self.assertIsNone(dnb.best_match(found, "Die Steppenwölfin", "Hermann Hesse"))
 
+    def test_wildcards_left_out(self):
+        url = dnb.search_url("Ist das ein Mensch?", "Primo Levi")
+        self.assertIn("tit%3D%22Ist+das+ein+Mensch%22+and+per%3DLevi", url)
+        self.assertNotIn("%3F", url)
+
     def test_search_url(self):
         self.assertIn("tit%3D%22Der+Steppenwolf%22+and+per%3DHesse", dnb.search_url("Der Steppenwolf: Roman", "Hermann Hesse"))
 
@@ -58,6 +63,15 @@ class Run(unittest.TestCase):
         # checked: not again tomorrow, the one not found again after RETRY_DAYS
         self.assertEqual(dnb.todo(d1, now=11), [])
         self.assertEqual([r["work"] for r in dnb.todo(d1, now=11 + dnb.RETRY_DAYS * 864e5)], ["madeup|doe"])
+
+    def test_not_found_before_the_fix_checked_again(self):
+        d1 = memory_d1()
+        d1("INSERT INTO works VALUES ('sequestoèunuomo|levi', 'Se questo è un uomo', '', 'Ist das ein Mensch?', 'Primo Levi', 1947, 0)")
+        dnb.run(d1, now=dnb.SEARCH_FIXED - 1000, sleep=lambda *_: None, get=lambda url: EMPTY)
+        self.assertEqual(len(dnb.todo(d1, now=dnb.SEARCH_FIXED - 500)), 0)
+        self.assertEqual(len(dnb.todo(d1, now=dnb.SEARCH_FIXED + 1)), 1)
+        dnb.run(d1, now=dnb.SEARCH_FIXED + 1, sleep=lambda *_: None, get=lambda url: EMPTY)
+        self.assertEqual(len(dnb.todo(d1, now=dnb.SEARCH_FIXED + 2)), 0)   # only once
 
     def test_failed_request_saves_nothing(self):
         d1 = memory_d1()

@@ -45,6 +45,10 @@ each version is one commit with a matching tag. Patch versions are folded into t
   than it is (12.5× chance); the report marks that column.
 - 4.21.3: one edition per series volume in the lanes: "Reihe weiterlesen" showed Bullerbü twice, in German and as the
   Swedish original "Mera om oss barn i Bullerbyn". The edition in the language of the volume you read wins.
+- 4.21.4: the weather measurement starts on the first day with a place; days before it are left out instead of
+  counting as at home. A day without a record after that keeps the last known place. Home is decided by real records
+  only, so days entered by hand (without a network number, e.g. a stay abroad added afterwards) never become home and
+  never count for the home network.
 
 ## 4.20 (December 2026)
 - "Reihe weiterlesen" finds the series the book DNA names. The next volumes were looked for before the book DNA was

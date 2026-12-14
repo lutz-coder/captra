@@ -1,8 +1,9 @@
 """Do weather, daylight, travel or being away from home change how much you read? A measurement, only in the report.
 
 Where you were: the city you opened the app from, per day (server/day_places.js, table day_places; never the IP
-address). Your home is the place you open it from most often; a day far from it is a travel day. On days without a
-record (all days before this was recorded) you count as at home.
+address). Your home is the place you open it from most often (only real records count, not days entered by hand,
+which have no network number); a day far from it is a travel day. The measurement starts on the first day with a
+place: days before are unknown and left out. A day without a record after that keeps the last known place.
 The weather of a place: Open-Meteo's archive (free, no key, data from 1940 on), one row per place and month in
 the table weather_months, fetched once (the last days again until they are final).
 
@@ -48,11 +49,13 @@ def km(a, b):
 
 # ------------------------------------------------------------ where you were
 
-def where(rows):
-    """day_places rows → {home, home_net, days: {day: {place, travel, home_net}}}"""
+def where(rows, until=None):
+    """day_places rows → {home, home_net, days: {day: {place, travel, home_net}}}, every day from the first record
+    to until (default: the last record). home_net None = not known that day (no record, the last place carried on)."""
     if not rows:
         return {"home": None, "home_net": None, "days": {}}
-    per_place = Counter((place_key(r["lat"], r["lon"])) for r in rows)
+    real = [r for r in rows if r["asn"]] or rows   # days entered by hand (no network) do not decide home
+    per_place = Counter((place_key(r["lat"], r["lon"])) for r in real)
     home = per_place.most_common(1)[0][0]
     nets = Counter((place_key(r["lat"], r["lon"]), r["asn"]) for r in rows if place_key(r["lat"], r["lon"]) == home and r["asn"])
     home_net = nets.most_common(1)[0][0][1] if nets else None
@@ -60,12 +63,21 @@ def where(rows):
     for r in sorted(rows, key=lambda r: r["day"]):
         place = place_key(r["lat"], r["lon"])
         travel = km(place, home) > TRAVEL_KM
-        d = days.setdefault(r["day"], {"place": home, "travel": False, "home_net": False})
+        d = days.setdefault(r["day"], {"place": home, "travel": False, "home_net": None})
         if travel:   # a day with a stop far away counts as travel, at that place
             d.update(place=place, travel=True)
-        if not travel and home_net is not None and r["asn"] == home_net:
-            d["home_net"] = True
-    return {"home": home, "home_net": home_net, "days": days}
+        if r["asn"]:   # entered by hand (no network number): unknown
+            d["home_net"] = bool(d["home_net"]) or (not travel and home_net is not None and r["asn"] == home_net)
+    first, last = min(days), max([*days, until or ""])
+    day, before = date.fromisoformat(first), days[first]
+    while day.isoformat() <= last:
+        key = day.isoformat()
+        if key in days:
+            before = days[key]
+        else:   # no record: still where you were last
+            days[key] = {"place": before["place"], "travel": before["travel"], "home_net": None}
+        day += timedelta(days=1)
+    return {"home": home, "home_net": home_net, "days": dict(sorted(days.items()))}
 
 
 # ------------------------------------------------------------ weather (Open-Meteo)
@@ -183,12 +195,14 @@ def measure(reading_days, weather_days, place_days, seed=1):
            # daylight changes only with the season: here the months against each other (a correlation, not a test)
            "daylight": _correlation([w[month == m, 4].mean() for m in mean], list(mean.values())) if len(mean) >= 12 else None}
     recorded = np.array([d in place_days for d in days])
-    if recorded.sum() >= 2 * MIN_DAYS:   # travel and home network only where places were recorded
+    if recorded.sum() >= 2 * MIN_DAYS:
         sel = recorded
         travel = np.array([place_days[d]["travel"] for d in np.array(days)[sel]])
-        net = np.array([place_days[d]["home_net"] for d in np.array(days)[sel]])
         out["travel"] = effect(residual[sel], travel, weeks[sel], rng)
-        out["home_net"] = effect(residual[sel], net, weeks[sel], rng)
+    known = np.array([d in place_days and place_days[d]["home_net"] is not None for d in days])
+    if known.sum() >= 2 * MIN_DAYS:   # home network only on days with a real record
+        net = np.array([bool(place_days[d]["home_net"]) for d in np.array(days)[known]])
+        out["home_net"] = effect(residual[known], net, weeks[known], rng)
     out["recorded"] = int(recorded.sum())
     return out
 
@@ -198,10 +212,12 @@ def run(d1, inp, now=None, get=fetch, budget=None):
     now = now or int(time.time() * 1000)
     today = inp.get("today") or date.today().isoformat()
     rows = d1("SELECT day, city, lat, lon, asn FROM day_places WHERE profile = ?", [inp["profile"]]) or []
-    w = where(rows)
+    yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+    w = where(rows, until=yesterday)
     if not w["home"]:
         return {"note": "noch kein Ort gespeichert (kommt mit dem nächsten Öffnen der App)"}
-    reading = [r for r in inp.get("reading_days") or [] if r[0] < today]
+    since = min(w["days"])   # before the first place nothing is known: left out
+    reading = [r for r in inp.get("reading_days") or [] if since <= r[0] < today]
     if not reading:
         return {"note": "keine Lesetage", "places": len(rows)}
     weather_days = weather(d1, w["home"], reading[0][0], reading[-1][0], today, now, get, budget)
@@ -211,6 +227,7 @@ def run(d1, inp, now=None, get=fetch, budget=None):
         weather_days.update({day: away[day] for day in trip if day in away})
     result = measure(reading, weather_days, w["days"])
     result["places"] = len(rows)
+    result["since"] = since
     result["travel_days"] = sum(1 for d in w["days"].values() if d["travel"])
     return result
 
@@ -231,13 +248,15 @@ def report(r):
     if r.get("error") or r.get("note"):
         return z + [r.get("error") or r["note"], ""]
     if "rain" not in r:
-        return z + [f"Erst {r.get('days', 0)} Lesetage mit Wetter: zu wenige.", ""]
-    z.append(f"{r['days']} Tage, im Schnitt {r['mean']:g} Seiten/Tag, jeder Tag verglichen mit seinem Monat.".replace(".", ",", 1))
+        since = f" seit {r['since']} (erster Tag mit Ort)" if r.get("since") else ""
+        return z + [f"Erst {r.get('days', 0)} Lesetage mit Wetter{since}: zu wenige (nötig: {2 * MIN_DAYS}).", ""]
+    since = f" seit {r['since']}" if r.get("since") else ""
+    z.append(f"{r['days']} Tage{since}, im Schnitt {r['mean']:g} Seiten/Tag, jeder Tag verglichen mit seinem Monat.".replace(".", ",", 1))
     z += [_line("Regentage (ab 1 mm)", r["rain"]), _line(f"Sonnige Tage (ab {SUNNY_H:g} h Sonne)", r["sun"]),
           _line("Wärmere Tage (über dem Median)", r["warm"])]
     if r.get("daylight") is not None:
         z.append(f"- Tageslicht und Seiten über die Monate: Korrelation {r['daylight']:g}".replace(".", ","))
-    z.append(f"- Orte gespeichert: {r.get('recorded', 0)} Tage, davon {r.get('travel_days', 0)} unterwegs (über {TRAVEL_KM} km von zuhause)")
+    z.append(f"- Orte bekannt: {r.get('recorded', 0)} Tage, davon {r.get('travel_days', 0)} unterwegs (über {TRAVEL_KM} km von zuhause)")
     if "travel" in r:
         z += [_line("Reisetage", r.get("travel")), _line("Im WLAN von zuhause (Anbieter)", r.get("home_net"))]
     return z + [""]

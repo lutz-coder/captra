@@ -46,6 +46,25 @@ class Places(unittest.TestCase):
         self.assertTrue(w["days"]["2026-12-03"]["travel"])
         self.assertEqual(w["days"]["2026-12-03"]["place"], "48.1,11.6")
 
+    def test_days_entered_by_hand_do_not_decide_home(self):
+        # 65 days in Malta entered afterwards (no network number), one real record at home in Leipzig
+        rows = [{"day": d, "lat": 35.9, "lon": 14.5, "asn": 0} for d in days("2026-10-10", 65)]
+        rows.append({"day": "2026-12-14", "lat": 51.3, "lon": 12.4, "asn": 3320})
+        w = weather.where(rows, until="2026-12-16")
+        self.assertEqual(w["home"], "51.3,12.4")
+        self.assertTrue(w["days"]["2026-10-10"]["travel"])
+        self.assertIsNone(w["days"]["2026-10-10"]["home_net"])   # entered by hand: network unknown
+        self.assertEqual(min(w["days"]), "2026-10-10")           # nothing before the first place
+        self.assertFalse(w["days"]["2026-12-16"]["travel"])      # no record: still at the last place
+        self.assertIsNone(w["days"]["2026-12-16"]["home_net"])
+
+    def test_gap_keeps_last_place(self):
+        rows = [{"day": "2026-12-01", "lat": 52.5, "lon": 13.4, "asn": 1},
+                {"day": "2026-12-03", "lat": 48.1, "lon": 11.6, "asn": 2},
+                {"day": "2026-12-06", "lat": 52.5, "lon": 13.4, "asn": 1}]
+        w = weather.where(rows)
+        self.assertEqual([w["days"][d]["travel"] for d in days("2026-12-01", 6)], [False, False, True, True, True, False])
+
 
 class Weather(unittest.TestCase):
     def test_months_fetched_once_when_final(self):
@@ -84,6 +103,22 @@ class Measure(unittest.TestCase):
         wx = {d: [10 + rng.normal(0, 5), 2, rng.choice([0.0, 3.0]), rng.choice([2.0, 8.0]), 9, 80] for d in span}
         r = weather.measure(reading, wx, {})
         self.assertFalse(r["rain"]["real"] and r["sun"]["real"])
+
+    def test_run_starts_on_first_place(self):
+        d1 = memory_d1()
+        for d in days("2026-10-10", 65):
+            d1("INSERT INTO day_places VALUES ('p', ?, 'Malta', 'MT', 35.9, 14.5, 0)", [d])
+        reading = [[d, 20] for d in days("2026-01-01", 347)]
+        got = []
+
+        def get(place, start, end):
+            got.append(start)
+            return answer(start, end)
+        r = weather.run(d1, {"profile": "p", "reading_days": reading, "today": "2026-12-14"}, get=get)
+        self.assertEqual(r["since"], "2026-10-10")
+        self.assertEqual(r["days"], 65)
+        self.assertTrue(all(s >= "2026-10-01" for s in got))
+        self.assertIn("seit 2026-10-10", "\n".join(weather.report(r)))
 
     def test_run_without_places(self):
         self.assertIn("note", weather.run(memory_d1(), {"profile": "p", "reading_days": [], "today": "2026-12-14"}))

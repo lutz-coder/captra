@@ -1,5 +1,5 @@
 // "Wie wird das berechnet?" at the bottom of Vorschläge: your own numbers from the engine's last run
-// (engine/python/lanes.py: estimate, candidates, factor per lane). Text only; ui/pages/recs.js draws it.
+// (engine/python/lanes.py: estimate, candidates, factor per lane, lane_mix.py: own and other profiles). Text only; ui/pages/recs.js draws it.
 
 const number = (v, digits, decimal) => Number(v).toFixed(digits).replace(".", decimal);
 const signed = (v, decimal) => (v > 0 ? "+" : v < 0 ? "−" : "±") + number(Math.abs(v), 2, decimal);
@@ -10,8 +10,14 @@ export function formulaNumbers(data, decimal = ",") {
   const estimate = e && e.online_books
     ? `Deine Abweichung von der Online-Bewertung: ${signed(e.deviation, decimal)} ★ (aus ${e.online_books} Büchern). Dein Ø: ${number(e.mean, 2, decimal)} ★.`
     : e ? `Dein Ø: ${number(e.mean, 2, decimal)} ★ (noch keine Bücher mit Online-Bewertung).` : "";
-  const lanes = data.lanes.map((w) => w.factor != null
-    ? `${w.name}: ${number(w.factor, 1, decimal)}× so viele Treffer wie Zufall`
-    : `${w.name}: noch nicht gemessen`);
+  const lanes = data.lanes.map((w) => {
+    if (w.factor == null) return `${w.name}: noch nicht gemessen`;
+    const head = `${w.name}: ${number(w.factor, 1, decimal)}× so viele Treffer wie Zufall`;
+    const m = w.measured;   // own test weighed against the other profiles (engine/python/lane_mix.py)
+    if (!m || m.group == null) return head;
+    if (m.own == null) return `${head} (Wert der anderen Profile, noch nicht selbst gemessen)`;
+    return `${head} (deine Messung ${number(m.own, 1, decimal)}×, 90 %: ${number(m.own_low, 1, decimal)}–`
+      + `${number(m.own_high, 1, decimal)}×; andere Profile ${number(m.group, 1, decimal)}×; deine Messung zählt ${Math.round(m.weight * 100)} %)`;
+  });
   return { estimate, candidates: data.candidates ? `Kandidaten im letzten Rechenlauf: ${data.candidates}` : "", lanes };
 }

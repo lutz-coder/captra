@@ -49,6 +49,7 @@ before the app uses it:
 | `features.py`, `models.py` | features per book and star-estimate models with an honest time-split backtest |
 | `analysis.py` | tiers, order, which features matter, rating strictness over time |
 | `time_travel.py` | which method suggests the books that were actually read and liked afterwards |
+| `lane_mix.py` | each lane's time-travel value with a 90 % range, weighed against the other profiles (and a check whether that orders the lanes better) |
 | `patterns.py` | mood and variety, pace against stars, use of the buttons |
 | `content.py` | content embeddings per book (from the brief or Hardcover), table `book_content` |
 | `weather.py` | weather, daylight, travel days and home network against pages per day, each day against its own month (places from `day_places`, weather from Open-Meteo, table `weather_months`) |

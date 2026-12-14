@@ -181,8 +181,11 @@ def _calculation(lane, before_books, shelf_, today):
     return None
 
 
-def factors(time_travel):
-    """Time-travel result → {name: "liked this much more often than chance"}"""
+def factors(time_travel, mixed=None):
+    """Time-travel result → {name: "liked this much more often than chance"}; mixed (lane_mix.py): own test
+    weighed against the other profiles, used when there is one"""
+    if mixed:
+        return {name: e["factor"] for name, e in mixed.items()}
     if not time_travel or not time_travel.get("methods"):
         return {}
     methods = time_travel["methods"]
@@ -197,7 +200,7 @@ def _core(e):
     return "kern:" + "".join(c for c in t if c.isalnum()) + "|" + _author(e["author"])
 
 
-def lanes(inp, content=None, friends=None, time_travel=None):
+def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
     """→ {wege: [{id, name, erklaerung, faktor, buecher: [{key, title, author, year, grund, sterne, quelle}]}], knoepfe}"""
     global AXES, SERIES_CONFIRMED
     AXES = len(inp.get("axes") or []) or AXES
@@ -224,7 +227,10 @@ def lanes(inp, content=None, friends=None, time_travel=None):
     candidates = [e for e in candidates if e["key"] not in lane_keys and e["source"] not in ("tbr", "spotify")]
     authors = author_info(before_books)
     last = [v for v in sorted(before_books, key=lambda v: v["read_at"]) if v["dna_v"] is not None][-3:]
-    fac = factors(time_travel)
+    fac = factors(time_travel, mixed)
+    # for "Wie wird das berechnet?": own value with range, the other profiles, how much your own counts
+    detail = {name: {k: e[k] for k in ("own", "own_low", "own_high", "group", "weight") if k in e}
+              for name, e in (mixed or {}).items()}
     calculations = []
     for lane, name, explanation, test_name in LANES:
         if lane != "series":   # later volumes only in the lane "Reihe weiterlesen"
@@ -234,11 +240,11 @@ def lanes(inp, content=None, friends=None, time_travel=None):
         p = _calculation(lane, before_books, shelf_, today)
         if p is None or not np.isfinite(p).any():
             continue
-        calculations.append((fac.get(test_name), lane, name, explanation, shelf_, p))
+        calculations.append((fac.get(test_name), lane, name, explanation, shelf_, p, detail.get(test_name)))
     # Distribute: the special lanes first (otherwise "Passt zu dir" takes all their books), then the general ones
     calculations.sort(key=lambda r: SPREAD.index(r[1]))
     used, result, rest = set(), [], []
-    for factor, lane, name, explanation, shelf_, p in calculations:
+    for factor, lane, name, explanation, shelf_, p, measured in calculations:
         valid = [i for i in np.argsort(-np.where(np.isfinite(p), p, -np.inf), kind="stable") if np.isfinite(p[i])]
         rest.append((lane, shelf_, valid))
         # also by title without subtitle + last name: otherwise a book stood in two lanes, with and without subtitle
@@ -275,7 +281,8 @@ def lanes(inp, content=None, friends=None, time_travel=None):
                 break
         if books:
             result.append({"id": lane, "name": name, "explanation": explanation,
-                             "factor": round(factor, 2) if factor is not None else None, "books": books, "_entry": entry})
+                             "factor": round(factor, 2) if factor is not None else None, "measured": measured,
+                             "books": books, "_entry": entry})
     # "Mehr": every lane gets more books (up to PER_LANE_MORE), in its own order. The first PER_LANE of each lane stay
     # different, after that a book may also stand in a second lane.
     for lane, shelf_, valid in rest:
@@ -373,6 +380,8 @@ def report(w, show_items=5):
               + "; ".join(f"{v['title']} ({v['why']})" for v in w["next_volumes"][:30]), ""]
     for lane in w["lanes"]:
         f = f" · {lane['factor']:.1f}× besser als Zufall".replace(".", ",") if lane.get("factor") else " · noch nicht gemessen"
+        if lane.get("factor") and lane.get("measured") and "own" not in lane["measured"]:
+            f += " (von den anderen Profilen)"
         z.append(f"**{lane['name']}** ({len(lane['books'])} Bücher{f})")
         for b in lane["books"][:show_items]:
             sp = " · gratis auf Spotify" if (b.get("spotify") or {}).get("link") else ""

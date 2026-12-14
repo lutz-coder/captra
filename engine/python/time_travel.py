@@ -389,7 +389,7 @@ def time_travel(inp, content=None, ratings=None, friends=None):
         return skipped(inp, shelf_all)
     with_content = sum(1 for e in shelf_all if e["content"] is not None) / len(shelf_all)
     sums = {}
-    for day in days:
+    for cut, day in enumerate(days):
         before_books = [e for e in shelf_all if e["read_at"] and e["read_at"] <= day]
         shelf = [e for e in shelf_all if not (e["read_at"] and e["read_at"] <= day)]
         after = np.array([bool(e["read_at"]) for e in shelf])
@@ -412,7 +412,7 @@ def time_travel(inp, content=None, ratings=None, friends=None):
         reason = [n for n in points if n in MIX]
         if len(reason) >= 3:
             points["Mischung aus allen"] = sum(_rank(np.nan_to_num(points[n], nan=-1e9)) for n in reason)
-        rng = sums.setdefault("Zufall (zum Vergleich)", {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0})
+        rng = sums.setdefault("Zufall (zum Vergleich)", {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0, "cuts": []})
         rng["read_at"] += after.mean() * n
         rng["liked"] += liked.mean() * n
         rng["suggestions"] += n
@@ -421,14 +421,18 @@ def time_travel(inp, content=None, ratings=None, friends=None):
             valid = np.isfinite(p)
             k = int(min(n, valid.sum()))   # some lanes find fewer than 30 (e.g. newly published)
             best = np.argsort(-np.where(valid, p, -np.inf), kind="stable")[:k]
-            s = sums.setdefault(name, {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0, "chance": 0.0})
-            s["chance"] += (liked[valid].mean() if valid.any() else 0.0) * k
+            s = sums.setdefault(name, {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0, "chance": 0.0, "cuts": []})
+            chance = liked[valid].mean() if valid.any() else 0.0
+            s["chance"] += chance * k
+            # per cut-off: liked hits and what chance would have found with as many suggestions (lane_mix.py)
+            s["cuts"].append([cut, int(liked[best].sum()),
+                              round(float((chance if name in OWN_CHANCE else liked.mean()) * k), 4)])
             s["read_at"] += after[best].sum()
             s["liked"] += liked[best].sum()
             s["suggestions"] += k
             s["zeitpunkte"] += 1
     methods = [{"name": name, "read_at": s["read_at"] / s["suggestions"], "liked": s["liked"] / s["suggestions"],
-                 "zeitpunkte": s["zeitpunkte"], "suggestions": s["suggestions"],
+                 "zeitpunkte": s["zeitpunkte"], "suggestions": s["suggestions"], "cuts": s["cuts"],
                  **({"chance": s["chance"] / s["suggestions"]} if name in OWN_CHANCE else {})}
                for name, s in sums.items() if s["suggestions"]]
     methods.sort(key=lambda m: -factor(m, methods))

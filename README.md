@@ -19,9 +19,9 @@ The engine runs every night and after every deploy.
   authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
-- **How it is checked:** about 390 JavaScript tests and 100 Python tests run on every push; the deploy only happens
+- **How it is checked:** about 450 JavaScript tests and 150 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
-  they find books people really read afterwards.
+  they find books people really read afterwards; each lane is weighed between the own test and the other profiles.
 
 ### Data flow
 

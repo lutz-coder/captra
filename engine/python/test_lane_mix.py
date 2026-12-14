@@ -1,0 +1,70 @@
+"""Lanes weighed between your own time-travel test and the other profiles (lane_mix.py)."""
+import math
+import unittest
+
+import lane_mix
+from time_travel import time_travel
+from test_time_travel import library
+
+
+def test_with(hits, expected, cuts=6):
+    """A time-travel result with one lane "A": hits liked books, expected by chance, spread over cut-offs"""
+    rows = [[c, hits // cuts + (1 if c < hits % cuts else 0), expected / cuts] for c in range(cuts)]
+    return {"cutoffs": [f"2026-0{c + 1}-01" for c in range(cuts)],
+            "methods": [{"name": "A", "cuts": rows}, {"name": "Zufall (zum Vergleich)", "cuts": []}]}
+
+
+class LaneMixTest(unittest.TestCase):
+    def test_own_value_with_half_hit(self):
+        o = lane_mix.own(test_with(9, 1.5))["A"]
+        self.assertAlmostEqual(math.exp(o["log"]), 9.5 / 2.0)
+        self.assertAlmostEqual(o["se"], 1 / math.sqrt(9.5))
+        self.assertNotIn("Zufall (zum Vergleich)", lane_mix.own(test_with(9, 1.5)))
+        self.assertGreater(lane_mix.own(test_with(0, 0.5))["A"]["log"], -math.inf)   # 0 hits is not "useless"
+
+    def test_few_hits_lean_on_the_group_many_hits_on_yourself(self):
+        group = [lane_mix.own(test_with(40, 4)), lane_mix.own(test_with(36, 4))]   # others: about 9×
+        few = lane_mix.mix(lane_mix.own(test_with(0, 0.3)), lane_mix.group(group))["A"]
+        many = lane_mix.mix(lane_mix.own(test_with(60, 30)), lane_mix.group(group))["A"]
+        self.assertLess(few["weight"], 0.5)
+        self.assertGreater(few["factor"], 3)          # pulled up towards the others
+        self.assertGreater(many["weight"], 0.6)
+        self.assertLess(many["factor"], 4)            # stays close to the own 2×
+        self.assertLess(many["own_low"], many["own"])
+        self.assertLess(many["own"], many["own_high"])
+
+    def test_without_group_or_own_test(self):
+        alone = lane_mix.mix(lane_mix.own(test_with(10, 2)), {})["A"]
+        self.assertEqual(alone["weight"], 1.0)
+        self.assertNotIn("group", alone)
+        new = lane_mix.mix({}, lane_mix.group([lane_mix.own(test_with(10, 2))]))["A"]
+        self.assertEqual(new["weight"], 0.0)
+        self.assertAlmostEqual(new["factor"], round(10.5 / 2.5, 2))
+
+    def test_never_in_its_own_group(self):
+        tests = {"person-1": test_with(30, 3), "person-2": test_with(2, 2), "person-3": {"skipped": {}}}
+        mixed = lane_mix.mix_all(tests)
+        self.assertAlmostEqual(mixed["person-1"]["A"]["group"], round(2.5 / 2.5, 2))
+        self.assertEqual(mixed["person-3"]["A"]["profiles"], 2)   # no own test: both others
+        self.assertEqual(mixed["person-3"]["A"]["weight"], 0.0)
+
+    def test_check_and_report_on_real_tests(self):
+        tests = {f"person-{i}": time_travel(library(seed=i)[0], {}, None) for i in (1, 2, 3)}
+        checked = lane_mix.check(tests)
+        self.assertEqual(set(checked), set(tests))
+        self.assertTrue(all(-1 <= v <= 1 for c in checked.values() for k, v in c.items() if k != "lanes" and v is not None))
+        mixed = lane_mix.mix_all(tests)
+        text = "\n".join(lane_mix.report(mixed["person-1"], checked["person-1"]))
+        self.assertIn("| Weg | eigene Messung (90 %)", text)
+        self.assertIn("Prüfung", text)
+        import lanes
+        inp = library(seed=1)[0]
+        inp["today"] = "2026-12-14"
+        result = lanes.lanes(inp, {}, None, tests["person-1"], mixed["person-1"])
+        measured = [w for w in result["lanes"] if w.get("measured")]
+        self.assertTrue(measured)
+        self.assertIn("weight", measured[0]["measured"])
+
+
+if __name__ == "__main__":
+    unittest.main()

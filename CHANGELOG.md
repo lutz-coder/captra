@@ -3,6 +3,19 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.22 (December 2026)
+- The order of the lanes no longer rests on your own time-travel test alone. Every lane gets three numbers
+  (`engine/python/lane_mix.py`): your own value with a 90 % range from its number of hits, the value of the other
+  profiles (each counts the same, you never count in your own group) and a weighted value: the surer your own test
+  (many hits, a narrow range), the more it counts. A lane with one or two hits no longer jumps between 0× and 10×,
+  and profiles without their own test get a sensible order from the others instead of "noch nicht gemessen".
+- Half a hit in front of every count: 0 of 30 means "seen too little", not "useless".
+- All time-travel tests run first, then the lanes of every profile; no extra database queries.
+- The report shows the three numbers per lane and a check: the first half of the cut-off dates orders the lanes
+  (own, others, weighted), the second half shows which order was right (rank correlation). If the weighted order
+  does not win, the group part goes out again.
+- "Wie wird das berechnet?" shows your own value with its range, the others' value and how much yours counts.
+
 ## 4.21 (December 2026)
 - New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads
   books until 2017, CC BY-SA 4.0): books that the readers of your 4- and 5-star books also gave 4 or 5 stars, five

@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from features import rated_books_table, table  # noqa: E402
 from analysis import LIKED, analyze, choose_by_order  # noqa: E402
 from content import WITHOUT_TEXT, fetch as fetch_content  # noqa: E402
+import lane_mix  # noqa: E402
 from time_travel import factor, friends_list, time_travel  # noqa: E402
 from patterns import buttons, mood, tempo  # noqa: E402
 from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
@@ -149,6 +150,7 @@ def report(results):
         rows += people_report(e.get("leute_abruf"), e.get("people"), (e.get("analysis") or {}).get("people_alone"))
         rows += discovered_report(e.get("discovered"))
         rows += time_travel_report(e.get("time_travel"))
+        rows += lane_mix.report(e.get("lane_mix"), e.get("lane_check"))
         rows += friends_report(e.get("friends"))
         rows += patterns_report(e.get("patterns"))
         rows += weather.report(e.get("weather"))
@@ -402,20 +404,38 @@ def main(folder):
     # night, and whether Hardcover allows using other people's ratings is unclear.
     largest = max(inputs, key=rated_books)["profile"] if inputs and os.environ.get("ENGINE_PEOPLE") == "1" else None
     weather_budget = {"left": weather.MONTHS_PER_RUN}   # Open-Meteo months for all profiles together
+
+    def friends_of(inp):   # the other profiles with enough ratings are "friends"
+        return [f for f in inputs if f is not inp and rated_books(f) >= 20]
+
+    # First every profile's time-travel test: each lane's value is weighed against the other profiles (lane_mix.py)
+    people_of, tests = {}, {}
     for inp in inputs:
-        # the other profiles with enough ratings are "friends"
-        friends = [f for f in inputs if f is not inp and rated_books(f) >= 20]
+        # other people's ratings of your books (only in memory, people.py), also for the candidates,
+        # plus "Das lieben Leute wie du"
+        people, people_info = None, None
+        rated = [b for b in inp["books"] if b.get("stars") is not None]
+        if len(rated) >= 30 and inp["profile"] == largest:
+            try:
+                # all your books (unread ones too), so the time-travel test is fair
+                people, people_info = fetch_people(hardcover_ids(rated + inp["books"] + inp["candidates"]))
+            except Exception as error:
+                people_info = {"error": str(error)[:200]}
+        people_of[inp["profile"]] = (people, people_info)
         try:
-            # other people's ratings of your books (only in memory, people.py), also for the candidates,
-            # plus "Das lieben Leute wie du"
-            people, people_info, discovered = None, None, []
-            rated = [b for b in inp["books"] if b.get("stars") is not None]
-            if len(rated) >= 30 and inp["profile"] == largest:
-                try:
-                    # all your books (unread ones too), so the time-travel test is fair
-                    people, people_info = fetch_people(hardcover_ids(rated + inp["books"] + inp["candidates"]))
-                except Exception as error:
-                    people_info = {"error": str(error)[:200]}
+            tests[inp["profile"]] = time_travel(inp, content, people, friends_of(inp))
+        except Exception as error:
+            tests[inp["profile"]] = {"error": f"{type(error).__name__}: {error}"[:300]}
+    try:
+        mixed, checked = lane_mix.mix_all(tests), lane_mix.check(tests)
+    except Exception as error:
+        public_log(f"Lane weighing failed: {type(error).__name__}")
+        mixed, checked = {}, {}
+    for inp in inputs:
+        friends = friends_of(inp)
+        try:
+            people, people_info = people_of[inp["profile"]]
+            discovered = []
             result = compute_profile(inp, content, people)
             if people:
                 try:
@@ -434,12 +454,11 @@ def main(folder):
                 result["weather"] = weather.run(d1, inp, budget=weather_budget) if d1_ready() else None
             except Exception as error:
                 result["weather"] = {"error": f"{type(error).__name__}: {error}"[:200]}
-            try:   # time-travel test (time_travel.py)
-                result["time_travel"] = time_travel(inp, content, people, friends)
-            except Exception as error:
-                result["time_travel"] = {"error": f"{type(error).__name__}: {error}"[:300]}
-            try:   # the lanes (lanes.py), sorted by tonight's time-travel test
-                result["lanes"] = compute_lanes(inp, content, friends, result.get("time_travel"))
+            result["time_travel"] = tests[inp["profile"]]   # computed above, with every profile's
+            result["lane_mix"] = mixed.get(inp["profile"])
+            result["lane_check"] = checked.get(inp["profile"])
+            try:   # the lanes (lanes.py), sorted by tonight's time-travel test weighed with the other profiles
+                result["lanes"] = compute_lanes(inp, content, friends, result.get("time_travel"), result["lane_mix"])
             except Exception as error:
                 result["lanes"] = {"error": f"{type(error).__name__}: {error}"[:300]}
             try:   # are the suggestions on Spotify? (spotify.py, free albums only)

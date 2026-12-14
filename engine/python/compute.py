@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from features import rated_books_table, table  # noqa: E402
 from analysis import LIKED, analyze, choose_by_order  # noqa: E402
 from content import WITHOUT_TEXT, fetch as fetch_content  # noqa: E402
-from time_travel import friends_list, time_travel  # noqa: E402
+from time_travel import factor, friends_list, time_travel  # noqa: E402
 from patterns import buttons, mood, tempo  # noqa: E402
 from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
 from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, start_lanes, START_PROFILE, PER_LANE  # noqa: E402
@@ -256,6 +256,11 @@ def time_travel_report(z):
         return []
     if z.get("error"):
         return [f"**Zeitreise-Test:** abgebrochen ({z['error']}).", ""]
+    if z.get("skipped"):
+        k = z["skipped"]
+        return [f"**Zeitreise-Test:** noch nicht möglich, die Wege bleiben „noch nicht gemessen“. Er braucht {k['needed']} "
+                f"gelesene Bücher mit Lesedatum und Buch-DNA, da sind {k['with_dna']} (gelesen mit Sternen: {k['read']}, "
+                f"davon mit Lesedatum: {k['dated']}).", ""]
     days = ", ".join(t[:7] for t in z["cutoffs"])
     rows = ["#### Zeitreise-Test: Welche Methode schlägt die richtigen Bücher vor?", "",
               f"Das Rechenwerk tut so, als wäre heute {days}, kennt nur deine Bücher bis dahin, und jede Methode sucht "
@@ -265,11 +270,17 @@ def time_travel_report(z):
               "| Methode | Vorschläge je Zeitpunkt | danach gelesen | davon gefallen | gegenüber Zufall |", "|---|---|---|---|---|"]
     rng = next((m for m in z["methods"] if m["name"].startswith("Zufall")), None)
     for m in z["methods"]:
-        factor = "–" if not rng or m is rng or not rng["liked"] else f"{m['liked'] / rng['liked']:.1f}×".replace(".", ",")
+        f = factor(m, z["methods"])
+        factor_text = "–" if not rng or m is rng or not rng["liked"] or f == float("inf") else f"{f:.1f}×".replace(".", ",")
+        if "chance" in m and factor_text != "–":
+            factor_text += "¹"
         je = round(m.get("suggestions", 0) / max(1, m.get("zeitpunkte", 1)))
-        rows.append(f"| {m['name']} | {je} | {percent_text(m['read_at'])} | {percent_text(m['liked'])} | {factor} |")
+        rows.append(f"| {m['name']} | {je} | {percent_text(m['read_at'])} | {percent_text(m['liked'])} | {factor_text} |")
     rows += ["", "Vorsicht beim Lesen: Der Pool wurde von früheren Vorschlägen gefüllt (oft beliebte Bücher). Eine Methode, "
                "die Pool-Bücher bevorzugt, wirkt hier schlechter, als sie ist. Am aussagekräftigsten ist die Spalte „davon gefallen“."]
+    if any("chance" in m for m in z["methods"]):
+        rows += ["", "¹ verglichen mit dem Zufall unter den Büchern, die diese Methode überhaupt beurteilen kann (nur Bücher mit "
+                   "Inhalts-Fingerabdruck; den haben alle deine Bücher, aber nur ein Teil des Pools, sonst wäre sie zu gut)."]
     if z.get("with_content", 1) < 0.6:
         rows += ["", f"„Inhalt ähnlich“ fehlt noch: erst {percent_text(z['with_content'])} der Bücher haben einen Fingerabdruck."]
     return rows + [""]

@@ -379,7 +379,7 @@ class Tests(unittest.TestCase):
         self.assertGreater(names["Buch-DNA nah an deinen Lieblingen"]["read_at"], names["Zufall (zum Vergleich)"]["read_at"] + 0.1)
         from compute import time_travel_report
         self.assertIn("| Zufall (zum Vergleich) |", "\n".join(time_travel_report(z)))
-        self.assertIsNone(time_travel({"books": books[:10], "candidates": candidates}, {}, None))
+        self.assertIn("skipped", time_travel({"books": books[:10], "candidates": candidates}, {}, None))
 
     def test_spotify_finds_the_right_book(self):
         from spotify import fits, check, words
@@ -914,3 +914,15 @@ class SeriesContinueTest(unittest.TestCase):
         self.assertEqual(why["b"], "Band davor nur 2 ★")
         self.assertEqual(why["c"], "Bände davor im Schnitt nur 3,25 ★")
         self.assertIn("keine bestätigte Reihe", why["d"])
+
+    def test_one_edition_per_volume(self):
+        import lanes
+        lanes.series_continue.today = "2026-12-13"
+        before = [dict(self._vol("Bullerbü", 1, 4), title="Die Kinder aus Bullerbü"),
+                  dict(self._vol("Bullerbü", 2, 4), title="Wir Kinder aus Bullerbü")]
+        swedish = dict(self._next("Bullerbü", 3, "sv"), title="Mera om oss barn i Bullerbyn")
+        german = dict(self._next("Bullerbü", 3, "de"), title="Mehr von uns Kindern aus Bullerbü")
+        points = lanes.series_continue(before, [swedish, german])
+        self.assertGreater(points[1], points[0], "the edition in the language of the volume you read wins")
+        self.assertEqual(lanes._volume(swedish), lanes._volume(german))
+        self.assertIsNone(lanes._volume({"series_name": "", "series_number": 2}))

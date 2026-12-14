@@ -36,6 +36,15 @@ each version is one commit with a matching tag. Patch versions are folded into t
   catalogue's phrase search found nothing for titles such as "Mein Name ist Rot", although the edition is there;
   word by word it is found. The cover search at the DNB works the same way. German titles not found before this fix
   are checked again once.
+- 4.21.3: the time-travel test also runs for profiles whose books have no online rating. Until now every book needed
+  at least 10 ratings at Hardcover, which kept profiles with many German or small-press books out entirely; now only
+  the online methods skip such books. When the test cannot run yet, the report says how many read books with a read
+  date and book DNA are there and how many it needs (80).
+- 4.21.3: "Inhalt ähnlich" is compared with chance among the books it can judge. Content fingerprints exist for all
+  your own books but only for part of the stock, so the method mostly saw books you read later and looked far better
+  than it is (12.5× chance); the report marks that column.
+- 4.21.3: one edition per series volume in the lanes: "Reihe weiterlesen" showed Bullerbü twice, in German and as the
+  Swedish original "Mera om oss barn i Bullerbyn". The edition in the language of the volume you read wins.
 
 ## 4.20 (December 2026)
 - "Reihe weiterlesen" finds the series the book DNA names. The next volumes were looked for before the book DNA was

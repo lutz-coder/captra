@@ -28,7 +28,7 @@ from datetime import date
 
 import numpy as np
 
-from time_travel import LIKED, FAVORITES, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase
+from time_travel import LIKED, FAVORITES, factor, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase
 from candidates import AXES, _earlier_volumes, _entry, _name, _previous_volume, _stars, clean_title, fresh_sequels, series_entry_check, series_fresh, series_names, shelf  # noqa: F401 (also used from here)
 from reasons import estimator, buttons, button_effect, author_info, reason
 from wishlist import stack, fit_check, reading_profile
@@ -118,8 +118,20 @@ Only real series (a known number of volumes): a book DNA guess like "volume 2 of
         # better liked series first, and among equal ones the series you read more recently
         days = _series_days(before_date, series_continue.today) if getattr(series_continue, "today", None) else None
         fresh = 0.5 * max(0.0, 1 - days / 365) if days is not None else 0.0
-        points.append(mean + 1 + fresh)
+        # two editions of one volume ("Mehr von uns Kindern aus Bullerbü" and the Swedish "Mera om oss barn i
+        # Bullerbyn"): the one in the language of the volume you read wins, the other is left out (_volume)
+        points.append(mean + 1 + fresh + 0.001 * _shared_words(e["title"], before_date.get("title")))
     return np.array(points)
+
+
+def _shared_words(a, b):
+    words = lambda t: {w for w in re.findall(r"\w{3,}", str(t or "").lower())}
+    return len(words(a) & words(b))
+
+
+def _volume(e):
+    """One volume of a series, whatever its title: only one edition of it per page"""
+    return f"band:{e['series_name'].lower()}|{e['series_number']}" if e.get("series_name") and e.get("series_number") else None
 
 
 def readers_liked(before_books, shelf_):
@@ -173,10 +185,10 @@ def factors(time_travel):
     """Time-travel result → {name: "liked this much more often than chance"}"""
     if not time_travel or not time_travel.get("methods"):
         return {}
-    rng = next((m["liked"] for m in time_travel["methods"] if m["name"].startswith("Zufall")), None)
-    if not rng:
+    methods = time_travel["methods"]
+    if not next((m["liked"] for m in methods if m["name"].startswith("Zufall")), None):
         return {}
-    return {m["name"]: m["liked"] / rng for m in time_travel["methods"]}
+    return {m["name"]: factor(m, methods) for m in methods}
 
 
 def _core(e):
@@ -230,7 +242,8 @@ def lanes(inp, content=None, friends=None, time_travel=None):
         valid = [i for i in np.argsort(-np.where(np.isfinite(p), p, -np.inf), kind="stable") if np.isfinite(p[i])]
         rest.append((lane, shelf_, valid))
         # also by title without subtitle + last name: otherwise a book stood in two lanes, with and without subtitle
-        selection = [shelf_[i] for i in valid if shelf_[i]["work"] not in used and _core(shelf_[i]) not in used][:SELECTION]
+        selection = [shelf_[i] for i in valid if shelf_[i]["work"] not in used and _core(shelf_[i]) not in used
+                     and _volume(shelf_[i]) not in used][:SELECTION]
         for e in selection:
             e["_stars"] = estimate(e) + button_effect(e, never, saved)
         selection.sort(key=lambda e: -e["_stars"])
@@ -251,8 +264,12 @@ def lanes(inp, content=None, friends=None, time_travel=None):
             if author_count.get(a, 0) >= 3:
                 continue
             author_count[a] = author_count.get(a, 0) + 1
+            if _volume(e) in used:
+                continue   # another edition of this volume is already in this lane
             used.add(e["work"])
             used.add(_core(e))
+            if _volume(e):
+                used.add(_volume(e))
             books.append(entry(e))
             if len(books) >= PER_LANE:
                 break
@@ -265,7 +282,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
         w = next((x for x in result if x["id"] == lane), None)
         if w is None:
             continue
-        inside = {b["work"] for b in w["books"]} | {_core(b) for b in w["books"]}
+        inside = {b["work"] for b in w["books"]} | {_core(b) for b in w["books"]} | {_volume(b) for b in w["books"]}
         more, author_count = [], {}
         for b in w["books"]:
             author_count[_author(b["author"])] = author_count.get(_author(b["author"]), 0) + 1
@@ -273,7 +290,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
             if len(w["books"]) + len(more) >= PER_LANE_MORE:
                 break
             e = shelf_[i]
-            if e["work"] in inside or _core(e) in inside:
+            if e["work"] in inside or _core(e) in inside or (_volume(e) and _volume(e) in inside):
                 continue
             a = _author(e["author"])
             if author_count.get(a, 0) >= (3 if lane in ("series", "authors") else 1):
@@ -281,6 +298,7 @@ def lanes(inp, content=None, friends=None, time_travel=None):
             author_count[a] = author_count.get(a, 0) + 1
             inside.add(e["work"])
             inside.add(_core(e))
+            inside.add(_volume(e))
             e["_stars"] = estimate(e) + button_effect(e, never, saved)
             more.append(w["_entry"](e))
         w["more"] = more

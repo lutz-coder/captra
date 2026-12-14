@@ -4,7 +4,8 @@ Checking how much you like a book you already picked is one thing. This is about
 
   1. The engine pretends today is an earlier day (STICHTAGE points in time) and knows only your books until then.
   2. The shelf: all books you had not read on that day (your later ones, your unread ones, the pool).
-     Only books with book DNA and an online rating, so every method sees the same books.
+     Only books with book DNA. Books without an online rating stay: only the online methods skip them
+     (many German or small-press books have no ratings at Hardcover, which kept whole profiles out).
   3. Each method picks VORSCHLAEGE books from the shelf.
   4. Counted: how many of them did you read afterwards, how many did you like (4 or 5 stars)?
   For comparison: what chance would manage on average.
@@ -74,13 +75,20 @@ def build_shelf(inp, content):
         e["dna_v"] = np.asarray(e["dna"], dtype=float) if e["dna"] and all(x is not None for x in e["dna"]) else None
         e["online"] = e["hc"].get("rating") if (e["hc"].get("ratings") or 0) >= 10 else None
         e["count"] = e["hc"].get("ratings") or 0
-    # only books that every method can judge
-    return [e for e in entries if e["dna_v"] is not None and e["online"] is not None]
+    # only books with book DNA: most methods compare it
+    return [e for e in entries if e["dna_v"] is not None]
+
+
+NEEDED = MIN_BEFORE + 20   # read books with a read date and book DNA, so that every cut-off has enough after it
+
+
+def dated(shelf):
+    return sorted(e["read_at"] for e in shelf if e["read_at"] and e["read_at"] > EARLIER)
 
 
 def cutoffs(shelf):
-    payload = sorted(e["read_at"] for e in shelf if e["read_at"] and e["read_at"] > EARLIER)
-    if len(payload) < MIN_BEFORE + 20:
+    payload = dated(shelf)
+    if len(payload) < NEEDED:
         return []
     shares = np.linspace(max(0.4, MIN_BEFORE / len(payload)), 0.9, CUTOFFS)
     return sorted({payload[int(a * (len(payload) - 1))] for a in shares})
@@ -90,11 +98,12 @@ def cutoffs(shelf):
 
 def popular(before_books, shelf, _):
     """What many like: online rating, pulled towards the middle with few ratings."""
-    return np.array([(e["online"] * e["count"] + 3.9 * 200) / (e["count"] + 200) for e in shelf])
+    return np.array([(e["online"] * e["count"] + 3.9 * 200) / (e["count"] + 200) if e["online"] is not None else np.nan
+                     for e in shelf])
 
 
 def online(before_books, shelf, _):
-    return np.array([e["online"] for e in shelf])
+    return np.array([e["online"] if e["online"] is not None else np.nan for e in shelf])
 
 
 def _similar_to_favorites(before_books, shelf, field):
@@ -128,7 +137,7 @@ def content_similar(before_books, shelf, _):
 def estimation(before_books, shelf, _):
     """The star estimate (online rating, popularity, book DNA, pages), learned until the cut-off date."""
     def row(e):
-        return [e["online"], np.log10(1 + e["count"]), np.log10(e["pages"]) if e["pages"] else np.nan, *e["dna_v"]]
+        return [e["online"] if e["online"] is not None else np.nan, np.log10(1 + e["count"]), np.log10(e["pages"]) if e["pages"] else np.nan, *e["dna_v"]]
     model = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), Ridge(alpha=30))
     model.fit(np.array([row(e) for e in before_books]), np.array([e["stars"] for e in before_books]))
     return model.predict(np.array([row(e) for e in shelf]))
@@ -359,12 +368,25 @@ def _rank(values):
     return order / max(1, len(values) - 1)
 
 
+# Methods that can only judge books with a content fingerprint. Fingerprints exist for all your own books but
+# only for part of the pool, so books you read later are overrepresented among the ones these methods can see.
+# Their chance is therefore counted among the books they can judge, not the whole shelf.
+OWN_CHANCE = {"Inhalt ähnlich zu deinen Lieblingen"}
+
+
+def skipped(inp, shelf_all):
+    """Why the test cannot run yet → {"skipped": {read, dated, with_dna, needed}}"""
+    read = [b for b in inp["books"] if b.get("shelf") in ("read", "did-not-finish") and b.get("stars") is not None]
+    return {"skipped": {"read": len(read), "dated": sum(1 for b in read if read_date(b)),
+                         "with_dna": len(dated(shelf_all)), "needed": NEEDED}}
+
+
 def time_travel(inp, content=None, ratings=None, friends=None):
     """→ {stichtage: [...], methoden: [{name, gelesen, gefallen, zufall_gelesen, zufall_gefallen, zeitpunkte}], regal}"""
     shelf_all = build_shelf(inp, content)
     days = cutoffs(shelf_all)
     if not days:
-        return None
+        return skipped(inp, shelf_all)
     with_content = sum(1 for e in shelf_all if e["content"] is not None) / len(shelf_all)
     sums = {}
     for day in days:
@@ -399,16 +421,28 @@ def time_travel(inp, content=None, ratings=None, friends=None):
             valid = np.isfinite(p)
             k = int(min(n, valid.sum()))   # some lanes find fewer than 30 (e.g. newly published)
             best = np.argsort(-np.where(valid, p, -np.inf), kind="stable")[:k]
-            s = sums.setdefault(name, {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0})
+            s = sums.setdefault(name, {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0, "chance": 0.0})
+            s["chance"] += (liked[valid].mean() if valid.any() else 0.0) * k
             s["read_at"] += after[best].sum()
             s["liked"] += liked[best].sum()
             s["suggestions"] += k
             s["zeitpunkte"] += 1
     methods = [{"name": name, "read_at": s["read_at"] / s["suggestions"], "liked": s["liked"] / s["suggestions"],
-                 "zeitpunkte": s["zeitpunkte"], "suggestions": s["suggestions"]} for name, s in sums.items() if s["suggestions"]]
-    methods.sort(key=lambda m: -m["liked"])
+                 "zeitpunkte": s["zeitpunkte"], "suggestions": s["suggestions"],
+                 **({"chance": s["chance"] / s["suggestions"]} if name in OWN_CHANCE else {})}
+               for name, s in sums.items() if s["suggestions"]]
+    methods.sort(key=lambda m: -factor(m, methods))
     return {"cutoffs": days, "suggestions": SUGGESTIONS, "shelf": len(shelf_all), "methods": methods,
             "with_content": round(with_content, 2)}
+
+
+def factor(m, methods):
+    """How much more often than chance a method found books you liked (None = no chance to compare)."""
+    rng = next((x["liked"] for x in methods if x["name"].startswith("Zufall")), None)
+    base = m.get("chance", rng)
+    if m["name"].startswith("Zufall"):
+        return 1.0
+    return m["liked"] / base if base else (float("inf") if m["liked"] else 0.0)
 
 
 def friends_list(inp, friends, count=15):

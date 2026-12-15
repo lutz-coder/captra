@@ -9,6 +9,9 @@ profiles together are steadier, but not about you. So every lane gets three numb
             count in your own group), with the range of that mean
   mixed   = weight × own + (1 − weight) × group (log scale), weight = how sure your own value is compared with
             how far profiles really differ: (spread + group uncertainty) ÷ (spread + group uncertainty + own uncertainty)
+  spread  = how different profiles really are, measured over all lanes and profiles together: the variance of the
+            profiles' values around each lane's mean, minus what their own uncertainty explains. One lane with two
+            or three profiles cannot say that; all lanes together can (with few profiles a lane could look alike by chance).
 
 Without an own test the lane takes the group value; without other profiles only your own. The half hit keeps 0 of
 30 from meaning "useless" when the range says "seen too little".
@@ -23,7 +26,7 @@ import numpy as np
 
 Z90 = 1.645
 PRIOR_HIT = 0.5     # half a hit in front of every count
-SPREAD_MIN = 0.3    # profiles differ at least this much on the log scale (≈ ±35 %), even when few profiles say less
+SPREAD_MIN = 0.3    # profiles differ at least this much on the log scale (≈ ±35 %), even when the data say less
 
 
 def own(time_travel, cuts=None):
@@ -40,8 +43,24 @@ def own(time_travel, cuts=None):
     return out
 
 
-def group(others):
-    """[own() of the other profiles] → {lane: {"log", "se", "spread", "profiles"}}"""
+def spread(owns):
+    """[own() of all profiles] → how far profiles' true values differ (log scale), pooled over all lanes"""
+    squares, degrees, noise = 0.0, 0, []
+    for name in {n for o in owns for n in o}:
+        values = [o[name] for o in owns if name in o]
+        if len(values) < 2:
+            continue
+        logs = np.array([v["log"] for v in values])
+        squares += float(((logs - logs.mean()) ** 2).sum())
+        degrees += len(values) - 1
+        noise += [v["se"] ** 2 for v in values]
+    if not degrees:
+        return SPREAD_MIN
+    return max(SPREAD_MIN, math.sqrt(max(0.0, squares / degrees - float(np.mean(noise)))))
+
+
+def group(others, between=SPREAD_MIN):
+    """[own() of the other profiles], spread() → {lane: {"log", "se", "spread", "profiles"}}"""
     names = {n for o in others for n in o}
     out = {}
     for name in names:
@@ -49,9 +68,8 @@ def group(others):
         logs = np.array([v["log"] for v in values])
         ses = np.array([v["se"] for v in values])
         n = len(values)
-        spread2 = max(SPREAD_MIN ** 2, float(logs.var(ddof=1) - (ses ** 2).mean()) if n >= 2 else 0.0)
-        out[name] = {"log": float(logs.mean()), "se": math.sqrt(float((ses ** 2).sum()) / n ** 2 + spread2 / n),
-                     "spread": math.sqrt(spread2), "profiles": n}
+        out[name] = {"log": float(logs.mean()), "se": math.sqrt(float((ses ** 2).sum()) / n ** 2 + between ** 2 / n),
+                     "spread": between, "profiles": n}
     return out
 
 
@@ -72,7 +90,8 @@ def mix(mine, theirs):
                      own_high=round(math.exp(o["log"] + Z90 * o["se"]), 2), hits=o["hits"])
         if g:
             e.update(group=round(math.exp(g["log"]), 2), group_low=round(math.exp(g["log"] - Z90 * g["se"]), 2),
-                     group_high=round(math.exp(g["log"] + Z90 * g["se"]), 2), profiles=g["profiles"])
+                     group_high=round(math.exp(g["log"] + Z90 * g["se"]), 2), profiles=g["profiles"],
+                     between=round(g["spread"], 2))
         out[name] = e
     return out
 
@@ -80,7 +99,8 @@ def mix(mine, theirs):
 def mix_all(tests):
     """{profile: time-travel result} → {profile: mix()}, every profile against all the others"""
     owns = {p: own(t) for p, t in tests.items()}
-    return {p: mix(owns[p], group([o for q, o in owns.items() if q != p and o])) for p in tests}
+    between = spread([o for o in owns.values() if o])
+    return {p: mix(owns[p], group([o for q, o in owns.items() if q != p and o], between)) for p in tests}
 
 
 def _halves(time_travel):
@@ -102,12 +122,13 @@ def check(tests):
     of the cut-off dates matches the second half (rank correlation, 1 = same order). Profiles with a test only."""
     halves = {p: _halves(t) for p, t in tests.items()}
     first = {p: own(t, h[0]) if h else {} for (p, t), h in zip(tests.items(), halves.values())}
+    between = spread([o for o in first.values() if o])
     out = {}
     for p, t in tests.items():
         if not halves[p]:
             continue
         later = own(t, halves[p][1])
-        theirs = group([o for q, o in first.items() if q != p and o])
+        theirs = group([o for q, o in first.items() if q != p and o], between)
         mixed = mix(first[p], theirs)
         names = [n for n in later if n in first[p] and n in theirs]
         target = [later[n]["log"] for n in names]
@@ -133,6 +154,10 @@ def report(mixed, checked=None):
         mine = f"{_x(e['own'])} ({_x(e['own_low'])}–{_x(e['own_high'])}, {e['hits']} gemocht)" if "own" in e else "–"
         theirs = f"{_x(e['group'])} ({_x(e['group_low'])}–{_x(e['group_high'])}, {e['profiles']} Profile)" if "group" in e else "–"
         rows.append(f"| {name} | {mine} | {theirs} | {round(e['weight'] * 100)} % | {_x(e['factor'])} |")
+    between = next((e["between"] for e in mixed.values() if "between" in e), None)
+    if between is not None:
+        rows += ["", f"Wie verschieden die Profile sind (aus allen Wegen zusammen gemessen): typisch Faktor "
+                     f"{math.exp(between):.1f} nach oben oder unten.".replace(".", ",", 1)]
     if checked:
         word = lambda v: "–" if v is None else f"{v:.2f}".replace(".", ",")
         rows += ["", f"Prüfung (erste Hälfte der Zeitpunkte ordnet die Wege, die zweite zeigt, welche Reihenfolge stimmte; "

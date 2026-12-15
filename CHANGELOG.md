@@ -15,6 +15,10 @@ each version is one commit with a matching tag. Patch versions are folded into t
   (own, others, weighted), the second half shows which order was right (rank correlation). If the weighted order
   does not win, the group part goes out again.
 - "Wie wird das berechnet?" shows your own value with its range, the others' value and how much yours counts.
+- 4.22.1: how different profiles really are is measured over all lanes and profiles together instead of being
+  assumed (at least ±35 %). The first real run showed profiles differ about twice as much: the others pulled a lane
+  that never worked for one profile (0 of its suggestions liked) up to 6×, and the weighted order was clearly worse
+  than the profile's own (check 0.40 against 0.74). The report shows the measured difference.
 
 ## 4.21 (December 2026)
 - New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads

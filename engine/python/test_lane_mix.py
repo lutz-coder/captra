@@ -48,6 +48,22 @@ class LaneMixTest(unittest.TestCase):
         self.assertEqual(mixed["person-3"]["A"]["profiles"], 2)   # no own test: both others
         self.assertEqual(mixed["person-3"]["A"]["weight"], 0.0)
 
+    def test_spread_measured_over_all_lanes(self):
+        alike = [{"A": {"log": 1.0, "se": 0.1}, "B": {"log": 0.0, "se": 0.1}},
+                 {"A": {"log": 1.1, "se": 0.1}, "B": {"log": 0.1, "se": 0.1}}]
+        apart = [{"A": {"log": 2.0, "se": 0.1}, "B": {"log": -1.0, "se": 0.1}},
+                 {"A": {"log": -0.5, "se": 0.1}, "B": {"log": 1.5, "se": 0.1}}]
+        self.assertEqual(lane_mix.spread(alike), lane_mix.SPREAD_MIN)
+        self.assertGreater(lane_mix.spread(apart), 1.5)
+        self.assertEqual(lane_mix.spread([alike[0]]), lane_mix.SPREAD_MIN)   # one profile says nothing
+        # profiles far apart: a lane with no own hit is pulled to the others much less
+        mine = lane_mix.own(test_with(0, 0.7))
+        others = [lane_mix.own(test_with(40, 4)), lane_mix.own(test_with(36, 4))]
+        near = lane_mix.mix(mine, lane_mix.group(others, lane_mix.SPREAD_MIN))["A"]
+        far = lane_mix.mix(mine, lane_mix.group(others, 1.5))["A"]
+        self.assertGreater(far["weight"], near["weight"])
+        self.assertLess(far["factor"], near["factor"])
+
     def test_check_and_report_on_real_tests(self):
         tests = {f"person-{i}": time_travel(library(seed=i)[0], {}, None) for i in (1, 2, 3)}
         checked = lane_mix.check(tests)
@@ -57,6 +73,7 @@ class LaneMixTest(unittest.TestCase):
         text = "\n".join(lane_mix.report(mixed["person-1"], checked["person-1"]))
         self.assertIn("| Weg | eigene Messung (90 %)", text)
         self.assertIn("Prüfung", text)
+        self.assertIn("Wie verschieden die Profile sind", text)
         import lanes
         inp = library(seed=1)[0]
         inp["today"] = "2026-12-14"

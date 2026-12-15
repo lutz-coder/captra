@@ -19,6 +19,13 @@ each version is one commit with a matching tag. Patch versions are folded into t
   assumed (at least ±35 %). The first real run showed profiles differ about twice as much: the others pulled a lane
   that never worked for one profile (0 of its suggestions liked) up to 6×, and the weighted order was clearly worse
   than the profile's own (check 0.40 against 0.74). The report shows the measured difference.
+- 4.22.2: the lanes are ordered by the profile's own time-travel test again; the other profiles' value orders them
+  only for profiles without a test of their own. On three real profiles the weighted order was no better than the own
+  one (0.75 against 0.74, 0.50 against 0.48) and clearly worse for one (0.58 against 0.74): people read too
+  differently. The 90 % ranges stay, and the report keeps the check, should the group help one day with more profiles.
+- 4.22.2: work keys that differ only in accents or Unicode form are one work ("Wuthering Heights" by "Brontë" and
+  by "Bronte"): a book you had read was suggested again, even with the same title. The keys themselves stay (book
+  DNA, briefs and buttons hang on them); the report counts the new connections.
 
 ## 4.21 (December 2026)
 - New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads

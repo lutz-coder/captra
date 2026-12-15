@@ -1,4 +1,8 @@
-"""How well each way to new books works for you: your own time-travel test, weighed against the other profiles.
+"""How well each way to new books works for you: your own time-travel test, compared with the other profiles.
+
+Used by the app: your own value when you have a time-travel test, otherwise the other profiles' value. The weighted
+mix below is computed and checked in the report, but on real profiles it did not order the lanes better than the
+own test (profiles read too differently), so it orders nothing (mix_all weighed=False).
 
 Your own test alone is noisy when few of its suggestions were read later (one book turns 0× into 10×). The other
 profiles together are steadier, but not about you. So every lane gets three numbers:
@@ -96,11 +100,24 @@ def mix(mine, theirs):
     return out
 
 
-def mix_all(tests):
-    """{profile: time-travel result} → {profile: mix()}, every profile against all the others"""
+def mix_all(tests, weighed=False):
+    """{profile: time-travel result} → {profile: mix()}, every profile against all the others.
+    weighed=False (since the check on real profiles): a profile with its own test uses only that (the others are
+    shown for comparison); the others' value orders the lanes only for profiles without a test of their own."""
     owns = {p: own(t) for p, t in tests.items()}
     between = spread([o for o in owns.values() if o])
-    return {p: mix(owns[p], group([o for q, o in owns.items() if q != p and o], between)) for p in tests}
+    out = {}
+    for p in tests:
+        theirs = group([o for q, o in owns.items() if q != p and o], between)
+        m = mix(owns[p], theirs)
+        if not weighed and owns[p]:
+            for e in m.values():
+                if "own" in e:
+                    e.update(factor=e["own"], weight=1.0)
+                else:   # your test does not have this lane: nothing measured
+                    e.update(factor=None, weight=0.0)
+        out[p] = m
+    return out
 
 
 def _halves(time_travel):
@@ -148,12 +165,12 @@ def report(mixed, checked=None):
     """Report rows for one profile: own value with range, group, weight, mixed"""
     if not mixed:
         return []
-    rows = ["**Gewichtet mit den anderen Profilen** (so ordnet die App die Wege):", "",
-            "| Weg | eigene Messung (90 %) | andere Profile (90 %) | eigene zählt | gewichtet |", "|---|---|---|---|---|"]
-    for name, e in sorted(mixed.items(), key=lambda kv: -kv[1]["factor"]):
+    rows = ["**Eigene Messung und andere Profile** (die App ordnet nach deiner Messung, ohne eigenen Test nach den anderen):", "",
+            "| Weg | eigene Messung (90 %) | andere Profile (90 %) | eigene zählt | App |", "|---|---|---|---|---|"]
+    for name, e in sorted(mixed.items(), key=lambda kv: -(kv[1]["factor"] or 0)):
         mine = f"{_x(e['own'])} ({_x(e['own_low'])}–{_x(e['own_high'])}, {e['hits']} gemocht)" if "own" in e else "–"
         theirs = f"{_x(e['group'])} ({_x(e['group_low'])}–{_x(e['group_high'])}, {e['profiles']} Profile)" if "group" in e else "–"
-        rows.append(f"| {name} | {mine} | {theirs} | {round(e['weight'] * 100)} % | {_x(e['factor'])} |")
+        rows.append(f"| {name} | {mine} | {theirs} | {round(e['weight'] * 100)} % | {_x(e['factor']) if e['factor'] else '–'} |")
     between = next((e["between"] for e in mixed.values() if "between" in e), None)
     if between is not None:
         rows += ["", f"Wie verschieden die Profile sind (aus allen Wegen zusammen gemessen): typisch Faktor "

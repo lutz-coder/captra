@@ -185,7 +185,7 @@ def factors(time_travel, mixed=None):
     """Time-travel result → {name: "liked this much more often than chance"}; mixed (lane_mix.py): own test
     weighed against the other profiles, used when there is one"""
     if mixed:
-        return {name: e["factor"] for name, e in mixed.items()}
+        return {name: e["factor"] for name, e in mixed.items() if e["factor"] is not None}
     if not time_travel or not time_travel.get("methods"):
         return {}
     methods = time_travel["methods"]

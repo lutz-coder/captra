@@ -229,10 +229,12 @@ test("Wie wird das berechnet?: your numbers from the engine's last run", () => {
   const mixed = formulaNumbers({ lanes: [
     { name: "Freund:innen lieben", factor: 6.1, measured: { own: 9.3, own_low: 4.1, own_high: 21, group: 3.2, weight: 0.6 } },
     { name: "Klassiker für dich", factor: 7.2, measured: { group: 7.2, weight: 0 } },
+    { name: "Reihe weiterlesen", factor: 9.8, measured: { own: 9.8, own_low: 5.1, own_high: 18.6, group: 7.8, weight: 1 } },
   ] });
   assert.deepEqual(mixed.lanes, [
     "Freund:innen lieben: 6,1× so viele Treffer wie Zufall (deine Messung 9,3×, 90 %: 4,1–21,0×; andere Profile 3,2×; deine Messung zählt 60 %)",
     "Klassiker für dich: 7,2× so viele Treffer wie Zufall (Wert der anderen Profile, noch nicht selbst gemessen)",
+    "Reihe weiterlesen: 9,8× so viele Treffer wie Zufall (deine Messung, 90 %: 5,1–18,6×; andere Profile zum Vergleich 7,8×)",
   ]);
   assert.equal(formulaNumbers({ lanes: [], estimate: { deviation: 0, mean: 3.8, online_books: 0 } }, ".").estimate,
     "Dein Ø: 3.80 ★ (noch keine Bücher mit Online-Bewertung).");

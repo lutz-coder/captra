@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeEntries } from "../../server/store.js";
 import { candidateKey } from "../../public/js/stats/recommend.js";
-import { fillByWork, linkSubtitles, linkTitlesWithoutAuthor, workGroups, editDistance, linkSimilarTitles, similarTitles, WorkGroups, linkSameHardcover } from "../../server/work_groups.js";
+import { fillByWork, linkSubtitles, linkTitlesWithoutAuthor, workGroups, editDistance, linkSimilarTitles, linkAccents, foldedKey, similarTitles, WorkGroups, linkSameHardcover } from "../../server/work_groups.js";
 import { wake } from "../../wakeup/index.js";
 
 const axes = [3, 2, 4, 4, 2, 1, 1, 4];
@@ -220,4 +220,20 @@ test("stock books with the illustrator as author are repaired once (any source w
   assert.deepEqual(results.map((r) => [r.key, r.author]), [["tressoftheemeraldsea|sanderson", "Brandon Sanderson"]]);
   assert.equal(await repairHardcoverAuthors(env, { now: 3, fetchFn }), 0);   // only once
   assert.equal(calls, 1);
+});
+
+test("keys that differ only in accents or Unicode form are one work, the keys stay", () => {
+  const groups = workGroups({}, [{ work: "w1", original: "Wuthering Heights", title_en: "", title_de: "Sturmhöhe", author: "Emily Bronte" }]);
+  const goodreads = candidateKey("Wuthering Heights", "Emily Brontë");
+  const decomposed = candidateKey("Wuthering Heights", "Emily Brontë");
+  const other = candidateKey("Wuthering Heights", "Anne Brown");
+  for (const k of [goodreads, decomposed, other]) groups.of(k);
+  assert.notEqual(groups.of(goodreads), groups.of(candidateKey("Sturmhöhe", "Emily Bronte")));
+  assert.equal(linkAccents(groups), 2);
+  assert.equal(groups.of(goodreads), groups.of(candidateKey("Sturmhöhe", "Emily Bronte")));
+  assert.equal(groups.of(decomposed), groups.of(goodreads));
+  assert.notEqual(groups.of(other), groups.of(goodreads));
+  assert.equal(goodreads, "wutheringheights|brontë");
+  assert.equal(foldedKey("strauß|müller"), "strauss|muller");
+  assert.equal(linkAccents(groups), 0);
 });

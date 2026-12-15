@@ -55,6 +55,29 @@ export class WorkGroups {
 
   // Group of a key (the same for all spellings and languages)
   of(key) { return this.#find(K(key)); }
+
+  // every key the groups know
+  keys() { return [...this.parent.keys()].filter((x) => x.startsWith("k:")).map((x) => x.slice(2)); }
+}
+
+// A key without accents and in one Unicode form: "wutheringheights|brontë" (Goodreads), "…|bronte" (another
+// source) and "…|bronte" + combining diaeresis are one book. The keys themselves stay as they are (book DNA,
+// briefs and buttons hang on them); only the work groups are joined.
+export const foldedKey = (key) => String(key || "").normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").toLowerCase();
+
+// → number of new connections
+export function linkAccents(groups) {
+  const byFolded = new Map();
+  let linked = 0;
+  for (const key of groups.keys()) {
+    const f = foldedKey(key);
+    const first = byFolded.get(f);
+    if (first === undefined) { byFolded.set(f, key); continue; }
+    if (groups.of(first) === groups.of(key)) continue;
+    groups.sameKeys(first, key);
+    linked += 1;
+  }
+  return linked;
 }
 
 // briefs: { key: { werk, … } } (readSteckbriefe), werke: rows of the table werke

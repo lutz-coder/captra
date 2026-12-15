@@ -47,6 +47,15 @@ class LaneMixTest(unittest.TestCase):
         self.assertAlmostEqual(mixed["person-1"]["A"]["group"], round(2.5 / 2.5, 2))
         self.assertEqual(mixed["person-3"]["A"]["profiles"], 2)   # no own test: both others
         self.assertEqual(mixed["person-3"]["A"]["weight"], 0.0)
+        # own test → only that orders the lanes; group only for profiles without one
+        self.assertAlmostEqual(mixed["person-1"]["A"]["factor"], mixed["person-1"]["A"]["own"])
+        self.assertEqual(mixed["person-1"]["A"]["weight"], 1.0)
+        self.assertAlmostEqual(mixed["person-3"]["A"]["factor"], round(math.exp(
+            (math.log(30.5 / 3.5) + math.log(2.5 / 2.5)) / 2), 2), places=1)
+        weighed = lane_mix.mix_all(tests, weighed=True)
+        self.assertLess(weighed["person-1"]["A"]["weight"], 1.0)
+        both = {"person-1": {"cutoffs": [], "methods": [{"name": "B", "cuts": [[0, 3, 1.0]]}]}, "person-2": test_with(5, 1)}
+        self.assertIsNone(lane_mix.mix_all(both)["person-1"]["A"]["factor"])   # lane not in my own test: unmeasured
 
     def test_spread_measured_over_all_lanes(self):
         alike = [{"A": {"log": 1.0, "se": 0.1}, "B": {"log": 0.0, "se": 0.1}},

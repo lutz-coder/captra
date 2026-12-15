@@ -21,7 +21,7 @@ The engine runs every night and after every deploy.
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
 - **How it is checked:** about 450 JavaScript tests and 150 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
-  they find books people really read afterwards; each lane is weighed between the own test and the other profiles.
+  they find books people really read afterwards (profiles without enough history start with the other profiles' values).
 
 ### Data flow
 

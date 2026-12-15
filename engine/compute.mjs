@@ -41,7 +41,7 @@ import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
 import { readWidget } from "../server/widget_books.js";
-import { fillByWork, linkSameHardcover, linkSimilarTitles, linkSubtitles, linkTitlesWithoutAuthor, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
+import { fillByWork, linkAccents, linkSameHardcover, linkSimilarTitles, linkSubtitles, linkTitlesWithoutAuthor, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
@@ -169,6 +169,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   linkTitlesWithoutAuthor(groups, keyed);
   // almost identical titles by the same author ("Der zerbrochne Krug" = "Der zerbrochene Krug")
   const similarLinked = linkSimilarTitles(groups, keyed);
+  // the same key except for accents or Unicode form ("Brontë" = "Bronte")
+  for (const b of keyed) groups.of(b.key);   // every key of your books and the stock takes part
+  const accentsLinked = linkAccents(groups);
   // the best brief per work (valid book DNA before "known" before "unknown to the AI")
   const briefByGroup = new Map();
   for (const [key, brief] of Object.entries(knownBriefs)) {
@@ -180,7 +183,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // works that need not be asked again: brief known AND with valid book DNA
   const listedKeys = new Set(keyed.map((b) => b.key));
   const briefOk = new Set([...briefByGroup.entries()].filter(([, v]) => briefRank(v) === 2).map(([g]) => g));
-  report.work = { dna: 0, dnaFromBrief: 0, facts: 0, hardcover: 0, book_brief: 0, saved_requests: 0, similar: similarLinked };
+  report.work = { dna: 0, dnaFromBrief: 0, facts: 0, hardcover: 0, book_brief: 0, saved_requests: 0, similar: similarLinked, accents: accentsLinked };
 
   // 0b. Book briefs: your books first, then the pool, then the catalog.
   // Not again for another spelling of a work that already has a brief

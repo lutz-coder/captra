@@ -148,10 +148,11 @@ export function summary(report) {
   }
   // what was filled in from the work (other spelling or language), without AI
   const w = report.work;
-  if (w && (w.dna || w.dnaFromBrief || w.facts || w.hardcover || w.book_brief || w.saved_requests || w.similar || w.hardcoverId)) {
+  if (w && (w.dna || w.dnaFromBrief || w.facts || w.hardcover || w.book_brief || w.saved_requests || w.similar || w.accents || w.hardcoverId)) {
     lines.push(`**Gleiches Werk, andere Schreibweise/Sprache:** Buch-DNA übernommen ${w.dna} · Buch-DNA aus dem Steckbrief ${w.dnaFromBrief || 0} · Reihe/Originaltitel ${w.facts} · `
       + `Hardcover ${w.hardcover} · Werk zugeordnet ${w.book_brief} · Steckbrief-Anfragen gespart ${w.saved_requests}` + (w.filled ? ` · Bücher für Steckbriefe nachgetragen ${w.filled}` : "")
       + (w.similar ? ` · fast gleiche Titel verbunden ${w.similar}` : "")
+      + (w.accents ? ` · nur durch Akzente verschieden, verbunden ${w.accents}` : "")
       + (w.hardcoverId ? ` · über die Hardcover-Nummer verbunden ${w.hardcoverId}` : "")
       + (w.acrossProfiles ? ` · Übersetzungen zwischen Profilen erkannt ${w.acrossProfiles}` : ""), "");
   }

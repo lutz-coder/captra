@@ -63,11 +63,14 @@ def _entry(b, read_at=None, stars=None, content=None, source="", friend=None):
 
 def shelf(inp, content=None, friends=None):
     """→ (before: your read books with stars, candidates: what you do not know yet)"""
-    before_books, known_ids, known_hc = [], set(), set()
+    before_books, known_ids, known_hc, known_volumes, known_titles = [], set(), set(), set(), set()
     for b in inp["books"]:
         if b.get("shelf") in ("read", "did-not-finish", "currently-reading"):
             known_ids.add(b.get("work") or b.get("key"))
             known_ids.add(b.get("key"))
+            if b.get("series_name") and b.get("series_number"):
+                known_volumes.add(_volume_key(b.get("series_name"), b.get("series_number")))
+            known_titles |= _title_keys(b)
             # same Hardcover id = the same book (Hardcover can find a later volume for a series name)
             if (b.get("hc") or {}).get("id"):
                 known_hc.add(b["hc"]["id"])
@@ -93,6 +96,12 @@ def shelf(inp, content=None, friends=None):
             return dropped(e, "noch keine Buch-DNA")
         if e["hc"].get("id") and e["hc"]["id"] in known_hc:
             return dropped(e, "gleiche Hardcover-Nummer wie ein gelesenes Buch")
+        # another edition of a book you read: the same volume of the same series (the Swedish "Alla vi barn i
+        # Bullerbyn" when you read "Wir Kinder aus Bullerbü"), or the same German/English title by the same author
+        if e["series_number"] and _volume_key(e["series_name"], e["series_number"]) in known_volumes:
+            return dropped(e, "gleicher Band der Reihe schon gelesen")
+        if _title_keys(e) & known_titles:
+            return dropped(e, "schon gelesen (gleicher Titel)")
         # The name of a series is not a book ("Die Gilde der Schwarzen Magier").
         # Also with a volume number from 2 on: then Hardcover found a later volume for the series name
         if is_series(e):
@@ -127,6 +136,22 @@ def shelf(inp, content=None, friends=None):
     for k in candidates:
         k.setdefault("friends", [k["friend"]] if k.get("friend") else [])
     return before_books, candidates
+
+
+def _volume_key(series, number):
+    return f"{_name(series)}|{float(number):g}"
+
+
+def _title_keys(b):
+    """Title without subtitle + author's last name, for the book's own title and its German/English titles"""
+    last = (str(b.get("author") or "").split() or [""])[-1].lower()
+    titles = [b.get("title")] + list((b.get("titles") or {}).values())
+    keys = set()
+    for t in titles:
+        core = _name(re.split(r"\s*[:.–—(]\s*", clean_title(t or ""))[0]) if t else ""
+        if len(core) >= 4 and last:
+            keys.add(f"{core}|{last}")
+    return keys
 
 
 def _name(text):

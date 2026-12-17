@@ -26,6 +26,15 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - 4.22.2: work keys that differ only in accents or Unicode form are one work ("Wuthering Heights" by "Brontë" and
   by "Bronte"): a book you had read was suggested again, even with the same title. The keys themselves stay (book
   DNA, briefs and buttons hang on them); the report counts the new connections.
+- 4.22.3: friends' books are kept in the browser's IndexedDB instead of localStorage (`ui/device_db.js`). The
+  localStorage space (about 5 MB) filled up, and the largest copy, a friend with over 1,000 books, was cleared first:
+  that friend kept vanishing from the friends card and "Lesevergleich". Old copies move over once.
+- 4.22.3: two Goodreads editions of the same book count as one book in the app (`data/editions.js`): read with date
+  and stars next to read without anything, or read next to "Want to Read". The read one with a date stays, stars or a
+  review missing there come from the other edition. Two read editions with two read dates stay two readings.
+- 4.22.3: no suggestion for another edition of a book you read: the same volume of the same series in another
+  language ("Alla vi barn i Bullerbyn" after "Wir Kinder aus Bullerbü"), or the same German or English title by the
+  same author.
 
 ## 4.21 (December 2026)
 - New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads

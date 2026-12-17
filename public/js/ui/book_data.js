@@ -13,6 +13,7 @@
 // database is empty, the app sends it to the server once. The old export stays as a backup.
 
 import { shortTitle, withoutEdition } from "../data/books.js";
+import { oneEditionPerWork } from "../data/editions.js";
 import { parseGoodreadsCsv } from "../data/csv.js";
 import { readArchive } from "../data/gdpr.js";
 import { isReadoFile, parseReado } from "../data/reado.js";
@@ -34,7 +35,7 @@ const cacheKey = (profile) => `lesestatistik_cache:${profile}`;
 
 // Recompute the books with all additions (after every change to books or settings)
 export function rebuild() {
-  let books = applyGdpr(state.exportBooks, state.gdpr);
+  let books = oneEditionPerWork(applyGdpr(state.exportBooks, state.gdpr));   // two editions of one book = one book
   books = live.applyStarts(books);
   books = applyReadDates(books, settings.read_dates);
   books = live.applyFinished(books);   // also without an export: a profile with only the Goodreads link (4.14)

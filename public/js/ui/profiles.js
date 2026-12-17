@@ -18,6 +18,7 @@ import { el, esc, on, setHtml, setText } from "./dom.js";
 import * as log from "./log.js";
 import { cropPhoto } from "./photo_crop.js";
 import { CURRENT_KEY, PROFILES_KEY, PROFILE_KEYS, currentProfile, loadGlobal, removeFor, removeGlobal, saveGlobal, saveLocal, useProfile } from "./storage.js";
+import * as deviceDb from "./device_db.js";
 import { loadSettings, saveSettings, settings } from "./state.js";
 import { t } from "../i18n.js";
 
@@ -311,6 +312,7 @@ export function setup() {
     }
     removeFor(profile.id, ...PROFILE_KEYS);
     removeGlobal(`lesestatistik_cache:${profile.id}`);
+    deviceDb.remove(`lesestatistik_cache:${profile.id}`);
     saveProfiles(allProfiles().filter((p) => p.id !== profile.id));
     log.info(`Profil gelöscht: ${profile.name}`);
     useProfile("");

@@ -2,7 +2,7 @@
 //
 // Where the data comes from:
 //   1. their books from the database (/api/books?profile=…), with a copy on this device for a fast start
-//      (the same copy the app uses when you switch to that profile)
+//      (IndexedDB, ui/device_db.js: in localStorage the largest copy was pushed out whenever it was full)
 //   2. their settings and live shelf, which the sync brings to every device anyway (p:<profile>:goodreads_…)
 //   3. their Goodreads shelves through the official widget (like your own live shelf, ui/live.js), at most
 //      every FRIENDS_MINUTES and one after the other ("Aktualisieren" asks right away). Since 4.10 a source of
@@ -20,7 +20,8 @@ import * as liveShelf from "../stats/live_shelf.js";
 import { LIVE_KEY, SETTINGS_KEY, liveData, prepareBooks, profileSettings } from "../stats/profile_books.js";
 import { loadShelf } from "./goodreads_widget.js";
 import * as log from "./log.js";
-import { PROFILES_KEY, currentProfile, loadGlobal, saveLocal } from "./storage.js";
+import * as deviceDb from "./device_db.js";
+import { PROFILES_KEY, currentProfile, loadGlobal, removeGlobal, saveLocal } from "./storage.js";
 import { request } from "./sync.js";
 
 const FRIENDS_MINUTES = 60;    // ask Goodreads for a friend's shelves at most this often
@@ -81,14 +82,39 @@ function prepare(profile, data) {
   loaded.set(profile, { data, books, current, settings, index: byAuthorAll(books) });
 }
 
-// Right away, from the copies on this device: [{ profile: { id, name, photo }, books, current, index, settings }]
+// The copy of a profile's books on this device. An old copy in localStorage (before 4.22.3, or from the time
+// that profile was open) moves to IndexedDB and frees its room there.
+async function copyOf(profile) {
+  const stored = await deviceDb.get(cacheKey(profile));
+  if (stored && Array.isArray(stored.books)) return stored;
+  const old = json(cacheKey(profile), null);
+  if (!old || !Array.isArray(old.books)) return null;
+  if (await deviceDb.set(cacheKey(profile), old)) removeGlobal(cacheKey(profile));
+  return old;
+}
+
+// Fills `loaded` from the copies on this device (once per profile). true if someone new came.
+let warming = null;
+function warm() {
+  if (!warming) {
+    warming = (async () => {
+      let added = false;
+      for (const p of others()) {
+        if (loaded.has(p.id)) continue;
+        const data = await copyOf(p.id);
+        if (data) { prepare(p.id, data); added = true; }
+      }
+      return added;
+    })().finally(() => { warming = null; });
+  }
+  return warming;
+}
+
+// Right away, from what is already loaded: [{ profile: { id, name, photo }, books, current, index, settings }].
+// The copies on this device come in a moment later (warm() in refresh()).
 export function friends() {
   const list = [];
   for (const p of others()) {
-    if (!loaded.has(p.id)) {
-      const data = json(cacheKey(p.id), null);
-      if (data && Array.isArray(data.books)) prepare(p.id, data);
-    }
     const f = loaded.get(p.id);
     if (f && f.books.length) list.push({ profile: p, ...f });
   }
@@ -115,9 +141,12 @@ export function liveEvents(profile) {
 // force ("Aktualisieren"): ask the server and Goodreads right away, without the waiting times.
 export function refresh(onChange = () => {}, force = false) {
   if (running) return running;
-  if (!force && Date.now() - lastCheck < CHECK_MINUTES * 60 * 1000) return Promise.resolve(false);
-  lastCheck = Date.now();
+  const ask = force || Date.now() - lastCheck >= CHECK_MINUTES * 60 * 1000;
+  if (ask) lastCheck = Date.now();
   running = (async () => {
+    const warmed = await warm();   // the copies on this device first: the card is full again at once
+    if (warmed) onChange();
+    if (!ask) return warmed;
     let changed = false;
     for (const p of others()) {
       try {
@@ -139,13 +168,13 @@ export function refresh(onChange = () => {}, force = false) {
       }
     }
     if (changed) onChange();
-    return changed;
+    return changed || warmed;
   })().finally(() => { running = null; });
   return running;
 }
 
 async function fetchBooks(profile) {
-  const old = json(cacheKey(profile), null);
+  const old = loaded.get(profile)?.data || await copyOf(profile);
   if (old && old.updated) {
     const { updated } = await request("GET", `api/books/updated?profile=${encodeURIComponent(profile)}`);
     if (updated === old.updated) {
@@ -154,7 +183,7 @@ async function fetchBooks(profile) {
     }
   }
   const data = await request("GET", `api/books?profile=${encodeURIComponent(profile)}`);
-  saveLocal(cacheKey(profile), JSON.stringify(data));
+  deviceDb.set(cacheKey(profile), data);
   prepare(profile, data);
   return true;
 }

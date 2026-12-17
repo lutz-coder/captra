@@ -74,6 +74,34 @@ class Since3216(unittest.TestCase):
         self.assertNotIn("k4", [k["key"] for k in candidates])
 
 
+class OtherEditionOfReadBookTest(unittest.TestCase):
+    """A book you read must not come back as another edition: same series volume, or same German title."""
+
+    def test_same_volume_other_language_is_dropped(self):
+        from lanes import shelf
+        e = inp(60)
+        e["books"][0].update(title="Wir Kinder aus Bullerbü", author="Astrid Lindgren", series_name="Bullerbü", series_number=2)
+        e["candidates"][2].update(title="Mera om oss barn i Bullerbyn", author="Astrid Lindgren",
+                                  series_name="bullerbü", series_number=2)
+        e["candidates"][3].update(title="Bara roligt i Bullerbyn", author="Astrid Lindgren", series_name="Bullerbü", series_number=3)
+        _, candidates = shelf(e)
+        keys = [k["key"] for k in candidates]
+        self.assertNotIn("k2", keys)
+        self.assertIn("k3", keys, "the next volume stays")
+
+    def test_same_german_title_is_dropped(self):
+        from lanes import shelf
+        e = inp(60)
+        e["books"][0].update(title="Wir Kinder aus Bullerbü", author="Astrid Lindgren")
+        e["candidates"][2].update(title="Alla vi barn i Bullerbyn", author="Astrid Lindgren",
+                                  titles={"de": "Wir Kinder aus Bullerbü: Gesamtausgabe"})
+        e["candidates"][3].update(title="Die Kinder aus Bullerbü", author="Astrid Lindgren")
+        _, candidates = shelf(e)
+        keys = [k["key"] for k in candidates]
+        self.assertNotIn("k2", keys)
+        self.assertIn("k3", keys, "another book with a similar title stays")
+
+
 class Since41(unittest.TestCase):
     def test_series_name_as_volume_one_is_dropped_when_you_read_the_series(self):
         from lanes import shelf, series_entry_check, _entry

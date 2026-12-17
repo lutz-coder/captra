@@ -4,6 +4,7 @@
 //   entries: synced entries { key: { v } } as the server stores them (in the browser: from localStorage)
 
 import { READING, withoutEdition } from "../data/books.js";
+import { oneEditionPerWork } from "../data/editions.js";
 import { applyAppBooks } from "./app_books.js";
 import { applyReadDates, applyStartDates } from "./corrections.js";
 import { apply as applyGdpr } from "./gdpr.js";
@@ -50,7 +51,7 @@ export const widgetReading = (widget) => Object.values(widget || {}).filter((x) 
 // widget: the books the widgets showed (server/widget_books.js readWidget, one profile), a source like live
 // → { books, current }
 export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null, today }) {
-  let books = applyGdpr(exportBooks, gdpr);
+  let books = oneEditionPerWork(applyGdpr(exportBooks, gdpr));   // two editions of one book = one book (data/editions.js)
   // start dates: yours from the book page, otherwise the ones the app has seen itself (ui/live.js applyStarts)
   books = applyStartDates(books, settings.start_dates, settings.started_seen);
   books = applyReadDates(books, settings.read_dates);

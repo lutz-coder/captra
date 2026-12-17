@@ -104,10 +104,24 @@ jobs:
       - name: Compute (JavaScript, used by the app)
         if: steps.gate.outputs.compute == 'true'
         run: node engine/compute.mjs ${{ inputs.compute_only && '--compute-only' || '' }}
+      # goodbooks-10k ratings for the report-only test "Leser:innen wie du" (engine/python/reader_stars.py): downloaded
+      # once at the pinned commit (engine/python/goodbooks.py), then kept in GitHub's cache, never in D1
+      - name: goodbooks data (cached)
+        if: steps.gate.outputs.compute == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/goodbooks
+          key: goodbooks-6dd165b555a7b47b2dd36743a425776e641ff50c
+      - name: goodbooks download (only without the cache)
+        if: steps.gate.outputs.compute == 'true'
+        continue-on-error: true
+        run: python -c "import sys; sys.path.insert(0, 'engine/python'); import goodbooks; goodbooks.download(sys.argv[1])" "$RUNNER_TEMP/goodbooks"
       - name: Compute (Python, recommendations)
         if: steps.gate.outputs.compute == 'true'
         id: python
         continue-on-error: true
+        env:
+          GOODBOOKS_DIR: ${{ runner.temp }}/goodbooks
         run: python engine/python/compute.py engine/output
       # how much the run read, in the report; after a successful run the code counts as computed (engine/gate.mjs)
       - name: Reads and code

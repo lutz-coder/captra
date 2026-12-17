@@ -35,7 +35,7 @@ from lanes import report as lanes_report, save as save_lanes, lanes as compute_l
 from people import fetch as fetch_people, discover, hardcover_ids  # noqa: E402
 from connection import ReadLimitReached, d1, d1_ready  # noqa: E402
 import choice_test  # noqa: E402
-import criteria  # noqa: E402
+import reader_stars  # noqa: E402
 import weather  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 from models import clamp, best_model, final, backtest, top_features  # noqa: E402
@@ -545,11 +545,11 @@ def main(folder):
             except Exception as error:
                 text += f"\n## Test: Wie du auswählst\n\nAbgebrochen: {type(error).__name__}: {str(error)[:200]}\n"
         public_log("Choice test: done")
-        try:   # your own reading criteria (criteria.py): first only the largest profile, report only
-            text += "\n".join(criteria.report(criteria.run(largest_inp))) + "\n"
+        try:   # readers who rated your books like you (reader_stars.py, goodbooks ratings), report only
+            text += "\n".join(reader_stars.report(reader_stars.run(inputs))) + "\n"
         except Exception as error:
-            text += f"\n## Test: Deine Kriterien\n\nAbgebrochen: {type(error).__name__}: {str(error)[:200]}\n"
-        public_log("Criteria test: done")
+            text += f"\n## Test: Leser:innen wie du\n\nAbgebrochen: {type(error).__name__}: {str(error)[:200]}\n"
+        public_log("Readers test: done")
     write_report(text)   # titles and profiles only in the Discord report, never in the public log
     return results
 

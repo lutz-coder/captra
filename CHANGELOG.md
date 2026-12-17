@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.25 (December 2026)
+- New report-only test "Leser:innen wie du" (`engine/python/reader_stars.py`): readers in goodbooks-10k who rated your
+  earlier books like you (at least 5 shared, centred on each reader's own average) predict the stars of the next
+  book, compared with the online rating and with the mean of both, in reading order. The six million ratings stay in
+  GitHub's cache (downloaded once at the pinned commit), never in D1.
+- The criteria test and its red flags are gone: on 229 books neither the six criteria nor the yes/no flags beat the
+  online rating (0.73 stars off), the AI judges a book's reputation rather than your reading.
+- Hardcover series: a series named like your only book of it ("2666", "David Copperfield", "Watchmen") needs the AI's
+  volume list, since Hardcover's count may be the parts or issues the book first came out in; such series taken by
+  4.24 are dropped again.
+
 ## 4.24 (December 2026)
 - Red flags in the criteria test (report only): a 1–5 scale averages a dealbreaker away, so the AI also answers three
   yes/no questions per rated book (unreflected sexual violence, women shown as objects, unreflected racism; key

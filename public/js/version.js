@@ -1,2 +1,2 @@
 // Version of the app, shown in the settings. Set with `npm run bump X.Y.Z` (scripts/version.mjs).
-export const VERSION = "4.24";
+export const VERSION = "4.25";

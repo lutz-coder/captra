@@ -335,13 +335,34 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
             except Exception as error:
                 result["error"] = str(error)[:200]
                 break
+    # A series named like your only book of it ("2666", "David Copperfield", "Watchmen"): Hardcover's count may be the
+    # parts or issues the book first came out in. Then only the AI's volume list makes it a series ("Erebos" has
+    # "Erebos 2"); such series taken before 4.25 are dropped again.
+    def own_name(key, name):
+        return re.sub(r"[^a-z0-9]", "", str(key).split("|")[0]) == re.sub(r"[^a-z0-9]", "", normal_title(name))
+    by_name = {}
+    for key, f in facts.items():
+        if f["series"]:
+            by_name.setdefault((name_of(key), normal_title(f["series"])), []).append(key)
+    named_like = [z for z in saved.values() if z["name"] and own_name(z["key"], z["name"])]
+    listed = _confirmed_series(d1, {_size_key(z["name"], name_of(z["key"])) for z in named_like}, hardcover=False)
+    parts_of_one = {z["key"]: True for z in named_like if _size_key(z["name"], name_of(z["key"])) not in listed}
+    for key in parts_of_one:
+        f = facts.get(key)
+        if f and f["series"] and normal_title(f["series"]) == normal_title(saved[key]["name"]) \
+                and len(by_name.get((name_of(key), normal_title(f["series"])), [])) == 1:
+            d1("UPDATE book_facts SET series = '', n = 0 WHERE key = ?", [key])
+            f["series"] = ""
+            result.setdefault("verworfen", []).append(f"{str(key).split('|')[0]} ({saved[key]['name']}: Teile eines Buchs)")
     for z in new_ones:
         author = name_of(z["key"])
         same_new = sum(1 for y in new_ones if name_of(y["key"]) == author and same(y["name"], z["name"]))
         old = [s for s in known_ids.get(author, []) if same(s, z["name"])]
         show = f"{str(z['key']).split('|')[0]} ({z['name']} {int(z['n'])})"
-        real = (sizes.get(normal_title(z["name"])) or 0) >= 2   # Hardcover counts two or more main volumes
-        if same_new + len(old) < 2 and _size_key(z["name"], author) not in confirmed and not real:
+        real = (sizes.get(normal_title(z["name"])) or 0) >= 2 and not parts_of_one.get(z["key"])
+        # named like the book without the AI's list: Hardcover's lists may be its parts too
+        listed_ok = z["key"] not in parts_of_one and _size_key(z["name"], author) in confirmed
+        if same_new + len(old) < 2 and not listed_ok and not real:
             result.setdefault("single", []).append(show)
             continue
         before_books = d1("SELECT series FROM book_facts WHERE key = ?", [z["key"]]) or []
@@ -358,8 +379,8 @@ def _size_key(name, author_key):
     return re.sub(r"[^a-z0-9]", "", plain) + "|" + str(author_key or "").strip().split(" ")[-1].lower()
 
 
-def _confirmed_series(d1, keys):
-    """series keys with a real volume list (at least two volumes) from the AI or Hardcover"""
+def _confirmed_series(d1, keys, hardcover=True):
+    """series keys with a real volume list (at least two volumes) from the AI or (hardcover=True) Hardcover"""
     keys = sorted(k for k in keys if k)
     found = set()
     for i in range(0, len(keys), 50):
@@ -367,7 +388,7 @@ def _confirmed_series(d1, keys):
         marks = ",".join("?" * len(part))
         try:
             found.update(z["key"] for z in d1(f"SELECT key FROM series_volumes WHERE total >= 2 AND key IN ({marks})", part) or [])
-            rows = d1(f"SELECT key, data FROM series_hardcover WHERE key IN ({marks})", part) or []
+            rows = d1(f"SELECT key, data FROM series_hardcover WHERE key IN ({marks})", part) or [] if hardcover else []
         except Exception:
             rows = []   # tables not there (series_hardcover before the deploy with it)
         for z in rows:

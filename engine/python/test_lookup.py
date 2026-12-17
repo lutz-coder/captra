@@ -130,6 +130,29 @@ class Since3213(unittest.TestCase):
         self.assertEqual(rows["the red sister|lawrence"], ("Book of the Ancestor", 1))
         self.assertIn("catch-22 (Catch-22 1)", r["single"])
 
+    def test_series_named_like_the_only_book_needs_the_ai_volume_list(self):
+        d1 = fake_d1()
+        now = 1_764_633_600_000
+        d1("CREATE TABLE IF NOT EXISTS series_volumes (key TEXT PRIMARY KEY, total INTEGER, data TEXT)")
+        d1("INSERT INTO series_volumes (key, total, data) VALUES ('erebos|poznanski', 2, '')")
+        keys = ["2666|bolano", "erebos|poznanski", "david copperfield|dickens"]
+        for i, key in enumerate(keys):
+            # David Copperfield was taken by 4.24 already: dropped again
+            d1("INSERT INTO book_facts VALUES (?, ?, ?, '', 0, 0, ?)", [key, "David Copperfield" if i == 2 else "", 1 if i == 2 else 0, now])
+            d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", [key, json.dumps({"id": 51 + i}), now])
+        answers = {51: {"series": "2666", "volume": 1, "volumes": 5}, 52: {"series": "Erebos", "volume": 1, "volumes": 2},
+                   53: {"series": "David Copperfield", "volume": 1, "volumes": 20}}
+
+        class HC:
+            def details(self, ids):
+                return {i: answers[i] for i in ids}
+        r = lookup.fetch_series(d1, HC(), now, lambda: 0, 1)
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["2666|bolano"], ("", 0), "five parts of one novel")
+        self.assertEqual(rows["erebos|poznanski"], ("Erebos", 1), "the AI knows Erebos 2")
+        self.assertEqual(rows["david copperfield|dickens"], ("", 0))
+        self.assertIn("david copperfield (David Copperfield: Teile eines Buchs)", r["verworfen"])
+
     def test_hardcover_volume_beats_the_ai_for_the_same_series(self):
         d1 = fake_d1()
         now = 1_764_633_600_000

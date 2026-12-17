@@ -51,8 +51,10 @@ def download(folder):
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("books.csv", "ratings.csv"):
         target = folder / name
-        if not target.exists():
-            urllib.request.urlretrieve(URL.format(name=name), target)
+        if not target.exists():   # via a temporary name: a broken download never counts as the file (cache)
+            part = folder / f"{name}.part"
+            urllib.request.urlretrieve(URL.format(name=name), part)
+            part.replace(target)
     return folder
 
 

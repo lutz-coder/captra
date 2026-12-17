@@ -7,7 +7,8 @@
 // Key as everywhere in suggestions: title without series, only letters and digits | last name (candidateKey).
 //
 // Rules:
-//   - If the same book is in the Goodreads export, what you entered in the app wins (shelf, stars, date).
+//   - If the same book is in the Goodreads export, what you entered in the app wins (shelf, stars, date),
+//     unless Goodreads marked it read on the day of your entry or later (overtaken()).
 //     Everything else (pages, review, reading data from the data copy …) still comes from Goodreads.
 //   - If it is not (yet) in the export, it is a book of its own with the id "app:<key>".
 //   - Goodreads lets no apps write into it. Hence goodreadsCsv(): a file for the import on
@@ -25,6 +26,13 @@ const lastName = (author) => String(author || "").trim().split(/\s+/).pop().toLo
 export const appKey = (title, author) => `${titleKey(title)}|${lastName(author)}`;
 export const appId = (key) => `app:${key}`;
 
+// An entry Goodreads has overtaken: you put the book on a shelf in the app (to-read, reading, did-not-finish) and
+// marked it read on Goodreads on that day or later. Goodreads is newer then; the entry no longer counts.
+export function overtaken(entry, book) {
+  const since = entry.changed || entry.dateAdded || "";
+  return Boolean(book && entry.shelf && entry.shelf !== READ && book.shelf === READ && book.dateRead && since && book.dateRead >= since);
+}
+
 // Books with your app entries. books: as from the export (after data copy and live shelf).
 export function applyAppBooks(books, appBooks) {
   const entries = Object.entries(appBooks || {});
@@ -36,6 +44,7 @@ export function applyAppBooks(books, appBooks) {
     const i = byKey.get(key);
     if (i !== undefined) {
       const b = out[i];
+      if (overtaken(e, b)) continue;
       out[i] = {
         ...b,
         shelf: e.shelf || b.shelf,
@@ -122,7 +131,7 @@ export function forGoodreads(appBooks, exportBooks) {
     const b = byKey.get(key);
     const stars = e.rating ? Math.round(e.rating) : 0;   // Goodreads knows only whole stars
     const sameDate = e.shelf !== READ || (e.undated ? !b?.dateRead : b?.dateRead === e.dateRead);
-    if (b && b.shelf === e.shelf && Math.round(b.rating || 0) === stars && sameDate) continue;
+    if (b && ((b.shelf === e.shelf && Math.round(b.rating || 0) === stars && sameDate) || overtaken(e, b))) continue;
     rows.push({ key, entry: e, isNew: !b, stars });
   }
   return rows;

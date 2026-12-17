@@ -13,6 +13,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
   another device of the same account.
 - **Fixed (4.26.2):** a book that leaves "currently-reading" counts as read from that day until Goodreads shows it
   on "read" (it no longer vanishes in between); forgotten if it returns to a shelf or after 7 days.
+- **Fixed (4.26.3):** a book marked read on Goodreads after an app entry (e.g. "Will ich lesen") counts as read;
+  a widget title with a subtitle no longer adds a second copy of a book.
 
 ## 4.25 (December 2026)
 - **Added:** report-only test "Leser:innen wie du": goodbooks-10k readers with similar ratings predict your stars.

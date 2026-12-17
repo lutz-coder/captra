@@ -109,9 +109,13 @@ export function newestRated(seen, live) {
 // Books by the same author whose title is the same once the author's name is left out: the widget shows the edition
 // you shelved ("Tagebuch"), the export may have another one ("Das Tagebuch der Anne Frank"). The widget has no
 // author, it comes from the lookup (info) or the updates feed.
+// The widget also often has the subtitle the export leaves out ("Der Junge muss an die frische Luft: Meine Kindheit
+// und ich"): the title before the colon counts too, again only for the same author.
 function sameBookOtherTitle(books, title, author) {
   if (!author) return [];
-  return books.filter((b) => sameAuthor(b.author, author) && sameTitleWithoutAuthor(b.title, title, author));
+  const main = (t) => titleKey(String(t || "").split(/:\s/)[0]);
+  return books.filter((b) => sameAuthor(b.author, author)
+    && (sameTitleWithoutAuthor(b.title, title, author) || main(b.title) === main(title)));
 }
 // The author Goodreads gives (updates feed) beats the one looked up by title. A lookup from before version 9 of
 // the app's results (ui/live.js) guessed it from the title alone ("Himmel und Hölle" → Alice Munro): not used.

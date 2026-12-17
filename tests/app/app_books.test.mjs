@@ -142,3 +142,19 @@ test("saved suggestions move to Will ich lesen once, own books stay as they are"
   assert.equal(again.changed, false);
   assert.deepEqual(again.appBooks, {});
 });
+
+test("a book marked read on Goodreads after the app entry counts as read (Goodreads is newer)", async () => {
+  const { applyAppBooks, appKey, forGoodreads } = await import("../../public/js/stats/app_books.js");
+  const { makeBook } = await import("../../public/js/data/books.js");
+  const book = makeBook({ id: "1", title: "Der Junge muss an die frische Luft", author: "Hape Kerkeling", shelf: "read", dateRead: "2026-12-15", rating: 3 });
+  const key = appKey(book.title, book.author);
+  const entry = (fields) => ({ [key]: { title: book.title, author: book.author, dateAdded: "2026-12-13", changed: "2026-12-13", ...fields } });
+  const later = applyAppBooks([book], entry({ shelf: "to-read" }))[0];
+  assert.equal(later.shelf, "read");
+  assert.equal(later.dateRead, "2026-12-15");
+  assert.deepEqual(forGoodreads(entry({ shelf: "to-read" }), [book]), [], "nothing to send back to Goodreads");
+  // an entry made after the Goodreads read still wins (you changed your mind in the app)
+  assert.equal(applyAppBooks([book], entry({ shelf: "did-not-finish", changed: "2026-12-16" }))[0].shelf, "did-not-finish");
+  // your own read date or stars in the app always win
+  assert.equal(applyAppBooks([book], entry({ shelf: "read", dateRead: "2026-12-14", rating: 4 }))[0].dateRead, "2026-12-14");
+});

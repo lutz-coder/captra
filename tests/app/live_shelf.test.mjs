@@ -243,3 +243,13 @@ test("a book that left currently-reading is forgotten when it was not finished",
   assert.equal(withLeft({ "5": { title: "Feed", day: "2026-12-01", kind: "finished" } }, { "5": { title: "Left", day: "2026-12-02" } })["5"].title, "Feed",
     "the updates feed wins");
 });
+
+test("the widget's subtitle does not make a second book (same author only)", () => {
+  const exportBook = readBook("Der Junge muss an die frische Luft", "Hape Kerkeling", 3, { dateRead: "2026-12-15" });
+  const item = { reviewId: "91", title: "Der Junge muss an die frische Luft: Meine Kindheit und ich",
+    shortTitle: "Der Junge muss an die frische Luft: Meine Kindheit und ich", author: "Hape Kerkeling", rating: 3 };
+  const result = finished([exportBook], [item], {}, "2026-12-17");
+  assert.equal(result.books.length, 1);
+  const stranger = { ...item, reviewId: "92", author: "Someone Else" };
+  assert.equal(finished([exportBook], [stranger], {}, "2026-12-17").books.length, 2, "another author is another book");
+});

@@ -19,7 +19,7 @@ The engine runs every night and after every deploy.
   authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
-- **How it is checked:** about 450 JavaScript tests and 150 Python tests run on every push; the deploy only happens
+- **How it is checked:** about 460 JavaScript tests and 170 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
   they find books people really read afterwards (profiles without enough history start with the other profiles' values).
 
@@ -249,7 +249,8 @@ real file and that there are no empty or duplicate folders.
    `package-lock.json` (a new version makes installed apps fetch the new files) and rewrites the service worker's
    file list from `public/js` and `public/css`.
 5. Note it in `CHANGELOG.md`.
-6. Commit and push to `main` (one commit per version, with a tag).
+6. Commit and push to `main` (one commit per version, with a tag; message "captra X.Y.Z: what changed", the why
+   in the body).
 
 ## Deploy
 
@@ -259,6 +260,11 @@ from GitHub to Cloudflare, deploys the website and the wake-up worker. If anythi
 to Discord. Nothing is deployed by hand, and no secret is ever in the code or in a log.
 
 Logs of the live website: `npm run log`.
+
+## How it was built
+
+Built with Claude Code as coding agent. I set the methods and requirements, measured every idea on real data before
+keeping it, reviewed each proposal and had every step explained; the tests decide what ships.
 
 ## License
 

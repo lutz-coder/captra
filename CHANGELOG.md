@@ -13,6 +13,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
   alone (today's estimate), from the online rating plus the criteria and from the criteria alone. The report shows
   the error, the rank correlation, the weight of each criterion and a few books to check the ratings against. Only if
   the criteria clearly win will the stock get them and the suggestions use them.
+- 4.23.1: README: current test counts, a section on how the app was built (Claude Code as coding agent), and
+  descriptive commit messages from now on ("captra X.Y.Z: what changed").
 
 ## 4.22 (December 2026)
 - The order of the lanes no longer rests on your own time-travel test alone. Every lane gets three numbers

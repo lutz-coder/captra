@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import ai  # noqa: E402
 import dnb  # noqa: E402
 import themes  # noqa: E402
-from sources import DETAILS_PER_REQUEST, SEARCH, Hardcover, author_by_title, normal_title, pending as hardcover_pending, work_key  # noqa: E402
+from sources import DETAILS_PER_REQUEST, SEARCH, SERIES_SEARCH, Hardcover, author_by_title, author_of_series, goodreads_series, normal_title, pending as hardcover_pending, work_key  # noqa: E402
 from connection import ReadLimitReached, d1 as d1_real  # noqa: E402
 from report import public_log, write_report  # noqa: E402
 
@@ -46,6 +46,9 @@ TABLES = [
     "CREATE TABLE IF NOT EXISTS title_authors (title TEXT PRIMARY KEY, author TEXT NOT NULL, checked INTEGER NOT NULL)",
 ]
 AUTHOR_RETRY_DAYS = 14   # a title Hardcover did not know: ask again after this many days
+# Before 4.24 the title alone gave the author, also for a Goodreads title naming its series ("Himmel und Hölle
+# (Noughts & Crosses, #1)" got Alice Munro's "Himmel und Hölle"): rows checked before count no more (compute.mjs too)
+TITLE_AUTHORS_SINCE = 1797465600000   # 2026-12-17
 
 
 # ------------------------------------------------------------ D1 in batches (at most 100 values per request)
@@ -213,18 +216,31 @@ def fetch_descriptions(d1, hc, now, clock, end, at_most=DESCRIPTIONS_PER_RUN):
 # ------------------------------------------------------------ Series from Hardcover
 
 SERIES_PER_RUN = 1000   # 25 books per request
+SIZES_PER_RUN = 250     # books asked again a night only for the number of main volumes of their series
 
 
 def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
     """Books without a series in book_facts: series and volume from Hardcover (the AI named no series for
     "Eine Woche voller Samstage", volume 1 of the Sams series). A series is only taken when Hardcover names it for
-    at least two books by the same author (otherwise it could be a publisher's series). The table hc_series
+    at least two books by the same author or counts at least two main volumes for it (otherwise it could be a
+    publisher's series or a single novel like "Catch-22"). The table hc_series
     remembers which books were asked.
     → {"gefragt", "neu", "offen", "zugeordnet", "einzeln"}
     """
     result = {"asked": 0, "new": 0}
     d1("CREATE TABLE IF NOT EXISTS hc_series (key TEXT PRIMARY KEY, name TEXT NOT NULL, n REAL NOT NULL, checked INTEGER NOT NULL)")
     saved = {z["key"]: z for z in d1("SELECT key, name, n FROM hc_series") or []}
+    # how many main volumes Hardcover counts for a series (primary_books_count): 2 or more = a real series
+    d1("CREATE TABLE IF NOT EXISTS hc_series_size (name TEXT PRIMARY KEY, volumes INTEGER NOT NULL, checked INTEGER NOT NULL)")
+    sizes = {z["name"]: z["volumes"] for z in d1("SELECT name, volumes FROM hc_series_size") or []}
+
+    def remember_sizes(details):
+        rows = [[normal_title(d["series"]), int(d["volumes"]), now] for d in details.values()
+                if d.get("series") and d.get("volumes")]
+        for name, volumes, _ in rows:
+            sizes[name] = volumes
+        if rows:
+            write(d1, "INSERT OR REPLACE INTO hc_series_size", ["name", "volumes", "checked"], rows)
     # also books with a series from the AI: Hardcover's volume number wins when it names the same series (4.12.1:
     # the AI put "Tom Sawyer" on volume 3 of "Adventures of Tom and Huck", Hardcover knows it is volume 1)
     facts = {z["key"]: z for z in d1("SELECT key, series, n FROM book_facts") or []}
@@ -251,6 +267,7 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
             result["pending"] += len(series) - i
             break
         result["asked"] += len(part)
+        remember_sizes(details)
         rows = []
         for hc_id in part:
             d = details.get(hc_id) or {}
@@ -298,12 +315,33 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
     # volume lists confirm a real series with at least two volumes (series_volumes from the AI with total ≥ 2, or
     # series_hardcover). The engine asks for these series (engine/compute.mjs), so it takes one night longer.
     confirmed = _confirmed_series(d1, {_size_key(z["name"], name_of(z["key"])) for z in new_ones})
+    # Hardcover's own count of main volumes, asked again for books asked before it was read (SIZES_PER_RUN a night)
+    unsized = [z["key"] for z in new_ones if normal_title(z["name"]) not in sizes]
+    if unsized:
+        hc_ids = {}
+        for key, z in read(d1, "hardcover_books", "key", unsized, "key, data").items():
+            try:
+                hc_id = json.loads(z["data"]).get("id")
+            except (TypeError, ValueError):
+                hc_id = None
+            if hc_id:
+                hc_ids[hc_id] = key
+        todo = sorted(hc_ids)[:SIZES_PER_RUN]
+        for i in range(0, len(todo), DETAILS_PER_REQUEST):
+            if clock() > end:
+                break
+            try:
+                remember_sizes(hc.details(todo[i:i + DETAILS_PER_REQUEST]))
+            except Exception as error:
+                result["error"] = str(error)[:200]
+                break
     for z in new_ones:
         author = name_of(z["key"])
         same_new = sum(1 for y in new_ones if name_of(y["key"]) == author and same(y["name"], z["name"]))
         old = [s for s in known_ids.get(author, []) if same(s, z["name"])]
         show = f"{str(z['key']).split('|')[0]} ({z['name']} {int(z['n'])})"
-        if same_new + len(old) < 2 and _size_key(z["name"], author) not in confirmed:
+        real = (sizes.get(normal_title(z["name"])) or 0) >= 2   # Hardcover counts two or more main volumes
+        if same_new + len(old) < 2 and _size_key(z["name"], author) not in confirmed and not real:
             result.setdefault("single", []).append(show)
             continue
         before_books = d1("SELECT series FROM book_facts WHERE key = ?", [z["key"]]) or []
@@ -580,16 +618,21 @@ never ask it)"""
 
 
 def authors_by_title(d1, hc, titles, now):
-    """[{title}] → report {asked, found, names}. Each title once; one not found again after AUTHOR_RETRY_DAYS."""
+    """[{title}] → report {asked, found, names}. Each title once; one not found again after AUTHOR_RETRY_DAYS.
+    A Goodreads title naming its series takes the series' author (Hardcover series search), never a same-title book."""
     rows = read(d1, "title_authors", "title", [t["title"] for t in titles], "title, author, checked")
     out = {"asked": 0, "found": 0, "names": []}
     new = []
     for t in titles:
         row = rows.get(t["title"])
-        if row and (row["author"] or now - row["checked"] < AUTHOR_RETRY_DAYS * 86400000):
+        if row and row["checked"] >= TITLE_AUTHORS_SINCE and (row["author"] or now - row["checked"] < AUTHOR_RETRY_DAYS * 86400000):
             continue
+        series = goodreads_series(t["title"])
         try:
-            name = author_by_title(hc.ask(SEARCH, {"q": t["title"][:200]}), t["title"])
+            if series:
+                name = author_of_series(hc.ask(SERIES_SEARCH, {"q": series[:200]}), series)
+            else:
+                name = author_by_title(hc.ask(SEARCH, {"q": t["title"][:200]}), t["title"])
         except Exception as error:
             out["error"] = str(error)[:200]
             break

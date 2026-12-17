@@ -459,6 +459,26 @@ test("live shelf of a friend: titles without an author go to the lookup, its ans
   assert.deepEqual(liveBooks(raw, byTitle), [{ title: "Neu ohne Autor", author: "Jemand" }]);
 });
 
+test("a live title naming its Goodreads series never takes the author of a same-title book", async () => {
+  const { liveBooks, titlesWithoutAuthor } = await import("../../engine/profile_books.mjs");
+  const { seriesTitleKey } = await import("../../public/js/data/books.js");
+  const title = "Himmel und Hölle (Noughts & Crosses, #1)";
+  const raw = [{
+    data: { books: [] },
+    live: { items: [{ title, shortTitle: "Himmel und Hölle" }] },
+    // an older app result guessed from the title alone
+    settings: { live_info: { [titleKeyOf(title)]: { author: "Alice Munro", pages: 512, v: 8 } } },
+  }];
+  // the lookup is asked with the full title, the short title's old answer does not count
+  assert.deepEqual(titlesWithoutAuthor(raw, [], { [seriesTitleKey("Himmel und Hölle")]: "Alice Munro" }), [{ title }]);
+  assert.deepEqual(liveBooks(raw, { [seriesTitleKey("Himmel und Hölle")]: "Alice Munro" }), []);
+  assert.deepEqual(liveBooks(raw, { [seriesTitleKey(title)]: "Malorie Blackman" }), [{ title: "Himmel und Hölle", author: "Malorie Blackman" }]);
+  // the author Goodreads gives (updates feed) beats any lookup
+  raw[0].live.items[0].author = "Malorie Blackman";
+  raw[0].settings.live_info[titleKeyOf(title)].v = 9;
+  assert.deepEqual(liveBooks(raw), [{ title: "Himmel und Hölle", author: "Malorie Blackman" }]);
+});
+
 test("a profile without any upload (only in the profile list) still gets an input file for Python", async () => {
   const db = await filledDb();
   await writeEntries(db, [{ key: "lesestatistik_profiles", value: JSON.stringify([{ id: PROFILE, name: "Eins" }, { id: "person-2-c3d4", name: "Zwei" }]), t: 1 }]);

@@ -56,6 +56,17 @@ export function shortTitle(book) {
 
 // Comparable title: without the series addition, lower case, only letters and digits.
 // With it the app finds the same book in the export, the Goodreads widget and the data copy.
+// "Himmel und Hölle (Noughts & Crosses, #1)" → { name: "Noughts & Crosses", number: 1 }; null without a series
+export function goodreadsSeries(title) {
+  const match = String(title || "").match(/\(([^()]+?),?\s*#(\d+(?:\.\d+)?)\)\s*$/);
+  return match ? { name: match[1].trim(), number: Number(match[2]) } : null;
+}
+
+// Like titleKey, but the Goodreads series stays: "Himmel und Hölle (Noughts & Crosses, #1)" is not "Himmel und Hölle"
+export function seriesTitleKey(title) {
+  return String(title || "").toLocaleLowerCase("de").normalize("NFC").replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 export function titleKey(title) {
   return shortTitle(String(title || "")).toLocaleLowerCase("de").normalize("NFC").replace(/[^\p{L}\p{N}]/gu, "");
 }

@@ -9,10 +9,11 @@ Two questions, answered on your own history instead of by a guess:
 
 How a variant is measured: at every cut-off date only the stars and saved books known on that day count. Books
 already saved on that day are no suggestions (they stand on "Will ich lesen"), so a saved book cannot find itself.
-Each variant picks its best SUGGESTIONS; counted are the books you read later and liked.
+Each variant picks its best WIDE; counted are the books you read later and liked.
 
 How it is chosen without fooling yourself: the first half of the cut-off dates picks the best variant, the second
-half checks it against today's (FIVE 1, SAVED 0, FAME 0.6, order by estimate). Only if it finds more liked books there is it used;
+half checks it against today's (FIVE 1, SAVED 0, FAME 0.6, order by estimate). Only if it finds at least MARGIN more
+liked books there is it used (one book more was chance: 80 % fame won 2 to 1, then lost 1 to 1 the next run);
 otherwise everything stays as it is.
 
 Weight in "close to your favourites": a favourite with weight w counts as if it were scale·ln(w) closer in book DNA
@@ -21,8 +22,10 @@ Weight in "close to your favourites": a favourite with weight w counts as if it 
 
 import numpy as np
 
-from time_travel import FAVORITES, LIKED, MOST_SIMILAR, SUGGESTIONS, build_shelf, cutoffs, known_classic
+from time_travel import FAVORITES, LIKED, MOST_SIMILAR, build_shelf, cutoffs, known_classic
 
+WIDE = 100     # suggestions counted per variant: with the 30 of a lane, a half had only 0 to 2 hits to compare
+MARGIN = 3     # a variant is used only if it finds at least this many more liked books in the check than today's
 FIVE = (1.0, 1.5, 2.0, 3.0)
 SAVED = (0.0, 0.5, 1.0)
 FAME = (0.4, 0.6, 0.8)
@@ -63,7 +66,7 @@ def close_to_favorites(before_books, shelf, five=1.0, saved=(), saved_weight=0.0
 
 def _hits(points, liked):
     valid = np.isfinite(points)
-    k = int(min(SUGGESTIONS, valid.sum()))
+    k = int(min(WIDE, valid.sum()))
     best = np.argsort(-np.where(valid, points, -np.inf), kind="stable")[:k]
     return int(liked[best].sum())
 
@@ -92,7 +95,7 @@ def measure(shelf_all, days):
 
 def choose(hits, today):
     """hits: {variant: [per cut-off]} → (chosen, first-half table, second-half hits of chosen and of today, used)
-    First half picks (ties keep today's), second half checks: used only if strictly better than today's."""
+    First half picks (ties keep today's), second half checks: used only if at least MARGIN better than today's."""
     some = next(iter(hits.values()))
     half = len(some) // 2
     if half < 1 or len(some) - half < 1:
@@ -101,7 +104,7 @@ def choose(hits, today):
     second = {v: sum(h[half:]) for v, h in hits.items()}
     best = max(first, key=lambda v: (first[v], v == today))
     return {"chosen": best, "first": first[best], "today_first": first[today],
-            "second": second[best], "today_second": second[today], "used": best != today and second[best] > second[today]}
+            "second": second[best], "today_second": second[today], "used": best != today and second[best] >= second[today] + MARGIN}
 
 
 def weights(inp, content=None, order=None):

@@ -78,5 +78,64 @@ class StarTestTest(unittest.TestCase):
         self.assertTrue(any("wartet" in z for z in lines))
 
 
+class FlagTest(unittest.TestCase):
+    def test_read_flags_only_sure_answers(self):
+        text = json.dumps([{"n": 1, "t": "Buch Nummer 0", "k": 1, "gewalt": 1, "objekt": 0, "rassismus": 0},
+                           {"n": 2, "t": "Buch Nummer 1", "k": 0},
+                           {"n": 3, "t": "Buch Nummer 2", "k": 1, "gewalt": 2, "objekt": 0, "rassismus": 0}])
+        out = cr.read_flags(text, ["Buch Nummer 0", "Buch Nummer 1", "Buch Nummer 2"])
+        self.assertEqual(out, {1: {"gewalt": 1, "objekt": 0, "rassismus": 0}, 2: {}, 3: {}})
+        q = cr.flag_question([{"title": "T", "author": "A"}])
+        self.assertTrue(all(f'"{k}"' in q for k in cr.FLAG_KEYS))
+
+    def test_flags_kept_apart_from_criteria(self):
+        d1 = FakeD1()
+        books = [book(i, 4) for i in range(12)]
+
+        def ask(prompt, schema, providers):
+            batch = sorted([b for b in books if f'"{b["title"]}"' in prompt], key=lambda b: prompt.index(f'"{b["title"]}"'))
+            values = {k: 0 for k in cr.FLAG_KEYS} if "Ja/Nein" in prompt else {k: 3 for k in cr.KEYS}
+            return answer(batch, lambda b: values), "gemini", "m"
+
+        flags, costs = cr.fetch(books, d1, 1, ask=ask, sleep=None, flags=True)
+        self.assertEqual((costs["asked"], len(flags)), (12, 12))
+        found, costs = cr.fetch(books, d1, 1, ask=ask, sleep=None)
+        self.assertEqual(costs["asked"], 12, "the flags are no criteria")
+        self.assertEqual(set(found["k0"]), set(cr.KEYS))
+
+    def test_penalty_for_a_dealbreaker_wins_and_is_checked_against_reviews(self):
+        rng = random.Random(5)
+        books, flags = [], {}
+        for i in range(200):
+            online = round(rng.uniform(3.5, 4.3), 2)
+            bad = i % 9 == 0
+            stars = max(1.0, min(5.0, round(online + rng.uniform(-0.3, 0.3) - (2.0 if bad else 0), 1)))
+            b = book(i, stars, online=online)
+            b.update({"review_length": 100, "tone": -1 if bad else 0, "review_notes": {"p": [], "k": ["figuren"] if bad else []}})
+            books.append(b)
+            flags[b["key"]] = {"gewalt": int(bad), "objekt": 0, "rassismus": 0}
+        t = cr.flag_test(books, flags)
+        by = {m["name"]: m for m in t["models"]}
+        self.assertLess(by["Online + Abzug bei roten Tüchern"]["error"], by["Online-Bewertung (heute)"]["error"] - 0.1)
+        self.assertLess(t["penalty"], -1.5)
+        self.assertEqual(t["reviews"]["flagged"]["critical"], t["flagged"])
+        self.assertEqual(t["reviews"]["others"]["critical"], 0)
+        lines = cr.flag_report({"costs": {"asked": 200, "calls": 20}, "done": 200, "unknown": 0, "test": t,
+                                "flagged": [{"title": "Kafka am Strand", "stars": 2.2, "flags": ["gewalt", "objekt"],
+                                             "critique": [], "tone": -1, "haltung": 3}]})
+        text = "\n".join(lines)
+        self.assertIn("der Abzug hilft (", text)
+        self.assertIn("| Kafka am Strand | 2,2 | sexuelle Gewalt unreflektiert, Frauen als Objekte | 3 | (Ton kritisch) |", text)
+
+    def test_no_penalty_without_enough_flagged_books_before(self):
+        books = [book(i, 4, online=4.0) for i in range(80)]
+        flags = {b["key"]: {"gewalt": int(i == 79), "objekt": 0, "rassismus": 0} for i, b in enumerate(books)}
+        t = cr.flag_test(books, flags)
+        by = {m["name"]: m["error"] for m in t["models"]}
+        self.assertEqual(by["Online + Abzug bei roten Tüchern"], by["Online-Bewertung (heute)"])
+        self.assertTrue(any("wartet" in z for z in cr.flag_report({"costs": {"asked": 0, "calls": 0}, "done": 5,
+                                                                    "unknown": 0, "test": {"books": 5}})))
+
+
 if __name__ == "__main__":
     unittest.main()

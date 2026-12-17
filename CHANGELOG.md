@@ -3,6 +3,22 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.24 (December 2026)
+- Red flags in the criteria test (report only): a 1–5 scale averages a dealbreaker away, so the AI also answers three
+  yes/no questions per rated book (unreflected sexual violence, women shown as objects, unreflected racism; key
+  `flag:`, about 30 requests). The test treats a flag as a penalty, learned from the books before (how far flagged
+  books fell below the online estimate), not as one more number in a sum, and checks the flags against your
+  reviews (critical tone or criticism in flagged vs other books). The report lists flagged books to read against.
+- Measured weights: a variant replaces today's only with at least 3 more hits in the check half, and favourites and
+  classic fame are counted on the first 100 suggestions instead of 30 (one hit was noise).
+- Series from Hardcover: a book whose series you own only one volume of counts as a series when Hardcover lists at
+  least two main volumes (`primary_books_count`, table `hc_series_size`); single novels with a series entry stay out.
+- Two translations with the same number and a shared word are one work ("In 80 Tagen um die Welt" and "Reise um
+  die Erde in 80 Tagen"), so a friend's copy is found as yours.
+- No author guessed from a title alone: a Goodreads title naming its series ("Himmel und Hölle (Noughts & Crosses,
+  #1)") takes the series' author from Hardcover, same-title books by different people give none, and the author
+  Goodreads names beats any lookup. Older lookups (app results, `title_authors`, `book_lookup`) are asked again.
+
 ## 4.23 (December 2026)
 - New report-only test "Deine Kriterien" (`engine/python/criteria.py`): what decides between 3.5 and 5 stars is rarely
   in the book DNA, so the AI rates each book on six reading criteria, from bad (1) to good (5): pull ("Sog"),

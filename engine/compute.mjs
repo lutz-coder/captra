@@ -21,7 +21,7 @@
 //        node engine/compute.mjs --compute-only   (without asking the AI or Hardcover)
 //        node engine/compute.mjs --list <file>    (only the list of books for engine/python/lookup.py)
 
-import { READ, DNF, READING, TO_READ, shortTitle, titleKey, withoutEdition } from "../public/js/data/books.js";
+import { READ, DNF, READING, TO_READ, seriesTitleKey, shortTitle, titleKey, withoutEdition } from "../public/js/data/books.js";
 import { isReadLimit } from "./read_budget.mjs";
 import { publicLine, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
@@ -60,6 +60,7 @@ export { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors,
 // Hardcover allows 60 requests per minute and one round makes up to 10: pause 12 s between rounds
 // (1.2 s gave ~120 requests per minute and error 429).
 const HARDCOVER_PAUSE_MS = 12_000;
+const TITLE_AUTHORS_SINCE = 1797465600000;   // 2026-12-17, as engine/python/lookup.py
 const HARDCOVER_429_WAIT_MS = 60_000;        // on 429 wait a minute and carry on
 const HARDCOVER_429_MAX = 5;                 // this many per run, the rest in the next run
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -145,7 +146,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const allBooks = [...raw.flatMap((r) => r.data.books), ...appBooks];
   // authors the lookup found by title alone (Hardcover; for live shelves without an author)
   const titleAuthors = await readTitleAuthors(db);
-  const byTitle = Object.fromEntries(titleAuthors.map((r) => [titleKey(r.title), r.author]));
+  const byTitle = Object.fromEntries(titleAuthors.map((r) => [seriesTitleKey(r.title), r.author]));
   report.authorsFilled = fillMissingAuthors(allBooks, [...allBooks, ...pool, ...catalog, ...titleAuthors]);
   const noAuthor = titlesWithoutAuthor(raw, allBooks, byTitle);
   const allExport = raw.flatMap((r) => r.data.books).map(withoutEdition);   // without "(German Edition)" as in the app
@@ -622,7 +623,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 // Authors the Python lookup found by title alone (table title_authors; missing before its first run)
 async function readTitleAuthors(db) {
   try {
-    const { results } = await db.prepare("SELECT title, author FROM title_authors WHERE author != ''").all();
+    // rows from before 4.24 may name a same-title book's author (lookup.py TITLE_AUTHORS_SINCE)
+    const { results } = await db.prepare("SELECT title, author FROM title_authors WHERE author != '' AND checked >= ?").bind(TITLE_AUTHORS_SINCE).all();
     return results;
   } catch {
     return [];

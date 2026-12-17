@@ -160,3 +160,25 @@ test("pages of the edition in your language, year and author of the best-known o
   const english = await findInfo("Kafka on the Shore", "", fetchFn, { HARDCOVER_TOKEN: "t" });
   assert.equal(english.pages, 467);
 });
+
+test("without an author: a Goodreads series decides whose book it is, and same-title books by others are no guess", async () => {
+  const munro = { title: "Himmel und Hölle", author_names: ["Alice Munro"], pages: 512, users_count: 40, release_year: 2001 };
+  const blackman = { title: "Himmel und Hölle", author_names: ["Malorie Blackman"], pages: 480, users_count: 30, release_year: 2008 };
+  const asked = [];
+  const fetchFn = async (url, options = {}) => {
+    const body = JSON.parse(options.body || "{}");
+    asked.push(body.variables.q);
+    const hits = /Series/.test(body.query)
+      ? [{ document: { name: "Noughts & Crosses", author_name: "Malorie Blackman" } }]
+      : [munro, blackman].filter((d) => !/Blackman/.test(body.variables.q) || d === blackman).map((document) => ({ document }));
+    return new Response(JSON.stringify({ data: { search: { results: { hits } } } }));
+  };
+  const env = { HARDCOVER_TOKEN: "t" };
+  assert.deepEqual(await findInfo("Himmel und Hölle (Noughts & Crosses, #1)", "", fetchFn, env), { pages: 480, author: "Malorie Blackman", year: 2008 });
+  assert.equal(asked[0], "Noughts & Crosses");
+  // the title alone: two people with about as many readers
+  assert.equal(await findInfo("Himmel und Hölle", "", fetchFn, env), null);
+  // a series Hardcover does not know: nothing rather than a guess
+  const none = async () => new Response(JSON.stringify({ data: { search: { results: { hits: [] } } } }));
+  assert.equal(await findInfo("Himmel und Hölle (Noughts & Crosses, #1)", "", none, env), null);
+});

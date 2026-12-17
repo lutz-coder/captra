@@ -8,6 +8,8 @@
 // Results stay in the database for 30 days (table book_lookup), so not every opening asks again.
 import { googleQueryUrl, lastName, searchTitle } from "./cover_sources.js";
 import { HARDCOVER_SEARCH, hardcoverQuery, matchHardcover } from "./hardcover.js";
+import { SERIES_SEARCH } from "./hardcover_series.js";
+import { goodreadsSeries } from "../public/js/data/books.js";
 import { sameBook } from "./blurb.js";
 
 const TIMEOUT_MS = 6000;
@@ -100,12 +102,45 @@ export function sameBookHits(data, title, author) {
   return byAuthor.length === 1 ? byAuthor : [];
 }
 
+const seriesName = (name) => plain(String(name || "").replace(/\s(?:&|and|und)\s/gi, " "));
+
+// The author of a series by its name (Hardcover series search): only when every series of exactly that name
+// has the same author, otherwise "" (no guess)
+export async function seriesAuthor(env, name, fetchFn = fetch) {
+  if (!env || !env.HARDCOVER_TOKEN || !seriesName(name)) return "";
+  try {
+    const data = await hardcoverQuery(env, SERIES_SEARCH, { q: name.slice(0, 200) }, fetchFn);
+    const authors = new Set(hitDocs(data).filter((d) => seriesName(d.name) === seriesName(name))
+      .map((d) => String(d.author_name || (d.author && d.author.name) || "").trim()));
+    return authors.size === 1 ? [...authors][0] : "";
+  } catch {
+    return "";
+  }
+}
+
+// Without an author a title alone can name another book: "Himmel und Hölle" is also a story collection by Alice
+// Munro. Hits under the same title by different people with about as many readers: unclear.
+function unclearAuthor(hits) {
+  const named = hits.filter((h) => h.author);
+  const first = named[0];
+  const rival = first && named.find((h) => lastName(h.author).toLowerCase() !== lastName(first.author).toLowerCase());
+  return Boolean(rival && rival.readers * 2 > first.readers);
+}
+
 // titles: other titles of the same work (original, English) from the table works; they are asked first.
 // Over all of them the Hardcover hit with the most readers counts.
+// Without an author, a Goodreads title that names its series takes the series' author; if the series does not
+// tell it, nothing is guessed.
 export async function findInfo(title, author, fetchFn = fetch, env = {}, titles = []) {
+  const series = author ? null : goodreadsSeries(title);
+  if (series) {
+    author = await seriesAuthor(env, series.name, fetchFn);
+    if (!author) return null;
+  }
   const hits = [];
   for (const other of [...titles, title]) hits.push(...await fromHardcover(env, other, author, fetchFn));
   hits.sort((a, b) => b.readers - a.readers);
+  if (!author && unclearAuthor(hits)) return null;
   // Pages of the edition in the language you read: an entry under exactly your title ("Kafka am Strand", 606 pages)
   // beats the English one with the most readers (467), unless it is far shorter (an excerpt or a part).
   const wanted = plain(searchTitle(title));
@@ -145,9 +180,9 @@ async function fromOthers(title, author, fetchFn) {
 // in the table book_lookup (with year). The older table bookinfo had stored some wrong
 // authors and is no longer used.
 export async function cachedInfo(db, title, author, now = Date.now(), fetchFn = fetch, env = {}) {
-  // "v8": results from before 4.2 count no more (the English edition's pages for German titles, a Hardcover hit
-  // without author, a summary by "der Querleser" with 56 pages for Kafka am Strand)
-  const key = `v8|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
+  // "v9": results from before 4.24 count no more (before: the English edition's pages for German titles, a Hardcover
+  // hit without author, a summary by "der Querleser" for Kafka am Strand; then an author guessed from the title alone)
+  const key = `v9|${searchTitle(title).toLowerCase()}|${lastName(author).toLowerCase()}`;
   const row = await db.prepare("SELECT pages, author, year, checked FROM book_lookup WHERE key = ?").bind(key).first();
   if (row && now - row.checked < (row.pages ? KEEP_MS : KEEP_MISSING_MS) && (row.pages || row.checked >= MISSING_SINCE)) {
     return row.pages ? { pages: row.pages, author: row.author, year: row.year || null } : null;

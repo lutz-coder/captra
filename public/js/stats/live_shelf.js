@@ -112,7 +112,13 @@ function sameBookOtherTitle(books, title, author) {
   if (!author) return [];
   return books.filter((b) => sameAuthor(b.author, author) && sameTitleWithoutAuthor(b.title, title, author));
 }
-const authorOf = (item, info) => (info[titleKey(item.title)] || {}).author || item.author || "";
+// The author Goodreads gives (updates feed) beats the one looked up by title. A lookup from before version 9 of
+// the app's results (ui/live.js) guessed it from the title alone ("Himmel und Hölle" → Alice Munro): not used.
+export const INFO_TRUSTED = 9;
+export function lookedUpAuthor(entry) {
+  return entry && !(typeof entry.v === "number" && entry.v < INFO_TRUSTED) ? entry.author || "" : "";
+}
+const authorOf = (item, info) => item.author || lookedUpAuthor(info[titleKey(item.title)]);
 
 // Matches the live shelf with the export.
 //   info: { titleKey: { pages, author } } for books not yet in the export (looked up by the server)
@@ -151,7 +157,7 @@ export function merge(books, live, firstSeen, today, info = {}) {
     } else {
       const extra = info[titleKey(item.title)] || {};
       const book = makeBook({
-        id: NEW_PREFIX + item.reviewId, title: item.title, author: extra.author || "", pages: extra.pages || null, year: extra.year || null,
+        id: NEW_PREFIX + item.reviewId, title: item.title, author: authorOf(item, info), pages: extra.pages || null, year: extra.year || null,
         dateAdded: seen, dateStarted: seen, shelf: READING,
       });
       reading.push(book);
@@ -199,7 +205,7 @@ export function finished(books, readItems, firstSeen, today, info = {}) {
     } else {
       const extra = info[titleKey(item.title)] || {};
       book = makeBook({
-        id: NEW_PREFIX + item.reviewId, title: item.title, author: extra.author || item.author || "", pages: extra.pages || null, year: extra.year || null,
+        id: NEW_PREFIX + item.reviewId, title: item.title, author, pages: extra.pages || null, year: extra.year || null,
         dateRead: seen, dateAdded: seen, shelf: READ, readCount: 1, pos: -1, rating: item.rating ?? null, review: item.review || "",
       });
       added.push(book);

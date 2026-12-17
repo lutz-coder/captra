@@ -193,5 +193,16 @@ test("translations: number words, '&', the engine's work number (Verne, Blackman
   const mine = makeBook({ id: "m1", title: "In 80 Tagen um die Welt", author: "Jules Verne", shelf: READ });
   assert.equal(findWork(mine, readByAuthor(person6))?.id, "t1");
   setWorkLookup(null);
-  assert.equal(findWork(mine, readByAuthor(person6)), null, "without the engine's knowledge the titles alone do not say it");
+  assert.equal(findWork(mine, readByAuthor(person6))?.id, "t1", "without the engine's knowledge the shared number and word still say it");
+});
+
+test("two translations with the same number and a shared word are one work", async () => {
+  const { sameNumberTitle, findWork } = await import("../../public/js/stats/recommend.js");
+  const { byAuthorAll } = await import("../../public/js/stats/friends.js");
+  assert.equal(sameNumberTitle("In 80 Tagen um die Welt", "Reise um die Erde in 80 Tagen"), true);
+  assert.equal(sameNumberTitle("Harry Potter 2", "Harry Potter 3"), false, "single digits are volumes");
+  assert.equal(sameNumberTitle("Band 12: Der Tod", "Band 12: Das Leben"), false, "only the word for volume in common");
+  assert.equal(sameNumberTitle("20.000 Meilen unter dem Meer", "Reise um die Erde in 80 Tagen"), false);
+  const mine = [{ id: "1", title: "Reise um die Erde in 80 Tagen", author: "Jules Verne", shelf: "read" }];
+  assert.equal(findWork({ title: "In 80 Tagen um die Welt", author: "Jules Verne", year: 1873 }, byAuthorAll(mine))?.id, "1");
 });

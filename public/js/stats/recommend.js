@@ -112,6 +112,20 @@ export function coreTitle(title) {
 export const knownWork = (candidate, byAuthor) => Boolean(findWork(candidate, byAuthor));
 
 // like knownWork, but returns the matching own book (for the hit record)
+// Two translations with the same number in the title and one more word in common are one work by the same author:
+// "In 80 Tagen um die Welt" and "Reise um die Erde in 80 Tagen". The number has at least two digits (a "2" is often a
+// volume), the shared word at least four letters, short words like "eine" or "über" do not count.
+const FILLER = new Set(["band", "teil", "folge", "volume", "book", "eine", "einer", "einem", "einen", "über", "unter", "with", "from", "into", "dans", "pour", "nach", "durch"]);
+const titleWords = (title) => String(title || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export function sameNumberTitle(a, b) {
+  const numbers = (t) => new Set(titleWords(t).filter((w) => /^\d{2,}$/.test(w)));
+  const plain = (t) => new Set(titleWords(t).filter((w) => w.length >= 4 && !/\d/.test(w) && !FILLER.has(w)));
+  const na = numbers(a);
+  if (!na.size || ![...numbers(b)].some((n) => na.has(n))) return false;
+  const pa = plain(a);
+  return [...plain(b)].some((w) => pa.has(w));
+}
+
 export function findWork(candidate, byAuthor) {
   const mine = byAuthor.get(lastNameKey(candidate.author));
   if (!mine) return null;
@@ -129,6 +143,7 @@ export function findWork(candidate, byAuthor) {
     if (otherOriginal && otherOriginal === core) return true;
     if (core.length >= 5 && other.length >= 5 && (core.startsWith(other) || other.startsWith(core))) return true;
     if (sameTitleWithoutAuthor(candidate.title, b.title, candidate.author || b.author)) return true;
+    if (sameNumberTitle(candidate.title, b.title)) return true;
     return Boolean(candidate.year && b.year && candidate.year === b.year);
   }) || null;
 }

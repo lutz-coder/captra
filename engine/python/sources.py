@@ -37,11 +37,12 @@ SEARCH = """query Search($q: String!) {
 DETAILS = """query Details($ids: [Int!]) {
   books(where: {id: {_in: $ids}}) {
     id title release_year description
-    book_series { position series { name } }
+    book_series { position series { name primary_books_count } }
     contributions { author { name born_year } }
   }
 }"""
-DETAILS_WITHOUT_BIRTH = DETAILS.replace(" born_year", "")
+# primary_books_count: how many main volumes the series has (real series ≥ 2); without it if Hardcover does not know it
+OPTIONAL_FIELDS = (" born_year", " primary_books_count")
 
 
 # ------------------------------------------------------------ compare titles (like server/blurb.js, cover_sources.js)
@@ -167,16 +168,45 @@ def hits(payload, title, author):
     }
 
 
-def author_by_title(payload, title):
-    """Author for a title alone (no author known): only hits with exactly this title; among them the most read.
-    → name or '' (also '' when the most read hits name different authors with similar counts)"""
+SERIES_SEARCH = """query SeriesSearch($q: String!) {
+  search(query: $q, query_type: "Series", per_page: 5, page: 1) { results }
+}"""
+GOODREADS_SERIES = re.compile(r"\(([^()]+?),?\s*#(\d+(?:\.\d+)?)\)\s*$")
+
+
+def goodreads_series(title):
+    """'Himmel und Hölle (Noughts & Crosses, #1)' → 'Noughts & Crosses'; '' without a series"""
+    match = GOODREADS_SERIES.search(str(title or ""))
+    return match.group(1).strip() if match else ""
+
+
+def _search_docs(payload):
     result = ((payload or {}).get("search") or {}).get("results")
     if isinstance(result, str):
         try:
             result = json.loads(result)
         except ValueError:
             result = None
-    docs = [(h or {}).get("document") or {} for h in ((result or {}).get("hits") or [])]
+    return [(h or {}).get("document") or {} for h in ((result or {}).get("hits") or [])]
+
+
+def _series_name(name):
+    return normal_title(re.sub(r"\s(?:&|and|und)\s", " ", str(name or ""), flags=re.I))
+
+
+def author_of_series(payload, name):
+    """Author of a series from Hardcover's series search: only when every series of exactly this name has the same
+    author, else '' (no guess)"""
+    wanted = _series_name(name)
+    authors = {str(d.get("author_name") or (d.get("author") or {}).get("name") or "").strip()
+               for d in _search_docs(payload) if wanted and _series_name(d.get("name")) == wanted}
+    return next(iter(authors)) if len(authors) == 1 else ""
+
+
+def author_by_title(payload, title):
+    """Author for a title alone (no author known): only hits with exactly this title; among them the most read.
+    → name or '' (also '' when the most read hits name different authors with similar counts)"""
+    docs = _search_docs(payload)
     wanted = normal_title(title)
     same = [d for d in docs if wanted and normal_title(d.get("title")) == wanted and (d.get("author_names") or [])]
     if not same:
@@ -237,7 +267,7 @@ class Hardcover:
         self.run_query, self.pause, self.wait, self.sleep, self.log = run_query, pause, wait, sleep, log
         self.requests = 0
         self.limits = 0
-        self.without_birth = False
+        self.missing_fields = set()   # optional detail fields Hardcover does not know (OPTIONAL_FIELDS)
 
     def ask(self, query, variables):
         while True:
@@ -282,13 +312,18 @@ class Hardcover:
         """→ {id: {beschreibung, jahr, reihe, band, geboren}} for up to DETAILS_PRO_ANFRAGE books"""
         if not ids:
             return {}
-        try:
-            payload = self.ask(DETAILS_WITHOUT_BIRTH if self.without_birth else DETAILS, {"ids": ids})
-        except Exception as error:
-            if self.without_birth or "born_year" not in str(error):
-                raise
-            self.without_birth = True   # field does not exist: go on without the birth year
-            payload = self.ask(DETAILS_WITHOUT_BIRTH, {"ids": ids})
+        while True:
+            query = DETAILS
+            for field in self.missing_fields:
+                query = query.replace(field, "")
+            try:
+                payload = self.ask(query, {"ids": ids})
+                break
+            except Exception as error:
+                field = next((f for f in OPTIONAL_FIELDS if f.strip() in str(error) and f not in self.missing_fields), None)
+                if not field:
+                    raise
+                self.missing_fields.add(field)   # field does not exist: go on without it
         return {int(_number(b.get("id"))): read_details(b) for b in (payload or {}).get("books") or []}
 
 
@@ -314,5 +349,6 @@ def read_details(b):
         "year": int(_number(b.get("release_year"))),
         "series": str(series["series"]["name"])[:120] if series else "",
         "volume": _number(series.get("position")) if series else 0,
+        "volumes": int(_number((series["series"] or {}).get("primary_books_count"))) if series else 0,
         "born": int(_number(author.get("born_year"))),
     }

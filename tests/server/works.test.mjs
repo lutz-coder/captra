@@ -161,6 +161,13 @@ test("a missing author comes from another entry with the same title", () => {
   assert.equal(books[1].author, "", "nicht eindeutig: bleibt leer");
 });
 
+test("a title naming its Goodreads series takes an author only from entries naming the same series", () => {
+  const books = [{ title: "Himmel und Hölle (Noughts & Crosses, #1)", author: "" }];
+  assert.equal(fillMissingAuthors(books, [{ title: "Himmel und Hölle", author: "Alice Munro" }]), 0);
+  assert.equal(fillMissingAuthors(books, [{ title: "Himmel und Hölle (Noughts & Crosses, #1)", author: "Malorie Blackman" }]), 1);
+  assert.equal(books[0].author, "Malorie Blackman");
+});
+
 test("the English title from the brief links \"Der Fall Collini\" with \"The Collini Case\"", () => {
   const de = candidateKey("Der Fall Collini", "Ferdinand von Schirach");
   const en = candidateKey("The Collini Case", "Ferdinand von Schirach");

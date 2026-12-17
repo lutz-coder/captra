@@ -101,6 +101,35 @@ class Since3213(unittest.TestCase):
         self.assertEqual(rows["solo|fremd"], ("", 0), "no real series according to the lists")
         self.assertEqual(r["single"], ["solo (Verlagsreihe 7)"])
 
+    def test_single_book_series_taken_when_hardcover_counts_two_main_volumes(self):
+        d1 = fake_d1()
+        now = 1_764_633_600_000
+        for i, key in enumerate(["ancillary justice|leckie", "catch-22|heller", "the red sister|lawrence"]):
+            d1("INSERT INTO book_facts VALUES (?, '', 0, '', 0, 0, ?)", [key, now])
+            d1("INSERT INTO hardcover_books VALUES (?, ?, ?)", [key, json.dumps({"id": 41 + i}), now])
+        answers = {41: {"series": "Imperial Radch", "volume": 1, "volumes": 3}, 42: {"series": "Catch-22", "volume": 1, "volumes": 1},
+                   43: {"series": "Book of the Ancestor", "volume": 1}}
+
+        class HC:
+            asked = []
+
+            def details(self, ids):
+                self.asked.append(list(ids))
+                return {i: answers[i] for i in ids}
+        hc = HC()
+        r = lookup.fetch_series(d1, hc, now, lambda: 0, 1)
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["ancillary justice|leckie"], ("Imperial Radch", 1))
+        self.assertEqual(rows["catch-22|heller"], ("", 0), "one main volume: a single novel")
+        self.assertEqual(rows["the red sister|lawrence"], ("", 0), "no count yet")
+        self.assertEqual(hc.asked[-1], [43], "asked again only for the series without a count")
+        # a later night: Hardcover now sends the count for the book asked before
+        answers[43] = {"series": "Book of the Ancestor", "volume": 1, "volumes": 3}
+        lookup.fetch_series(d1, hc, now, lambda: 0, 1)
+        rows = {z["key"]: (z["series"], z["n"]) for z in d1("SELECT key, series, n FROM book_facts")}
+        self.assertEqual(rows["the red sister|lawrence"], ("Book of the Ancestor", 1))
+        self.assertIn("catch-22 (Catch-22 1)", r["single"])
+
     def test_hardcover_volume_beats_the_ai_for_the_same_series(self):
         d1 = fake_d1()
         now = 1_764_633_600_000
@@ -275,6 +304,22 @@ class Sources(unittest.TestCase):
         self.assertEqual(d["volume"], 1)
         self.assertEqual(d["description"], "Ein Junge & ein Zauberer.")
         self.assertEqual(len(ask_all), 2)
+
+
+    def test_details_with_series_size_and_without_when_hardcover_lacks_it(self):
+        asked = []
+
+        def run_query(q, v):
+            asked.append(q)
+            if "primary_books_count" in q and len(asked) > 1:
+                raise RuntimeError('field "primary_books_count" not found in type: "series"')
+            return {"books": [{"id": 5, "book_series": [{"position": 1, "series": {"name": "Imperial Radch", "primary_books_count": 3}}],
+                               "contributions": []}]}
+        hc = Hardcover(run_query=run_query, sleep=lambda *_: None)
+        self.assertEqual(hc.details([5])[5]["volumes"], 3)
+        d = hc.details([5])[5]   # now Hardcover does not know the field: asked again without it
+        self.assertNotIn("primary_books_count", asked[-1])
+        self.assertEqual((d["series"], d["volumes"]), ("Imperial Radch", 3))
 
 
 class KI(unittest.TestCase):
@@ -600,7 +645,7 @@ class AuthorsByTitle(unittest.TestCase):
             def ask(self, query, variables):
                 asked.append(variables["q"])
                 return search_payload({"title": "Die schönste Version", "author_names": ["Ruth-Maria Thomas"], "users_count": 9})
-        now = 1_765_000_000_000
+        now = lookup.TITLE_AUTHORS_SINCE + 1000
         out = lookup.authors_by_title(d1, FakeHc(), [{"title": "Die schönste Version"}, {"title": "Gibt es nicht"}], now)
         self.assertEqual((out["asked"], out["found"]), (2, 1))
         rows = {r["title"]: r["author"] for r in d1("SELECT title, author FROM title_authors")}
@@ -610,6 +655,34 @@ class AuthorsByTitle(unittest.TestCase):
         self.assertEqual(len(asked), 2)
         lookup.authors_by_title(d1, FakeHc(), [{"title": "Gibt es nicht"}], now + 15 * 86400000)
         self.assertEqual(asked[-1], "Gibt es nicht")
+
+    def test_series_title_takes_the_series_author_and_old_rows_are_asked_again(self):
+        from sources import author_of_series, goodreads_series
+        self.assertEqual(goodreads_series("Himmel und Hölle (Noughts & Crosses, #1)"), "Noughts & Crosses")
+        self.assertEqual(goodreads_series("Himmel und Hölle"), "")
+        both = search_payload({"name": "Noughts and Crosses", "author_name": "Malorie Blackman"},
+                              {"name": "Noughts & Crosses", "author_name": "Malorie Blackman"},
+                              {"name": "Noughts & Crosses Graphic Novels", "author_name": "Someone Else"})
+        self.assertEqual(author_of_series(both, "Noughts & Crosses"), "Malorie Blackman")
+        rival = search_payload({"name": "Crosses", "author_name": "A"}, {"name": "Crosses", "author_name": "B"})
+        self.assertEqual(author_of_series(rival, "Crosses"), "", "two series of that name: no guess")
+        d1 = fake_d1()
+        for sql in lookup.TABLES:
+            d1(sql)
+        title = "Himmel und Hölle (Noughts & Crosses, #1)"
+        d1("INSERT INTO title_authors (title, author, checked) VALUES (?, ?, ?)", [title, "Alice Munro", lookup.TITLE_AUTHORS_SINCE - 1])
+        asked = []
+
+        class FakeHc:
+            def ask(self, query, variables):
+                asked.append((query, variables["q"]))
+                if "Series" in query:
+                    return search_payload({"name": "Noughts & Crosses", "author_name": "Malorie Blackman"})
+                return search_payload({"title": "Himmel und Hölle", "author_names": ["Alice Munro"], "users_count": 50})
+        out = lookup.authors_by_title(d1, FakeHc(), [{"title": title}], lookup.TITLE_AUTHORS_SINCE + 1000)
+        self.assertEqual(asked, [(lookup.SERIES_SEARCH, "Noughts & Crosses")])
+        self.assertEqual(out["names"], [f"{title} – Malorie Blackman"])
+        self.assertEqual(d1("SELECT author FROM title_authors")[0]["author"], "Malorie Blackman")
 
 
 if __name__ == "__main__":

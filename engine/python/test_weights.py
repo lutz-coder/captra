@@ -57,8 +57,10 @@ class ChooseTest(unittest.TestCase):
         c = W.choose(hits, "today")
         self.assertEqual(c["chosen"], "lucky")
         self.assertFalse(c["used"], "won the first half by luck, lost the check")
-        c = W.choose({"today": [1, 1, 1, 1], "better": [2, 2, 2, 2]}, "today")
+        c = W.choose({"today": [1, 1, 1, 1], "better": [3, 3, 3, 3]}, "today")
         self.assertEqual((c["chosen"], c["used"]), ("better", True))
+        c = W.choose({"today": [1, 1, 1, 1], "a bit": [2, 2, 2, 2]}, "today")
+        self.assertEqual((c["chosen"], c["used"]), ("a bit", False), "two more in the check is still chance")
 
     def test_tie_keeps_today(self):
         c = W.choose({"other": [2, 2], "today": [2, 2]}, "today")
@@ -92,7 +94,7 @@ class WeightsTest(unittest.TestCase):
         self.assertEqual(w["check"]["cutoffs"], len(z["cutoffs"]))
         for part in ("favorites", "fame", "order"):
             c = w["check"][part]
-            self.assertEqual(c["used"], c["second"] > c["today_second"] and w[part if part != "favorites" else "five"] is not None)
+            self.assertEqual(c["used"], c["second"] >= c["today_second"] + W.MARGIN and w[part if part != "favorites" else "five"] is not None)
 
     def test_too_few_books_keeps_today(self):
         self.assertEqual(W.weights({"books": [], "candidates": []}), {**W.TODAY, "check": None})

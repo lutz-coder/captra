@@ -37,6 +37,14 @@ class TimeTravelTest(unittest.TestCase):
         self.assertIn("Buch-DNA nah an deinen Lieblingen", names)
         self.assertNotIn("Online-Bewertung", names)   # nothing to judge
 
+    def test_counts_first_shown_by_lane_order_and_by_estimate(self):
+        inp, _ = library()
+        z = time_travel(inp, {}, None)
+        self.assertEqual(set(z["order"]), {"lane", "estimate"})
+        self.assertEqual(len(z["order"]["lane"]), len(z["cutoffs"]))
+        # the DNA lane knows the taste axis, the estimate only the random online rating
+        self.assertGreater(sum(z["order"]["lane"]), sum(z["order"]["estimate"]))
+
     def test_says_why_it_cannot_run(self):
         inp, _ = library()
         inp["books"] = inp["books"][:30] + [dict(b, date_read="") for b in inp["books"][30:60]]

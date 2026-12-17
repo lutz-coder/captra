@@ -225,6 +225,12 @@ test("Wie wird das berechnet?: your numbers from the engine's last run", () => {
   });
   assert.equal(n.estimate, "Deine Abweichung von der Online-Bewertung: −0,18 ★ (aus 97 Büchern). Dein Ø: 3,81 ★.");
   assert.equal(n.candidates, "Kandidaten im letzten Rechenlauf: 812");
+  assert.equal(n.weights, "");
+  const weighed = formulaNumbers({ lanes: [], weights: { five: 2, saved: 0.5, fame: 0.6, order: "lane" } });
+  assert.equal(weighed.weights,
+    "Gewichte aus deiner Zeitreise: 5 ★ zählt 2,0× so viel wie 4 ★, gemerkte Bücher zählen 0,5× als Lieblinge, bei Klassikern zählt die Bekanntheit 60 %.");
+  assert.equal(weighed.order, "Reihenfolge in den Wegen: nach der Regel des Wegs (in deiner Zeitreise besser als nach Sterne-Schätzung).");
+  assert.equal(n.order, "");
   assert.deepEqual(n.lanes, ["Reihe weiterlesen: 3,0× so viele Treffer wie Zufall", "Neu erschienen: noch nicht gemessen"]);
   const mixed = formulaNumbers({ lanes: [
     { name: "Freund:innen lieben", factor: 6.1, measured: { own: 9.3, own_low: 4.1, own_high: 21, group: 3.2, weight: 0.6 } },

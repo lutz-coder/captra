@@ -345,3 +345,12 @@ test("every JavaScript file of the app, the server and the engine parses", async
     .filter(([, r]) => r.status !== 0).map(([f, r]) => `${relative(ROOT, f)}: ${(r.stderr.match(/SyntaxError.*/) || [r.stderr])[0]}`);
   assert.deepEqual(broken, []);
 });
+
+// A name used but never defined or imported (a helper renamed in one place) breaks only the card that calls it, and
+// only in the browser. ESLint's no-undef finds it in every file without running it (eslint.config.mjs).
+test("every name used in the app, the server and the engine is defined or imported", async () => {
+  const { ESLint } = await import("eslint");
+  const results = await new ESLint({ cwd: ROOT }).lintFiles(["."]);
+  const undefinedNames = results.flatMap((r) => r.messages.map((m) => `${relative(ROOT, r.filePath)}:${m.line} ${m.message}`));
+  assert.deepEqual(undefinedNames, []);
+});

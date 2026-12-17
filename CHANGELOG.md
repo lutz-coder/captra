@@ -35,6 +35,18 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - 4.22.3: no suggestion for another edition of a book you read: the same volume of the same series in another
   language ("Alla vi barn i Bullerbyn" after "Wir Kinder aus Bullerbü"), or the same German or English title by the
   same author.
+- 4.22.4: measured weights per profile (`engine/python/weights.py`), all chosen the same way: the first half of the
+  time-travel cut-off dates picks a variant, the second half checks it against today's rule, and it is used only if it
+  finds more books you later read and liked. Measured are how much a 5-star favourite counts against a 4-star one
+  (1, 1.5, 2 or 3 times), whether saved books count as favourites (not, half, fully; a book already saved on the
+  cut-off date is no hit, it stands on "Will ich lesen"), how much fame counts for classics (40, 60 or 80 %), and the
+  order inside a lane: by the lane's own rule or by the star estimate (liked books among the first six). The report
+  and "Wie wird das berechnet?" show the result.
+- 4.22.4: "Klassiker für dich" only suggests books first published at least 20 years ago, also from the classic stock
+  topics ("Moderne Klassiker seit 1990" brought books from 2018).
+- 4.22.4: "Seiten pro Tag" works again (a renamed title helper was still called by its old name). A new structure test
+  runs ESLint's `no-undef` over the app, the server and the engine, so a name that is used but never defined or
+  imported fails the tests instead of showing an error card.
 
 ## 4.21 (December 2026)
 - New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads

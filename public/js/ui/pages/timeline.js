@@ -224,7 +224,7 @@ function renderPace() {
 function renderDaily() {
   const [start, end] = currentRange();
   const now = today();
-  const rows = dailyPages(timelineBooks(), start, end && end < now ? end : end ? now : null, shortTitle);
+  const rows = dailyPages(timelineBooks(), start, end && end < now ? end : end ? now : null, shownTitle);
   show("daily-card", rows.length > 0);
   if (!rows.length) return;
   const values = rows.map((r) => r.pages);

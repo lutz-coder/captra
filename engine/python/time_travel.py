@@ -60,6 +60,7 @@ def build_shelf(inp, content):
                           "dna": (b.get("dna") or {}).get("axes"), "hc": b.get("hc") or {},
                           "pages": b.get("pages") or 0, "read_at": (read_date(b) or EARLIER) if read_at else None,
                           "stars": b.get("stars") if read_at else None, "work": b.get("work") or b.get("key"),
+                          "added": b.get("date_added") or None,   # Goodreads "date added": saved since (weights.py)
                           "klassiker": "klassiker" in ((b.get("dna") or {}).get("tags") or [])})
     own = {e["key"] for e in entries}
     for k in inp["candidates"]:
@@ -276,14 +277,16 @@ def _ranks_among(values, mask):
 FAME_WEIGHT = 0.6   # "books one should have read": how well known counts more than how close to your favourites
 
 
-def known_classic(before_books, shelf, _):
+def known_classic(before_books, shelf, _, similar=None, fame_weight=FAME_WEIGHT):
     """Classics everybody knows first (otherwise many unknown ones came first), among them the ones that fit you:
-    rank of fame 60 %, rank of similarity to your favourites 40 %. Only books tagged or listed as classics."""
+    rank of fame 60 %, rank of similarity to your favourites 40 %. Only books tagged or listed as classics.
+    similar / fame_weight: the measured weighting of a profile (weights.py), otherwise the unweighted rule."""
     mask = np.array([bool(e.get("klassiker")) for e in shelf])
-    similar = _similar_to_favorites(before_books, shelf, "dna_v")
+    if similar is None:
+        similar = _similar_to_favorites(before_books, shelf, "dna_v")
     known = _ranks_among([fame(e) for e in shelf], mask)
     close = _ranks_among(similar, mask)
-    return FAME_WEIGHT * known + (1 - FAME_WEIGHT) * close
+    return fame_weight * known + (1 - fame_weight) * close
 
 
 TREND_BONUS = 0.3   # read a lot right now (Hardcover / Open Library trending, "Neu und gelobt")
@@ -389,6 +392,7 @@ def time_travel(inp, content=None, ratings=None, friends=None):
         return skipped(inp, shelf_all)
     with_content = sum(1 for e in shelf_all if e["content"] is not None) / len(shelf_all)
     sums = {}
+    order = {"lane": [], "estimate": []}   # liked books among the first SHOWN of the lanes, by lane rule or by estimate
     for cut, day in enumerate(days):
         before_books = [e for e in shelf_all if e["read_at"] and e["read_at"] <= day]
         shelf = [e for e in shelf_all if not (e["read_at"] and e["read_at"] <= day)]
@@ -412,6 +416,8 @@ def time_travel(inp, content=None, ratings=None, friends=None):
         reason = [n for n in points if n in MIX]
         if len(reason) >= 3:
             points["Mischung aus allen"] = sum(_rank(np.nan_to_num(points[n], nan=-1e9)) for n in reason)
+        for name, hits in _first_shown(before_books, shelf, points, liked).items():
+            order[name].append(hits)
         rng = sums.setdefault("Zufall (zum Vergleich)", {"read_at": 0.0, "liked": 0.0, "suggestions": 0, "zeitpunkte": 0, "cuts": []})
         rng["read_at"] += after.mean() * n
         rng["liked"] += liked.mean() * n
@@ -437,7 +443,34 @@ def time_travel(inp, content=None, ratings=None, friends=None):
                for name, s in sums.items() if s["suggestions"]]
     methods.sort(key=lambda m: -factor(m, methods))
     return {"cutoffs": days, "suggestions": SUGGESTIONS, "shelf": len(shelf_all), "methods": methods,
-            "with_content": round(with_content, 2)}
+            "with_content": round(with_content, 2), "order": order}
+
+
+SHOWN = 6   # the books of a lane you see first without scrolling
+# the methods that are lanes in the app (lanes.py), for the order inside a lane
+LANE_METHODS = ("Buch-DNA nah an deinen Lieblingen", "Inhalt ähnlich zu deinen Lieblingen", "Autor:innen, die du magst: andere Bücher",
+                "Freund:innen lieben", "Leser:innen mochten auch", "Wie deine letzten Bücher (Phase)",
+                "Klassiker, bekannt und passend", "Neu erschienen, beliebt und passend")
+
+
+def _first_shown(before_books, shelf, points, liked):
+    """Liked books among the first SHOWN of every lane: a lane picks its SUGGESTIONS by its own rule, the app then
+    shows them in the lane's order or sorted by the star estimate (lanes.py). → {"lane": hits, "estimate": hits}"""
+    from reasons import estimator   # reasons imports this module
+    estimate = estimator(before_books)
+    out = {"lane": 0, "estimate": 0}
+    for name in LANE_METHODS:
+        p = points.get(name)
+        if p is None:
+            continue
+        valid = np.isfinite(p)
+        best = np.argsort(-np.where(valid, p, -np.inf), kind="stable")[:int(min(SUGGESTIONS, valid.sum()))]
+        if len(best) <= SHOWN:
+            continue   # all are shown either way
+        by_estimate = sorted(best, key=lambda i: -estimate(shelf[i]))
+        out["lane"] += int(liked[best[:SHOWN]].sum())
+        out["estimate"] += int(liked[by_estimate[:SHOWN]].sum())
+    return out
 
 
 def factor(m, methods):

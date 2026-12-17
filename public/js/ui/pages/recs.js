@@ -84,7 +84,7 @@ function draw() {
 function drawFormulas(data) {
   const n = formulaNumbers(data, DECIMAL);
   if (!n) { setHtml("recs-formulas", ""); return; }
-  const lines = [n.estimate, n.candidates].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join("");
+  const lines = [n.estimate, n.weights, n.order, n.candidates].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join("");
   const lanes = n.lanes.length ? `<p>Zeitreise-Faktoren:</p><ul>${n.lanes.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
   setHtml("recs-formulas", lines || lanes ? `<p><strong>Deine Zahlen</strong></p>${lines}${lanes}` : "");
 }

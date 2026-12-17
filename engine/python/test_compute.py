@@ -866,6 +866,19 @@ class EmptyProfile(unittest.TestCase):
         self.assertEqual(by_lane["new"][0]["key"], "n4", "the most read new book first")
         self.assertTrue(all(b["reason"] and not b["reason"].endswith(", ") for books in by_lane.values() for b in books))
 
+    def test_classics_are_at_least_twenty_years_old(self):
+        from lanes import lanes
+        e = inp(0)
+        e["today"] = "2026-12-17"
+        book = lambda key, year, **more: {"key": key, "work": key, "title": key, "author": f"Autor {key}", "source": "catalog",
+                                          "klassiker": True, "series_ok": True, "year": year, "dna": {"axes": [3] * 8, "tags": []},
+                                          "hc": {"rating": 4.0, "ratings": 100}, **more}
+        e["candidates"] = [book("old", 1950), book("limit", 2006), book("modern", 2018, classic=True),
+                           book("unknown-listed", None, classic=True), book("unknown-tag", None)]
+        w = lanes(e, None, [], None)
+        keys = {b["key"] for lane in w["lanes"] if lane["id"] == "klassiker" for b in lane["books"] + lane.get("more", [])}
+        self.assertEqual(keys, {"old", "limit", "unknown-listed"})
+
     def test_start_lanes_for_new_profiles(self):
         from lanes import start_lanes
         a = inp(30)

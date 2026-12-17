@@ -30,6 +30,7 @@ import numpy as np
 
 from time_travel import LIKED, FAVORITES, factor, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase
 from candidates import AXES, _earlier_volumes, _entry, _name, _previous_volume, _stars, clean_title, fresh_sequels, series_entry_check, series_fresh, series_names, shelf  # noqa: F401 (also used from here)
+from weights import TODAY, close_to_favorites
 from reasons import estimator, buttons, button_effect, author_info, reason
 from wishlist import stack, fit_check, reading_profile
 from readers import liked_by_readers, match
@@ -61,8 +62,11 @@ SPREAD = ["series", "friends", "authors", "readers", "new", "klassiker", "phase"
 
 # ------------------------------------------------------------ The lanes
 
+CLASSIC_YEARS = 20   # "Klassiker für dich": first edition at least this many years ago (year unknown: only listed classics)
 SERIES_MEAN = 3.5   # "Reihe weiterlesen": average of all volumes you read and rated in the series, from this on
 SERIES_BAD = 2      # ... unless the last volume you read got this many stars or fewer
+WEIGHTS = dict(TODAY)   # measured per profile (weights.py): 5-star weight, saved books as favourites, fame of classics
+SAVED_DNA = []          # book DNA of the books on "Will ich lesen" and saved with the button
 SERIES_CONFIRMED = None   # names (lower case) of the real series (engine/next_volumes.mjs seriesPlan), None = all
 
 
@@ -143,10 +147,18 @@ def friends_love(before_books, shelf_):
     return np.array([max(f["stars"] for f in e["friends"]) + 0.3 * len(e["friends"]) if e.get("friends") else np.nan for e in shelf_])
 
 
+def _close(before_books, shelf_):
+    """Close to your favourites in book DNA, with the profile's measured weights (weights.py) when it has any"""
+    w = WEIGHTS
+    if w["five"] == TODAY["five"] and w["saved"] == TODAY["saved"]:
+        return _similar_to_favorites(before_books, shelf_, "dna_v")
+    return close_to_favorites(before_books, shelf_, w["five"], SAVED_DNA, w["saved"])
+
+
 def fits_you(before_books, shelf_):
     if not any(v["stars"] >= FAVORITES for v in before_books):
         return None
-    p = _rank(_similar_to_favorites(before_books, shelf_, "dna_v"))
+    p = _rank(_close(before_books, shelf_))
     if any(e["content"] is not None for e in shelf_):
         mit = np.array([e["content"] is not None for e in shelf_])
         i = _rank(_similar_to_favorites(before_books, shelf_, "content"))
@@ -173,11 +185,11 @@ def _calculation(lane, before_books, shelf_, today):
     if lane == "new":   # what Hardcover/Open Library named as read a lot in the last 30 days gets a bonus (server/works.js)
         trending = {e["key"] for e in shelf_ if e.get("trending")}
         return popular_new(before_books, shelf_, None, day=today, trending=trending)
-    if lane == "klassiker":   # tag "klassiker" only for books at least 10 years old; classic stock topics always
-        year = int(today[:4])
-        listed = [bool(e.get("classic")) for e in shelf_]
-        p = known_classic(before_books, shelf_, None)
-        return np.array([w if c or (e["year"] and e["year"] <= year - 10) else np.nan for w, e, c in zip(p, shelf_, listed)])
+    if lane == "klassiker":   # only books first published at least CLASSIC_YEARS ago, also from classic stock topics
+        oldest = int(today[:4]) - CLASSIC_YEARS   # ("Moderne Klassiker seit 1990" named books from 2018)
+        p = known_classic(before_books, shelf_, None, similar=_close(before_books, shelf_), fame_weight=WEIGHTS["fame"])
+        return np.array([w if (e["year"] and e["year"] <= oldest) or (not e["year"] and e.get("classic")) else np.nan
+                         for w, e in zip(p, shelf_)])
     return None
 
 
@@ -202,7 +214,8 @@ def _core(e):
 
 def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
     """→ {wege: [{id, name, erklaerung, faktor, buecher: [{key, title, author, year, grund, sterne, quelle}]}], knoepfe}"""
-    global AXES, SERIES_CONFIRMED
+    global AXES, SERIES_CONFIRMED, WEIGHTS, SAVED_DNA
+    WEIGHTS = {**TODAY, **{k: v for k, v in ((time_travel or {}).get("weights") or {}).items() if k in TODAY}}
     AXES = len(inp.get("axes") or []) or AXES
     today = inp.get("today") or date.today().isoformat()
     confirmed = inp.get("series_confirmed")
@@ -224,6 +237,7 @@ def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
     # the wish list books with friends and the volume before (for its groups by reason, wishlist.stack)
     wish_entries = {e["work"]: e for e in candidates}
     next_volumes += [{"title": e["title"], "why": "von dir ausgeblendet"} for e in candidates if e["source"] == "series" and e["key"] in lane_keys]
+    SAVED_DNA = [e["dna_v"] for e in candidates if e["source"] == "tbr" and e["dna_v"] is not None] + list(saved)
     candidates = [e for e in candidates if e["key"] not in lane_keys and e["source"] not in ("tbr", "spotify")]
     authors = author_info(before_books)
     last = [v for v in sorted(before_books, key=lambda v: v["read_at"]) if v["dna_v"] is not None][-3:]
@@ -252,7 +266,10 @@ def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
                      and _volume(shelf_[i]) not in used][:SELECTION]
         for e in selection:
             e["_stars"] = estimate(e) + button_effect(e, never, saved)
-        selection.sort(key=lambda e: -e["_stars"])
+        if WEIGHTS["order"] == "lane":   # measured better for this profile (weights.py): the lane's own order,
+            selection.sort(key=lambda e: button_effect(e, never, saved) < 0)   # near "Nicht für mich" last
+        else:
+            selection.sort(key=lambda e: -e["_stars"])
         books, author_count = [], {}
         entry = lambda e: {"key": e["key"], "work": e["work"], "title": e["title"], "author": e["author"], "year": e["year"] or None,
                              "reason": reason(lane, e, before_books, authors, last), "stars": round(e["_stars"], 2),
@@ -322,6 +339,7 @@ def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
     result.sort(key=lambda w: (-(w["factor"] if w["factor"] is not None else 0), order.index(w["id"])))
     return {"lanes": result, "candidates": len(candidates),
             "estimate": estimate.numbers,   # deviation, average, books with online rating (shown in the app)
+            "weights": {k: WEIGHTS[k] for k in TODAY},   # measured weights in use (weights.py, shown in the app)
             "buttons": {"aus": len(lane_keys), "nicht_fuer_mich": len(never), "saved": len(saved)},
             "series_names": series_names_off,   # this many entries were only the name of a series
             "series_names_titles": series_names_titles,   # which ones (for the report)

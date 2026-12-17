@@ -28,6 +28,7 @@ from analysis import LIKED, analyze, choose_by_order  # noqa: E402
 from content import WITHOUT_TEXT, fetch as fetch_content  # noqa: E402
 import lane_mix  # noqa: E402
 from time_travel import factor, friends_list, time_travel  # noqa: E402
+from weights import weights  # noqa: E402
 from patterns import buttons, mood, tempo  # noqa: E402
 from spotify import check_saved as spotify_check, apply as spotify_apply  # noqa: E402
 from lanes import report as lanes_report, save as save_lanes, lanes as compute_lanes, start_lanes, START_PROFILE, PER_LANE  # noqa: E402
@@ -285,6 +286,30 @@ def time_travel_report(z):
                    "Inhalts-Fingerabdruck; den haben alle deine Bücher, aber nur ein Teil des Pools, sonst wäre sie zu gut)."]
     if z.get("with_content", 1) < 0.6:
         rows += ["", f"„Inhalt ähnlich“ fehlt noch: erst {percent_text(z['with_content'])} der Bücher haben einen Fingerabdruck."]
+    return rows + [""] + weights_report(z.get("weights"))
+
+
+def weights_report(w):
+    """What the measured weights found (weights.py): chosen on the first half of the cut-off dates, checked on the second"""
+    check = (w or {}).get("check")
+    if not check:
+        return []
+    num = lambda x: f"{x:g}".replace(".", ",")
+    rows = ["**Gemessene Gewichte** (erste Hälfte der Stichtage wählt, zweite prüft; Treffer = später gelesen und gemocht):", ""]
+    f = check.get("favorites")
+    if f:
+        rows.append(f"- Lieblinge: 5 ★ zählt {num(f['five'])}×, gemerkte Bücher zählen {num(f['saved'])}× · "
+                    f"Prüfung {f['second']} gegen heute {f['today_second']} Treffer → "
+                    + ("übernommen" if f["used"] else "bleibt wie bisher (5 ★ 1×, gemerkt 0×)"))
+    c = check.get("fame")
+    if c:
+        rows.append(f"- Klassiker: Bekanntheit zählt {num(round(c['fame'] * 100))} % · Prüfung {c['second']} gegen heute "
+                    f"{c['today_second']} Treffer → " + ("übernommen" if c["used"] else "bleibt bei 60 %"))
+    o = check.get("order")
+    if o:
+        rows.append(f"- Reihenfolge in den Wegen: {'nach der Regel des Wegs' if o['order'] == 'lane' else 'nach Sterne-Schätzung'} · "
+                    f"Prüfung {o['second']} gegen heute {o['today_second']} Treffer unter den ersten 6 → "
+                    + ("übernommen" if o["used"] else "bleibt nach Sterne-Schätzung"))
     return rows + [""]
 
 
@@ -424,6 +449,9 @@ def main(folder):
         people_of[inp["profile"]] = (people, people_info)
         try:
             tests[inp["profile"]] = time_travel(inp, content, people, friends_of(inp))
+            if "error" not in tests[inp["profile"]]:
+                # measured weights for "close to your favourites" and the classics (weights.py), used in the lanes
+                tests[inp["profile"]]["weights"] = weights(inp, content, tests[inp["profile"]].get("order"))
         except Exception as error:
             tests[inp["profile"]] = {"error": f"{type(error).__name__}: {error}"[:300]}
     try:

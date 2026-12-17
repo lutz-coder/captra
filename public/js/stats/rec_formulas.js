@@ -20,5 +20,12 @@ export function formulaNumbers(data, decimal = ",") {
     if (m.weight >= 1) return `${head} (deine Messung, 90 %: ${range}; andere Profile zum Vergleich ${number(m.group, 1, decimal)}×)`;
     return `${head} (deine Messung ${number(m.own, 1, decimal)}×, 90 %: ${range}; andere Profile ${number(m.group, 1, decimal)}×; deine Messung zählt ${Math.round(m.weight * 100)} %)`;
   });
-  return { estimate, candidates: data.candidates ? `Kandidaten im letzten Rechenlauf: ${data.candidates}` : "", lanes };
+  const w = data.weights;   // measured per profile in the time-travel test (engine/python/weights.py)
+  const weights = w
+    ? `Gewichte aus deiner Zeitreise: 5 ★ zählt ${number(w.five, 1, decimal)}× so viel wie 4 ★, gemerkte Bücher zählen ${number(w.saved, 1, decimal)}× als Lieblinge, bei Klassikern zählt die Bekanntheit ${Math.round(w.fame * 100)} %.`
+    : "";
+  const order = w && w.order === "lane"
+    ? "Reihenfolge in den Wegen: nach der Regel des Wegs (in deiner Zeitreise besser als nach Sterne-Schätzung)."
+    : w ? "Reihenfolge in den Wegen: nach Sterne-Schätzung." : "";
+  return { estimate, weights, order, candidates: data.candidates ? `Kandidaten im letzten Rechenlauf: ${data.candidates}` : "", lanes };
 }

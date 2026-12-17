@@ -17,7 +17,7 @@
 //   Freund:innen: who of the other profiles knows the book (ui/friends.js)
 //   Dein Lesen: when, how long, pages a day compared with your other books
 //   series, more by the author, what the book is like (book DNA)
-//   folded at the bottom: book or audiobook, language, countries for the world map (rarely changed)
+//   folded at the bottom: book or audiobook, language, author gender, countries for the world map (rarely changed)
 // Also for books not in your export (suggestions, search, friends' books; addOtherBooks()):
 // then there is short info, the blurb and "Bei dir" to add it.
 
@@ -44,6 +44,7 @@ import * as dnaData from "./dna.js";
 import { el, esc, num, on, setHtml } from "./dom.js";
 import * as friendData from "./friends.js";
 import * as places from "./places.js";
+import { authorGenderChoice, saveAuthorGender } from "./author_gender_choice.js";
 import { currentBooks } from "./forecasts.js";
 import { openProgress } from "./progress_sheet.js";
 import { avatarHtml } from "./profiles.js";
@@ -390,16 +391,16 @@ function dnaHtml(book) {
   return `<section class="bp-section"><h3>So ist das Buch</h3><div class="bp-chips bp-tags">${tags.map((t) => `<span class="bp-chip">${esc(TAG_NAMES[t])}</span>`).join("")}</div></section>`;
 }
 
-// ------------------------------------------------------------ folded: book/audiobook, language, map
+// ------------------------------------------------------------ folded: book/audiobook, language, author, map
 
 function detailsHtml(book) {
   const map = isRead(book) ? placesHtml(book) : "";
   return '<details class="bp-section bp-details"><summary>Details bearbeiten</summary>'
-    + `<p class="note">Buch oder Hörbuch, Sprache${map ? " und Länder für die Weltkarte" : ""}. Meist erkennt die App das selbst.</p>`
+    + `<p class="note">Buch oder Hörbuch, Sprache, Autor:in${map ? " und Länder für die Weltkarte" : ""}. Meist erkennt die App das selbst.</p>`
     + choicesHtml(book) + map + "</details>";
 }
 
-// Switches book/audiobook and German/English
+// Switches book/audiobook, German/English and the author's gender
 function choicesHtml(book) {
   const form = formatOf(book, settings.formats);
   const lang = languageInfo(book, settings.languages, state.books);
@@ -408,6 +409,7 @@ function choicesHtml(book) {
   return '<div class="bp-choices">'
     + `<div class="bp-choice"><span>Buch oder Hörbuch</span><div class="segmented">${button("format", "book", "Buch", form === "book")}${button("format", "audio", "Hörbuch", form === "audio")}</div></div>`
     + `<div class="bp-choice"><span>Sprache <small>${esc(langNote)}</small></span><div class="segmented">${Object.entries(LANGUAGES).map(([key, label]) => button("lang", key, label, lang.lang === key)).join("")}</div></div>`
+    + authorGenderChoice(book)
     + bookSpotifyChoice(book)
     + "</div>";
 }
@@ -505,6 +507,7 @@ export function setup() {
     openProgress(button.dataset.bpProgress);
   });
   on("change", "#book-popup [data-bp-place]", savePlace);
+  on("change", "#book-popup [data-bp-gender]", (event, select) => { if (saveAuthorGender(find(openId), select.value)) changed(); });
   on("click", "#book-popup [data-bp-more]", (event, button) => {
     button.previousElementSibling?.classList.remove("folded");
     button.remove();

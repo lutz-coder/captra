@@ -13,7 +13,7 @@ export const LOCAL_ONLY = [CURRENT_KEY, META_KEY];                // stays on th
 // synced. Before 4.15.1 the "lesestatistik_…" ones were synced by mistake (every device uploaded its whole cache).
 export const DEVICE_CACHES = ["lesestatistik_dna_v2", "lesestatistik_dna_v2_at", "lesestatistik_facts", "lesestatistik_places",
   "lesestatistik_review_notes", "lesestatistik_series_volumes", "captra_works", "captra_titles", "captra_goodreads_updates",
-  "captra_friends_live"];
+  "captra_friends_live", "captra_author_genders"];
 
 // Is this localStorage entry synced with the server?
 export function synced(key) {

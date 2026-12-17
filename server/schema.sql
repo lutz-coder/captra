@@ -136,6 +136,14 @@ CREATE TABLE IF NOT EXISTS author_countries (
   checked INTEGER NOT NULL
 );
 
+-- Gender of an author according to Wikidata (server/author_genders.js, /api/genders).
+-- gender: 'w', 'm', 'd' (other than woman/man), 'x' (group with members of different genders), '' = not found.
+CREATE TABLE IF NOT EXISTS author_genders (
+  key     TEXT    PRIMARY KEY,   -- Name, vereinfacht
+  gender  TEXT    NOT NULL,
+  checked INTEGER NOT NULL
+);
+
 -- Per book: origin (Wikidata, otherwise AI) and setting (AI).
 -- setting: countries with commas ("IE,GB"), '' = no real place, '?' = AI was not reachable.
 CREATE TABLE IF NOT EXISTS book_places (

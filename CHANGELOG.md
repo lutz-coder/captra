@@ -3,6 +3,10 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.27 (December 2026)
+- **Added:** Discover → "Geschlecht": books by women, men, non-binary authors and mixed author teams (shared pen
+  names), as share, comparison table and per month. Looked up once per author on Wikidata; set by hand in the book window.
+
 ## 4.26 (December 2026)
 - **Added:** Settings → Profil → "Deine Passkeys": add, name and remove passkeys for the signed-in account.
 - **Added:** report section "Treffer oder Reinfall": predicts favourites (≥ 4.5 ★) and misses (≤ 3 ★) directly.

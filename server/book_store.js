@@ -8,6 +8,7 @@ export const STORE_TABLES = {
   hardcover_books: { columns: ["key", "data", "checked"], about: "Durchschnittswerte von Hardcover" },
   book_places: { columns: ["key", "author_country", "setting", "checked"], about: "Herkunft und Handlungsort für die Karte" },
   author_countries: { columns: ["key", "country", "checked"], about: "Herkunftsland der Autor:innen" },
+  author_genders: { columns: ["key", "gender", "checked"], about: "Geschlecht der Autor:innen laut Wikidata (w, m, d, x = gemischt)" },
   book_texts: { columns: ["key", "text", "year", "pages", "checked"], about: "Klappentexte, Erscheinungsjahr, Seiten" },
   book_lookup: { columns: ["key", "pages", "author", "year", "checked"], about: "Seitenzahl, Autor:in und Jahr für Bücher ohne Export (ab 3.10)" },
   book_facts: { columns: ["key", "original", "year", "born", "series", "n", "checked"], about: "Originaltitel, Erstveröffentlichung, Geburtsjahr der Autor:in, Reihe und Band, von der KI nachgefragt (ab 3.12.4)" },

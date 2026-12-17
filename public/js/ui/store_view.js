@@ -12,6 +12,7 @@ const TABLE_NAMES = {
   hardcover_books: "Hardcover",
   book_places: "Orte",
   author_countries: "Autor:innen-Länder",
+  author_genders: "Autor:innen-Geschlecht",
   book_texts: "Klappentexte",
   book_lookup: "Seitenzahlen",
   book_facts: "Originaltitel, Erstausgabe und Reihen",
@@ -22,7 +23,7 @@ const TABLE_NAMES = {
 const COLUMN_NAMES = {
   key: "Schlüssel", id: "Buch-Id", dna: "DNA", data: "Daten", title: "Titel", author: "Autor:in", year: "Jahr",
   pages: "Seiten", langs: "Sprachen", source: "Woher", added: "Dazugekommen", checked: "Zuletzt geprüft",
-  author_country: "Herkunft", series: "Reihe", n: "Band", original: "Originaltitel", setting: "Handlungsort", country: "Land", text: "Text", url: "Adresse",
+  author_country: "Herkunft", series: "Reihe", n: "Band", original: "Originaltitel", setting: "Handlungsort", country: "Land", gender: "Geschlecht", text: "Text", url: "Adresse",
 };
 
 let counts = null;      // {book_dna: {count, about}, …}

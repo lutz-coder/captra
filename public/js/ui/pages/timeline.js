@@ -1,30 +1,62 @@
 // Page "Verlauf": books/pages per period, pages per day, reading duration,
-// the comparison book/audiobook and the comparison of languages.
+// the comparison book/audiobook, the comparison of languages and the gender of the authors.
 // At the very bottom: "Deine Bücher einordnen".
 
 import { shownTitle } from "../titles.js";
 import { MONTHS, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
 import { formatCounts, formatOf, formatReport, relevantBooks } from "../../stats/formats.js";
 import { LANGUAGES, languageCounts, languageOf, languageReport } from "../../stats/languages.js";
+import { GENDERS, genderOf } from "../../stats/genders.js";
+import * as genders from "../genders.js";
+import { renderGenderCard } from "./genders_card.js";
 import { durations } from "../../stats/gdpr.js";
 import { dailyPages, movingAverage, paceWindows } from "../../stats/pace.js";
-import { cumulative, dailyTotals, readOverTime, splitOverTime, splitOverTimeBy, titlesOverTime } from "../../stats/timeline.js";
+import { cumulative, dailyTotals, readOverTime, splitOverTimeBy, titlesOverTime } from "../../stats/timeline.js";
 import { barChart, stackedBarChart } from "../charts/bars.js";
 import { booksAndPagesChart, dailyChart, splitTotalsChart } from "../charts/lines.js";
 import { readYears } from "../../stats/common.js";
 import { barsHtml, el, esc, num, on, setHtml, setText, show, stars } from "../dom.js";
 import { pageHistogram } from "../../stats/shelf_stats.js";
 import { renderHighlights } from "../highlights.js";
-import { register, safely } from "../router.js";
+import { register, renderCurrentPage, safely } from "../router.js";
 import { currentRange, filteredReadBooks, rangeNote, settings, state } from "../state.js";
-import { DECIMAL, LANG } from "../../i18n.js";
+import { DECIMAL, LANG, t } from "../../i18n.js";
 
-// The pages "Buch & Hörbuch" and "Sprachen" (tiles on Entdecken) are views of this page.
+// The pages "Buch & Hörbuch", "Sprachen" and "Geschlecht" (tiles on Entdecken) are views of this page.
 // There the split is fixed. Verlauf itself always shows everything together (settings.by_format no longer counts).
 function formatMode() {
   if (state.view === "formats") return "split";
   if (state.view === "language") return "language";
+  if (state.view === "gender") return "gender";
   return "all";
+}
+
+// The parts of a split view: which group a book belongs to and [id, label, colour] per group
+// (first colour follows books/pages, "open" last and only shown when there are any)
+function splitSpec(mode, metric) {
+  const first = metric === "pages" ? "--c-pages" : "--c-books";
+  if (mode === "split") {
+    return { groupOf: (b) => formatOf(b, settings.formats),
+      groups: [["book", "gelesen", first], ["audio", "gehört", "--c-audio"], ["open", "noch offen", "--muted"]] };
+  }
+  if (mode === "language") {
+    return { groupOf: (b) => languageOf(b, settings.languages, state.books),
+      groups: [["de", LANGUAGES.de, first], ["en", LANGUAGES.en, "--c-en"], ["open", "nicht erkannt", "--muted"]] };
+  }
+  if (mode === "gender") {
+    return { groupOf: (b) => genderOf(b, settings.author_genders, genders.known()),
+      groups: [["w", GENDERS.w, "--c-pace"], ["m", GENDERS.m, "--c-en"], ["d", GENDERS.d, "--c-stars"],
+        ["x", GENDERS.x, "--c-map"], ["open", "offen", "--muted"]],
+      // for the sum in the heading ("120 von Frauen" instead of "120 Frau")
+      totals: { w: "von Frauen", m: "von Männern", d: "von diversen Autor:innen", x: "von gemischten Teams", open: "offen" } };
+  }
+  return null;
+}
+
+// Groups that always show (book/audiobook and the languages: both; genders: only those with books)
+function shownGroup(mode, id, total) {
+  if (id === "open") return total > 0;
+  return mode !== "gender" || total > 0;
 }
 
 // Verlauf always shows all books in the period; the split views are the pages "Buch & Hörbuch" and "Sprachen".
@@ -42,6 +74,7 @@ register("timeline", () => {
   safely("Lesedauer", renderDurations, el("duration-card"));
   safely("Seitenzahlen", renderPageHistogram, el("page-hist-card"));
   safely("Gelesen und gehört", renderFormats, el("formats-card"));
+  safely("Geschlecht", renderGender, el("gender-card"));
   safely("Highlights", () => {
     const [, end] = currentRange();
     const past = Boolean(end && end < today());   // past period → no "Dieser Monat"
@@ -74,23 +107,13 @@ function renderChart() {
   // tapping a bar also shows numbers: books, of those read/listened, pages
   const facts = monthFacts(books, unit, metric);
   const look = { details: titles, pxPerBar: PX_PER_BAR[unit], color, facts };
-  if (formatMode() === "split") {
-    const split = splitOverTime(books, settings.formats, metric, unit).map(([, counts]) => counts);
-    const series = [
-      { name: "gelesen", values: split.map((c) => c.book), color },   // orange for pages
-      { name: "gehört", values: split.map((c) => c.audio), color: "--c-audio" },
-    ];
-    if (split.some((c) => c.open)) series.push({ name: "noch offen", values: split.map((c) => c.open), color: "--muted" });
-    stackedBarChart("chart-per-month", labels, series, name, look);
-  } else if (formatMode() === "language") {
-    // German and English stacked
-    const langOf = (b) => languageOf(b, settings.languages, state.books);
-    const split = splitOverTimeBy(books, langOf, ["de", "en", "open"], metric, unit).map(([, counts]) => counts);
-    const series = [
-      { name: LANGUAGES.de, values: split.map((c) => c.de), color },
-      { name: LANGUAGES.en, values: split.map((c) => c.en), color: "--c-en" },   // its own colour (3EB3C2)
-    ];
-    if (split.some((c) => c.open)) series.push({ name: "nicht erkannt", values: split.map((c) => c.open), color: "--muted" });
+  const spec = splitSpec(formatMode(), metric);
+  if (spec) {
+    // the parts stacked (read/listened, German/English, the genders)
+    const split = splitOverTimeBy(books, spec.groupOf, spec.groups.map(([id]) => id), metric, unit).map(([, counts]) => counts);
+    const series = spec.groups
+      .filter(([id]) => shownGroup(formatMode(), id, split.reduce((sum, c) => sum + c[id], 0)))
+      .map(([id, label, groupColor]) => ({ name: label, values: split.map((c) => c[id]), color: groupColor }));
     stackedBarChart("chart-per-month", labels, series, name, look);
   } else {
     barChart("chart-per-month", labels, values, name, look);
@@ -115,17 +138,15 @@ function renderChart() {
     pxPerDay: (7 * PX_PER_BAR[unit]) / 30.4,
   };
   const mode = formatMode();
-  if (mode === "split" || mode === "language") {
-    // On "Buch & Hörbuch" or "Sprachen" Insgesamt shows the two parts against each other,
+  if (spec) {
+    // On the split views Insgesamt shows the parts against each other,
     // summed up, in books or pages (switch at the top). Otherwise it would only repeat Verlauf.
-    const groupOf = mode === "split" ? (b) => formatOf(b, settings.formats) : (b) => languageOf(b, settings.languages, state.books);
-    const groups = mode === "split"
-      ? [["book", "gelesen", metric === "pages" ? "--c-pages" : "--c-books"], ["audio", "gehört", "--c-audio"], ["open", "noch offen", "--muted"]]
-      : [["de", LANGUAGES.de, metric === "pages" ? "--c-pages" : "--c-books"], ["en", LANGUAGES.en, "--c-en"], ["open", "nicht erkannt", "--muted"]];
-    const series = groups.map(([id, label, color]) => ({ name: label, color, values: totalsOn(daily.days, books.filter((b) => groupOf(b) === id), metric) }))
-      .filter((sr, i) => i < 2 || sr.values[sr.values.length - 1] > 0);   // "offen" only if there are any
+    const series = spec.groups.map(([id, label, color]) => ({ id, name: label, color, values: totalsOn(daily.days, books.filter((b) => spec.groupOf(b) === id), metric) }))
+      .filter((sr) => shownGroup(mode, sr.id, sr.values.length ? sr.values[sr.values.length - 1] : 0));
     splitTotalsChart("chart-cumulative", daily.days, series, name, look2);
-    const parts = series.filter((sr) => sr.values.length).map((sr) => `${num(sr.values[sr.values.length - 1])} ${sr.name}`);
+    const parts = series.filter((sr) => sr.values.length)
+      .map((sr) => `${num(sr.values[sr.values.length - 1])} ${spec.totals ? spec.totals[sr.id] : sr.name}`)
+      .map((part) => (spec.totals ? t(part) : part));   // each part on its own: the list varies with the groups
     setText("timeline-cumulative-title", `${name} insgesamt: ${parts.join(", ")}`);
   } else {
     booksAndPagesChart("chart-cumulative", daily.days, daily.books, daily.pages, look2);
@@ -133,7 +154,7 @@ function renderChart() {
   setText("timeline-per-month-title", `${name} pro ${TIME_UNIT_NAMES[unit]}`);
   renderHero(rows, name);
   const sum = (list) => num(list.reduce((a, b) => a + b, 0));
-  if (mode !== "split" && mode !== "language") setText("timeline-cumulative-title", `Insgesamt: ${sum(bookCounts)} Bücher, ${sum(pageCounts)} Seiten`);
+  if (!spec) setText("timeline-cumulative-title", `Insgesamt: ${sum(bookCounts)} Bücher, ${sum(pageCounts)} Seiten`);
   setText("timeline-note", rangeNote());
   el("timeline-empty").hidden = rows.length > 0;
 }
@@ -198,15 +219,14 @@ function monthFacts(books, unit, metric = "books") {
   const mode = formatMode();
   const per = metric === "pages" ? "pages" : "books";
   const pages = readOverTime(books, "pages", unit);
-  let parts = null;
-  if (mode === "split") {
-    parts = splitOverTime(books, settings.formats, per, unit).map(([, c]) => [["gelesen", c.book], ["gehört", c.audio], ["noch offen", c.open]]);
-  } else if (mode === "language") {
-    const langOf = (b) => languageOf(b, settings.languages, state.books);
-    parts = splitOverTimeBy(books, langOf, ["de", "en", "open"], per, unit).map(([, c]) => [[LANGUAGES.de, c.de], [LANGUAGES.en, c.en], ["nicht erkannt", c.open]]);
-  }
+  const spec = splitSpec(mode, per);
+  const parts = spec
+    ? splitOverTimeBy(books, spec.groupOf, spec.groups.map(([id]) => id), per, unit)
+      .map(([, c]) => spec.groups.map(([id, label]) => [id, label, c[id]]))
+    : null;
   return pages.map(([, p], i) => {
-    const list = parts ? parts[i].filter(([name, n], k) => k < 2 || n) : [];   // "offen" only if there are any
+    // book/audiobook and languages: both parts always; genders and "offen" only if there are any
+    const list = parts ? parts[i].filter(([id, , n]) => n || (mode !== "gender" && id !== "open")).map(([, label, n]) => [label, n]) : [];
     list.push([parts && per === "pages" ? "Seiten insgesamt" : "Seiten", p]);
     return list;
   });
@@ -264,6 +284,17 @@ function renderFormats() {
   show("formats-card", mode === "split" || mode === "language");
   if (mode === "split") renderFormatReport();
   else if (mode === "language") renderLanguageReport();
+}
+
+// View "Geschlecht": look up the authors of all read books once (Wikidata), then the card
+function renderGender() {
+  const shown = formatMode() === "gender";
+  show("gender-card", shown);
+  if (!shown) return;
+  genders.load(relevantBooks(state.books), () => {
+    if (state.page === "timeline" && formatMode() === "gender") renderCurrentPage();
+  });
+  renderGenderCard(filteredReadBooks(), settings.author_genders, genders.known(), { loading: genders.isLoading() });
 }
 
 const cell = (value, fmt = num) => (value !== null && value !== undefined ? fmt(value) : "–");

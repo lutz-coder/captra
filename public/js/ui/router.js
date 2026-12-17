@@ -17,7 +17,7 @@ const renderers = new Map();
 // Title per view; "main" is the view when none is given.
 export const VIEWS = {
   overview: { main: "Übersicht", goal: "Leseziel" },
-  timeline: { main: "Verlauf", tempo: "Tempo", formats: "Buch & Hörbuch", language: "Sprachen" },   // Tempo
+  timeline: { main: "Verlauf", tempo: "Tempo", formats: "Buch & Hörbuch", language: "Sprachen", gender: "Geschlecht" },   // Tempo
   published: { main: "Erscheinungsjahr", places: "Herkunft & Orte" },
   authors: { main: "Autor:innen", strict: "Strenge-Meter", genres: "Genres & Stimmungen", series: "Reihen" },   // genres, series
   recs: { main: "Vorschläge", profile: "Lese-Profil" },

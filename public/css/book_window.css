@@ -137,7 +137,7 @@
 .bp-place > span { color: var(--muted); }
 .bp-place small { display: block; font-size: .78rem; }
 .bp-place-selects { display: flex; flex-direction: column; gap: .4rem; align-items: flex-end; min-width: 0; }
-.bp-place select { max-width: min(20rem, 100%); font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.bp-place select, .bp-choice select { max-width: min(20rem, 100%); font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 
 /* small progress sheet (ui/progress_sheet.js) */
 .progress-sheet { width: min(440px, calc(100% - 2rem)); }

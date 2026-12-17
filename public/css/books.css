@@ -154,5 +154,8 @@ q.review.open { -webkit-line-clamp: unset; display: block; }
 .fs-facts li::before { content: "·"; color: var(--accent-text); font-weight: 700; margin-right: .5rem; }
 
 #formats-card .fs-compare { margin: 1rem 0; }
+#gender-card .fs-compare { margin: 1rem 0; }
+.gs-split-text span:not(.muted) { font-weight: 600; }
+.gs-split-text span:not(.muted)::before { content: ""; display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--dot); margin-right: .35rem; }
 
 .back-link { display: inline-block; margin-bottom: .5rem; font-size: .9rem; text-decoration: none; }

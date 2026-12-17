@@ -68,6 +68,7 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   places: {},            // countries you set yourself: {Book Id: {author: "DE", setting: ["IE"]}} (stats/places.js)
   map_kind: "author",    // map on "Erschienen": "author" (origin) or "setting"
   languages: {},         // language when you set it yourself: {Book Id: "de" | "en"} (otherwise automatic, stats/languages.js)
+  author_genders: {},    // gender of an author when you set it yourself: {"Name": "w" | "m" | "d" | "x"} (otherwise Wikidata, stats/genders.js)
   // suggestions (ui/pages/recs.js)
   rec_moods: [],         // chosen moods, e.g. ["leicht", "feministisch"] (no longer used)
   rec_avoid: [],         // content warnings (from Hardcover) for which a book is not suggested

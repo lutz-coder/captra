@@ -3,6 +3,17 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.23 (December 2026)
+- New report-only test "Deine Kriterien" (`engine/python/criteria.py`): what decides between 3.5 and 5 stars is rarely
+  in the book DNA, so the AI rates each book on six reading criteria, from bad (1) to good (5): pull ("Sog"),
+  characters with depth and development, substance beyond suspense, whether it takes you further, its stance, and
+  whether it has a voice of its own. First the rated books of the largest profile, 200 a night, Gemini only; the
+  answers belong to the book (table `choice_test`, key `crit:`), so other profiles can use them later.
+- The test predicts the stars in reading order, each time learned only from the books before: from the online rating
+  alone (today's estimate), from the online rating plus the criteria and from the criteria alone. The report shows
+  the error, the rank correlation, the weight of each criterion and a few books to check the ratings against. Only if
+  the criteria clearly win will the stock get them and the suggestions use them.
+
 ## 4.22 (December 2026)
 - The order of the lanes no longer rests on your own time-travel test alone. Every lane gets three numbers
   (`engine/python/lane_mix.py`): your own value with a 90 % range from its number of hits, the value of the other

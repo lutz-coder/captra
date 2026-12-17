@@ -31,7 +31,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   } catch { /* offline */ }
   if (!info.valid) {
     document.getElementById("invite-title").textContent = "Link abgelaufen";
-    document.getElementById("invite-text").textContent = "Diese Einladung gilt nicht (mehr). Jede Einladung funktioniert einmal und sieben Tage lang. Frag nach einer neuen.";
+    document.getElementById("invite-text").textContent = "Dieser Link gilt nicht (mehr). Jeder Link funktioniert nur einmal und nur eine Zeit lang. Frag nach einem neuen oder mach dir in captra unter Einstellungen → Profil einen neuen.";
     return;
   }
   document.getElementById("invite-title").textContent = info.name ? `Hallo ${info.name}!` : "Willkommen!";

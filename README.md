@@ -170,7 +170,7 @@ captra/
 │   ├── js/ui/charts/         charts (Chart.js) and the world map (SVG)
 │   ├── js/login/             login and invite pages
 │   ├── sw.js                 service worker: offline and fast start (lists every app file)
-│   └── vendor/               Chart.js
+│   └── vendor/               Chart.js, SimpleWebAuthn, QR code generator
 ├── functions/api/          one file per address (functions/api/books/import.js → /api/books/import)
 │   ├── _middleware.js        login, roles, Origin check, demo database
 │   ├── auth/[[path]].js      Better Auth (/api/auth/…)

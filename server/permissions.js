@@ -13,7 +13,7 @@ const ADMIN_PATHS = [/^\/api\/admin(\/|$)/];
 const NO_DEMO_POSTS = [
   "/api/ai", "/api/dna", "/api/places", "/api/review_tone", "/api/series", "/api/series_sizes",
   "/api/recs/pool", "/api/recs/people", "/api/recs/hardcover", "/api/engine", "/api/spotify", "/api/goodreads",
-  "/api/wishes",   // strangers in the demo would fill the Discord channel
+  "/api/wishes", "/api/device",   // device: the demo has no passkeys; wishes: strangers in the demo would fill the Discord channel
 ];
 
 export const PROFILES_KEY = "lesestatistik_profiles";

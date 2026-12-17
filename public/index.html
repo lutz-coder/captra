@@ -987,12 +987,29 @@
           <!-- the passkeys of the account you are logged in with (ui/passkeys_page.js) -->
           <div class="card downloads no-demo">
             <h2>Deine Passkeys</h2>
-            <p class="card-sub">Ein weiterer Passkey für ein zweites Gerät oder einen Sicherheitsschlüssel. Er gehört zu dem Konto, mit dem du gerade angemeldet bist.</p>
             <ul id="passkey-list" class="access-list"></ul>
+            <h3>Neues Gerät hinzufügen</h3>
+            <p class="card-sub">Für ein weiteres Handy, Tablet oder einen Computer: Hier entsteht ein QR-Code. Scan ihn mit dem neuen Gerät (oder schick dir den Link), dort einen Passkey anlegen, fertig. Der Link gilt einmal und 15 Minuten.</p>
             <div class="profile-actions">
-              <label class="field"><span>Name (optional)</span><input id="passkey-name" type="text" maxlength="40" placeholder="z. B. iPad"></label>
-              <button id="passkey-add" class="pill">Weiteren Passkey hinzufügen</button>
+              <button id="device-link" class="pill primary">QR-Code für neues Gerät</button>
             </div>
+            <div id="device-result" class="device-result" hidden>
+              <div id="device-qr" class="device-qr" role="img" aria-label="QR-Code"></div>
+              <div class="invite-result">
+                <input id="device-url" class="text-input" type="text" readonly>
+                <button id="device-copy" class="pill">Kopieren</button>
+                <button id="device-share" class="pill" hidden>Teilen</button>
+              </div>
+              <p id="device-expires" class="note"></p>
+            </div>
+            <details class="explain">
+              <summary>Auf diesem Gerät einen weiteren Passkey anlegen</summary>
+              <p class="card-sub">Etwa für einen Sicherheitsschlüssel oder einen zweiten Passwort-Manager auf diesem Gerät.</p>
+              <div class="profile-actions">
+                <label class="field"><span>Name (optional)</span><input id="passkey-name" type="text" maxlength="40" placeholder="z. B. YubiKey"></label>
+                <button id="passkey-add" class="pill">Weiteren Passkey hinzufügen</button>
+              </div>
+            </details>
             <p id="passkey-status" class="note"></p>
           </div>
         </div>

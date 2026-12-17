@@ -12,3 +12,12 @@ test("passkey list: the last passkey cannot be removed, dates and kinds in words
   assert.equal((two.match(/data-passkey-remove/g) || []).length, 2);
   assert.match(two, /nur auf einem Gerät/);
 });
+
+test("new device: the link becomes a scalable QR code, with nothing loaded from the network", async () => {
+  const { qrSvg } = await import("../../public/js/ui/passkeys_page.js");
+  const { default: qrcode } = await import("../../public/vendor/qrcode.js");
+  const svg = qrSvg(qrcode, `https://captra.example/invite.html#${"a".repeat(64)}`);
+  assert.match(svg, /^<svg[^>]*viewBox/);
+  assert.doesNotMatch(svg, /https?:\/\/(?!www\.w3\.org)/, "no external images");
+  assert.ok(svg.length > 1000);
+});

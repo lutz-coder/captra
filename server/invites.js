@@ -9,6 +9,7 @@
 // (a new device, or a lost passkey): then user_id names that user.
 
 export const INVITE_DAYS = 7;
+export const DEVICE_MINUTES = 15;   // a link you make for your own new device (functions/api/device.js)
 export const ROLES = ["admin", "member"];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -28,11 +29,12 @@ export function newToken() {
 const cleanText = (value, max) => String(value || "").trim().slice(0, max);
 
 // → { token, expires } (the token is shown once and never stored)
-export async function createInvite(db, { name = "", email = "", profile = "", role = "member", userId = "", createdBy = "", now = Date.now() } = {}) {
+// minutes: a shorter life (a link for your own new device, DEVICE_MINUTES); without it INVITE_DAYS
+export async function createInvite(db, { name = "", email = "", profile = "", role = "member", userId = "", createdBy = "", minutes = 0, now = Date.now() } = {}) {
   if (!ROLES.includes(role)) throw new Error("Unknown role");
   if (profile && !/^[a-z0-9-]{1,60}$/.test(profile)) throw new Error("Invalid profile");
   const token = newToken();
-  const expires = now + INVITE_DAYS * DAY;
+  const expires = now + (minutes > 0 ? minutes * 60_000 : INVITE_DAYS * DAY);
   await db.prepare(`INSERT INTO invites (token_hash, user_id, name, email, profile, role, created_by, created_at, expires_at, used_at)
                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)`)
     .bind(await hashToken(token), cleanText(userId, 100), cleanText(name, 80), cleanText(email, 200).toLowerCase(), profile, role,

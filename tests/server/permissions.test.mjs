@@ -58,6 +58,7 @@ test("pure rules", () => {
   assert.equal(canEditProfile({ role: "admin", profile: "person-1" }, "person-2"), true);
   assert.notEqual(checkRoute(member, "GET", "/api/admin/users"), "");
   assert.notEqual(checkRoute({ role: "demo" }, "POST", "/api/ai"), "");
+  assert.notEqual(checkRoute({ role: "demo" }, "POST", "/api/device"), "", "the demo makes no device links");
   assert.equal(checkRoute({ role: "demo" }, "GET", "/api/books"), "");
   assert.notEqual(checkRoute(null, "GET", "/api/books"), "");
 });

@@ -58,7 +58,8 @@ export const EN = {
   "Diesen Passkey kennt captra nicht.": "captra doesn't know this passkey.",
   // invite.js
   "Link abgelaufen": "Link expired",
-  "Diese Einladung gilt nicht (mehr). Jede Einladung funktioniert einmal und sieben Tage lang. Frag nach einer neuen.": "This invitation is no longer valid. Each invitation works once, for seven days. Ask for a new one.",
+  "Dieser Link gilt nicht (mehr). Jeder Link funktioniert nur einmal und nur eine Zeit lang. Frag nach einem neuen oder mach dir in captra unter Einstellungen → Profil einen neuen.":
+    "This link is no longer valid. Each link works once and only for a while. Ask for a new one, or make one yourself in captra under Settings → Profile.",
   "Willkommen!": "Welcome!",
   "Du bist zu captra eingeladen. Leg jetzt deinen Passkey an, dann bist du drin.": "You're invited to captra. Create your passkey now and you're in.",
   "Leg einen Passkey für dieses Gerät an. Danach meldest du dich hier mit Face ID oder Touch ID an.": "Create a passkey for this device. Then sign in here with Face ID or Touch ID.",
@@ -300,10 +301,16 @@ export const EN = {
   "Zugang von {t1} entfernen? Die Bücher bleiben.": "Remove access for {=t1}? The books stay.",
   // passkeys_page.js
   "Deine Passkeys": "Your passkeys",
-  "Ein weiterer Passkey für ein zweites Gerät oder einen Sicherheitsschlüssel. Er gehört zu dem Konto, mit dem du gerade angemeldet bist.":
-    "Another passkey for a second device or a security key. It belongs to the account you are signed in with.",
+  "Neues Gerät hinzufügen": "Add a new device",
+  "Für ein weiteres Handy, Tablet oder einen Computer: Hier entsteht ein QR-Code. Scan ihn mit dem neuen Gerät (oder schick dir den Link), dort einen Passkey anlegen, fertig. Der Link gilt einmal und 15 Minuten.":
+    "For another phone, tablet or computer: this makes a QR code. Scan it with the new device (or send yourself the link), create a passkey there, done. The link works once, for 15 minutes.",
+  "QR-Code für neues Gerät": "QR code for a new device",
+  "QR-Code": "QR code",
+  "Gilt einmal, bis {t1} Uhr. Danach einfach einen neuen machen.": "Works once, until {=t1}. After that, just make a new one.",
+  "Auf diesem Gerät einen weiteren Passkey anlegen": "Add another passkey on this device",
+  "Etwa für einen Sicherheitsschlüssel oder einen zweiten Passwort-Manager auf diesem Gerät.": "For example for a security key or a second password manager on this device.",
+  "z. B. YubiKey": "e.g. YubiKey",
   "Name (optional)": "Name (optional)",
-  "z. B. iPad": "e.g. iPad",
   "Weiteren Passkey hinzufügen": "Add another passkey",
   "Passkey": "Passkey",
   "synchronisiert (z. B. iCloud)": "synced (e.g. iCloud)",

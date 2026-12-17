@@ -6,7 +6,7 @@ import { createAuth } from "../../server/auth.js";
 import { createInvite } from "../../server/invites.js";
 import { fakeAuthenticator } from "./fake_authenticator.mjs";
 import { fakeD1 } from "./fake_d1.mjs";
-import { browser, logIn, ORIGIN, register, setup } from "./login_helpers.mjs";
+import { account, browser, logIn, ORIGIN, register, setup } from "./login_helpers.mjs";
 
 test("an invite creates the account with its role and profile, the passkey logs in again later", async () => {
   const env = setup();
@@ -164,4 +164,25 @@ test("invites: checked role, profile and token, used once, cancelled by its shor
   const [openSecond] = await openInvites(db, now);
   assert.equal(await cancelInvite(db, openSecond.id), true);
   assert.equal(await findInvite(db, second.token, now), null);
+});
+
+test("a device link from your own account adds a passkey to it, works once and only 15 minutes", async () => {
+  const { onRequestPost } = await import("../../functions/api/device.js");
+  const { findInvite } = await import("../../server/invites.js");
+  const env = setup();
+  const phone = await account(env, { profile: "person-4", name: "Person 4" });
+  const user = await phone.user();
+  const response = await onRequestPost({ request: new Request(`${ORIGIN}/api/device`, { method: "POST" }), env, data: { user } });
+  const { link, expires } = await response.json();
+  assert.ok(link.startsWith(`${ORIGIN}/invite.html#`));
+  const token = link.split("#")[1];
+  assert.ok(Math.abs(expires - Date.now() - 15 * 60_000) < 5000);
+  assert.equal(await findInvite(env.DB, token, Date.now() + 16 * 60_000), null, "gone after 15 minutes");
+  const laptop = browser(env);
+  assert.equal((await register(env, laptop, fakeAuthenticator(ORIGIN), token)).status, 200);
+  assert.equal((await laptop.user()).id, user.id);
+  const again = await browser(env).call("GET", `/api/auth/passkey/generate-register-options?context=${token}`);
+  assert.equal(again.status, 400, "a used link does not work twice");
+  const dev = await onRequestPost({ request: new Request(`${ORIGIN}/api/device`, { method: "POST" }), env, data: { user: { id: "dev", role: "admin" } } });
+  assert.equal(dev.status, 403);
 });

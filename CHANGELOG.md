@@ -9,6 +9,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Changed:** lanes keep their own order; the star estimate sorts only where the time-travel test measures it
   clearly better (fully or as a tie-break).
 - **Fixed:** books read under another title or edition are no longer suggested (same check as the book page).
+- **Added (4.26.1):** "Neues Gerät hinzufügen": a one-time QR code and link (15 minutes) that sets up a passkey on
+  another device of the same account.
 
 ## 4.25 (December 2026)
 - **Added:** report-only test "Leser:innen wie du": goodbooks-10k readers with similar ratings predict your stars.

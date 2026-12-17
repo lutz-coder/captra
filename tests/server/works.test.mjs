@@ -244,3 +244,13 @@ test("keys that differ only in accents or Unicode form are one work, the keys st
   assert.equal(foldedKey("strauß|müller"), "strauss|muller");
   assert.equal(linkAccents(groups), 0);
 });
+
+test("friends' books the app counts as yours under another title go to Python as known", async () => {
+  const { knownElsewhere } = await import("../../engine/compute.mjs");
+  const me = { profile: "person-1", books: [{ id: "1", title: "Reise um die Erde in 80 Tagen", author: "Jules Verne", shelf: "read" }], current: [] };
+  const friend = { profile: "person-2", books: [
+    { id: "2", title: "In 80 Tagen um die Welt", author: "Jules Verne", shelf: "read" },
+    { id: "3", title: "Die geheimnisvolle Insel", author: "Jules Verne", shelf: "read" },
+  ] };
+  assert.deepEqual(knownElsewhere(me, [me, friend]), [candidateKey("In 80 Tagen um die Welt", "Jules Verne")]);
+});

@@ -24,8 +24,9 @@ export function formulaNumbers(data, decimal = ",") {
   const weights = w
     ? `Gewichte aus deiner Zeitreise: 5 ★ zählt ${number(w.five, 1, decimal)}× so viel wie 4 ★, gemerkte Bücher zählen ${number(w.saved, 1, decimal)}× als Lieblinge, bei Klassikern zählt die Bekanntheit ${Math.round(w.fame * 100)} %.`
     : "";
-  const order = w && w.order === "lane"
-    ? "Reihenfolge in den Wegen: nach der Regel des Wegs (in deiner Zeitreise besser als nach Sterne-Schätzung)."
-    : w ? "Reihenfolge in den Wegen: nach Sterne-Schätzung." : "";
+  const order = !w ? ""
+    : w.order === "estimate" ? "Reihenfolge in den Wegen: nach Sterne-Schätzung (in deiner Zeitreise klar besser)."
+      : w.order === "tie" ? "Reihenfolge in den Wegen: nach der Regel des Wegs, die Sterne-Schätzung entscheidet nur bei fast gleichen Büchern (in deiner Zeitreise klar besser)."
+        : "Reihenfolge in den Wegen: nach der Regel des Wegs; die Sterne-Schätzung steht nur als Info dabei.";
   return { estimate, weights, order, candidates: data.candidates ? `Kandidaten im letzten Rechenlauf: ${data.candidates}` : "", lanes };
 }

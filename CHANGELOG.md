@@ -3,90 +3,43 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.26 (December 2026)
+- **Added:** Settings → Profil → "Deine Passkeys": add, name and remove passkeys for the signed-in account.
+- **Added:** report section "Treffer oder Reinfall": predicts favourites (≥ 4.5 ★) and misses (≤ 3 ★) directly.
+- **Changed:** lanes keep their own order; the star estimate sorts only where the time-travel test measures it
+  clearly better (fully or as a tie-break).
+- **Fixed:** books read under another title or edition are no longer suggested (same check as the book page).
+
 ## 4.25 (December 2026)
-- New report-only test "Leser:innen wie du" (`engine/python/reader_stars.py`): readers in goodbooks-10k who rated your
-  earlier books like you (at least 5 shared, centred on each reader's own average) predict the stars of the next
-  book, compared with the online rating and with the mean of both, in reading order. The six million ratings stay in
-  GitHub's cache (downloaded once at the pinned commit), never in D1.
-- The criteria test and its red flags are gone: on 229 books neither the six criteria nor the yes/no flags beat the
-  online rating (0.73 stars off), the AI judges a book's reputation rather than your reading.
-- Hardcover series: a series named like your only book of it ("2666", "David Copperfield", "Watchmen") needs the AI's
-  volume list, since Hardcover's count may be the parts or issues the book first came out in; such series taken by
-  4.24 are dropped again.
+- **Added:** report-only test "Leser:innen wie du": goodbooks-10k readers with similar ratings predict your stars.
+  The ratings are cached in GitHub Actions, never stored in D1.
+- **Removed:** the reading-criteria test (4.23/4.24); it did not beat the online rating.
+- **Fixed:** single books whose Hardcover "series" are only their parts or issues ("2666", "Watchmen").
 
 ## 4.24 (December 2026)
-- Red flags in the criteria test (report only): a 1–5 scale averages a dealbreaker away, so the AI also answers three
-  yes/no questions per rated book (unreflected sexual violence, women shown as objects, unreflected racism; key
-  `flag:`, about 30 requests). The test treats a flag as a penalty, learned from the books before (how far flagged
-  books fell below the online estimate), not as one more number in a sum, and checks the flags against your
-  reviews (critical tone or criticism in flagged vs other books). The report lists flagged books to read against.
-- Measured weights: a variant replaces today's only with at least 3 more hits in the check half, and favourites and
-  classic fame are counted on the first 100 suggestions instead of 30 (one hit was noise).
-- Series from Hardcover: a book whose series you own only one volume of counts as a series when Hardcover lists at
-  least two main volumes (`primary_books_count`, table `hc_series_size`); single novels with a series entry stay out.
-- Two translations with the same number and a shared word are one work ("In 80 Tagen um die Welt" and "Reise um
-  die Erde in 80 Tagen"), so a friend's copy is found as yours.
-- No author guessed from a title alone: a Goodreads title naming its series ("Himmel und Hölle (Noughts & Crosses,
-  #1)") takes the series' author from Hardcover, same-title books by different people give none, and the author
-  Goodreads names beats any lookup. Older lookups (app results, `title_authors`, `book_lookup`) are asked again.
+- **Added:** red-flag questions (yes/no) in the criteria test, modelled as a penalty. Report only.
+- **Changed:** a measured weight replaces today's only with at least 3 more hits; favourites and fame are measured on
+  the first 100 suggestions.
+- **Changed:** Hardcover series with at least two main volumes count even if you own only one volume.
+- **Fixed:** translations sharing a number and a word are one work ("In 80 Tagen um die Welt").
+- **Fixed:** authors are no longer guessed from a title alone; a Goodreads series in the title must match, and older
+  lookups are repeated.
 
 ## 4.23 (December 2026)
-- New report-only test "Deine Kriterien" (`engine/python/criteria.py`): what decides between 3.5 and 5 stars is rarely
-  in the book DNA, so the AI rates each book on six reading criteria, from bad (1) to good (5): pull ("Sog"),
-  characters with depth and development, substance beyond suspense, whether it takes you further, its stance, and
-  whether it has a voice of its own. First the rated books of the largest profile, 200 a night, Gemini only; the
-  answers belong to the book (table `choice_test`, key `crit:`), so other profiles can use them later.
-- The test predicts the stars in reading order, each time learned only from the books before: from the online rating
-  alone (today's estimate), from the online rating plus the criteria and from the criteria alone. The report shows
-  the error, the rank correlation, the weight of each criterion and a few books to check the ratings against. Only if
-  the criteria clearly win will the stock get them and the suggestions use them.
-- 4.23.1: README: current test counts, a section on how the app was built (Claude Code as coding agent), and
-  descriptive commit messages from now on ("captra X.Y.Z: what changed").
+- **Added:** report-only test "Deine Kriterien": the AI rates each read book on six personal reading criteria, and a
+  time-ordered test checks whether they predict the stars.
+- 4.23.1 **Docs:** README test counts, "How it was built", descriptive commit messages.
 
 ## 4.22 (December 2026)
-- The order of the lanes no longer rests on your own time-travel test alone. Every lane gets three numbers
-  (`engine/python/lane_mix.py`): your own value with a 90 % range from its number of hits, the value of the other
-  profiles (each counts the same, you never count in your own group) and a weighted value: the surer your own test
-  (many hits, a narrow range), the more it counts. A lane with one or two hits no longer jumps between 0× and 10×,
-  and profiles without their own test get a sensible order from the others instead of "noch nicht gemessen".
-- Half a hit in front of every count: 0 of 30 means "seen too little", not "useless".
-- All time-travel tests run first, then the lanes of every profile; no extra database queries.
-- The report shows the three numbers per lane and a check: the first half of the cut-off dates orders the lanes
-  (own, others, weighted), the second half shows which order was right (rank correlation). If the weighted order
-  does not win, the group part goes out again.
-- "Wie wird das berechnet?" shows your own value with its range, the others' value and how much yours counts.
-- 4.22.1: how different profiles really are is measured over all lanes and profiles together instead of being
-  assumed (at least ±35 %). The first real run showed profiles differ about twice as much: the others pulled a lane
-  that never worked for one profile (0 of its suggestions liked) up to 6×, and the weighted order was clearly worse
-  than the profile's own (check 0.40 against 0.74). The report shows the measured difference.
-- 4.22.2: the lanes are ordered by the profile's own time-travel test again; the other profiles' value orders them
-  only for profiles without a test of their own. On three real profiles the weighted order was no better than the own
-  one (0.75 against 0.74, 0.50 against 0.48) and clearly worse for one (0.58 against 0.74): people read too
-  differently. The 90 % ranges stay, and the report keeps the check, should the group help one day with more profiles.
-- 4.22.2: work keys that differ only in accents or Unicode form are one work ("Wuthering Heights" by "Brontë" and
-  by "Bronte"): a book you had read was suggested again, even with the same title. The keys themselves stay (book
-  DNA, briefs and buttons hang on them); the report counts the new connections.
-- 4.22.3: friends' books are kept in the browser's IndexedDB instead of localStorage (`ui/device_db.js`). The
-  localStorage space (about 5 MB) filled up, and the largest copy, a friend with over 1,000 books, was cleared first:
-  that friend kept vanishing from the friends card and "Lesevergleich". Old copies move over once.
-- 4.22.3: two Goodreads editions of the same book count as one book in the app (`data/editions.js`): read with date
-  and stars next to read without anything, or read next to "Want to Read". The read one with a date stays, stars or a
-  review missing there come from the other edition. Two read editions with two read dates stay two readings.
-- 4.22.3: no suggestion for another edition of a book you read: the same volume of the same series in another
-  language ("Alla vi barn i Bullerbyn" after "Wir Kinder aus Bullerbü"), or the same German or English title by the
-  same author.
-- 4.22.4: measured weights per profile (`engine/python/weights.py`), all chosen the same way: the first half of the
-  time-travel cut-off dates picks a variant, the second half checks it against today's rule, and it is used only if it
-  finds more books you later read and liked. Measured are how much a 5-star favourite counts against a 4-star one
-  (1, 1.5, 2 or 3 times), whether saved books count as favourites (not, half, fully; a book already saved on the
-  cut-off date is no hit, it stands on "Will ich lesen"), how much fame counts for classics (40, 60 or 80 %), and the
-  order inside a lane: by the lane's own rule or by the star estimate (liked books among the first six). The report
-  and "Wie wird das berechnet?" show the result.
-- 4.22.4: "Klassiker für dich" only suggests books first published at least 20 years ago, also from the classic stock
-  topics ("Moderne Klassiker seit 1990" brought books from 2018).
-- 4.22.4: "Seiten pro Tag" works again (a renamed title helper was still called by its old name). A new structure test
-  runs ESLint's `no-undef` over the app, the server and the engine, so a name that is used but never defined or
-  imported fails the tests instead of showing an error card.
+- **Added:** measured per-profile weights (`weights.py`): 5-star favourites, saved books, classic fame and the order
+  inside a lane, each used only if the time-travel check finds more liked books.
+- **Added:** 90 % ranges for every lane factor; the other profiles' value orders lanes only for profiles without their
+  own test (the weighted mix did not beat the own order).
+- **Changed:** "Klassiker für dich" only suggests books first published at least 20 years ago.
+- **Changed:** friends' books are stored in IndexedDB instead of localStorage (a large friend kept disappearing).
+- **Fixed:** duplicate Goodreads editions count as one book; other editions and accent variants of read books
+  ("Brontë"/"Bronte", Swedish "Bullerbyn") are no longer suggested.
+- **Fixed:** "Seiten pro Tag" chart; new ESLint `no-undef` structure test.
 
 ## 4.21 (December 2026)
 - New lane "Leser:innen mochten auch" from goodbooks-10k (six million ratings of the 10,000 most rated Goodreads

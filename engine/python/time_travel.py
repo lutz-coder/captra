@@ -392,7 +392,7 @@ def time_travel(inp, content=None, ratings=None, friends=None):
         return skipped(inp, shelf_all)
     with_content = sum(1 for e in shelf_all if e["content"] is not None) / len(shelf_all)
     sums = {}
-    order = {"lane": [], "estimate": []}   # liked books among the first SHOWN of the lanes, by lane rule or by estimate
+    order = {"lane": [], "tie": [], "estimate": []}   # liked books among the first SHOWN of the lanes (_first_shown)
     for cut, day in enumerate(days):
         before_books = [e for e in shelf_all if e["read_at"] and e["read_at"] <= day]
         shelf = [e for e in shelf_all if not (e["read_at"] and e["read_at"] <= day)]
@@ -453,12 +453,25 @@ LANE_METHODS = ("Buch-DNA nah an deinen Lieblingen", "Inhalt ähnlich zu deinen 
                 "Klassiker, bekannt und passend", "Neu erschienen, beliebt und passend")
 
 
+TIE_STEPS = 20   # near-equal for the lane rule: the same of 20 steps between its best and its last suggestion
+
+
+def tie_order(points, stars):
+    """Positions in the lane's order, where the star estimate only decides among near-equal books (the same of
+    TIE_STEPS steps between the best and the worst point). points, stars: one value per book."""
+    p = np.asarray(points, dtype=float)
+    lo, hi = float(p.min()), float(p.max())
+    level = np.zeros(len(p)) if hi <= lo else np.minimum(np.floor((hi - p) / (hi - lo) * TIE_STEPS), TIE_STEPS - 1)
+    return sorted(range(len(p)), key=lambda i: (level[i], -stars[i], i))
+
+
 def _first_shown(before_books, shelf, points, liked):
     """Liked books among the first SHOWN of every lane: a lane picks its SUGGESTIONS by its own rule, the app then
-    shows them in the lane's order or sorted by the star estimate (lanes.py). → {"lane": hits, "estimate": hits}"""
+    shows them in the lane's order ("lane"), in that order with the star estimate deciding only among near-equal
+    books ("tie"), or sorted by the star estimate ("estimate"; lanes.py). → {variant: hits}"""
     from reasons import estimator   # reasons imports this module
     estimate = estimator(before_books)
-    out = {"lane": 0, "estimate": 0}
+    out = {"lane": 0, "tie": 0, "estimate": 0}
     for name in LANE_METHODS:
         p = points.get(name)
         if p is None:
@@ -467,8 +480,11 @@ def _first_shown(before_books, shelf, points, liked):
         best = np.argsort(-np.where(valid, p, -np.inf), kind="stable")[:int(min(SUGGESTIONS, valid.sum()))]
         if len(best) <= SHOWN:
             continue   # all are shown either way
-        by_estimate = sorted(best, key=lambda i: -estimate(shelf[i]))
+        stars = {i: estimate(shelf[i]) for i in best}
+        by_estimate = sorted(best, key=lambda i: -stars[i])
+        by_tie = [best[j] for j in tie_order(p[best], [stars[i] for i in best])]
         out["lane"] += int(liked[best[:SHOWN]].sum())
+        out["tie"] += int(liked[by_tie[:SHOWN]].sum())
         out["estimate"] += int(liked[by_estimate[:SHOWN]].sum())
     return out
 

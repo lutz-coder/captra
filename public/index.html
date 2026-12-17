@@ -984,6 +984,17 @@
             <p id="profile-status" class="note"></p>
             <p class="card-sub small">Ändern dürfen nur Besitzer:in und Admin.</p>
           </div>
+          <!-- the passkeys of the account you are logged in with (ui/passkeys_page.js) -->
+          <div class="card downloads no-demo">
+            <h2>Deine Passkeys</h2>
+            <p class="card-sub">Ein weiterer Passkey für ein zweites Gerät oder einen Sicherheitsschlüssel. Er gehört zu dem Konto, mit dem du gerade angemeldet bist.</p>
+            <ul id="passkey-list" class="access-list"></ul>
+            <div class="profile-actions">
+              <label class="field"><span>Name (optional)</span><input id="passkey-name" type="text" maxlength="40" placeholder="z. B. iPad"></label>
+              <button id="passkey-add" class="pill">Weiteren Passkey hinzufügen</button>
+            </div>
+            <p id="passkey-status" class="note"></p>
+          </div>
         </div>
 
         <!-- Access (admin only, ui/access_page.js): invite people, see accounts, a new device for someone -->

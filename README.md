@@ -19,7 +19,7 @@ The engine runs every night and after every deploy.
   authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
-- **How it is checked:** about 460 JavaScript tests and 170 Python tests run on every push; the deploy only happens
+- **How it is checked:** about 470 JavaScript tests and 175 Python tests run on every push; the deploy only happens
   when all of them pass. Suggestion methods are kept only if a time-travel test on real reading histories shows that
   they find books people really read afterwards (profiles without enough history start with the other profiles' values).
 
@@ -50,7 +50,7 @@ flowchart LR
 | Cloudflare Pages + D1 | Free tier, real SQL, API and website in one deploy |
 | Heavy work in a nightly engine, not in the API | Workers on the free plan get ~10 ms CPU per request; lookups and models take minutes |
 | Python for the engine's models, Node for the rest | scikit-learn for measuring and ranking; Node shares the statistics modules with the app (`public/js/stats/`) |
-| Measure before building | Ideas such as a personal star estimate were tested on real data first and dropped when they did not help |
+| Measure before building | Ideas such as a personal star estimate, AI-rated reading criteria or collaborative filtering were tested on real data first (report only) and dropped when they did not beat the simple baseline |
 | Forecast ranges are calibrated, not assumed | An "80 % range" is checked on the reader's past: how often did the real result fall inside? The variant with the best interval score is used, even if it is the old, simple one |
 | Passkeys, invite-only accounts, roles checked on the server | No passwords to leak, no open sign-up, nobody edits another person's profile |
 | Database migrations only rename or add, and may run any number of times (`server/migrations.js`) | Every deploy and every engine run can start with them; a step that finds old and new data side by side leaves both alone and warns |

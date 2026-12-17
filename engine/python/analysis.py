@@ -10,6 +10,9 @@ Before the app gets tiers, this measures whether they mean anything:
 4. Which features matter: the same computation without single feature groups, and every single feature on
    its own ("Was bei dir zählt": rank correlation with your stars; near 0 = says nothing about you).
 5. How you rate over time: average per year and whether "average of your last 50 books" fits better.
+6. Hit or miss instead of exact stars (class_test): for the suggestions it matters whether a book becomes a
+   favourite or falls through, not 4.2 against 4.5. A classifier learned for exactly that, again only from earlier
+   books, against the online rating alone and against the star estimate's order (AUC: 0.5 = chance, 1 = perfect).
 """
 
 import numpy as np
@@ -214,4 +217,69 @@ def analyze(X, y, books, model_name, params, rows=None):
     result["schnitt_letzte"] = {"mae": float(np.abs(last - real).mean()), "count": RECENT}
     result["years"] = ratings_over_time(books)
     result["gefallen_gesamt"] = float((real >= LIKED).mean())
+    result["classes"] = class_test(X, y, index, estimation)
     return result
+
+
+# (key, name, test on your stars): what a suggestion should find, and what it should avoid
+CLASSES = [("favourite", "Lieblingsbuch (4,5 ★ und mehr)", lambda y: y >= 4.5),
+           ("miss", "fällt durch (3 ★ und weniger)", lambda y: y <= 3.0)]
+MIN_CLASS = 8      # at least this many books of the class (and of the others) among the tested ones
+TOP_SHARE = 0.1    # "of the 10 % most likely"
+
+
+def _classify_from_the_past(X, target):
+    """Probability of the class for every book from the second slice on, learned only from earlier books"""
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    index, values = [], []
+    for learn_part, check in TimeSeriesSplit(n_splits=SECTIONS - 1).split(X):
+        known = target[learn_part]
+        if known.all() or not known.any():
+            p = np.full(len(check), known.mean())   # one class only so far: its share
+        else:
+            model = make_pipeline(SimpleImputer(keep_empty_features=True), StandardScaler(),
+                                  LogisticRegression(C=0.3, class_weight="balanced", max_iter=2000))
+            p = model.fit(X.iloc[learn_part], known).predict_proba(X.iloc[check])[:, 1]
+        index.extend(check)
+        values.extend(p)
+    return np.array(index), np.array(values)
+
+
+def _auc(score, target):
+    from sklearn.metrics import roc_auc_score
+    return float(roc_auc_score(target, score)) if 0 < target.sum() < len(target) and np.ptp(score) > 0 else None
+
+
+def _top_hits(score, target):
+    n = max(1, int(round(len(score) * TOP_SHARE)))
+    top = np.argsort(-score, kind="stable")[:n]
+    return {"shown": n, "hits": int(target[top].sum())}
+
+
+def class_test(X, y, index, estimation):
+    """→ [{"key", "name", "books", "share", "models": [{"name", "auc", "top"}]}] for favourite and miss"""
+    online = [c for c in X.columns if c.startswith("online_")]
+    out = []
+    for key, name, test in CLASSES:
+        target_all = test(y)
+        target = target_all[index]
+        if target.sum() < MIN_CLASS or (~target).sum() < MIN_CLASS:
+            out.append({"key": key, "name": name, "books": int(target.sum())})
+            continue
+        sign = 1 if key == "favourite" else -1
+        scores = {"Sterne-Schätzung (Reihenfolge)": sign * estimation}
+        i_all, p_all = _classify_from_the_past(X, target_all)
+        scores["eigens dafür gelernt (alle Merkmale)"] = pd.Series(p_all, index=i_all).reindex(index).to_numpy()
+        if online:
+            i_on, p_on = _classify_from_the_past(X[online], target_all)
+            scores["nur Online-Bewertung"] = pd.Series(p_on, index=i_on).reindex(index).to_numpy()
+        models = []
+        for model_name, score in scores.items():
+            score = np.nan_to_num(score, nan=float(np.nanmean(score)) if np.isfinite(score).any() else 0.0)
+            models.append({"name": model_name, "auc": _auc(score, target), "top": _top_hits(score, target)})
+        out.append({"key": key, "name": name, "books": int(target.sum()), "tested": int(len(target)),
+                    "share": float(target.mean()), "models": models})
+    return out

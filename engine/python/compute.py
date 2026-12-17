@@ -308,9 +308,11 @@ def weights_report(w):
                     f"{c['today_second']} Treffer → " + ("übernommen" if c["used"] else "bleibt bei 60 %"))
     o = check.get("order")
     if o:
-        rows.append(f"- Reihenfolge in den Wegen: {'nach der Regel des Wegs' if o['order'] == 'lane' else 'nach Sterne-Schätzung'} · "
-                    f"Prüfung {o['second']} gegen heute {o['today_second']} Treffer unter den ersten 6 → "
-                    + ("übernommen" if o["used"] else "bleibt nach Sterne-Schätzung"))
+        names = {"lane": "nach der Regel des Wegs", "tie": "Regel des Wegs, Sterne-Schätzung nur bei Gleichstand",
+                 "estimate": "nach Sterne-Schätzung"}
+        rows.append(f"- Reihenfolge in den Wegen: {names.get(o['order'], o['order'])} · "
+                    f"Prüfung {o['second']} gegen Regel des Wegs {o['today_second']} Treffer unter den ersten 6 → "
+                    + ("übernommen" if o["used"] else "bleibt nach der Regel des Wegs (ohne Sterne-Schätzung)"))
     return rows + [""]
 
 
@@ -347,6 +349,24 @@ def people_report(fetch_info, info, alone):
     return z + [""]
 
 
+def class_report(classes):
+    """Hit or miss instead of exact stars (analysis.class_test)"""
+    if not classes:
+        return []
+    z = ["", "**Treffer oder Reinfall statt genauer Sterne** (jedes Buch nur aus den Büchern davor; "
+         "Trennschärfe 0,5 = Zufall, 1 = perfekt; dazu: unter den 10 % wahrscheinlichsten, wie viele es wirklich waren):", ""]
+    for c in classes:
+        if not c.get("models"):
+            z.append(f"- {c['name']}: zu wenige Bücher ({c['books']})")
+            continue
+        z += [f"{c['name']}: {c['books']} von {c['tested']} Büchern ({percent_text(c['share'])})", "",
+              "| Schätzung aus | Trennschärfe | unter den wahrscheinlichsten |", "|---|---|---|"]
+        for m in sorted(c["models"], key=lambda m: -(m["auc"] or 0)):
+            z.append(f"| {m['name']} | {comma(m['auc']) if m['auc'] is not None else '–'} | {m['top']['hits']} von {m['top']['shown']} |")
+        z.append("")
+    return z
+
+
 def analysis_report(a):
     """Part "What can the suggestions really do?\""""
     if not a:
@@ -374,6 +394,7 @@ def analysis_report(a):
     if a.get("nur_online"):
         o = a["nur_online"]
         z.append(f"| nur Online-Bewertung | {comma(o['rank'])} | {comma(o['mae'])} | {percent_text(o['top'])} |")
+    z += class_report(a.get("classes"))
     z += single_report(a.get("single"))
     z += ["", "**Dein Bewerten über die Zeit:** " + ", ".join(f"{j['year']}: {comma(j['mean_value'])} ★ ({j['books']})" for j in a["years"]), "",
           f"Schätzung „Schnitt aller Bücher davor“ liegt {comma(a['schnitt_alle']['mae'])} daneben, "

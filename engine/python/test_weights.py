@@ -104,10 +104,18 @@ class WeightsTest(unittest.TestCase):
         from test_compute import inp
         e = inp(60)
         today = lanes.lanes(e)
-        measured = lanes.lanes(e, time_travel={"weights": {**W.TODAY, "order": "lane", "five": 2.0}})
-        self.assertEqual(measured["weights"]["order"], "lane")
+        measured = lanes.lanes(e, time_travel={"weights": {**W.TODAY, "order": "tie", "five": 2.0}})
+        self.assertEqual(measured["weights"]["order"], "tie")
+        self.assertEqual(lanes.lanes(e, time_travel={"weights": {**W.TODAY, "order": "estimate"}})["weights"]["order"], "estimate")
         self.assertEqual(today["weights"], W.TODAY)
         self.assertEqual({w["id"] for w in today["lanes"]}, {w["id"] for w in measured["lanes"]})
+
+
+    def test_tie_order_lets_the_estimate_decide_only_among_near_equal_books(self):
+        from time_travel import tie_order
+        # the lane's points: 10 and 9.9 are near-equal, 5 is far behind; stars would put the last first
+        self.assertEqual(tie_order([10, 9.9, 5], [3.0, 4.5, 5.0]), [1, 0, 2])
+        self.assertEqual(tie_order([1, 1, 1], [3.0, 4.0, 3.5]), [1, 2, 0])
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ from datetime import date
 
 import numpy as np
 
-from time_travel import LIKED, FAVORITES, factor, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase
+from time_travel import LIKED, FAVORITES, factor, _similar_to_favorites, _author, _rank, authors_new, known_classic, popular_new, phase, tie_order
 from candidates import AXES, _earlier_volumes, _entry, _name, _previous_volume, _stars, clean_title, fresh_sequels, series_entry_check, series_fresh, series_names, shelf  # noqa: F401 (also used from here)
 from weights import TODAY, close_to_favorites
 from reasons import estimator, buttons, button_effect, author_info, reason
@@ -262,14 +262,18 @@ def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
         valid = [i for i in np.argsort(-np.where(np.isfinite(p), p, -np.inf), kind="stable") if np.isfinite(p[i])]
         rest.append((lane, shelf_, valid))
         # also by title without subtitle + last name: otherwise a book stood in two lanes, with and without subtitle
-        selection = [shelf_[i] for i in valid if shelf_[i]["work"] not in used and _core(shelf_[i]) not in used
-                     and _volume(shelf_[i]) not in used][:SELECTION]
+        chosen = [i for i in valid if shelf_[i]["work"] not in used and _core(shelf_[i]) not in used
+                  and _volume(shelf_[i]) not in used][:SELECTION]
+        selection = [shelf_[i] for i in chosen]
         for e in selection:
             e["_stars"] = estimate(e) + button_effect(e, never, saved)
-        if WEIGHTS["order"] == "lane":   # measured better for this profile (weights.py): the lane's own order,
-            selection.sort(key=lambda e: button_effect(e, never, saved) < 0)   # near "Nicht für mich" last
-        else:
+        # the order measured for this profile (weights.py): the lane's own rule; the star estimate only where it won
+        if WEIGHTS["order"] == "estimate":
             selection.sort(key=lambda e: -e["_stars"])
+        else:
+            if WEIGHTS["order"] == "tie" and selection:   # the estimate decides only among near-equal books
+                selection = [selection[j] for j in tie_order([p[i] for i in chosen], [e["_stars"] for e in selection])]
+            selection.sort(key=lambda e: button_effect(e, never, saved) < 0)   # near "Nicht für mich" last
         books, author_count = [], {}
         entry = lambda e: {"key": e["key"], "work": e["work"], "title": e["title"], "author": e["author"], "year": e["year"] or None,
                              "reason": reason(lane, e, before_books, authors, last), "stars": round(e["_stars"], 2),
@@ -343,6 +347,7 @@ def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
             "buttons": {"aus": len(lane_keys), "nicht_fuer_mich": len(never), "saved": len(saved)},
             "series_names": series_names_off,   # this many entries were only the name of a series
             "series_names_titles": series_names_titles,   # which ones (for the report)
+            "other_title": sorted(set(shelf.other_title)),   # read under another title (the app's check), dropped
             "next_volumes": next_volumes,   # [{title, why}]: next volumes of your series and what became of them (report)
             # Python computes everything the app shows (JavaScript only displays)
             "stack": stack(inp, content, before_books, estimate, authors, last, wish_entries, [w["id"] for w in result], today),
@@ -393,6 +398,9 @@ def report(w, show_items=5):
          f"{w['buttons']['saved']}× „Will ich lesen“ fließen in die Sortierung ein."
          + (f" {w['series_names']} Einträge waren nur der Name einer Reihe und fallen weg"
             + (f" ({', '.join(w['series_names_titles'][:10])})" if w.get("series_names_titles") else "") + "." if w.get("series_names") else ""), ""]
+    if w.get("other_title"):
+        z += [f"**Schon gelesen unter anderem Titel** (Bücher von Freund:innen, nicht vorgeschlagen): {len(w['other_title'])} ("
+              + ", ".join(w["other_title"][:10]) + ")", ""]
     if w.get("next_volumes"):
         z += [f"**Nächste Bände deiner Reihen** ({len(w['next_volumes'])}): "
               + "; ".join(f"{v['title']} ({v['why']})" for v in w["next_volumes"][:30]), ""]

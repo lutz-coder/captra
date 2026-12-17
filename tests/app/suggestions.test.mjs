@@ -229,7 +229,8 @@ test("Wie wird das berechnet?: your numbers from the engine's last run", () => {
   const weighed = formulaNumbers({ lanes: [], weights: { five: 2, saved: 0.5, fame: 0.6, order: "lane" } });
   assert.equal(weighed.weights,
     "Gewichte aus deiner Zeitreise: 5 ★ zählt 2,0× so viel wie 4 ★, gemerkte Bücher zählen 0,5× als Lieblinge, bei Klassikern zählt die Bekanntheit 60 %.");
-  assert.equal(weighed.order, "Reihenfolge in den Wegen: nach der Regel des Wegs (in deiner Zeitreise besser als nach Sterne-Schätzung).");
+  assert.equal(weighed.order, "Reihenfolge in den Wegen: nach der Regel des Wegs; die Sterne-Schätzung steht nur als Info dabei.");
+  assert.match(formulaNumbers({ lanes: [], weights: { five: 1, saved: 0, fame: 0.6, order: "tie" } }).order, /nur bei fast gleichen Büchern/);
   assert.equal(n.order, "");
   assert.deepEqual(n.lanes, ["Reihe weiterlesen: 3,0× so viele Treffer wie Zufall", "Neu erschienen: noch nicht gemessen"]);
   const mixed = formulaNumbers({ lanes: [

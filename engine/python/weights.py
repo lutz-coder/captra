@@ -12,7 +12,7 @@ already saved on that day are no suggestions (they stand on "Will ich lesen"), s
 Each variant picks its best WIDE; counted are the books you read later and liked.
 
 How it is chosen without fooling yourself: the first half of the cut-off dates picks the best variant, the second
-half checks it against today's (FIVE 1, SAVED 0, FAME 0.6, order by estimate). Only if it finds at least MARGIN more
+half checks it against today's (FIVE 1, SAVED 0, FAME 0.6, order by the lane's rule). Only if it finds at least MARGIN more
 liked books there is it used (one book more was chance: 80 % fame won 2 to 1, then lost 1 to 1 the next run);
 otherwise everything stays as it is.
 
@@ -29,7 +29,7 @@ MARGIN = 3     # a variant is used only if it finds at least this many more like
 FIVE = (1.0, 1.5, 2.0, 3.0)
 SAVED = (0.0, 0.5, 1.0)
 FAME = (0.4, 0.6, 0.8)
-TODAY = {"five": 1.0, "saved": 0.0, "fame": 0.6, "order": "estimate"}
+TODAY = {"five": 1.0, "saved": 0.0, "fame": 0.6, "order": "lane"}
 
 
 
@@ -109,7 +109,8 @@ def choose(hits, today):
 
 def weights(inp, content=None, order=None):
     """→ {"five", "saved", "fame", "order": values to use, "check": what the test found} (today's values when not
-    better). order: the time-travel test's liked books among the first shown of the lanes ({"lane": [...], "estimate": [...]})"""
+    better). order: the time-travel test's liked books among the first shown of the lanes ({"lane": [...], "tie": [...],
+    "estimate": [...]}): the star estimate sorts (fully or among near-equal books) only where it wins by MARGIN"""
     out = dict(TODAY)
     shelf_all = build_shelf(inp, content)
     days = cutoffs(shelf_all)

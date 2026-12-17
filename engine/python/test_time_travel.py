@@ -40,7 +40,7 @@ class TimeTravelTest(unittest.TestCase):
     def test_counts_first_shown_by_lane_order_and_by_estimate(self):
         inp, _ = library()
         z = time_travel(inp, {}, None)
-        self.assertEqual(set(z["order"]), {"lane", "estimate"})
+        self.assertEqual(set(z["order"]), {"lane", "tie", "estimate"})
         self.assertEqual(len(z["order"]["lane"]), len(z["cutoffs"]))
         # the DNA lane knows the taste axis, the estimate only the random online rating
         self.assertGreater(sum(z["order"]["lane"]), sum(z["order"]["estimate"]))

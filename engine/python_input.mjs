@@ -108,7 +108,7 @@ export function starsOf(b) {
 
 // input as in compute.mjs. extra: more candidates (book stock), briefs: briefs { key: { werk, … } }
 export function pythonInput(profile, input, { extra = [], briefs = {}, groups = null, seriesOnly = [], titlesOf = null, trending = null,
-  seriesSkipped = [], seriesConfirmed = null, goodbooks = {} } = {}) {
+  seriesSkipped = [], seriesConfirmed = null, goodbooks = {}, knownElsewhere = [] } = {}) {
   const { books, settings, hcByKey, tones, today, dnaById } = input;
   const notes = input.notes || {};   // what your review praises (p) and criticises (k), server/review_tone.js
 
@@ -170,6 +170,8 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     // reading goal of this year (for the chance in the Monte Carlo forecast, engine/python/forecast.py)
     goal: Number(settings.goal_year) === Number(String(today).slice(0, 4)) ? Number(settings.goal) || 0 : 0,
     books: ownBooks.filter((b) => [READ, DNF, TO_READ, READING].includes(b.shelf)),
+    // friends' books the app counts as yours under another title (candidates.py drops them from the friends lane)
+    known_elsewhere: knownElsewhere,
     reading_samples: readingSamples(books, input.current, settings.formats, today),
     // for the year forecast with the books you are reading (engine/python/forecast_open.py)
     read_periods: readPeriods(books, input.current, settings.formats, today),

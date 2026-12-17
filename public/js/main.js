@@ -31,6 +31,7 @@ import { loadSettings, state } from "./ui/state.js";
 import * as sync from "./ui/sync.js";
 import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
+import * as passkeysPage from "./ui/passkeys_page.js";
 import * as grUpdates from "./ui/goodreads_updates.js";
 import * as spotify from "./ui/spotify.js";
 import * as spotifyPage from "./ui/spotify_page.js";
@@ -214,6 +215,7 @@ async function start() {
   startCard.setup();      // "Willkommen bei captra" while a profile has no books
   profiles.setup();
   accessPage.setup();     // Settings → Access, sign-out
+  passkeysPage.setup();   // Settings → Profil → Deine Passkeys (another passkey for this account)
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)
   overviewPage.setup();
   friendsPage.setup();     // card "Freund:innen" and page "Lesevergleich"

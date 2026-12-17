@@ -101,6 +101,14 @@ class OtherEditionOfReadBookTest(unittest.TestCase):
         self.assertNotIn("k2", keys)
         self.assertIn("k3", keys, "another book with a similar title stays")
 
+    def test_book_the_app_counts_as_read_under_another_title_is_dropped(self):
+        from lanes import shelf
+        e = inp(60)
+        e["known_elsewhere"] = ["k2"]
+        _, candidates = shelf(e)
+        self.assertNotIn("k2", [k["key"] for k in candidates])
+        self.assertEqual(shelf.other_title, [e["candidates"][2]["title"]])
+
 
 class Since41(unittest.TestCase):
     def test_series_name_as_volume_one_is_dropped_when_you_read_the_series(self):
@@ -268,6 +276,16 @@ class Tests(unittest.TestCase):
         self.assertTrue(any(o["without"] == "Buch-DNA-Achsen" and o["rank"] < a["model"]["rank"] for o in a["without"]),
                         "ohne die Achsen (da steckt das Signal) wird es schlechter")
         self.assertIn("Fünf Stufen", report([compute_profile(inp(200))]))
+
+    def test_hit_or_miss_measured_when_there_is_signal(self):
+        result = compute_profile(inp(200))
+        classes = {c["key"]: c for c in result["analysis"]["classes"]}
+        self.assertEqual(set(classes), {"favourite", "miss"})
+        for c in classes.values():
+            if c.get("models"):
+                learned = next(m for m in c["models"] if m["name"].startswith("eigens"))
+                self.assertGreater(learned["auc"], 0.6)
+        self.assertIn("Treffer oder Reinfall", report([result]))
 
     def test_no_signal_no_false_tiers(self):
         a = compute_profile(inp(200, signal=False))["analysis"]

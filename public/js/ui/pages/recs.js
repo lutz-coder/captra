@@ -18,6 +18,7 @@ import { formatDate, today } from "../../data/dates.js";
 import { appId, appKey, setAppBook } from "../../stats/app_books.js";
 import { TAG_NAMES, hasTag } from "../../stats/dna.js";
 import { GENRES, candidateKey } from "../../stats/recommend.js";
+import { byAuthorAll, ownCopy } from "../../stats/friends.js";
 import { addOtherBooks, closeBook, openBook, setPopupExtra, setPopupShelfActions } from "../book_popup.js";
 import { rebuild } from "../book_data.js";
 import { cover } from "../covers.js";
@@ -93,8 +94,15 @@ function drawFormulas(data) {
 
 const laneId = (key) => `weg:${key}`;
 
-// Own book (export or app) for an entry from the engine, otherwise null
-const ownBook = (b) => state.books.find((own) => appKey(own.title, own.author) === appKey(b.title, b.author)) || null;
+// Own book (export or app) for an entry from the engine, otherwise null: the same check as the book page ("Bei dir"),
+// so a suggestion under another title or edition of a book you read ("Die Sache mit Rachel") never shows
+let ownIndex = { books: null, index: null };
+function ownBook(b) {
+  const same = state.books.find((own) => appKey(own.title, own.author) === appKey(b.title, b.author));
+  if (same) return same;
+  if (ownIndex.books !== state.books) ownIndex = { books: state.books, index: byAuthorAll(state.books) };
+  return ownCopy(otherBook(b), state.books, ownIndex.index);
+}
 
 function otherBook(b) {
   return { id: laneId(b.key), title: b.title, author: b.author, year: b.year || null, pages: b.pages || null, isbn: b.isbn || "",

@@ -82,12 +82,19 @@ def shelf(inp, content=None, friends=None):
     shelf.series_names_titles = []
 
     shelf.next_volumes = []   # the next volumes of your series (engine/next_volumes.mjs) that fell out here, and why
+    # books of your friends that the app counts as one you read under another title or edition (python_input.mjs
+    # known_elsewhere, the book page's check): never a suggestion, listed in the report
+    elsewhere = set(inp.get("known_elsewhere") or [])
+    shelf.other_title = []
 
     def dropped(e, why):
         if e.get("source") == "series":
             shelf.next_volumes.append({"title": e["title"], "why": why})
 
     def add(e):
+        if e["key"] in elsewhere and not (e["key"] in known_ids or e["work"] in known_ids):
+            shelf.other_title.append(e["title"])
+            return dropped(e, "schon gelesen (anderer Titel)")
         if e["key"] in known_ids or e["work"] in known_ids:
             return dropped(e, "schon gelesen (gleiches Werk)")
         if e["work"] in seen:

@@ -25,7 +25,7 @@ import { READ, DNF, READING, TO_READ, seriesTitleKey, shortTitle, titleKey, with
 import { isReadLimit } from "./read_budget.mjs";
 import { publicLine, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
-import { candidateKey, setWorkLookup } from "../public/js/stats/recommend.js";
+import { candidateKey, knownWork, readByAuthor, setWorkLookup } from "../public/js/stats/recommend.js";
 import { originalOf, seriesOf, setSeriesLookup } from "../public/js/stats/series.js";
 import { seriesToSize } from "../public/js/stats/shelf_stats.js";
 import { readAll } from "../server/books.js";
@@ -563,7 +563,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending,
-          seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
+          seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, knownElsewhere: knownElsewhere(p, prepared), seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;
@@ -577,6 +577,21 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   }
   report.minutes = Math.round((Date.now() - now) / 6000) / 10;
   return report;
+}
+
+// Friends' read books that the app counts as one of yours under another title or edition ("Die Sache mit Rachel"
+// when you read "The Rachel Incident"): the book page's check (findWork), which Python cannot do itself.
+// → their keys (Python's friends lane drops them)
+export function knownElsewhere(p, profiles) {
+  const mine = readByAuthor(knownBooks(p.books, p.current));
+  const keys = new Set();
+  for (const other of profiles) {
+    if (other === p) continue;
+    for (const b of other.books || []) {
+      if (b.shelf === READ && b.title && b.author && knownWork(b, mine)) keys.add(candidateKey(b.title, b.author));
+    }
+  }
+  return [...keys];
 }
 
 // ============================================================

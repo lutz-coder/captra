@@ -49,8 +49,10 @@ export function saved() {
 export function applyFinished(books) {
   carryOverSettings(books);
   const data = saved();
-  // books your Goodreads updates call finished count even before the widget "read" shows them (it lags behind)
-  const read = data ? liveShelf.withFeedFinished(data.read || [], settings.gr_finished, settings.live_read_seen, data.items) : [];
+  // books your Goodreads updates call finished count even before the widget "read" shows them (it lags behind),
+  // and so do books that just left "currently-reading" (stats/live_shelf.trackLeft)
+  const read = data ? liveShelf.withFeedFinished(data.read || [], liveShelf.withLeft(settings.gr_finished, settings.reading_left),
+    settings.live_read_seen, data.items) : [];
   if (!settings.goodreads_id || !read.length) {
     state.liveFinished = [];
     return books;
@@ -169,6 +171,8 @@ async function doRefresh(user, force, onChange) {
   const result = liveShelf.merge(state.books, items, settings.live_seen, day);   // adds new books to live_seen
   rememberNew([...result.new, ...state.liveFinished]);
   rememberStarts(items);
+  liveShelf.trackLeft(settings.reading_left || (settings.reading_left = {}),
+    { before: old ? old.items : [], items, read, shelves: shelves || {}, firstSeen: settings.live_read_seen, today: day });
   forgetOld(items, read);
   saveSettings();
   let changed = !old || JSON.stringify(old.items) !== JSON.stringify(items) || JSON.stringify(old.read) !== JSON.stringify(read)
@@ -304,7 +308,7 @@ async function refreshCovers(readingItems, force) {
 
 // Remember only books that are on the shelves right now (otherwise the list grows forever)
 function forgetOld(items, read) {
-  const shown = new Set([...items, ...read].map((i) => titleKey(i.title)));
+  const shown = new Set([...items, ...read, ...Object.values(settings.reading_left || {})].map((i) => titleKey(i.title)));
   for (const key of Object.keys(settings.live_info)) if (!shown.has(key)) delete settings.live_info[key];
   for (const [name, shelf] of [["live_seen", items], ["live_read_seen", read]]) {
     const current = new Set(shelf.map((i) => i.reviewId));
@@ -317,6 +321,7 @@ export function clear() {
   covers.profile = null;
   settings.live_seen = {};
   settings.live_read_seen = {};
+  settings.reading_left = {};
   settings.live_info = {};
   settings.live_since = "";
   state.liveError = "";

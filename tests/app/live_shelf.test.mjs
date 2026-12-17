@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { makeBook, titleKey } from "../../public/js/data/books.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 import { enjoyment } from "../../public/js/stats/taste.js";
-import { finished, merge, newestRated, parseWidget, withFeedFinished, withLiveRatings } from "../../public/js/stats/live_shelf.js";
+import { finished, merge, newestRated, parseWidget, trackLeft, withFeedFinished, withLeft, withLiveRatings } from "../../public/js/stats/live_shelf.js";
 
 const readBook = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
@@ -200,4 +200,46 @@ test("updates feed: a finished book counts as read before the widget \"read\" sh
   assert.equal(entwurf.length, 1);
   assert.equal(entwurf[0].dateRead, "2026-12-12");
   assert.equal(entwurf[0].rating, 5);
+});
+
+test("a book that leaves currently-reading counts as read until the widget read shows it", () => {
+  const shadow = { reviewId: "77", title: "Der Schatten des Windes", shortTitle: "Der Schatten des Windes" };
+  const other = { reviewId: "78", title: "Momo", shortTitle: "Momo" };
+  const left = {};
+  const firstSeen = {};
+  // finished on Goodreads: gone from currently-reading, the widget read does not show it yet
+  assert.ok(trackLeft(left, { before: [shadow, other], items: [other], read: [], firstSeen, today: "2026-12-17" }));
+  assert.deepEqual(Object.keys(left), ["77"]);
+  const books = [readBook("Krabat", "Otfried Preußler", 5)];
+  const read = withFeedFinished([], withLeft({}, left), firstSeen, [other]);
+  const result = finished(books, read, firstSeen, "2026-12-18", { [titleKey(shadow.title)]: { author: "Carlos Ruiz Zafón", v: 9 } });
+  const added = result.books.find((b) => b.title === shadow.title);
+  assert.equal(added.shelf, "read");
+  assert.equal(added.dateRead, "2026-12-17", "the day it left the shelf");
+  assert.ok(books.every((b) => result.books.some((x) => x.id === b.id)), "nothing else is lost");
+  // two days later the widget read has it (another review number, same title): it takes over with the same day
+  const seen = {};
+  trackLeft(left, { items: [other], read: [{ reviewId: "90", title: "Der Schatten des Windes" }], firstSeen: seen, today: "2026-12-19" });
+  assert.deepEqual(left, {});
+  assert.equal(seen["90"], "2026-12-17");
+});
+
+test("a book that left currently-reading is forgotten when it was not finished", () => {
+  const book = { reviewId: "5", title: "Zauberberg" };
+  const back = { "5": { title: "Zauberberg", day: "2026-12-10" } };
+  trackLeft(back, { items: [book], today: "2026-12-11" });
+  assert.deepEqual(back, {}, "back on currently-reading");
+  const paused = { "5": { title: "Zauberberg", day: "2026-12-10" } };
+  trackLeft(paused, { shelves: { toRead: [{ reviewId: "5", title: "Zauberberg" }] }, today: "2026-12-11" });
+  assert.deepEqual(paused, {}, "on to-read again");
+  const dropped = { "5": { title: "Zauberberg", day: "2026-12-10" } };
+  trackLeft(dropped, { shelves: { dnf: [{ reviewId: "6", title: "Zauberberg" }] }, today: "2026-12-11" });
+  assert.deepEqual(dropped, {}, "did not finish");
+  const quiet = { "5": { title: "Zauberberg", day: "2026-12-10" } };
+  trackLeft(quiet, { today: "2026-12-17" });
+  assert.equal(Object.keys(quiet).length, 1, "still within 7 days");
+  trackLeft(quiet, { today: "2026-12-18" });
+  assert.deepEqual(quiet, {}, "nothing from Goodreads after 7 days");
+  assert.equal(withLeft({ "5": { title: "Feed", day: "2026-12-01", kind: "finished" } }, { "5": { title: "Left", day: "2026-12-02" } })["5"].title, "Feed",
+    "the updates feed wins");
 });

@@ -9,6 +9,7 @@
 
 import { decodeEntities, htmlToText } from "../data/text.js";
 import { DNF, READ, READING, TO_READ, isRead, makeBook, shortTitle, titleKey } from "../data/books.js";
+import { addDays } from "../data/dates.js";
 import { sameAuthor, sameTitleWithoutAuthor } from "./recommend.js";
 
 export const NEW_PREFIX = "gr-review-";   // Book Id for books that exist only in the widget
@@ -248,6 +249,51 @@ export function withFeedFinished(readItems, feed, firstSeen, readingItems = []) 
   }
   extra.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));   // newest first, like the widget
   return [...extra.map(({ day, ...item }) => item), ...(readItems || [])];
+}
+
+// Books that left "currently-reading" (settings.reading_left): Goodreads takes a finished book off that shelf at
+// once, but its widget "read" and the updates feed often show it only later. In between the book was in no list at all
+// (not even in the search). So a book that leaves the shelf counts as read from that day until Goodreads says more:
+//   - it shows up on "read" → that widget takes over, with the day it left as the read day
+//   - it is back on "currently-reading", or on "did-not-finish" / "to-read" → it was not finished: forgotten
+//   - nothing after LEFT_DAYS → forgotten (taken off without finishing)
+// left: { reviewId: { title, author, day } } (changed here). → true if something changed
+export const LEFT_DAYS = 7;
+export function trackLeft(left, { before = [], items = [], read = [], shelves = {}, firstSeen = {}, today }) {
+  const keysOf = (x) => [String(x.reviewId || ""), titleKey(x.title), titleKey(x.shortTitle || shortTitle(x.title || ""))].filter(Boolean);
+  const index = (list) => {
+    const map = new Map();
+    for (const x of list || []) for (const k of keysOf(x)) if (!map.has(k)) map.set(k, String(x.reviewId || ""));
+    return map;
+  };
+  const reading = index(items);
+  const readNow = index(read);
+  const elsewhere = index([...(shelves.dnf || []), ...(shelves.toRead || [])]);
+  let changed = false;
+  for (const x of before || []) {
+    const id = String(x.reviewId || "");
+    if (!id || left[id] || keysOf(x).some((k) => reading.has(k))) continue;
+    left[id] = { title: x.title, author: x.author || "", day: today };
+    changed = true;
+  }
+  const oldest = addDays(today, -LEFT_DAYS);
+  for (const [id, x] of Object.entries(left)) {
+    const keys = keysOf({ ...x, reviewId: id });
+    const readId = keys.map((k) => readNow.get(k)).find(Boolean);
+    if (readId && (!firstSeen[readId] || firstSeen[readId] > x.day)) firstSeen[readId] = x.day;
+    if (readId || keys.some((k) => reading.has(k) || elsewhere.has(k)) || !x.day || x.day < oldest) {
+      delete left[id];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+// The left books as finished ones of the updates feed (withFeedFinished); the feed itself wins
+export function withLeft(feed, left) {
+  const out = {};
+  for (const [id, x] of Object.entries(left || {})) if (x && x.title && x.day) out[id] = { title: x.title, author: x.author || "", day: x.day, kind: "finished" };
+  return { ...out, ...(feed || {}) };
 }
 
 // Goodreads cover addresses, by title: { titleKey: url }. The widget delivers small

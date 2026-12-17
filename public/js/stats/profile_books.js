@@ -60,7 +60,8 @@ export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null,
   const shared = widgetRead(widget);
   const seen = { ...shared.seen, ...(settings.live_read_seen || {}) };
   // books the Goodreads updates call finished, before the widget "read" shows them (ui/live.js applyFinished)
-  const read = liveShelf.withFeedFinished(live && (live.read || []).length ? live.read : shared.read, settings.gr_finished, seen,
+  const read = liveShelf.withFeedFinished(live && (live.read || []).length ? live.read : shared.read,
+    liveShelf.withLeft(settings.gr_finished, settings.reading_left), seen,
     live ? live.items : widgetReading(widget));
   // also without an export (a profile with only the Goodreads link, since 4.14: those books have no date)
   if (settings.goodreads_id && read.length) {

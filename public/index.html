@@ -177,6 +177,17 @@
           <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
         </div>
 
+        <!-- in January: the goal for the new year (js/ui/goal_question.js) -->
+        <form id="goal-question" class="card goal-question needs-data" data-views="main" hidden>
+          <h2 id="goal-question-title"></h2>
+          <p id="goal-question-sub" class="card-sub"></p>
+          <div class="goal-question-row">
+            <label class="goal-field"><input type="number" id="goal-question-input" min="1" max="9999" inputmode="numeric" aria-label="Leseziel"><span>Bücher</span></label>
+            <button type="submit" class="pill primary">Speichern</button>
+            <button type="button" id="goal-question-skip" class="link-button">Ohne Ziel</button>
+          </div>
+        </form>
+
         <!-- reading goal as a ring (like the activity ring); tapping opens the view "Leseziel" -->
         <button id="goal-ring-card" class="card ring-card needs-data" data-views="main" data-page="overview" data-view="goal" type="button">
           <svg id="goal-ring" class="goal-ring" viewBox="0 0 120 120" aria-hidden="true"></svg>
@@ -211,6 +222,7 @@
           <section id="reading-card" class="ov-reading">
             <h2>Gerade lese ich <button id="reading-count" class="count-link"></button></h2>
             <p id="reading-live" class="note live-note"></p>
+            <div id="reading-total" class="reading-total"></div>
             <ul id="reading-list" class="current-list"></ul>
             <p id="reading-note" class="note"></p>
             <details id="reading-explain" class="explain" hidden><summary>Wie wird das berechnet?</summary>
@@ -237,8 +249,8 @@
           <details class="explain"><summary>Wie wird das berechnet?</summary>
             <ul>
               <li>Dieser Monat: Ø Bücher pro abgeschlossenem Monat, anteilig bis heute, gegen diesen Monat. Unter 1 Buch Abstand = im Schnitt.</li>
-              <li>Stärkster Monat: meiste beendete Bücher.</li>
-              <li>Seiten pro Buch: letzte 3 Monate gegen alle davor. Unter 10 % = wie sonst.</li>
+              <li>Danach die fünf auffälligsten von zwölf Vergleichen: Vorjahr, stärkster Monat, Seiten, Sterne, Genres, Hören, Tempo, Wochentag, Autor:in, dickstes und ältestes Buch, Monate ohne Pause.</li>
+              <li>Auffällig = weit weg von dem, was bei dir üblich ist. Deshalb sieht jedes Profil andere Highlights.</li>
             </ul>
           </details>
         </div>
@@ -275,15 +287,15 @@
         <!-- with a heading -->
         <h2 class="section-title needs-data" data-views="main">Deine Bibliothek in Zahlen</h2>
         <div class="tiles needs-data" data-views="main">
-          <div class="tile"><span class="value" id="stat-read">–</span><span class="label">Gelesen</span></div>
-          <div class="tile"><span class="value" id="stat-reading">–</span><span class="label">Lese ich gerade</span></div>
-          <div class="tile"><span class="value" id="stat-to_read">–</span><span class="label">Will ich lesen</span></div>
-          <div class="tile"><span class="value" id="stat-dnf">–</span><span class="label">Abgebrochen</span></div>
-          <div class="tile"><span class="value" id="stat-pages_total">–</span><span class="label">Seiten gelesen</span></div>
-          <div class="tile"><span class="value" id="stat-pages_avg">–</span><span class="label">Ø Seiten pro Buch</span></div>
-          <div class="tile"><span class="value" id="stat-rating_avg">–</span><span class="label">Ø deine Bewertung</span></div>
-          <div class="tile"><span class="value" id="stat-rereads">–</span><span class="label">Wiedergelesen</span></div>
-          <div class="tile"><span class="value" id="stat-reviews">–</span><span class="label">Rezensionen</span></div>
+          <button type="button" class="tile" data-tile="read"><span class="value" id="stat-read">–</span><span class="label">Gelesen</span></button>
+          <button type="button" class="tile" data-tile="reading"><span class="value" id="stat-reading">–</span><span class="label">Lese ich gerade</span></button>
+          <button type="button" class="tile" data-tile="to_read"><span class="value" id="stat-to_read">–</span><span class="label">Will ich lesen</span></button>
+          <button type="button" class="tile" data-tile="dnf"><span class="value" id="stat-dnf">–</span><span class="label">Abgebrochen</span></button>
+          <button type="button" class="tile" data-page="timeline" data-metric="pages"><span class="value" id="stat-pages_total">–</span><span class="label">Seiten gelesen</span></button>
+          <button type="button" class="tile" data-tile="pages_avg"><span class="value" id="stat-pages_avg">–</span><span class="label">Ø Seiten pro Buch</span></button>
+          <button type="button" class="tile" data-page="authors" data-view="strict"><span class="value" id="stat-rating_avg">–</span><span class="label">Ø deine Bewertung</span></button>
+          <button type="button" class="tile" data-tile="rereads"><span class="value" id="stat-rereads">–</span><span class="label">Wiedergelesen</span></button>
+          <button type="button" class="tile" data-tile="reviews"><span class="value" id="stat-reviews">–</span><span class="label">Rezensionen</span></button>
         </div>
         <p id="extremes" class="summary needs-data" data-views="main"></p>
       </section>
@@ -383,6 +395,7 @@
         <h1 id="list-title"></h1>
         <p id="list-sub" class="note"></p>
         <div id="list-rows" class="list-rows" hidden></div>
+        <div id="list-total" class="reading-total card" hidden></div>
         <ul id="list-reading" class="current-list"></ul>
         <div id="list-shelf" class="shelf all"></div>
         <button id="list-more" class="pill" hidden></button>
@@ -496,8 +509,8 @@
           <details class="explain"><summary>Wie wird das berechnet?</summary>
             <ul>
               <li>Dieser Monat: Ø Bücher pro abgeschlossenem Monat, anteilig bis heute, gegen diesen Monat. Unter 1 Buch Abstand = im Schnitt.</li>
-              <li>Stärkster Monat: meiste beendete Bücher.</li>
-              <li>Seiten pro Buch: letzte 3 Monate gegen alle davor. Unter 10 % = wie sonst.</li>
+              <li>Danach die fünf auffälligsten von zwölf Vergleichen: Vorjahr, stärkster Monat, Seiten, Sterne, Genres, Hören, Tempo, Wochentag, Autor:in, dickstes und ältestes Buch, Monate ohne Pause.</li>
+              <li>Auffällig = weit weg von dem, was bei dir üblich ist. Deshalb sieht jedes Profil andere Highlights.</li>
             </ul>
           </details>
         </div>
@@ -849,6 +862,7 @@
           <ul class="settings-list">
             <li><button data-section="goodreads"><span class="si-icon si-goodreads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg></span><span class="si-text"><b>Goodreads</b><small id="dm-goodreads"></small></span></button></li>
             <li><button data-section="reado"><span class="si-icon si-reado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1 5.5-.6 8 1.2C14.5 4.4 17 4 20 5v13c-3-1-5.5-.6-8 1.2C9.5 17.4 7 17 4 18z"/><path d="M12 6.2v13"/></svg></span><span class="si-text"><b>Reado</b><small id="dm-reado"></small></span></button></li>
+            <li><button data-section="books"><span class="si-icon si-books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM8 4h4v16H8z"/><path d="m13 5 4-1 4 15-4 1z"/></svg></span><span class="si-text"><b>Deine Bücher</b><small id="dm-books"></small></span></button></li>
           </ul>
           <!-- look and language: switched right here, no own page -->
           <ul class="settings-list settings-inline">
@@ -868,6 +882,7 @@
             <li><button data-section="store"><span class="si-icon si-store"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="si-text"><b>Gespeicherte Buchdaten</b><small id="dm-store"></small></span></button></li>
           </ul>
           <ul class="settings-list">
+            <li class="admin-only"><button data-section="usage"><span class="si-icon si-usage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span><span class="si-text"><b>Nutzung</b><small>Was in captra wie oft gebraucht wird</small></span></button></li>
             <li><button data-section="about"><span class="si-icon si-about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg></span><span class="si-text"><b>Über die App</b><small id="dm-about"></small></span></button></li>
             <li><button data-section="help"><span class="si-icon si-help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17v.01"/></svg></span><span class="si-text"><b>So funktioniert captra</b><small>Anleitung und App auf den Home-Bildschirm</small></span></button></li>
             <li class="no-demo"><button data-section="wishes"><span class="si-icon si-wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span><span class="si-text"><b>Wünsche</b><small id="dm-wishes">Ideen und Fehler melden</small></span></button></li>
@@ -889,6 +904,28 @@
             <li><button data-section="live"><span class="si-icon si-live"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></span><span class="si-text"><b>Gerade lese ich: live</b><small id="dm-live"></small></span></button></li>
             <li><button data-section="gdpr"><span class="si-icon si-gdpr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg></span><span class="si-text"><b>Datenkopie (DSGVO)</b><small id="dm-gdpr"></small></span></button></li>
           </ul>
+        </div>
+
+        <!-- every own book in one table (ui/own_books_page.js) -->
+        <div class="data-section" data-section="books" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <div class="card downloads">
+            <h2>Deine Bücher</h2>
+            <p class="card-sub">Tipp auf eine Überschrift zum Sortieren und in ein Feld zum Ändern. Ein geleertes Feld nimmt deine Änderung zurück.</p>
+            <div class="own-books-tools">
+              <input id="own-books-search" class="store-search" type="search" placeholder="Titel oder Autor:in" autocomplete="off">
+              <select id="own-books-shelf" aria-label="Regal"></select>
+            </div>
+            <p id="own-books-count" class="note"></p>
+            <div class="table-wrap own-books-wrap">
+              <table class="own-books"><thead><tr id="own-books-head"></tr></thead><tbody id="own-books-rows"></tbody></table>
+            </div>
+            <button id="own-books-more" type="button" class="pill" hidden>Mehr anzeigen</button>
+          </div>
+          <div id="own-books-deleted" class="card downloads" hidden>
+            <h2>Gelöschte Bücher</h2>
+            <ul id="own-books-deleted-list" class="access-list"></ul>
+          </div>
         </div>
 
         <div class="data-section" data-section="import" hidden>
@@ -1173,6 +1210,17 @@
           <p class="note help-note">Beim Öffnen merkt sich captra grob die Stadt, in der du bist (nie die IP-Adresse oder einen genauen Ort). Damit misst das Rechenwerk, ob Wetter, Tageslicht oder Reisen dein Lesen verändern.</p>
         </div>
 
+        <!-- which parts are used, totals only (admin, ui/usage.js) -->
+        <div class="data-section" data-section="usage" hidden>
+          <button class="back-link" data-section-back>‹ Einstellungen</button>
+          <div class="card downloads">
+            <h2>Nutzung</h2>
+            <div class="segmented"><button type="button" data-usage-days="7">7 Tage</button><button type="button" data-usage-days="30">30 Tage</button><button type="button" data-usage-days="365">1 Jahr</button></div>
+            <p id="usage-since" class="note"></p>
+            <ul id="usage-list" class="usage-list"></ul>
+          </div>
+        </div>
+
         <div class="data-section" data-section="wishes" hidden>
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads wishes-card">
@@ -1201,6 +1249,7 @@
             </ul>
             <h3 class="sub-head">Wie es läuft</h3>
             <p>Die App zeigt nur an. Gerechnet wird nachts im Rechenwerk; dort entstehen Schätzungen und Vorschläge.</p>
+            <p>captra zählt, welche Bereiche wie oft geöffnet werden, nur als Summe über alle, nie, wer es war. So fliegt raus, was niemand braucht.</p>
             <p id="about-engine" class="note"></p>
             <p id="about-credit" class="note" hidden></p>
           </div>

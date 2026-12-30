@@ -1,4 +1,5 @@
 """Do weather, daylight, travel or being away from home change how much you read? A measurement, only in the report.
+Holidays, weekends and vacation: days_off.py.
 
 Where you were: the city you opened the app from, per day (server/day_places.js, table day_places; never the IP
 address). Your home is the place you open it from most often (only real records count, not days entered by hand,
@@ -23,6 +24,7 @@ from datetime import date, timedelta
 
 import numpy as np
 
+import days_off
 from connection import USER_AGENT
 
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
@@ -150,9 +152,9 @@ def _weeks(days):
     return np.array([date.fromisoformat(d).toordinal() // 7 for d in days])
 
 
-def effect(residual, mask, weeks, rng, runs=BOOTSTRAP):
+def effect(residual, mask, weeks, rng, runs=BOOTSTRAP, min_days=MIN_DAYS):
     """Mean residual where mask minus where not, with a 90 % range from resampling weeks. None with too few days."""
-    if mask.sum() < MIN_DAYS or (~mask).sum() < MIN_DAYS:
+    if mask.sum() < min_days or (~mask).sum() < min_days:
         return None
     diff = residual[mask].mean() - residual[~mask].mean()
     unique = np.unique(weeks)
@@ -211,21 +213,25 @@ def run(d1, inp, now=None, get=fetch, budget=None):
     """One profile: places, weather, measurement → result for the report"""
     now = now or int(time.time() * 1000)
     today = inp.get("today") or date.today().isoformat()
-    rows = d1("SELECT day, city, lat, lon, asn FROM day_places WHERE profile = ?", [inp["profile"]]) or []
+    rows = d1("SELECT day, city, country, region, lat, lon, asn FROM day_places WHERE profile = ?", [inp["profile"]]) or []
     yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
     w = where(rows, until=yesterday)
     if not w["home"]:
         return {"note": "noch kein Ort gespeichert (kommt mit dem nächsten Öffnen der App)"}
     since = min(w["days"])   # before the first place nothing is known: left out
-    reading = [r for r in inp.get("reading_days") or [] if since <= r[0] < today]
+    history = [r for r in inp.get("reading_days") or [] if r[0] < today]
+    # holidays, weekends and vacation (days_off.py): over the whole history, no weather needed
+    free = days_off.measure(history, w["days"], rows, w["home"], place_key, effect)
+    reading = [r for r in history if since <= r[0]]
     if not reading:
-        return {"note": "keine Lesetage", "places": len(rows)}
+        return {"note": "keine Lesetage", "places": len(rows), "days_off": free}
     weather_days = weather(d1, w["home"], reading[0][0], reading[-1][0], today, now, get, budget)
     for place in {d["place"] for d in w["days"].values() if d["travel"]}:
         trip = sorted(day for day, d in w["days"].items() if d["place"] == place)
         away = weather(d1, place, trip[0], trip[-1], today, now, get, budget)
         weather_days.update({day: away[day] for day in trip if day in away})
     result = measure(reading, weather_days, w["days"])
+    result["days_off"] = free
     result["places"] = len(rows)
     result["since"] = since
     result["travel_days"] = sum(1 for d in w["days"].values() if d["travel"])
@@ -244,7 +250,13 @@ def _line(name, e):
 def report(r):
     if not r:
         return []
-    z = ["#### Wetter, Licht und Orte (Messung, noch nicht in der App)", ""]
+    z = _weather_report(r)
+    free = days_off.report(r.get("days_off"), _line)
+    return [*z[:-1], *free, ""] if free else z
+
+
+def _weather_report(r):
+    z = ["#### Wetter, freie Tage und Orte (Messung, noch nicht in der App)", ""]
     if r.get("error") or r.get("note"):
         return z + [r.get("error") or r["note"], ""]
     if "rain" not in r:

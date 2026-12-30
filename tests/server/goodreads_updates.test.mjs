@@ -77,3 +77,14 @@ test("updates widget: a like that was taken back in captra is not added again", 
   await refreshUpdates(db, { fetchHtml: async () => HTML, force: true, today: "2026-12-08", now: NOW + 3600_000 });
   assert.deepEqual((await listReactions(db)).filter((x) => x.author === "person-1"), []);
 });
+
+test("updates widget at night (engine): a failure does not replace the last look of the website", async () => {
+  const db = fakeD1();
+  await people(db);
+  await refreshUpdates(db, { fetchHtml: async () => HTML, today: "2026-12-08", now: NOW });
+  const later = NOW + 12 * 3600_000;
+  const r = await refreshUpdates(db, { fetchHtml: async () => { throw new Error("HTTP 403"); }, today: "2026-12-09", now: later, quiet: true });
+  assert.deepEqual([r.fetched, r.errors], [2, 2]);
+  const { checks } = await readUpdates(db);
+  assert.deepEqual([checks["person-1"].ok, checks["person-1"].checked], [true, NOW]);
+});

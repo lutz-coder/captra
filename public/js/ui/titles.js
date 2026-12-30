@@ -47,6 +47,7 @@ export function titlesOf(book) {
 // The title to show: in your language if known, otherwise the book's own (without series addition)
 export function shownTitle(book, lang = titleLanguage(book)) {
   if (typeof book === "string") return shortTitle(book);
+  if (book.shownAs) return book.shownAs;   // you corrected it (stats/own_books.js)
   const t = titlesOf(book);
   const wanted = t && t[lang];
   return wanted ? shortTitle(wanted) : shortTitle(book);

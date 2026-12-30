@@ -184,21 +184,26 @@ export function agoText(date, today) {
 // date = the day this device first saw the book there ("" = not fresh: seen at the first look, or older).
 // The widget has no read date, so freshness comes from the order: the lists are newest first, and a book below one
 // this device saw earlier was finished before that one (otherwise books read in the summer show up as "today" after
-// they dropped out of a list for a moment). Only the newest recentCount of the "read" list can be fresh: it
-// shows more books (for the stars), and the ones further down only appear because the list got longer.
+// they dropped out of a list for a moment). A new book BETWEEN two known ones was really added now, only with an
+// earlier read date (entered later on Goodreads): it gets the day of the one above. One below all known ones only
+// moved up because the list got longer: no date. Only the newest recentCount of the "read" list can be fresh.
 // list: parseWidget() of one shelf. Changes items. → { keys, changed, rated }
 export function seenShelf(items, list, { kind, custom = false, first = false, day, recentCount = 10 }) {
   const keys = [];
   let changed = false, rated = false;
   let seenAbove = null;   // the earliest day a book above was first seen ("" = at the very first look)
+  let lastKnown = -1;     // position of the lowest book that was on the shelf before
+  list.forEach((item, position) => {
+    const old = items[`${kind}|${item.reviewId}`];
+    if (old && !old.gone) lastKnown = position;
+  });
   list.forEach((item, position) => {
     const key = `${kind}|${item.reviewId}`;
     keys.push(key);
     const old = items[key];
-    const recent = (!custom || position < recentCount) && (seenAbove === null || seenAbove >= day);
     if (old) {
       delete old.gone;   // back on the shelf after a gap: keeps its state, is not new
-      if (old.date && (!recent || (seenAbove !== null && seenAbove < old.date))) old.date = "";   // repairs wrong "fresh" days
+      if (old.date && seenAbove !== null && seenAbove < old.date) old.date = "";   // repairs wrong "fresh" days
       seenAbove = seenAbove === null ? old.date || "" : [seenAbove, old.date || ""].sort()[0];
       // stars and review may come or change later
       if (custom && (old.rating !== item.rating || old.review !== item.review)) {
@@ -207,9 +212,11 @@ export function seenShelf(items, list, { kind, custom = false, first = false, da
       }
       return;
     }
+    const recent = (!custom || position < recentCount) && (seenAbove === null || seenAbove >= day || (seenAbove !== "" && position < lastKnown));
+    const date = seenAbove && seenAbove < day ? seenAbove : day;
     if (custom && item.rating != null) rated = true;
     // the very first look: no date (it may have been there for months)
-    items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first || !recent ? "" : day,
+    items[key] = { kind, reviewId: item.reviewId, title: item.shortTitle || item.title, cover: item.cover, date: first || !recent ? "" : date,
       ...(custom ? { rating: item.rating, review: item.review, author: item.author, fullTitle: item.title } : {}) };
     if (!first && recent) changed = true;
   });

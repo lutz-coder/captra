@@ -69,6 +69,16 @@ export async function readWidget(db, profile = null) {
   return all;
 }
 
+// When each shelf was last reported: → { profile: { started: ms, finished: ms, added: ms } }
+export async function readChecks(db) {
+  await ensureTables(db);
+  const checks = {};
+  for (const r of (await db.prepare("SELECT profile, kind, checked FROM widget_shelves").all()).results || []) {
+    (checks[r.profile] ||= {})[r.kind] = r.checked;
+  }
+  return checks;
+}
+
 // A device reports one shelf as the widget shows it now (newest first).
 // day: the device's today (its time zone); the server's day ± 1 is accepted, otherwise the server's day.
 // → { items } = all books of that profile (every shelf), or { error }

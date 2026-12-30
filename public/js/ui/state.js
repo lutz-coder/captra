@@ -13,6 +13,7 @@ import { SETTINGS_KEY, load, save } from "./storage.js";
 export const state = {
   exportBooks: [],     // as in the database (last export)
   gdpr: null,          // your data copy: { until, sessions, progress } or null
+  allBooks: [],        // like books, but before your deletions and corrections (stats/own_books.js)
   books: [],           // with all additions (data copy, added read dates, finished live)
   updated: 0,            // state of the books in the database (milliseconds), 0 = never imported
   exportFile: "",      // file name of the last export
@@ -37,6 +38,7 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   split_outliers: true,  // show very old books separately
   goal: 0,               // reading goal for the current year, 0 = not set
   goal_year: 0,          // for which year the goal applies
+  goal_skipped: 0,       // year for which you chose "Ohne Ziel" (ui/goal_question.js)
   author_sort: "books",  // Autor:innen: "books", "pages", "rating"
   series_tab: "open",    // series: "open" (continue) or "done" (finished)
   recap_period: "",      // e.g. "month-2026-10" or "year-2025"
@@ -81,6 +83,8 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   rec_history: {},       // which books were suggested: {key: [day, percent, title, author]} (stats/hit_list.js)
   search_recent: [],    // your recent searches (ui/book_search.js), the same on all devices
   app_books: {},         // books you add in the app (stats/app_books.js), win over Goodreads
+  hidden_books: {},      // books you deleted, restorable: {Book Id: {key, title, author, day}} (stats/own_books.js)
+  book_edits: {},        // your corrections: {Book Id: {key, title, author, pages, year}} (stats/own_books.js)
   estimate_log: {},      // estimate for books you start: {key: [day, percent, title, author, "v2"]} (stats/hit_list.js)
 };
 

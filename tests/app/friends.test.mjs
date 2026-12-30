@@ -78,6 +78,16 @@ test("friends live shelves: only books above everything seen before are fresh, g
   const long = Array.from({ length: 12 }, (_, i) => item(100 + i));
   seenShelf(items, long, { kind: "finished", custom: true, day: "2026-12-09", recentCount: 10 });
   assert.equal(items["finished|111"].date, "");
+  // a dated book below a newer one keeps its day at the next look
+  const two = {};
+  seenShelf(two, [item(1)], { kind: "finished", custom: true, first: true, day: "2026-12-20" });
+  seenShelf(two, [item(2), item(1)], { kind: "finished", custom: true, day: "2026-12-22" });
+  seenShelf(two, [item(3), item(2), item(1)], { kind: "finished", custom: true, day: "2026-12-24" });
+  seenShelf(two, [item(3), item(2), item(1)], { kind: "finished", custom: true, day: "2026-12-26" });
+  assert.deepEqual(["1", "2", "3"].map((id) => two[`finished|${id}`].date), ["", "2026-12-22", "2026-12-24"]);
+  // entered later with an earlier read date (between two known ones): the day of the one above
+  seenShelf(two, [item(3), item(4), item(2), item(1)], { kind: "finished", custom: true, day: "2026-12-28" });
+  assert.equal(two["finished|4"].date, "2026-12-24");
   // marks are limited
   const many = {};
   for (let i = 0; i < 5; i += 1) many[`added|${i}`] = { kind: "added", gone: i + 1 };

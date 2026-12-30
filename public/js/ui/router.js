@@ -76,6 +76,7 @@ export function showPage(name, view = "main") {
   if (slot) slot.appendChild(document.getElementById("filters"));
   // scroll to the top only on a real page change (otherwise the page jumps up e.g. after every sync)
   if (changed) scroller().scrollTo(0, 0);
+  if (changed) document.dispatchEvent(new CustomEvent("captra:page", { detail: { name, view } }));   // ui/usage.js counts
   renderCurrentPage();
 }
 

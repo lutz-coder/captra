@@ -42,7 +42,9 @@ export const COLUMN_RENAMES = [
 // New columns on existing tables: [table, column, definition]. SQLite adds a column only without PRIMARY KEY or
 // UNIQUE, and NOT NULL only with a DEFAULT, e.g. ["books", "language", "TEXT NOT NULL DEFAULT ''"].
 // Put the same column into the table's CREATE TABLE in server/schema.sql for new databases.
-export const COLUMN_ADDS = [];
+export const COLUMN_ADDS = [
+  ["day_places", "region", "TEXT NOT NULL DEFAULT ''"],   // 4.28: federal state, for its public holidays (engine/python/days_off.py)
+];
 
 // JSON fields inside stored rows: [table, column, old path, new path]
 export const JSON_RENAMES = [

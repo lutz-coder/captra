@@ -212,3 +212,17 @@
 }
 .ov-months h2 .section-link .chev { top: 12px; right: 12px; width: 20px; height: 20px; transform: none; }
 .ov-months h2 .section-link .chev::after { left: 6px; top: 7px; }
+
+/* the goal for the new year (js/ui/goal_question.js) */
+.goal-question { margin-bottom: .75rem; }
+.goal-question h2 { margin-bottom: .75rem; }
+.goal-question-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+
+/* all books you are reading together (pages/overview.js totalBar) */
+.reading-total { margin: 0 0 1rem; }
+.reading-total:empty { display: none; }
+.reading-total p { margin: 0 0 .4rem; font-size: .92rem; color: var(--muted); }
+.reading-total p b { font-family: var(--font-num); font-size: 1.3rem; color: var(--text); }
+.reading-total p.note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: .4rem 0 0; font-size: .82rem; }
+.reading-total p.note small { font-size: inherit; }
+#list-total p.note { margin-top: .4rem; }

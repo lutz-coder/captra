@@ -21,6 +21,7 @@ import { today } from "../data/dates.js";
 import { applyAppBooks, savedOnShelf } from "../stats/app_books.js";
 import { applyReadDates } from "../stats/corrections.js";
 import { apply as applyGdpr } from "../stats/gdpr.js";
+import { withEdits, withoutHidden } from "../stats/own_books.js";
 import { withFirstYear } from "../stats/series.js";
 import * as live from "./live.js";
 import * as log from "./log.js";
@@ -53,7 +54,10 @@ export function rebuild() {
     }
   }
   // always the year of first publication (stats/series.js firstYear, AI lookup from ui/series.js)
-  state.books = books.map(withFirstYear).map(withoutEdition);   // without "(German Edition)"
+  // last: books you deleted and your corrections (stats/own_books.js; settings → "Deine Bücher")
+  state.allBooks = books;
+  state.books = withEdits(withoutHidden(books, settings.hidden_books).map(withFirstYear), settings.book_edits, books)
+    .map(withoutEdition);   // without "(German Edition)"
 }
 
 function take(data) {

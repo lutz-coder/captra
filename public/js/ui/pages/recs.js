@@ -15,6 +15,7 @@
 
 import { READ, TO_READ } from "../../data/books.js";
 import { formatDate, today } from "../../data/dates.js";
+import { unhideByKey } from "../../stats/own_books.js";
 import { appId, appKey, setAppBook } from "../../stats/app_books.js";
 import { TAG_NAMES, hasTag } from "../../stats/dna.js";
 import { GENRES, candidateKey } from "../../stats/recommend.js";
@@ -542,6 +543,7 @@ function markRead(box) {
   const b = entry ? entry.b : { title: box.dataset.recTitle, author: box.dataset.recAuthor };
   settings.app_books = setAppBook(settings.app_books, { title: b.title, author: b.author, pages: b.pages, year: b.year, isbn: b.isbn, image: b.image },
     { shelf: READ, undated: true }, today());
+  settings.hidden_books = unhideByKey(settings.hidden_books, b);
   saveSettings();
   rebuild();
   renderCurrentPage();
@@ -557,7 +559,10 @@ function toWantToRead(box, on) {
   const key = appKey(b.title, b.author);
   const own = (settings.app_books || {})[key];
   if (on) {
-    if (own || ownBook(b)) return;
+    const back = unhideByKey(settings.hidden_books, b);
+    const wasDeleted = Object.keys(back).length !== Object.keys(settings.hidden_books || {}).length;
+    settings.hidden_books = back;
+    if (!wasDeleted && (own || ownBook(b))) return;
     settings.app_books = setAppBook(settings.app_books, { title: b.title, author: b.author, pages: b.pages, year: b.year, isbn: b.isbn, image: b.image },
       { shelf: TO_READ }, today());
   } else {

@@ -4,11 +4,11 @@ import { test } from "node:test";
 import { localDay, placeOf, recordPlace } from "../../server/day_places.js";
 import { fakeD1 } from "./fake_d1.mjs";
 
-const CF = { city: "Berlin", country: "DE", latitude: "52.52437", longitude: "13.41053", asn: 3209, timezone: "Europe/Berlin", clientTcpRtt: 12 };
+const CF = { city: "Berlin", country: "DE", regionCode: "BE", latitude: "52.52437", longitude: "13.41053", asn: 3209, timezone: "Europe/Berlin", clientTcpRtt: 12 };
 
 test("only city, country, rounded coordinates and network; the day where you are", () => {
   const at = Date.parse("2026-12-14T23:30:00Z");   // already the 15th in Berlin
-  assert.deepEqual(placeOf(CF, at), { day: "2026-12-15", city: "Berlin", country: "DE", lat: 52.5, lon: 13.4, asn: 3209 });
+  assert.deepEqual(placeOf(CF, at), { day: "2026-12-15", city: "Berlin", country: "DE", region: "BE", lat: 52.5, lon: 13.4, asn: 3209 });
   assert.equal(localDay("Not/AZone", at), "2026-12-14");
   assert.equal(placeOf({ country: "DE" }), null);   // no city (local preview)
   assert.equal(placeOf(undefined), null);

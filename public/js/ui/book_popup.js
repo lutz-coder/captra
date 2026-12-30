@@ -24,13 +24,14 @@
 import { DNF, READ, READING, TO_READ, isRead, titleKey } from "../data/books.js";
 import { shownTitle, translated } from "./titles.js";
 import { daysBetween, formatDate, today } from "../data/dates.js";
-import { SHELVES, appKey, setAppBook } from "../stats/app_books.js";
+import { SHELVES, bookAppKey, setAppBook } from "../stats/app_books.js";
 import { TAG_NAMES } from "../stats/dna.js";
 import { formatOf } from "../stats/formats.js";
 import { byAuthorAll, ownCopy, whoReadIt } from "../stats/friends.js";
 import { LANGUAGES, SOURCE_TEXT, languageInfo } from "../stats/languages.js";
 import { readingPeriod } from "../stats/pace.js";
 import { placeOf } from "../stats/places.js";
+import { unhideByKey } from "../stats/own_books.js";
 import { sameAuthor } from "../stats/recommend.js";
 import { entriesFor, entryText } from "../stats/own_progress.js";
 import { allProgress } from "./spotify.js";
@@ -46,6 +47,7 @@ import * as friendData from "./friends.js";
 import * as places from "./places.js";
 import { authorGenderChoice, saveAuthorGender } from "./author_gender_choice.js";
 import { currentBooks } from "./forecasts.js";
+import { deleteBook } from "./own_books_page.js";
 import { openProgress } from "./progress_sheet.js";
 import { avatarHtml } from "./profiles.js";
 import { renderCurrentPage } from "./router.js";
@@ -182,7 +184,7 @@ function heroHtml(book) {
   const waiting = !details.has(book.id) && (!book.year || !book.pages) ? '<span class="bp-chip muted">…</span>' : "";
   return `<header class="bp-hero"><div class="bp-hero-bg" aria-hidden="true">${cover(book)}</div>`
     + `<div class="bp-hero-main">${cover(book)}<div class="bp-hero-text">`
-    + `<h1 id="book-popup-title" translate="no">${esc(translated(book) ? shownTitle(book) : book.title)}</h1>`
+    + `<h1 id="book-popup-title" translate="no">${esc(book.shownAs || translated(book) ? shownTitle(book) : book.title)}</h1>`
     + (book.author ? `<p class="bp-author" translate="no">${esc(book.author)}</p>` : "")
     + `<div class="bp-chips">${chips.filter(Boolean).map((c) => `<span class="bp-chip">${esc(c)}</span>`).join("")}${waiting}</div>`
     + "</div></div></header>";
@@ -203,18 +205,18 @@ function starButtons(rating) {
 const starText = (rating) => (rating ? `${String(rating).replace(".", DECIMAL)} ★` : "noch keine Sterne");
 
 function appEntryHtml(book) {
-  const key = appKey(book.title, book.author);
+  const key = bookAppKey(book);
   const entry = (settings.app_books || {})[key];
   const shelf = entry ? entry.shelf : isMine(book) ? book.shelf : "";
   const rating = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
   const dateRead = (entry ? entry.dateRead : isMine(book) ? book.dateRead : "") || "";
   const undated = entry ? !!entry.undated : !!book.undated;
   const started = (settings.start_dates || {})[titleKey(book.title)] || (isMine(book) ? book.dateStarted : "") || "";
-  // Books that exist only in the app (not in the Goodreads export) can be deleted completely
-  const onlyApp = !(state.exportBooks || []).some((b) => appKey(b.title, b.author) === key);
+  // a book only in the app has nothing on Goodreads to go back to ("Buch löschen" is under "Details bearbeiten")
+  const onlyApp = String(book.id).startsWith("app:");
   const shelfButtons = SHELVES.map(([value, label]) => `<button type="button" data-bp-shelf="${value}"${shelf === value ? ' class="active"' : ""}>${label}</button>`).join("");
-  const reset = onlyApp ? "Eintrag löschen" : "Wieder wie Goodreads";
-  const note = entry ? `In der App eingetragen am ${formatDate(entry.changed)}. <button type="button" class="link-button" data-bp-app-reset>${reset}</button>`
+  const reset = onlyApp ? "" : ' <button type="button" class="link-button" data-bp-app-reset>Wieder wie Goodreads</button>';
+  const note = entry ? `In der App eingetragen am ${formatDate(entry.changed)}.${reset}`
     : isMine(book) ? "Aus Goodreads. Was du hier änderst, gilt in der App vor Goodreads." : "Noch nicht bei dir. Tipp ein Regal an, dann ist es in der App eingetragen.";
   const starsRow = shelf === READ || shelf === DNF
     ? `<div class="bp-row"><span>Deine Sterne</span><div class="bp-stars">${starButtons(rating)}<output id="bp-stars-out">${esc(starText(rating))}</output>`
@@ -240,11 +242,12 @@ function appEntryHtml(book) {
 function saveAppEntry(fields) {
   const book = find(openId);
   if (!book) return;
-  const key = appKey(book.title, book.author);
+  const key = bookAppKey(book);
   settings.app_books = setAppBook(settings.app_books, book, fields, today());
+  if (!isMine(book)) settings.hidden_books = unhideByKey(settings.hidden_books, book);   // deleted before: back again
   saveSettings();
   rebuild();
-  const mine = state.books.find((b) => appKey(b.title, b.author) === key);
+  const mine = state.books.find((b) => bookAppKey(b) === key);
   if (!fields && !mine && !others.has(openId)) {   // entry deleted, the book no longer exists
     renderCurrentPage();
     closeBook();
@@ -278,7 +281,7 @@ function saveStart(day) {
 function tapStar(k) {
   const book = find(openId);
   if (!book) return;
-  const entry = (settings.app_books || {})[appKey(book.title, book.author)];
+  const entry = (settings.app_books || {})[bookAppKey(book)];
   const now = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
   const next = k === 0 ? null : now === k ? k - 0.5 : k;
   saveAppEntry({ rating: next || null });
@@ -397,7 +400,8 @@ function detailsHtml(book) {
   const map = isRead(book) ? placesHtml(book) : "";
   return '<details class="bp-section bp-details"><summary>Details bearbeiten</summary>'
     + `<p class="note">Buch oder Hörbuch, Sprache, Autor:in${map ? " und Länder für die Weltkarte" : ""}. Meist erkennt die App das selbst.</p>`
-    + choicesHtml(book) + map + "</details>";
+    + choicesHtml(book) + map
+    + '<p class="bp-delete"><button type="button" class="link-button danger" data-bp-delete>Buch löschen</button></p></details>';
 }
 
 // Switches book/audiobook, German/English and the author's gender
@@ -522,6 +526,12 @@ export function setup() {
   on("change", "#book-popup [data-bp-date]", (event, input) => { if (input.value) saveAppEntry({ dateRead: input.value }); });
   on("change", "#book-popup [data-bp-start]", (event, input) => { if (input.value) saveStart(input.value); });
   on("click", "#book-popup [data-bp-undated]", () => saveAppEntry({ shelf: READ, undated: true, dateRead: null }));
+  on("click", "#book-popup [data-bp-delete]", () => {
+    const book = find(openId);
+    if (!book || !deleteBook(book)) return;
+    renderCurrentPage();
+    closeBook();
+  });
   on("click", "#book-popup [data-bp-app-reset]", () => saveAppEntry(null));
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;

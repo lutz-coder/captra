@@ -109,8 +109,10 @@ export function keyOf({ name, albums, linked = null, before = "", books, own = n
 // about 50 per call of a function); a playlist that would need more keeps its stored row and is read next time.
 // → rows to store (all playlists still there)
 // Order: playlists of books you are reading first (their state matters most), then your other books, then the rest.
-// onlyReading ("Aktualisieren"): only playlists already matched to a book you are reading are read, with that match;
-// the others keep their stored rows (the engine matches and finds new playlists).
+// onlyReading ("Aktualisieren"): only playlists of books you are reading are read, by the stored match or by their
+// name; plus at most NEW_PER_REFRESH new ones whose name says nothing. The others keep their stored rows, the
+// engine matches them against all your books at night.
+const NEW_PER_REFRESH = 5;
 export async function readAccount({ api, books, links = {}, old = [], today, now = Date.now(), budget = Infinity, onlyReading = false }) {
   const used = api.used || (() => 0);
   const me = await api.get("/me");
@@ -118,12 +120,14 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
   const oldById = new Map(old.map((r) => [r.id, r]));
   const reading = new Set(books.filter((b) => b && b.title && b.shelf === READING).map((b) => titleKey(b.title)));
   const own = new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
+  const readingBooks = books.filter((b) => b && b.title && b.shelf === READING);
   const groups = new Map();
-  // the stored match from the last run is enough to sort. "Aktualisieren" (onlyReading) matches nothing itself:
-  // it only reads the rest of playlists the engine already matched (matching costs too much time on Cloudflare)
+  // The stored match from the last run is enough to sort. "Aktualisieren" (onlyReading) matches only against the few
+  // books you are reading (against all of them it takes too much time on Cloudflare).
+  const readingKey = (name, albums) => matchBook({ name, albums }, readingBooks) || "";
   const groupKey = (p, before) => {
     if (before && own.has(before.book_key)) return before.book_key;
-    if (onlyReading) return "";
+    if (onlyReading) return readingKey(p.name, before ? before.albums : []);
     return keyOf({ name: p.name, albums: before ? before.albums : [], books, own });
   };
   const groupOf = (p) => {
@@ -134,12 +138,22 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     groups.set(p.id, group);
     return group;
   };
+  // which book a playlist is: like keyOf, on "Aktualisieren" only among the books you are reading
+  const bookOf = (p, albums, linked, before) => {
+    if (!onlyReading) return keyOf({ name: p.name, albums, linked, before, books, own });
+    return linked ?? (before && own.has(before) ? before : readingKey(p.name, albums) || before || "");
+  };
   const byId = new Map();
+  let newOnes = 0;
   for (const p of [...lists].sort((a, b) => groupOf(a) - groupOf(b))) {
     const before = oldById.get(p.id);
-    if (onlyReading && (groupOf(p) > 0 || !before)) {
-      if (before) byId.set(p.id, before);
-      continue;
+    if (onlyReading && groupOf(p) > 0) {
+      const tryNew = !before && !(p.id in links) && newOnes < NEW_PER_REFRESH;
+      if (!tryNew) {
+        if (before) byId.set(p.id, before);
+        continue;
+      }
+      newOnes += 1;
     }
     byId.set(p.id, await readOne(p, before));
   }
@@ -151,7 +165,7 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     if (before && before.snapshot === p.snapshot_id) {
       // unchanged: read again only if a book needs the albums' lengths, or it may be an audiobook stored without
       // track counts or lengths (before 4.17.1); otherwise a book gets today's (same) rest
-      const key = onlyReading ? (linked ?? before.book_key) : keyOf({ name: p.name, albums: before.albums, linked, before: before.book_key, books, own });
+      const key = bookOf(p, before.albums, linked, before.book_key);
       const lengthsMissing = !before.albums.length || before.albums.some((a) => !a.ms);
       const oldRow = !key && linked === null && before.albums.length <= AUDIOBOOK_ALBUMS && before.albums.some((a) => !("tracks" in a) || !("trackMs" in a));
       if (!(key && lengthsMissing) && !oldRow) {
@@ -165,8 +179,7 @@ export async function readAccount({ api, books, links = {}, old = [], today, now
     }
     const tracks = await playlistTracks(api, p.id);
     const albumsNow = uniqueAlbums(tracks);
-    const key = onlyReading ? (linked ?? before.book_key)
-      : keyOf({ name: p.name, albums: albumsNow, linked, before: before && before.albums.length ? before.book_key : "", books, own });
+    const key = bookOf(p, albumsNow, linked, before && (onlyReading || before.albums.length) ? before.book_key : "");
     if (!key) {   // not a book: names only, to match again later or to choose by hand in the settings
       return { id: p.id, name: p.name || "", snapshot: p.snapshot_id || "", book_key: "", albums: albumsNow.slice(0, 20).map((a) => ({ ...a, ms: 0 })),
         history: [], updated: now };
@@ -229,7 +242,7 @@ export async function refreshAccount(db, link, { clientId, books, links = {}, to
 const REFRESH_BUDGET = 40;          // requests to Spotify per "Aktualisieren" (Cloudflare: about 50 per call)
 const REFRESH_PAUSE = 30 * 1000;    // at most every 30 s per account
 
-// "Aktualisieren" in the app: read the playlists of the books you are reading now (the rest: engine at night). The app sends your books ([title, author, shelf]),
+// "Aktualisieren" in the app: read the playlists of the books you are reading now, new ones too (the rest: engine at night). The app sends your books ([title, author, shelf]),
 // your choices (settings.spotify_links) and its today. → { ok, playlists } or { error }
 export async function refreshMine(db, user, env, body, { fetchFn = fetch, now = Date.now() } = {}) {
   const link = await db.prepare("SELECT * FROM spotify_links WHERE user_id = ?1").bind(user.id).first().catch(() => null);

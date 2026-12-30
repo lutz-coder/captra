@@ -24,6 +24,8 @@ export const SHELVES = [[TO_READ, "Will ich lesen"], [READING, "Lese ich"], [REA
 const lastName = (author) => String(author || "").trim().split(/\s+/).pop().toLowerCase();
 // same as candidateKey in stats/recommend.js (not imported, otherwise this file would depend on the suggestions)
 export const appKey = (title, author) => `${titleKey(title)}|${lastName(author)}`;
+// the key of one of your books; a corrected author (stats/own_books.js) does not change it
+export const bookAppKey = (book) => appKey(book.title, book.sourceAuthor ?? book.author);
 export const appId = (key) => `app:${key}`;
 
 // An entry Goodreads has overtaken: you put the book on a shelf in the app (to-read, reading, did-not-finish) and
@@ -68,7 +70,7 @@ export function applyAppBooks(books, appBooks) {
 // Change an entry (fields: shelf, rating, dateRead, undated). Returns the new app_books (the old object stays).
 // fields = null deletes the entry (then Goodreads applies again).
 export function setAppBook(appBooks, book, fields, day) {
-  const key = appKey(book.title, book.author);
+  const key = bookAppKey(book);
   const next = { ...(appBooks || {}) };
   if (!fields) {
     delete next[key];
@@ -76,11 +78,12 @@ export function setAppBook(appBooks, book, fields, day) {
   }
   const old = next[key] || {};
   const entry = {
-    title: book.title, author: book.author || "",
+    title: book.title, author: book.sourceAuthor ?? (book.author || ""),
     pages: book.pages || old.pages || null, year: book.year || old.year || null, isbn: book.isbn || old.isbn || "",
     image: book.image || old.image || "", dateAdded: old.dateAdded || day,
     shelf: old.shelf || book.shelf || TO_READ, rating: old.rating ?? book.rating ?? null, dateRead: old.dateRead ?? book.dateRead ?? null,
-    undated: !!old.undated,
+    // a read book without a date stays without one when you change its stars (only "Gelesen" on another shelf is today)
+    undated: next[key] ? !!old.undated : book.shelf === READ && !book.dateRead,
     ...fields, changed: day,
   };
   if (fields.dateRead) entry.undated = false;   // a date entered: no longer "read earlier"

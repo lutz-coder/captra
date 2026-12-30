@@ -116,3 +116,11 @@ test("start dates: the one you enter wins, the one the app saw fills gaps, never
   assert.equal(out[2].dateStarted, "2026-09-20");   // yours is after the end: does not count
   assert.equal(applyStartDates(books, {}, {}), books);
 });
+
+test("all open books together: entered pages of all pages, books without an entry count 0", async () => {
+  const { totalProgress } = await import("../../public/js/stats/own_progress.js");
+  const item = (id, pages, expected) => ({ book: { id }, pages, started: true, expectedOn: () => expected });
+  const entries = { a: [["2026-12-30", 100, "page"]], b: [["2026-12-30", 50, "percent"]], c: [], d: [] };
+  const t = totalProgress([item("a", 400, 0.5), item("b", 200, 0.1), item("c", 300, 0.2), item("d", null, 0)], (i) => entries[i.book.id], "2026-12-31");
+  assert.deepEqual(t, { read: 200, expected: 360, pages: 900, withoutEntry: 1 });
+});

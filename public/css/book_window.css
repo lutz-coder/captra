@@ -114,10 +114,13 @@
 
 /* Choices in the book window (book/audiobook, language) and entering the reading progress */
 .bp-choices { display: grid; gap: .6rem; margin: 1.25rem 0 0; }
-.bp-choice { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; font-size: .92rem; }
-.bp-choice > span { color: var(--muted); }
-.bp-choice small { display: block; font-size: .78rem; }
-.bp-choice .segmented { width: auto; }
+/* label left, control right: all controls equally wide, so their edges line up */
+.bp-choice, .bp-place { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem); align-items: center; gap: .75rem; font-size: .92rem; }
+.bp-choice > span, .bp-place > span:first-child { color: var(--muted); }
+.bp-choice small, .bp-place small { display: block; font-size: .78rem; }
+.bp-choice .segmented, .bp-choice select, .bp-place select { width: 100%; box-sizing: border-box; }
+.bp-choice .segmented { border: 1px solid var(--line); }   /* same edge as the fields below */
+.bp-choice .segmented button { flex: 1; padding-inline: .4rem; }
 .bp-progress-last { margin: 0 0 .6rem; font-size: .92rem; }
 .bp-progress { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .bp-progress input { width: 6.5rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
@@ -127,17 +130,14 @@
 .bp-progress-history li { padding: .15rem 0; }
 .bp-progress-history .link-button { padding: 0 .3rem; font-size: 1rem; line-height: 1; }
 @media (max-width: 760px) {
-  .bp-choice .segmented, .bp-progress .segmented { width: auto; }
-  .bp-choice .segmented button, .bp-progress .segmented button { flex: none; }
+  .bp-progress .segmented { width: auto; }
+  .bp-progress .segmented button { flex: none; }
 }
 
 /* correct the countries for the world map */
 .bp-places { display: grid; gap: .6rem; font-size: .92rem; }
-.bp-place { display: flex; align-items: center; justify-content: space-between; gap: .5rem .75rem; flex-wrap: wrap; }
-.bp-place > span { color: var(--muted); }
-.bp-place small { display: block; font-size: .78rem; }
-.bp-place-selects { display: flex; flex-direction: column; gap: .4rem; align-items: flex-end; min-width: 0; }
-.bp-place select, .bp-choice select { max-width: min(20rem, 100%); font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.bp-place-selects { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.bp-place select, .bp-choice select { font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 
 /* small progress sheet (ui/progress_sheet.js) */
 .progress-sheet { width: min(440px, calc(100% - 2rem)); }
@@ -173,3 +173,5 @@ li.current[data-progress] { cursor: pointer; }
 .bp-date-row button.active { background: var(--orange); border-color: var(--orange); color: #fff; }
 .bp-rec-actions { margin: .6rem 0 0; }
 .bp-spotify select { max-width: 100%; }   /* Spotify playlist of the book (ui/spotify_page.js bookSpotifyChoice) */
+
+.bp-delete { margin: 1.25rem 0 0; }

@@ -7,7 +7,7 @@
 // Back goes with the button at the top or the browser's back gesture; the overview is then
 // at the same place again.
 
-import { isRead } from "../../data/books.js";
+import { DNF, TO_READ, isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
 import { recentlyRead } from "../../stats/overview.js";
 import { cover } from "../covers.js";
@@ -15,7 +15,7 @@ import { el, esc, num, on, scroller, setHtml, setText, show, starIcons } from ".
 import { readingNow } from "../forecasts.js";
 import { TAB_OF, register, showPage } from "../router.js";
 import { state } from "../state.js";
-import { readingItem, sortedItems } from "./overview.js";
+import { readingItem, sortedItems, totalBar } from "./overview.js";
 
 const PAGE_SIZE = 60;   // not all covers at once: otherwise the server must search hundreds at the same time
 const BOOKS_PAGE = 30;   // suggestions (the server searches covers only when they are shown)
@@ -43,6 +43,8 @@ export function setup() {
   on("click", "#reading-count", () => openList("reading"));
   on("click", "#recent-count", () => openList("recent"));
   on("click", "#explore-all-books", () => openList("recent"));
+  // the tiles "Deine Bibliothek in Zahlen" on the overview: the books behind the number
+  on("click", ".tile[data-tile]", (event, tile) => openTile(tile.dataset.tile));
   on("click", "#list-back", () => history.back());   // fires popstate, see below
   on("click", "#list-more", () => {
     view.limit += view.kind === "books" ? BOOKS_PAGE : PAGE_SIZE;
@@ -67,11 +69,29 @@ export function setup() {
   });
 }
 
+const newest = (field) => (a, b) => (b[field] || "").localeCompare(a[field] || "");
+const TILES = {
+  to_read: { title: "Will ich lesen", pick: (b) => b.shelf === TO_READ, order: newest("dateAdded") },
+  dnf: { title: "Abgebrochen", pick: (b) => b.shelf === DNF, order: newest("dateAdded") },
+  pages_avg: { title: "Seiten pro Buch", sub: "die dicksten zuerst", pick: (b) => isRead(b) && b.pages, order: (a, b) => b.pages - a.pages, note: (b) => `${num(b.pages)} Seiten` },
+  rereads: { title: "Wiedergelesen", pick: (b) => isRead(b) && b.readCount > 1, order: (a, b) => b.readCount - a.readCount || newest("dateRead")(a, b), note: (b) => `${num(b.readCount)}-mal gelesen` },
+  reviews: { title: "Rezensionen", pick: (b) => Boolean(b.review), order: newest("dateRead") },
+};
+
+function openTile(name) {
+  if (name === "read") return openList("recent");
+  if (name === "reading") return openList("reading");
+  const tile = TILES[name];
+  const books = state.books.filter(tile.pick).sort(tile.order);
+  return openList("books", { title: tile.title, sub: tile.sub ? `${num(books.length)} Bücher, ${tile.sub}` : `${num(books.length)} Bücher`, books, note: tile.note, back: "Übersicht" });
+}
+
 function render() {
   setText("list-back", `‹ ${view.list && view.list.back ? view.list.back : view.from[0] === "explore" ? "Entdecken" : "Übersicht"}`);
   const more = el("list-more");
   more.hidden = true;
   show("list-reading", view.kind === "reading");
+  show("list-total", false);
   show("list-shelf", view.kind === "recent" || view.kind === "books");
   const lanes = view.kind === "books" && view.list && view.list.rows ? view.list.rows : null;
   el("list-rows").hidden = !lanes;
@@ -86,7 +106,7 @@ function render() {
     return;
   }
   if (view.kind === "books") {
-    const { title, sub } = view.list || {};
+    const { title, sub, note } = view.list || {};
     const books = (view.list || {}).books || [];
     setText("list-title", title || "");
     setText("list-sub", sub || "");
@@ -97,7 +117,7 @@ function render() {
     // Spotify mark as in the rows on Vorschläge
     const badge = (b) => (b.spotify && b.spotify.link ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
     setHtml("list-shelf", shown.map((b) => `<figure class="shelf-item"><div class="shelf-cover">${cover(b)}${badge(b)}</div><figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
-      + `<span class="muted">${esc(b.author || "")}</span></figcaption></figure>`).join(""));
+      + `<span class="muted">${esc(note ? note(b) : b.author || "")}</span></figcaption></figure>`).join(""));
     return;
   }
   if (view.kind === "reading") {
@@ -105,6 +125,8 @@ function render() {
     const items = sortedItems(rf);
     setText("list-title", "Gerade lese ich");
     setText("list-sub", `${items.length} ${items.length === 1 ? "Buch" : "Bücher"}, zusammen ${num(rf.stackPages)} Seiten`);
+    setHtml("list-total", totalBar(items));
+    show("list-total", Boolean(el("list-total").innerHTML));
     setHtml("list-reading", items.map(readingItem).join(""));
     return;
   }

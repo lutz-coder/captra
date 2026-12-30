@@ -50,6 +50,8 @@ import "./ui/pages/authors.js";
 import { VERSION } from "./version.js";
 import * as timelinePage from "./ui/pages/timeline.js";
 import * as wishes from "./ui/wishes.js";
+import * as usage from "./ui/usage.js";
+import * as goalQuestion from "./ui/goal_question.js";
 import * as installHelp from "./ui/install_help.js";
 import * as startCard from "./ui/start_card.js";
 
@@ -126,6 +128,7 @@ async function refreshLive(force) {
   let changed = await live.refresh(force, () => bookData.rebuild());
   // then your Goodreads updates (start and read days, progress) and the likes from Goodreads (ui/goodreads_updates.js)
   if (await grUpdates.refresh(force, () => bookData.rebuild())) changed = true;
+  friendData.renew();   // the updates of the others count for their books at once
   if (changed) {
     bookData.rebuild();
     redraw();
@@ -141,6 +144,7 @@ async function pullAndReload() {
   try {
     const changed = await sync.pull();
     const prefix = `p:${currentProfile()}:`;
+    if (changed.some((key) => key.startsWith("p:") && !key.startsWith(prefix))) friendData.renew();   // the others' settings
     const mine = changed.filter((key) => key.startsWith(prefix) || key === PROFILES_KEY);
     if (!mine.length) return false;
     if (mine.includes(prefix + SETTINGS_KEY)) loadSettings();
@@ -210,6 +214,7 @@ async function start() {
   bookSearch.setup();     // search books (page Vorschläge)
   edgeBack.setup();       // swipe from the left edge = back
   progressSheet.setup();
+  usage.setup();          // counts which parts are used (totals only)
   wishes.setup();         // "Wunsch senden" in the profile menu, Einstellungen → Wünsche
   installHelp.setup();    // home-screen steps in "So funktioniert captra"
   startCard.setup();      // "Willkommen bei captra" while a profile has no books
@@ -218,6 +223,7 @@ async function start() {
   passkeysPage.setup();   // Settings → Profil → Deine Passkeys (another passkey for this account)
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)
   overviewPage.setup();
+  goalQuestion.setup();   // "Was ist dein Leseziel für 2027?" in January
   friendsPage.setup();     // card "Freund:innen" and page "Lesevergleich"
   reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture
   listsPage.setup();

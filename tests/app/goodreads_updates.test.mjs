@@ -50,3 +50,26 @@ test("goodreads updates: page and percent become progress, your own entry of the
   assert.deepEqual(mergeProgress(settings.own_progress, settings.gr_progress).offenesee,
     [["2026-12-06", 20, "percent", "goodreads"], ["2026-12-08", 130, "page"]]);
 });
+
+test("friends: stored updates count without waiting for that person to open captra", async () => {
+  const { prepareBooks } = await import("../../public/js/stats/profile_books.js");
+  const { DEFAULTS } = await import("../../public/js/ui/state.js");
+  const settings = { ...structuredClone(DEFAULTS), goodreads_id: "5" };
+  const updates = [{ id: "finished:1:2026-12-30", kind: "finished", day: "2026-12-30", title: "Momo", author: "Michael Ende", bookId: "1", reviewId: "11" }];
+  const { books } = prepareBooks({ exportBooks: [], gdpr: null, settings, live: null, updates, today: "2026-12-31" });
+  assert.deepEqual(books.map((b) => [b.title, b.shelf, b.dateRead]), [["Momo", "read", "2026-12-30"]]);
+});
+
+test("friends: the newer look at a shelf wins, the stored one of their own device or the one on the server", async () => {
+  const { prepareBooks } = await import("../../public/js/stats/profile_books.js");
+  const { DEFAULTS } = await import("../../public/js/ui/state.js");
+  const item = (id, title) => ({ reviewId: id, title, shortTitle: title, author: "A. Autorin", rating: null, review: "" });
+  const live = { fetched: 1000, items: [item("1", "Altes Buch")], read: [] };
+  const widget = { "started|2": { kind: "started", reviewId: "2", title: "Neues Buch", author: "A. Autorin", date: "2026-12-30", position: 0 },
+    "finished|1": { kind: "finished", reviewId: "1", title: "Altes Buch", author: "A. Autorin", date: "2026-12-30", position: 0 } };
+  const run = (checked) => prepareBooks({ exportBooks: [], gdpr: null, settings: { ...structuredClone(DEFAULTS), goodreads_id: "5" }, live, widget, checked, today: "2026-12-31" });
+  const newer = run({ started: 2000, finished: 2000 });
+  assert.deepEqual(newer.current.map((b) => [b.title, b.dateStarted]), [["Neues Buch", "2026-12-30"]]);
+  assert.deepEqual(newer.books.map((b) => [b.title, b.dateRead]), [["Altes Buch", "2026-12-30"]]);
+  assert.deepEqual(run({ started: 500, finished: 500 }).current.map((b) => b.title), ["Altes Buch"]);
+});

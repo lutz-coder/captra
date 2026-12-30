@@ -14,6 +14,7 @@
 import { READING, titleKey } from "../data/books.js";
 import { addDays, today } from "../data/dates.js";
 import { applyStartDates } from "../stats/corrections.js";
+import { withEdits, withoutHidden } from "../stats/own_books.js";
 import * as liveShelf from "../stats/live_shelf.js";
 import { reportShelf } from "./friends.js";
 import { loadShelf } from "./goodreads_widget.js";
@@ -71,7 +72,7 @@ export function applyShelves(books) {
 
 // Hand settings of widget books over to the real book as soon as it is in the export
 // (stats/live_shelf.carryOver). For that rememberNew() remembers the title of every widget id.
-const ID_SETTINGS = ["formats", "languages", "places", "read_dates"];
+const ID_SETTINGS = ["formats", "languages", "places", "read_dates", "book_edits"];
 function carryOverSettings(books) {
   const titles = settings.new_titles || {};
   if (!Object.keys(titles).length) return;
@@ -100,7 +101,9 @@ export function merged(books = state.books, day = today()) {
   if (!settings.goodreads_id || !data) return null;
   const result = liveShelf.merge(books, data.items, settings.live_seen, day, settings.live_info);
   // also books only in the widget get the start date you entered
-  return { ...result, reading: applyStartDates(result.reading, settings.start_dates), fetched: data.fetched };
+  // (a deleted book is not in state.books, so the widget would bring it back as a new one: stats/own_books.js)
+  const reading = withoutHidden(applyStartDates(result.reading, settings.start_dates), settings.hidden_books, state.allBooks);
+  return { ...result, reading: withEdits(reading, settings.book_edits, state.allBooks), fetched: data.fetched };
 }
 
 // "heute 11:30" or "5.11., 18:02"

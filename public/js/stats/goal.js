@@ -2,7 +2,7 @@
 // The forecast itself (how many books by New Year's Eve) comes from forecast.js.
 
 import { isRead } from "../data/books.js";
-import { MONTHS, dayNumber, dayOfYear, daysInMonth, daysInYear, makeDate, yearOf } from "../data/dates.js";
+import { MONTHS, dayNumber, dayOfYear, daysInMonth, daysInYear, makeDate, monthOf, yearOf } from "../data/dates.js";
 
 // fc: Ergebnis von forecast.forecast()
 export function goalProgress(books, goal, today, fc) {
@@ -70,4 +70,14 @@ export function goalChartSeries(books, goal, today, fc) {
     }
   }
   return { labels, actual, plan, forecast, low, high };
+}
+
+// The question for the new year's goal (ui/goal_question.js): in January, while this year has no goal and you did not
+// skip it. → { year, lastBooks, lastGoal, suggestion } or null. The suggestion is last year's goal, else what you read.
+export function goalQuestion(settings, day, lastBooks) {
+  const year = yearOf(day);
+  if (monthOf(day) !== 1 || Number(settings.goal_skipped) === year) return null;
+  if (Number(settings.goal_year) === year && Number(settings.goal) > 0) return null;
+  const lastGoal = Number(settings.goal_year) === year - 1 ? Number(settings.goal) || 0 : 0;
+  return { year, lastBooks, lastGoal, suggestion: lastGoal || lastBooks || 0 };
 }

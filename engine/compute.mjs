@@ -40,7 +40,8 @@ import { cachedSizes, sizeKey } from "../server/series_sizes.js";
 import { readEntries } from "../server/store.js";
 import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
-import { readWidget } from "../server/widget_books.js";
+import { fetchWidget, readUpdates, refreshUpdates } from "../server/goodreads_updates.js";
+import { readChecks, readWidget } from "../server/widget_books.js";
 import { fillByWork, linkAccents, linkSameHardcover, linkSimilarTitles, linkSubtitles, linkTitlesWithoutAuthor, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
@@ -135,10 +136,19 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // raw data of all profiles (the lookups share them, the tables are for everyone)
   const raw = [];
   const widget = await readWidget(db);   // books from the Goodreads widgets (server/widget_books.js)
+  const widgetChecks = await readChecks(db);
+  // everyone's Goodreads updates, also when nobody opened captra since (not in the demo or a run without lookups)
+  if (lookups) {
+    report.goodreads = await refreshUpdates(db, { fetchHtml: (url) => fetchWidget(url, fetchFn), today, quiet: true })
+      .catch((error) => ({ error: error.message }));
+    if (report.goodreads.fetched) log(`Goodreads updates: ${report.goodreads.fetched} profiles asked, ${report.goodreads.errors} without an answer, ${report.goodreads.added} new entries`);
+  }
+  const { updates } = await readUpdates(db);
   for (const profile of profiles) {
     const data = await readAll(db, profile);
     const settings = profileSettings(entries, profile);
-    raw.push({ profile, data, settings, live: liveData(entries, profile), widget: widget[profile] || null });
+    raw.push({ profile, data, settings, live: liveData(entries, profile), widget: widget[profile] || null,
+      checked: widgetChecks[profile] || {}, updates: updates[profile] || [] });
   }
   // If a book has no author, take it from the same title in another profile, the pool or the catalog, when
   // there is exactly one author for it. Only for the computation. Also for books entered only in the app (app_books).
@@ -239,7 +249,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   setSeriesLookup((b) => (b && b.title && b.author ? facts[candidateKey(b.title, b.author)] || null : null));
 
   // 2. Prepare the books (now with first publication)
-  const prepared = raw.map((r) => ({ ...r, ...prepareBooks({ exportBooks: r.data.books, gdpr: r.data.gdpr, settings: r.settings, live: r.live, widget: r.widget, today }) }));
+  const prepared = raw.map((r) => ({ ...r, ...prepareBooks({ exportBooks: r.data.books, gdpr: r.data.gdpr, settings: r.settings, live: r.live, widget: r.widget, checked: r.checked, updates: r.updates, today }) }));
   // 2a. Audiobook progress from Spotify playlists (engine/spotify.mjs): added to the entered progress of this run
   report.spotify = await spotifyStep(db, prepared, { clientId: env.SPOTIFY_CLIENT_ID || "", today, fetchFn, log, now })
     .catch((error) => ({ error: error.message }));

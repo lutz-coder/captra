@@ -355,6 +355,7 @@ CREATE TABLE IF NOT EXISTS day_places (
   day     TEXT    NOT NULL,
   city    TEXT    NOT NULL,
   country TEXT    NOT NULL,
+  region  TEXT    NOT NULL DEFAULT '',   -- federal state, for its public holidays (engine/python/days_off.py)
   lat     REAL    NOT NULL,
   lon     REAL    NOT NULL,
   asn     INTEGER NOT NULL,
@@ -498,4 +499,12 @@ CREATE TABLE IF NOT EXISTS widget_shelves (
   kind       TEXT    NOT NULL,
   checked    INTEGER NOT NULL,              -- last report (no row yet = the next report is the first look)
   PRIMARY KEY (profile, kind)
+);
+
+-- How often parts of the app are used, totals only, nothing about who (server/usage.js creates it on first use too)
+CREATE TABLE IF NOT EXISTS feature_counts (
+  day      TEXT    NOT NULL,
+  feature  TEXT    NOT NULL,
+  count    INTEGER NOT NULL,
+  PRIMARY KEY (day, feature)
 );

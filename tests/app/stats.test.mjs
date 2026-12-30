@@ -195,14 +195,14 @@ test("highlights: this month, best month, pages per book", () => {
   const books = [];
   let n = 0;
   for (const [month, count, pages] of [["2026-01", 3, 300], ["2026-02", 5, 300], ["2026-03", 4, 300], ["2026-04", 4, 300],
-    ["2026-05", 4, 600], ["2026-06", 4, 600], ["2026-07", 4, 600], ["2026-08", 6, 600]]) {
+    ["2026-05", 4, 600], ["2026-06", 4, 600], ["2026-07", 4, 600], ["2026-08", 10, 600]]) {
     for (let i = 0; i < count; i++) books.push(makeBook({ id: String(n++), shelf: "read", dateRead: `${month}-10`, pages }));
   }
   const list = highlights(books, "2026-08-31");
   const by = Object.fromEntries(list.map((h) => [h.title, h]));
-  assert.equal(by["Dieser Monat"].value, 6);
+  assert.equal(by["Dieser Monat"].value, 10);
   assert.match(by["Dieser Monat"].text, /mehr gelesen/);
-  assert.equal(by["Stärkster Monat"].value, 6);
+  assert.equal(by["Stärkster Monat"].value, 10);
   assert.match(by["Seiten pro Buch"].text, /dicker/);
   assert.deepEqual(highlights(books.slice(0, 2), "2026-08-31"), [], "zu wenig Bücher: keine Highlights");
 });
@@ -290,4 +290,29 @@ test("page counts and hidden gems against bestsellers", () => {
   assert.deepEqual(pop.map((p) => p.books), [2, 0, 1]);
   assert.equal(pop[0].stars, 4.5);
   assert.equal(pop[2].label, "Bestseller");
+});
+
+test("new year's goal: asked in January until answered or skipped", async () => {
+  const { goalQuestion } = await import("../../public/js/stats/goal.js");
+  assert.deepEqual(goalQuestion({ goal: 200, goal_year: 2026 }, "2027-01-01", 231), { year: 2027, lastBooks: 231, lastGoal: 200, suggestion: 200 });
+  assert.equal(goalQuestion({ goal: 0, goal_year: 0 }, "2027-01-20", 40).suggestion, 40);
+  assert.equal(goalQuestion({ goal: 200, goal_year: 2027 }, "2027-01-01", 231), null);
+  assert.equal(goalQuestion({ goal: 200, goal_year: 2026, goal_skipped: 2027 }, "2027-01-01", 231), null);
+  assert.equal(goalQuestion({ goal: 200, goal_year: 2026 }, "2027-02-01", 231), null);
+  assert.equal(goalQuestion({ goal: 200, goal_year: 2026 }, "2026-12-31", 231), null);
+});
+
+test("highlights: other readers get other highlights, only what stands out", async () => {
+  const { SHOWN } = await import("../../public/js/stats/highlights.js");
+  const make = (extra) => Array.from({ length: 48 }, (_, i) => makeBook({ id: String(i), title: `Buch ${i}`, author: `Autor ${i}`, shelf: "read", pages: 300, year: 2015,
+    dateRead: `${2024 + Math.floor(i / 24)}-${String(1 + (Math.floor(i / 2) % 12)).padStart(2, "0")}-${i % 2 ? "20" : "07"}`, ...extra(i) }));
+  const names = (books, options) => highlights(books, "2025-12-31", options).map((h) => h.title);
+  const loyal = names(make((i) => (i < 20 ? { author: "Lieblingsautorin" } : {})));
+  assert.ok(loyal.includes("Treueste Leseliebe"));
+  const thick = names(make((i) => (i === 5 ? { pages: 1400, year: 1605 } : {})));
+  assert.ok(thick.includes("Dickster Brocken") && thick.includes("Weiteste Zeitreise") && !thick.includes("Treueste Leseliebe"));
+  const formats = Object.fromEntries(make(() => ({})).map((b, i) => [b.id, i >= 36 ? "audio" : "book"]));
+  assert.ok(names(make(() => ({})), { formats }).includes("Hören oder lesen"));
+  assert.ok(highlights(make((i) => ({ rating: i < 30 ? 3 : 5 })), "2025-12-31").length <= SHOWN + 1);
+  assert.ok(names(make((i) => ({ rating: i < 36 ? 3 : 5 }))).includes("Gute Phase"));
 });

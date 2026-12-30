@@ -3,6 +3,19 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.28 (December 2026)
+- **Added:** in January the overview asks for the reading goal of the new year.
+- **Added:** "Gerade lese ich": one bar over all open books (entered pages of all pages).
+- **Added:** Settings → "Deine Bücher": all own books in one sortable table; every field can be changed, every book
+  deleted and brought back. "Buch löschen" is also on the book page.
+- **Added:** Settings → "Nutzung" (admin): how often each part is used, totals only, never who.
+- **Added:** report: reading on public holidays, weekends and days between them, next to weather and travel.
+- **Changed:** highlights show what stands out in each profile (twelve comparisons instead of three fixed ones).
+- **Changed:** the tiles in "Deine Bibliothek in Zahlen" open the matching list.
+- **Fixed:** friends' Goodreads books appear without that person opening captra; Goodreads is also asked at night.
+- **Fixed:** "Aktualisieren" reads new Spotify playlists at once, not only after the next engine run.
+- **Fixed:** the choices on the book page line up; stars on a book without a read date no longer date it today.
+
 ## 4.27 (December 2026)
 - **Added:** Discover → "Geschlecht": books by women, men, non-binary authors and mixed author teams (shared pen
   names), as share, comparison table and per month. Looked up once per author on Wikidata; set by hand in the book window.

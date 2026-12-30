@@ -30,10 +30,11 @@ test("widget source: the server decides what is new, the same for every device",
   // first look: nothing fresh, except days a device saw before 4.10
   let r = await report(db, "read", [item(1, { date: "2026-12-05" }), item(2), item(3)], "2026-12-07");
   assert.deepEqual(["1", "2", "3"].map((id) => r.items[`finished|${id}`].date), ["2026-12-05", "", ""]);
-  // a new book on top is fresh, a book below known ones is not (another device, next day)
+  // a new book on top is fresh, a new one between known ones was finished earlier: the day of the one above
+  // (another device, next day)
   r = await report(db, "read", [item(9), item(1), item(8), item(2), item(3)], "2026-12-08", NOW + 864e5);
   assert.equal(r.items["finished|9"].date, "2026-12-08");
-  assert.equal(r.items["finished|8"].date, "");
+  assert.equal(r.items["finished|8"].date, "2026-12-05");
   // the widget leaves books out once: they are only marked and keep their state when they come back
   r = await report(db, "read", [item(9)], "2026-12-08", NOW + 864e5);
   assert.ok(r.items["finished|1"].gone);

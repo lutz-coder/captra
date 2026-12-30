@@ -48,6 +48,9 @@ body.has-data .empty-hint { display: none; }
 
 /* metric: label with a coloured dot at the top, number below */
 .tile { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .35rem; }
+button.tile { border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+button.tile[hidden] { display: none; }
+button.tile:hover { background: var(--surface-2); }
 .tile .value { font-family: var(--font-num); font-size: 2rem; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .tile .label { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .82rem; font-weight: 500; }
 .card.placeholder { color: var(--muted); margin-top: 1.5rem; padding: 3rem 1.5rem; text-align: center; }
@@ -244,7 +247,7 @@ body[data-role="demo"] #recs-relearn { display: none !important; }
   background: var(--fill, rgba(127, 127, 127, .18)); color: var(--muted); }
 body.read-only .read-only-badge { display: inline-block; }
 body.read-only .bp-app, body.read-only .bp-choices, body.read-only [data-bp-progress], body.read-only [data-bp-app-reset],
-body.read-only #delete-profile, body.read-only .profile-photo label, body.read-only #profile-photo-remove,
+body.read-only #delete-profile, body.read-only .bp-delete, body.read-only #page-data [data-section="books"], body.read-only .profile-photo label, body.read-only #profile-photo-remove,
 body.read-only #page-data [data-section="import"], body.read-only #page-data [data-section="gdpr"], body.read-only #page-data [data-section="live"] {
   display: none !important;
 }

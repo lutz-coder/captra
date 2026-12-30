@@ -261,10 +261,10 @@ test("new files are in the service worker", () => {
   assert.match(html, /data-page="timeline" data-metric="books"/);
 });
 
-test("book window: \"read earlier\" and \"delete entry\" for books only in the app", () => {
+test("book window: \"read earlier\", back to Goodreads, delete any book", () => {
   const popup = readPublic("js/ui/book_popup.js");
   assert.match(popup, /data-bp-undated/);
-  assert.match(popup, /Eintrag löschen/);
+  assert.match(popup, /data-bp-delete>Buch löschen/);
   assert.match(popup, /Wieder wie Goodreads/);
 });
 

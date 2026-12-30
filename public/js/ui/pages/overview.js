@@ -13,7 +13,7 @@ import { RANGE, monthForecast } from "../../stats/forecast.js";
 import { heardInYear } from "../../stats/formats.js";
 import { goalChartSeries, goalProgress } from "../../stats/goal.js";
 import { booksPerMonth, libraryFacts, newestEntry, recentlyRead, shelfCounts, yearNumbers } from "../../stats/overview.js";
-import { compareProgress, entriesFor, shortCompareText } from "../../stats/own_progress.js";
+import { compareProgress, entriesFor, shortCompareText, totalProgress } from "../../stats/own_progress.js";
 import { allProgress } from "../spotify.js";
 import { GROUP_LABELS, MAX_DAYS, NEARLY_DONE, SAMPLE_BOOKS } from "../../stats/reading_forecast.js";
 import { apply as applyGdpr } from "../../stats/gdpr.js";
@@ -26,6 +26,7 @@ import { buildRangeOptions } from "../controls.js";
 import { currentBooks, readingNow, yearForecast } from "../forecasts.js";
 import { fetchedText, merged, saved as savedLive } from "../live.js";
 import { renderHighlights } from "../highlights.js";
+import { renderGoalQuestion } from "../goal_question.js";
 import { renderCard as renderFriends } from "./friends.js";
 import { register, renderCurrentPage, safely } from "../router.js";
 import { openSheet, sheetList } from "../sheet.js";
@@ -99,6 +100,7 @@ register("overview", () => {
   const day = today();
   const page = el("page-overview");
   safely("Datenstand", () => renderDataStatus(day), el("data-status"));
+  safely("Leseziel fürs neue Jahr", () => renderGoalQuestion(day), el("goal-question"));
   safely("Leseziel-Ring", () => renderGoalRing(day), el("goal-ring-card"));
   safely("Kennzahlen", () => renderKpis(day), page.querySelector(".kpis"));
   safely("Monate", () => renderMonths(day), page.querySelector(".ov-months"));
@@ -434,10 +436,12 @@ function renderReadingNow() {
   setHtml("reading-live", liveHtml(live));
   if (!items.length) {
     setHtml("reading-list", "");
+    setHtml("reading-total", "");
     setText("reading-note", "Gerade liegt nichts auf deinem Regal „currently-reading“.");
     show("reading-explain", false);
     return;
   }
+  setHtml("reading-total", totalBar(items));
   setHtml("reading-list", items.slice(0, SHOWN_READING).map(readingItem).join(""));
   setHtml("reading-note", readingNote(rf));
   setHtml("reading-explain-body", explainReading(rf));
@@ -450,9 +454,7 @@ export function sortedItems(rf) {
 }
 
 function readingNote(rf) {
-  const parts = [`Noch etwa ${num(rf.remainingPages)} Seiten`];
-  if (rf.allDone !== null && rf.allDone !== undefined) parts.push(`alle fertig um den ${formatDate(addDays(today(), rf.allDone))}`);
-  return parts.join(" · ");
+  return rf.allDone !== null && rf.allDone !== undefined ? `Alle fertig um den ${formatDate(addDays(today(), rf.allDone))}` : "";
 }
 
 // Only what needs you: an error, or a book that left the shelf without a new export.
@@ -493,6 +495,19 @@ export function readingItem(item) {
   // the cover still the whole book window
   return `<li class="current" data-progress="${esc(b.id)}" title="Lesestand eintragen">${cover(b, "small")}<div>`
     + `<strong translate="no">${esc(shownTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
+}
+
+// One bar over all the books you are reading: pages read by your entries of all their pages (own_progress.totalProgress).
+// Only with more than one book (for one book its own bar says the same).
+export function totalBar(items) {
+  const t = totalProgress(items, (item) => entriesFor(allProgress(), item.book));
+  if (items.length < 2 || !t.pages) return "";
+  const pct = (n) => Math.min(100, (100 * n) / t.pages);
+  const open = t.withoutEntry ? `<small>${num(t.withoutEntry)} ${word(t.withoutEntry, "Buch", "Bücher")} noch ohne Lesestand</small>` : "";
+  return `<p><b>${num(t.read)}</b> <span>von ${num(t.pages)} Seiten gelesen</span></p>`
+    + `<div class="progress"><div class="progress-forecast" style="width:${pct(t.expected).toFixed(1)}%"></div>`
+    + `<div class="progress-bar" style="width:${pct(t.read).toFixed(1)}%"></div></div>`
+    + `<p class="note"><span>noch ${num(t.pages - t.read)} Seiten</span>${open}</p>`;
 }
 
 // Expected against actual. Striped = roughly where you would be today by the forecast without your entries,
@@ -601,7 +616,10 @@ function renderTiles() {
     rereads: num(facts.rereads),
     reviews: num(facts.reviews),
   };
-  for (const [key, value] of Object.entries(values)) setText(`stat-${key}`, value);
+  for (const [key, value] of Object.entries(values)) {
+    setText(`stat-${key}`, value);
+    el(`stat-${key}`).closest(".tile").hidden = value === "0" || value === "–";   // nothing there: no tile
+  }
   const extremes = [];
   if (facts.longest) extremes.push(`Dein längstes Buch: <strong translate="no">${esc(shownTitle(facts.longest))}</strong> (${num(facts.longest.pages)} Seiten)`);
   if (facts.shortest) extremes.push(`dein kürzestes: <strong translate="no">${esc(shownTitle(facts.shortest))}</strong> (${num(facts.shortest.pages)} Seiten)`);

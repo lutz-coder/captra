@@ -2,7 +2,8 @@
 // Unlike the shelf widgets it is a page in an iframe, so the browser cannot read it: the server fetches it.
 // Goodreads shows only the newest updates, so the server remembers every entry it saw (table goodreads_updates).
 //
-// What the app takes from it (ui/goodreads_updates.js, only for the own profile, into the synced settings):
+// What the app takes from it (ui/goodreads_updates.js into the own synced settings; for the other profiles
+// stats/profile_books.js when their books are prepared):
 //   "is currently reading" → start day, "finished reading" / "rated a book" → read day,
 //   "is on page X of Y" / "X% done" → reading progress (your own captra entry of that day wins).
 // What the server does with it (here): "A liked B's status update/review" between two captra people
@@ -240,8 +241,9 @@ async function check(db, profile, ok, error, now) {
 }
 
 // Fetches the widget of every profile whose last look is older than the pause (own profile first).
-// fetchHtml(url) → text (throws on failure). → { fetched, added, likes, errors }
-export async function refreshUpdates(db, { fetchHtml, first = "", force = false, today, now = Date.now() }) {
+// fetchHtml(url) → text (throws on failure). quiet (engine at night): a failure is only counted, the last look of the
+// website stays in the checks (Goodreads may not answer the computers of GitHub). → { fetched, added, likes, errors }
+export async function refreshUpdates(db, { fetchHtml, first = "", force = false, today, now = Date.now(), quiet = false }) {
   await ensureTables(db);
   const people = await goodreadsProfiles(db);
   const { checks } = await readUpdates(db);
@@ -256,12 +258,12 @@ export async function refreshUpdates(db, { fetchHtml, first = "", force = false,
       html = await fetchHtml(widgetUrl(person.goodreadsId));
     } catch (error) {
       result.errors += 1;
-      await check(db, person.profile, false, error.message, now);
+      if (!quiet) await check(db, person.profile, false, error.message, now);
       continue;
     }
     if (!/gr_reviews_widget|class="update/.test(html)) {
       result.errors += 1;
-      await check(db, person.profile, false, "unknown widget format", now);
+      if (!quiet) await check(db, person.profile, false, "unknown widget format", now);
       continue;
     }
     const stored = await storeUpdates(db, person, parseUpdates(html, person.goodreadsId, today), people, now);
@@ -273,8 +275,8 @@ export async function refreshUpdates(db, { fetchHtml, first = "", force = false,
 }
 
 // The real fetch (Cloudflare). Goodreads answers with the iframe page.
-export async function fetchWidget(url) {
-  const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; captra)", Accept: "text/html" }, redirect: "follow" });
+export async function fetchWidget(url, fetchFn = fetch) {
+  const response = await fetchFn(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; captra)", Accept: "text/html" }, redirect: "follow" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return await response.text();
 }

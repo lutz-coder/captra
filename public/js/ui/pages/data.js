@@ -14,7 +14,7 @@ import { ID_PREFIX as READO_PREFIX } from "../../data/reado.js";
 import { notSaved } from "../../data/storage_room.js";
 import { formatDate, today } from "../../data/dates.js";
 import { userId } from "../../stats/live_shelf.js";
-import { forGoodreads, goodreadsCsv } from "../../stats/app_books.js";
+import { bookAppKey, forGoodreads, goodreadsCsv } from "../../stats/app_books.js";
 import * as bookData from "../book_data.js";
 import * as friendData from "../friends.js";
 import { download, el, esc, num, on, setHtml, setText } from "../dom.js";
@@ -25,7 +25,9 @@ import { allProfiles, renderProfileCard } from "../profiles.js";
 import { register, renderCurrentPage } from "../router.js";
 import { allItems, saveGlobal } from "../storage.js";
 import { saveSettings, settings, state } from "../state.js";
+import * as ownBooks from "../own_books_page.js";
 import * as storeView from "../store_view.js";
+import * as usage from "../usage.js";
 import * as wishes from "../wishes.js";
 import * as sync from "../sync.js";
 import { LOCALE, t } from "../../i18n.js";
@@ -62,6 +64,9 @@ export function openSection(name) {
   document.querySelector("#page-data > .lead").hidden = Boolean(name);
   for (const box of document.querySelectorAll("#page-data .data-section")) box.hidden = box.dataset.section !== name;
   if (name === "store") storeView.open();
+  document.dispatchEvent(new CustomEvent("captra:section", { detail: { name } }));   // ui/usage.js counts
+  if (name === "usage") usage.open();
+  if (name === "books") ownBooks.open();
   if (name === "wishes") wishes.open();
   window.scrollTo({ top: 0 });
 }
@@ -70,6 +75,7 @@ export function setup() {
   on("click", "#page-data .settings-list [data-section]", (event, button) => openSection(button.dataset.section));
   on("click", "#page-data [data-section-back]", (event, button) => openSection(button.dataset.sectionBack || ""));
   storeView.setup();
+  ownBooks.setup();
   on("change", "#csv-input", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";   // so the same file can be chosen again later
@@ -252,7 +258,8 @@ async function restoreBackup(event) {
 
 // File for the import on goodreads.com (only what is missing there or differs from the app)
 function goodreadsRows() {
-  return forGoodreads(settings.app_books, state.exportBooks);
+  const visible = new Set(state.books.map(bookAppKey));   // deleted books are not sent back
+  return forGoodreads(settings.app_books, state.exportBooks).filter((row) => visible.has(row.key));
 }
 
 function renderGoodreadsFile() {
@@ -328,6 +335,7 @@ function renderMenu() {
   setText("dm-export", open ? `${num(open)} ${open === 1 ? "Buch fehlt" : "Bücher fehlen"} dort` : "Alles schon bei Goodreads");
   const liveData = live.saved();
   setText("dm-live", !settings.goodreads_id ? "Aus" : liveData ? `An, zuletzt ${live.fetchedText(liveData.fetched)}` : "An");
+  setText("dm-books", state.books.length ? `${num(state.books.length)} Bücher, alles ändern oder löschen` : "Noch keine Bücher");
   const reado = state.exportBooks.filter((b) => String(b.id).startsWith(READO_PREFIX)).length;
   setText("dm-reado", reado ? `${num(reado)} Bücher aus Reado` : "Andere Lese-App");
   setText("dm-gdpr", state.gdpr ? `Bis ${state.gdpr.until ? formatDate(state.gdpr.until) : "?"}` : "Noch nicht eingelesen");

@@ -35,7 +35,8 @@ export const checkOf = (profile = currentProfile()) => (cached().checks || {})[p
 // onChange: called when your settings changed (book_data then rebuilds). → true if something changed
 export async function refresh(force = false, onChange = () => {}) {
   const profile = currentProfile();
-  if (!profile || busy || !settings.goodreads_id) return false;
+  // also without a Goodreads profile of your own: your friends' updates are asked and shown too
+  if (!profile || busy || whoAmI().role === "demo") return false;
   busy = true;
   try {
     data = await request("POST", "api/goodreads", { first: profile, force, day: today() });
@@ -50,10 +51,11 @@ export async function refresh(force = false, onChange = () => {}) {
   return apply(onChange);
 }
 
-// Only your own profile: the others take theirs over on their devices
+// Into your own settings only. For the others the stored updates count when their books are prepared
+// (stats/profile_books.js, here and in the engine), without waiting for them to open captra.
 export function apply(onChange = () => {}) {
   const profile = currentProfile();
-  if (!profile || profile !== whoAmI().profile) return false;
+  if (!profile || profile !== whoAmI().profile || !settings.goodreads_id) return false;
   const live = loadJson(LIVE_KEY);
   if (!applyUpdates(settings, entriesOf(profile), (live && live.read) || [])) return false;
   saveSettings();

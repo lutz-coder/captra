@@ -14,7 +14,7 @@ def memory_d1():
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     con.execute("CREATE TABLE weather_months (place TEXT, month TEXT, data TEXT, checked INTEGER, PRIMARY KEY (place, month))")
-    con.execute("CREATE TABLE day_places (profile TEXT, day TEXT, city TEXT, country TEXT, lat REAL, lon REAL, asn INTEGER)")
+    con.execute("CREATE TABLE day_places (profile TEXT, day TEXT, city TEXT, country TEXT, region TEXT, lat REAL, lon REAL, asn INTEGER)")
 
     def d1(sql, params=()):
         return [dict(r) for r in con.execute(sql, params).fetchall()]
@@ -107,7 +107,7 @@ class Measure(unittest.TestCase):
     def test_run_starts_on_first_place(self):
         d1 = memory_d1()
         for d in days("2026-10-10", 65):
-            d1("INSERT INTO day_places VALUES ('p', ?, 'Malta', 'MT', 35.9, 14.5, 0)", [d])
+            d1("INSERT INTO day_places VALUES ('p', ?, 'Malta', 'MT', '', 35.9, 14.5, 0)", [d])
         reading = [[d, 20] for d in days("2026-01-01", 347)]
         got = []
 

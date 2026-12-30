@@ -71,6 +71,7 @@ export const trustGoodreads = (own, ai) => own < 1950 || own - ai <= EDITION_GAP
 // The same book with the year of first publication (editionYear: what was there before),
 // also when the old year is impossible (then year null)
 export function withFirstYear(book) {
+  if (book.yearOwn) return book;   // you corrected the year (stats/own_books.js)
   const year = firstYear(book);
   return year !== (book.year ?? null) && (year || book.year) ? { ...book, year, editionYear: book.year || null } : book;
 }

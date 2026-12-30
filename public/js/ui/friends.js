@@ -18,6 +18,8 @@ import { today } from "../data/dates.js";
 import { byAuthorAll } from "../stats/friends.js";
 import * as liveShelf from "../stats/live_shelf.js";
 import { LIVE_KEY, SETTINGS_KEY, liveData, prepareBooks, profileSettings } from "../stats/profile_books.js";
+import { withoutHidden } from "../stats/own_books.js";
+import { entriesOf as updatesOf } from "./goodreads_updates.js";
 import { loadShelf } from "./goodreads_widget.js";
 import * as log from "./log.js";
 import * as deviceDb from "./device_db.js";
@@ -74,12 +76,18 @@ function prepare(profile, data) {
   const e = entries(profile);
   const settings = profileSettings(e, profile);
   const live = liveData(e, profile);
-  const widget = (json(SEEN_KEY, {})[profile] || {}).items || null;
-  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, widget, today: today() });
+  const seen = json(SEEN_KEY, {})[profile] || {};
+  const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, widget: seen.items || null,
+    checked: seen.checked || {}, updates: updatesOf(profile), today: today() });
   const { current } = prepared;
   // their newest stars and reviews from the Goodreads widget win over their export (for "Lesevergleich" too)
   const books = liveShelf.withLiveRatings(prepared.books, ratedItems(profile, live));
   loaded.set(profile, { data, books, current, settings, index: byAuthorAll(books) });
+}
+
+// Something their books are made of changed (synced settings, Goodreads updates): prepare them again
+export function renew() {
+  for (const [profile, { data }] of [...loaded]) prepare(profile, data);
 }
 
 // The copy of a profile's books on this device. An old copy in localStorage (before 4.22.3, or from the time
@@ -126,7 +134,9 @@ export function liveEvents(profile) {
   const seen = json(SEEN_KEY, {})[profile];
   if (!seen || !seen.items) return [];
   const rated = new Map(ratedItems(profile).map((x) => [x.reviewId, x]));
-  return Object.values(seen.items).filter((x) => x.date && !x.gone).map((x) => {
+  const hidden = profileSettings(entries(profile), profile).hidden_books;
+  const known = ((loaded.get(profile) || {}).data || {}).books || [];
+  const events = Object.values(seen.items).filter((x) => x.date && !x.gone).map((x) => {
     const r = (x.kind === "finished" && rated.get(x.reviewId)) || x;
     return {
       kind: x.kind, date: x.date,
@@ -135,6 +145,8 @@ export function liveEvents(profile) {
         image: x.cover || "" },
     };
   });
+  const shown = new Set(withoutHidden(events.map((e) => e.book), hidden, known));
+  return events.filter((e) => shown.has(e.book));
 }
 
 // In the background: newer books from the server, the friends' Goodreads shelves. onChange() when something new came.
@@ -205,13 +217,16 @@ async function fetchShelves(profile, force = false) {
     const html = await loadShelf(user, shelf, custom ? RATED_BOOKS : WIDGET_BOOKS, sort, { custom });
     if (!html.includes(custom ? "gr_custom" : "gr_grid")) continue;   // not loaded or unknown format: keep the old state
     const items = await reportShelf(profile, shelf, liveShelf.parseWidget(html), mine.items, kind);
-    if (items) mine.items = items;
+    if (items) {
+      mine.items = items;
+      mine.checked = { ...(mine.checked || {}), [kind]: Date.now() };
+    }
   }
   mine.fetched = Date.now();
   all[profile] = mine;
   saveLocal(SEEN_KEY, JSON.stringify(all));
   const changed = JSON.stringify(mine.items) !== before;
-  if (changed) loaded.delete(profile);
+  if (changed && loaded.has(profile)) prepare(profile, loaded.get(profile).data);
   return changed;
 }
 
@@ -230,17 +245,22 @@ export async function reportShelf(profile, shelf, list, known = {}, kind = "") {
 
 // What the other devices reported (all profiles at once): → true when something changed
 async function fetchWidgetBooks() {
-  const { books } = await request("GET", "api/widget");
+  const { books, checks = {} } = await request("GET", "api/widget");
   if (!books || typeof books !== "object") return false;
   const all = json(SEEN_KEY, {});
-  let changed = false;
+  let saved = false;
+  const renewed = [];
   for (const [profile, items] of Object.entries(books)) {
     const mine = all[profile] || { fetched: 0, items: {} };
-    if (JSON.stringify(mine.items) === JSON.stringify(items)) continue;
-    all[profile] = { ...mine, items };
-    loaded.delete(profile);
-    changed = true;
+    const same = JSON.stringify(mine.items) === JSON.stringify(items);
+    const checked = checks[profile] || mine.checked || {};
+    if (same && JSON.stringify(checked) === JSON.stringify(mine.checked || {})) continue;
+    all[profile] = { ...mine, items, checked };
+    saved = true;
+    if (same && mine.checked) continue;   // only looked at again, nothing new
+    renewed.push(profile);
   }
-  if (changed) saveLocal(SEEN_KEY, JSON.stringify(all));
-  return changed;
+  if (saved) saveLocal(SEEN_KEY, JSON.stringify(all));
+  for (const profile of renewed) if (loaded.has(profile)) prepare(profile, loaded.get(profile).data);
+  return renewed.length > 0;
 }

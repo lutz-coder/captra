@@ -3,7 +3,8 @@
 .pp-top .view-back { margin-bottom: 0; }
 .pp-top, .pp-body { max-width: 760px; margin-left: auto; margin-right: auto; }
 .pp-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.pp-body > .card { margin: 0; }
+.pp-body > .card, .pp-pair > .card { margin: 0; }
+.pp-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pp-head { display: flex; gap: 1.1rem; align-items: center; margin: 0 0 .5rem; }
 .pp-head > div { flex: 1; min-width: 0; }
 .pp-head h1 { margin: 0; padding: 0; overflow-wrap: anywhere; }
@@ -16,7 +17,7 @@
 .pp-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
 .pp-rows li { display: flex; gap: .85rem; align-items: center; }
 .pp-rows li > div, .pp-tip > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
-.pp-bar { width: 100%; height: 7px; margin: .45rem 0 .2rem; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.pp-bar { display: block; width: 100%; height: 7px; margin: .45rem 0 .2rem; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .pp-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c-books); }
 .pp-tip { display: flex; gap: 1rem; align-items: flex-start; }
 .pp-tip .pill, .pp-tip > div > small:last-child:not(:nth-child(2)) { margin-top: .8rem; }
@@ -28,9 +29,12 @@
 .pp-genres li { display: grid; grid-template-columns: 6.6rem 1fr 3rem; gap: .7rem; align-items: center; }
 .pp-genres b { text-align: right; font-variant-numeric: tabular-nums; }
 .pp-genre i { display: block; height: 9px; border-radius: 5px; background: var(--c-map); }
+.pp-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.pp-highlights .card { margin: 0; padding: 1rem 1.1rem; }
+.pp-highlights h3 { margin: 0 0 .3rem; font-size: .95rem; color: var(--accent-text); }
+.pp-highlights p { margin: .3rem 0 0; font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
 .pp-times { display: grid; gap: .6rem; }
 .pp-times p { margin: 0; }
-.pp-times small { display: block; margin-top: .1rem; cursor: pointer; }
 .shelf-item figcaption .pp-both { color: var(--accent-text); }
 .pp-last { margin: 0; gap: .8rem; }
 .pp-last .cover.small { --w: 44px; }
@@ -80,6 +84,12 @@ button.pe-book { cursor: pointer; }
 .pe-text small { color: var(--muted); }
 .pe-actions { display: flex; justify-content: space-between; align-items: center; }
 
+@media (min-width: 761px) {   /* reading now and recommendation, the chart and the genres side by side */
+  .pp-pair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-type:has(.pp-genres) { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1.8rem; align-items: center; }
+  .pp-type .pp-genres { margin: 0; padding: .6rem 0 .6rem 1.8rem; border-top: 0; border-left: 1px solid var(--line); gap: 1.1rem; }
+  .pp-head .pp-bar { max-width: 320px; }
+}
 @media (max-width: 760px) {
   body[data-page="profile"] .topbar-right { display: none; }   /* "Folgen" stands there */
 }

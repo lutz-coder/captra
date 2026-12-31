@@ -2,7 +2,7 @@
 //
 //   readerType()   "Lesetyp": how the books of this person feel, from the book DNA (radar chart)
 //   topGenres()    the strongest genres, share of the books with book DNA
-//   times()        from which decade most books are, and the oldest one
+//   times()        from which decade most books are
 //   origins()      the countries most authors come from
 //   progressOf()   how far a book is, 0–1 (null = nothing entered, then the page shows no bar)
 
@@ -40,7 +40,7 @@ export function topGenres(books, dnaById, count = 3) {
     .map((g) => ({ label: g.label, share: Math.round((100 * g.books) / read.length) })).filter((g) => g.share > 0);
 }
 
-// → { decade: 2010 | null, century: 19 | null, oldest: book } or null. Before 1900 whole centuries count.
+// → { decade: 2010 | null, century: 19 | null } or null. Before 1900 whole centuries count.
 export function times(books) {
   const dated = books.filter((b) => isRead(b) && b.year);
   if (!dated.length) return null;
@@ -51,8 +51,7 @@ export function times(books) {
   }
   const [top] = [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))[0];
   const value = Number(top.slice(1));
-  return { decade: top[0] === "d" ? value : null, century: top[0] === "c" ? value : null,
-    oldest: dated.reduce((a, b) => (b.year < a.year ? b : a)) };
+  return { decade: top[0] === "d" ? value : null, century: top[0] === "c" ? value : null };
 }
 
 // → up to `count` country codes, most books first
@@ -82,6 +81,9 @@ const newest = (field) => (a, b) => (b[field] || "").localeCompare(a[field] || "
 export const wanted = (books) => books.filter((b) => b.shelf === TO_READ).sort(newest("dateAdded"));
 export const recent = (books) => books.filter((b) => isRead(b) && b.dateRead).sort(newest("dateRead"));
 export const readInYear = (books, year) => books.filter((b) => isRead(b) && String(b.dateRead || "").startsWith(`${year}-`)).length;
+
+// The reading goal of this year (settings.goal), 0 = none; one from an earlier year does not carry on
+export const goalOf = (settings, year) => (Number(settings.goal_year) === Number(year) ? Math.max(0, Number(settings.goal) || 0) : 0);
 
 export const MAX_ABOUT = 120;
 export const MAX_NOTE = 160;

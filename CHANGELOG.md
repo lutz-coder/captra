@@ -12,6 +12,10 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Added:** "Profile finden" (search), the page "Gefolgt" on Discover, new followers under "Neuigkeiten" and on the overview.
 - **Changed:** the page "Lesevergleich" is now "Du und …" at the bottom of a profile page.
 - **Changed:** only the admin can switch to another profile as a whole, everyone else sees the profile page.
+- **Changed (4.30.1):** profile page: the stars of the recommended book, the reading goal of the year with a bar, two
+  highlights of the person, no oldest book; on wide screens reading now and the recommendation,
+  the "Lesetyp" and the genres stand side by side.
+- **Changed (4.30.1):** the overview shows at most three highlights.
 
 ## 4.29 (December 2026)
 - **Changed:** "Gerade lese ich": the bar over all open books is quieter, stands below the books and shows the expected

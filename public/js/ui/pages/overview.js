@@ -37,6 +37,8 @@ const SHOWN_READING = 3;   // this many books show under "Gerade lese ich", the 
 
 const word = (n, one, many) => (n === 1 ? one : many);
 
+const MAX_HIGHLIGHTS = 3;   // "Dieser Monat" and the two strongest; Verlauf shows more
+
 // a goal from last year does not automatically carry on
 export function currentGoal(day = today()) {
   return Number(settings.goal_year) === yearOf(day) ? Number(settings.goal) || 0 : 0;
@@ -108,7 +110,7 @@ register("overview", () => {
   safely("Gerade lese ich", () => renderReadingNow(), el("reading-card"));
   safely("Zuletzt gelesen", () => renderRecent(), el("recent-card"));
   safely("Freund:innen", () => renderFriends(), el("friends-card"));
-  safely("Highlights", () => renderHighlights("ov-highlights", state.books, day), el("ov-highlights"));
+  safely("Highlights", () => renderHighlights("ov-highlights", state.books, day, { most: MAX_HIGHLIGHTS }), el("ov-highlights"));
   safely("Leseziel", () => renderGoal(day), page.querySelector(".card.goal"));
   safely("Wiederholungen", () => renderRereads(day), el("reread-box"));
   safely("Kacheln", () => renderTiles(), page.querySelector(".tiles"));

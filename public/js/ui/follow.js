@@ -11,7 +11,7 @@ import { SETTINGS_KEY, currentProfile, loadFor } from "./storage.js";
 
 const ids = () => allProfiles().map((p) => p.id);
 
-// The settings another profile shows on its page: { following, about, tip }. Parsed again only when they changed.
+// The settings another profile shows on its page: { following, about, tip, goal, goal_year }. Parsed again only when they changed.
 const parsed = new Map();   // profile → { raw, value }
 export function publicSettings(id) {
   if (id === currentProfile()) return settings;
@@ -20,7 +20,7 @@ export function publicSettings(id) {
   if (old && old.raw === raw) return old.value;
   let data = {};
   try { data = JSON.parse(raw || "{}") || {}; } catch { /* broken: nothing to show */ }
-  const value = { following: data.following ?? null, about: data.about || "", tip: data.tip || null };
+  const value = { following: data.following ?? null, about: data.about || "", tip: data.tip || null, goal: data.goal || 0, goal_year: data.goal_year || 0 };
   parsed.set(id, { raw, value });
   return value;
 }

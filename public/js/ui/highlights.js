@@ -7,8 +7,8 @@ import { esc, num, setHtml, show } from "./dom.js";
 import { settings } from "./state.js";
 import { shownTitle } from "./titles.js";
 
-export function renderHighlights(boxId, books, now, options = {}) {
-  const list = highlights(books, now, { dna: dna.known(), formats: settings.formats, nameOf: (b) => `„${shownTitle(b)}“`, ...options });
+export function renderHighlights(boxId, books, now, { most = Infinity, ...options } = {}) {
+  const list = highlights(books, now, { dna: dna.known(), formats: settings.formats, nameOf: (b) => `„${shownTitle(b)}“`, ...options }).slice(0, most);
   show(boxId, list.length > 0);
   setHtml(`${boxId}-list`, list.map((h) => {
     const max = Math.max(1, ...(h.bars || []).map((b) => b.value));

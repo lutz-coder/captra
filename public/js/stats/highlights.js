@@ -3,6 +3,9 @@
 // Every highlight: { title, text, value, unit, decimals, bars } – bars (optional) are two bars to compare:
 // [{ label, value, strong }] (strong = the strong bar, e.g. "dieser Monat").
 //
+// about: the same without "du", for the profile page (with aboutTitle where the title says "dein"). Only the nice and
+// personal ones have it, so personal() leaves the others out.
+//
 // Everyone reads differently, so there are many candidates, and each says how much it stands out in YOUR books
 // (score: 1 = just worth mentioning, 2 = twice that far from your usual). "Dieser Monat" always comes first, then the
 // SHOWN strongest. A candidate without enough data, or where nothing stands out, is not shown.
@@ -68,7 +71,7 @@ export function highlights(books, now, { thisMonth = true, dna = {}, formats = {
   // 2) your strongest month
   const best = keys.reduce((a, k) => (get(k).books > get(a).books ? k : a), keys[0]);
   const usual = mean(keys.map((k) => get(k).books));
-  found.push({ score: usual ? get(best).books / usual / 1.8 : 0, title: "Stärkster Monat", text: `Am meisten hast du im ${monthName(best)} gelesen.`,
+  found.push({ score: usual ? get(best).books / usual / 1.8 : 0, title: "Stärkster Monat", text: `Am meisten hast du im ${monthName(best)} gelesen.`, about: `Am meisten gelesen im ${monthName(best)}.`,
     value: get(best).books, unit: get(best).books === 1 ? "Buch" : "Bücher" });
 
   // 3) thicker or thinner: the last 3 finished months against all before (pages per book)
@@ -98,6 +101,12 @@ export function highlights(books, now, { thisMonth = true, dna = {}, formats = {
   return [...result, ...list].map(({ score, ...h }) => h);
 }
 
+// The strongest ones for the profile page, worded for anyone: [{ title, text, value, unit, decimals }]
+export function personal(books, now, options = {}, count = 2) {
+  return highlights(books, now, { ...options, thisMonth: true }).filter((h) => h.about).slice(0, count)
+    .map(({ title, aboutTitle, about, value, unit, decimals }) => ({ title: aboutTitle || title, text: about, value, unit: unit.replace("deiner Bücher", "der Bücher"), decimals }));
+}
+
 const RECENT_DAYS = 183;   // "das letzte halbe Jahr" for ratings and genres
 const split = (list, now, days = RECENT_DAYS) => {
   const from = addDays(now, -days);
@@ -115,6 +124,7 @@ const CANDIDATES = [
     const share = Math.abs(today - then) / then;
     return { score: share / 0.25, title: "Gegen das Vorjahr", value: today, unit: "Bücher",
       text: `Du hast ${Math.abs(today - then)} Bücher ${today > then ? "mehr" : "weniger"} gelesen als letztes Jahr um diese Zeit.`,
+      about: today > then ? `${today - then} Bücher mehr als letztes Jahr um diese Zeit.` : "",
       bars: [{ label: String(year - 1), value: then }, { label: String(year), value: today, strong: true }] };
   },
   // the author you read most
@@ -125,7 +135,7 @@ const CANDIDATES = [
     if (!top.length || top[0][1] < 4 || (top[1] && top[1][1] === top[0][1])) return null;
     const second = top[1] ? top[1][1] : 1;
     return { score: 0.6 + top[0][1] / (second * 2.5) + top[0][1] / dated.length, title: "Treueste Leseliebe", value: top[0][1], unit: "Bücher",
-      text: `Von niemandem hast du mehr gelesen als von ${top[0][0]}.` };
+      text: `Von niemandem hast du mehr gelesen als von ${top[0][0]}.`, about: `Am häufigsten gelesen: ${top[0][0]}.` };
   },
   // the thickest book, far above your usual
   function thickest({ dated, nameOf }) {
@@ -133,7 +143,7 @@ const CANDIDATES = [
     if (pages.length < 10) return null;
     const usual = median(pages.map((b) => b.pages));
     const book = pages.reduce((a, b) => (b.pages > a.pages ? b : a));
-    return { score: book.pages / usual / 2.2, title: "Dickster Brocken", value: book.pages, unit: "Seiten", text: `${nameOf(book)} war dein dickstes Buch.`,
+    return { score: book.pages / usual / 2.2, title: "Dickster Brocken", value: book.pages, unit: "Seiten", text: `${nameOf(book)} war dein dickstes Buch.`, about: `Das dickste Buch: ${nameOf(book)}.`,
       bars: [{ label: "sonst meist", value: Math.round(usual) }, { label: "dieses Buch", value: book.pages, strong: true }] };
   },
   // read faster than any other: only with a real start date
@@ -143,7 +153,7 @@ const CANDIDATES = [
     if (paced.length < 8) return null;
     const usual = median(paced.map((x) => x.perDay));
     const top = paced.reduce((a, b) => (b.perDay > a.perDay ? b : a));
-    return { score: top.perDay / usual / 3.5, title: "Verschlungen", value: Math.round(top.perDay), unit: "Seiten am Tag", text: `So schnell wie ${nameOf(top.b)} hast du sonst nichts gelesen.`,
+    return { score: top.perDay / usual / 3.5, title: "Verschlungen", value: Math.round(top.perDay), unit: "Seiten am Tag", text: `So schnell wie ${nameOf(top.b)} hast du sonst nichts gelesen.`, about: `So schnell gelesen: ${nameOf(top.b)}.`,
       bars: [{ label: "sonst meist", value: Math.round(usual) }, { label: "dieses Buch", value: Math.round(top.perDay), strong: true }] };
   },
   // stars lately against before
@@ -152,7 +162,7 @@ const CANDIDATES = [
     if (recent.length < 6 || before.length < 10) return null;
     const [r, b] = [mean(recent.map((x) => x.rating)), mean(before.map((x) => x.rating))];
     return { score: Math.abs(r - b) / 0.25, title: r > b ? "Gute Phase" : "Strenge Phase", value: r, decimals: 1, unit: "Sterne im Schnitt",
-      text: `Im letzten halben Jahr haben dir deine Bücher ${r > b ? "besser" : "weniger gut"} gefallen als davor.`,
+      text: `Im letzten halben Jahr haben dir deine Bücher ${r > b ? "besser" : "weniger gut"} gefallen als davor.`, about: r > b ? "Im letzten halben Jahr gab es mehr Sterne als davor." : "",
       bars: [{ label: "davor", value: round1(b) }, { label: "letztes halbes Jahr", value: round1(r), strong: true }] };
   },
   // a genre or mood you read much more lately (book DNA)
@@ -168,13 +178,15 @@ const CANDIDATES = [
       if (r >= 0.25 && (!best || z > best.z)) best = { tag, z, r, b };
     }
     return best && { score: best.z / 2, title: "Gerade dein Ding", value: Math.round(100 * best.r), unit: "% deiner Bücher", text: `Im letzten halben Jahr liest du viel öfter ${TAG_NAMES[best.tag]}.`,
+      aboutTitle: "Gerade beliebt", about: `Im letzten halben Jahr viel öfter ${TAG_NAMES[best.tag]}.`,
       bars: [{ label: "davor", value: Math.round(100 * best.b) }, { label: "letztes halbes Jahr", value: Math.round(100 * best.r), strong: true }] };
   },
   // months in a row with at least one finished book
   function everyMonth({ done, get, now, perMonth }) {
     let n = perMonth.has(monthKey(now)) ? 1 : 0;
     for (let i = done.length - 1; i >= 0 && get(done[i]).books; i -= 1) n += 1;
-    return n < 6 ? null : { score: 0.8 + Math.min(n, 48) / 30, title: "Ohne Pause", value: n, unit: "Monate", text: "So viele Monate in Folge hast du mindestens ein Buch beendet." };
+    return n < 6 ? null : { score: 0.8 + Math.min(n, 48) / 30, title: "Ohne Pause", value: n, unit: "Monate", text: "So viele Monate in Folge hast du mindestens ein Buch beendet.",
+      about: "Monate in Folge mit mindestens einem Buch." };
   },
   // a weekday on which you finish clearly more books
   function finishDay({ dated }) {
@@ -184,7 +196,8 @@ const CANDIDATES = [
     const day = count.indexOf(Math.max(...count));
     const z = (count[day] - dated.length / 7) / Math.sqrt((dated.length * 6) / 49);
     return { score: z / 2.5, title: "Dein Tag zum Fertigwerden", value: Math.round((100 * count[day]) / dated.length), unit: "% deiner Bücher",
-      text: `Am ${WEEKDAYS[day]} beendest du die meisten Bücher.` };
+      text: `Am ${WEEKDAYS[day]} beendest du die meisten Bücher.`,
+      aboutTitle: "Tag zum Fertigwerden", about: `Am ${WEEKDAYS[day]} werden die meisten Bücher fertig.` };
   },
   // listening more or less than before
   function audio({ dated, now, formats }) {

@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeBook } from "../../public/js/data/books.js";
+import { personal } from "../../public/js/stats/highlights.js";
 import { everyone, findPeople, followNews, followedIds, newFollowers, toggled } from "../../public/js/stats/follow.js";
-import { cleanAbout, defaultTip, makeTip, progressFrom, progressOf, readInYear, readerType, times, topGenres } from "../../public/js/stats/profile_page.js";
+import { cleanAbout, defaultTip, goalOf, makeTip, progressFrom, progressOf, readInYear, readerType, times, topGenres } from "../../public/js/stats/profile_page.js";
 
 const ids = ["anna", "ben", "clara", "david"];
 const at = (day) => new Date(`${day}T12:00:00`).getTime();
@@ -59,7 +60,7 @@ test("Lesetyp needs a few books and stays inside the chart", () => {
 
 test("times: the strongest decade, older books by century", () => {
   const modern = times([book(1, { year: 2011 }), book(2, { year: 2015 }), book(3, { year: 1813 })]);
-  assert.deepEqual([modern.decade, modern.century, modern.oldest.id], [2010, null, "3"]);
+  assert.deepEqual([modern.decade, modern.century], [2010, null]);
   const old = times([book(1, { year: 1813 }), book(2, { year: 1899 }), book(3, { year: 1999 })]);
   assert.deepEqual([old.decade, old.century], [null, 19]);
   assert.equal(times([]), null);
@@ -82,4 +83,20 @@ test("recommendation: the chosen book, otherwise the best rated one read last", 
   assert.equal(makeTip(books[0], "  so   good ").note, "so good");
   assert.equal(cleanAbout("x".repeat(500)).length, 120);
   assert.equal(readInYear(books, "2026"), 3);
+});
+
+test("reading goal: only the one of this year", () => {
+  assert.equal(goalOf({ goal: 60, goal_year: 2026 }, "2026"), 60);
+  assert.equal(goalOf({ goal: 60, goal_year: 2025 }, "2026"), 0);
+  assert.equal(goalOf({}, "2026"), 0);
+});
+
+test("highlights on a profile: at most two, without \"du\"", () => {
+  const books = Array.from({ length: 30 }, (_, i) => book(i, { author: i < 14 ? "Clara Example" : `Author ${i}`, pages: i === 3 ? 1400 : 300, year: 2000,
+    dateRead: `2026-${String((i % 12) + 1).padStart(2, "0")}-10` }));
+  const list = personal(books, "2026-12-31");
+  assert.equal(list.length, 2);
+  assert.ok(list.some((h) => h.text === "Am häufigsten gelesen: Clara Example."));
+  assert.ok(list.every((h) => h.text && !/\b(du|dein\w*)\b/i.test(`${h.title} ${h.text} ${h.unit}`)));
+  assert.deepEqual(personal([], "2026-12-31"), []);
 });

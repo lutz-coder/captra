@@ -1,6 +1,6 @@
 // The profile page: one page per person, yours too. What they read now, the book they recommend, their "Lesetyp"
 // from the book DNA, times and places, what they want to read, whom they follow, what they read last (likes and
-// comments). No goals, no counts of followers, no comparison: that is behind "Du und …" (pages/compare.js).
+// comments). No counts of followers, no comparison: that is behind "Du und …" (pages/compare.js).
 // Everyone but the admin sees the others only like this (ui/access.js mayOpen).
 //
 // Profiles lead to profiles, so the page keeps its own trail: "‹" and the back gesture go one step back.
@@ -11,6 +11,7 @@ import { today } from "../../data/dates.js";
 import { LANG, t } from "../../i18n.js";
 import { setAppBook } from "../../stats/app_books.js";
 import { byAuthorAll, ownCopy } from "../../stats/friends.js";
+import { personal } from "../../stats/highlights.js";
 import * as calc from "../../stats/profile_page.js";
 import { targetOf } from "../../stats/reactions.js";
 import { canEdit } from "../access.js";
@@ -90,11 +91,11 @@ const profileOf = (id) => allProfiles().find((p) => p.id === id);
 
 // Everything the cards need about the person, or null while the books are not here yet
 function dataOf(id) {
-  if (id === currentProfile()) return { own: true, books: state.books, current: currentBooks(), progress: allProgress(), places: settings.places };
+  if (id === currentProfile()) return { own: true, books: state.books, current: currentBooks(), progress: allProgress(), places: settings.places, formats: settings.formats };
   const p = friendData.person(id);
   if (!p) return null;
   const current = p.current && p.current.length ? p.current : p.books.filter((b) => b.shelf === READING);
-  return { own: false, person: p, books: p.books, current, progress: calc.progressFrom(p.settings, [...p.books, ...current]), places: p.settings.places };
+  return { own: false, person: p, books: p.books, current, progress: calc.progressFrom(p.settings, [...p.books, ...current]), places: p.settings.places, formats: p.settings.formats };
 }
 
 const failed = new Set();     // books not reachable
@@ -143,11 +144,12 @@ function bodyHtml(profile, data, own) {
   const year = today().slice(0, 4);
   const count = data ? calc.readInYear(data.books, year) : 0;
   const parts = [`<div class="pp-head"><span class="avatar pp-photo">${avatarHtml(profile)}</span><div><h1 translate="no">${esc(profile.name)}</h1>`
-    + (data ? `<small>${num(count)} ${count === 1 ? "Buch" : "Bücher"} in diesem Jahr</small>` : "")
+    + (data ? countHtml(count, calc.goalOf(you, year)) : "")
     + (you.about ? `<p class="pp-quote" translate="no">„${esc(you.about)}“</p>` : "") + "</div></div>"];
   if (!data) parts.push(`<p class="note">${failed.has(profile.id) ? "Gerade nicht erreichbar, versuch es später nochmal." : "Lädt …"}</p>`);
   else {
-    parts.push(nowCard(data), tipCard(you.tip || calc.defaultTip(data.books), name, own, profile.id), typeCard(data, own), timesCard(data), wantCard(data, name, own));
+    const pair = nowCard(data) + tipCard(you.tip || calc.defaultTip(data.books), data.books, name, own, profile.id);
+    parts.push(pair && `<div class="pp-pair">${pair}</div>`, typeCard(data, own), highlightCards(data), timesCard(data), wantCard(data, name, own));
   }
   parts.push(followsCard(profile.id, name, own));
   if (data) parts.push(lastCard(data, profile.id));
@@ -156,6 +158,13 @@ function bodyHtml(profile, data, own) {
   }
   if (!own) parts.push(searchHtml());
   return parts.join("");
+}
+
+// "48 von 60 Büchern in diesem Jahr" with a bar, without a goal only the number
+function countHtml(count, goal) {
+  if (!goal) return `<small>${num(count)} ${count === 1 ? "Buch" : "Bücher"} in diesem Jahr</small>`;
+  return `<small>${num(count)} von ${num(goal)} Büchern in diesem Jahr</small>`
+    + `<span class="pp-bar"><i style="width:${Math.min(100, Math.round((100 * count) / goal))}%"></i></span>`;
 }
 
 const card = (title, html, link = "") => `<section class="card"><h2>${title}${link}</h2>${html}</section>`;
@@ -172,16 +181,18 @@ function nowCard(data) {
   }).join("")}</ul>`);
 }
 
-function tipCard(tip, name, own, id) {
+function tipCard(tip, books, name, own, id) {
   if (!tip) {
     return own && canEdit(id) ? card("Deine Empfehlung", '<p class="note">Welches Buch würdest du jedem empfehlen?</p><button type="button" class="pill" data-profile-edit>Buch wählen</button>') : "";
   }
   if (!own) offer([tip]);
+  const theirs = books.find((b) => b.id === tip.id) || ownCopy(tip, books);   // the stars of today, also after a change
   const mine = own ? null : ownCopy(tip, state.books, ownIndex());
   const button = own || !canEdit(currentProfile()) ? ""
     : mine ? `<small>${mine.shelf === TO_READ ? "Steht auf deiner Liste" : mine.shelf === READING ? "Liest du gerade" : "Kennst du schon"}</small>`
     : `<button type="button" class="pill" data-tip-want="${esc(id)}">Will ich lesen</button>`;
   return card(own ? "Deine Empfehlung" : `${esc(name)} empfiehlt`, `<div class="pp-tip">${cover(tip)}<div>${titleHtml(tip)}${authorHtml(tip)}`
+    + `${theirs && theirs.rating ? `<span class="stars">${starIcons(theirs.rating)}</span>` : ""}`
     + `${tip.note ? `<p class="pp-quote" translate="no">„${esc(tip.note)}“</p>` : ""}${button}</div></div>`,
   own && canEdit(id) ? '<button type="button" class="count-link" data-profile-edit>ändern ›</button>' : "");
 }
@@ -215,7 +226,16 @@ function typeCard(data, own) {
   const genres = calc.topGenres(data.books, dna.known());
   const most = Math.max(1, ...genres.map((g) => g.share));
   const rows = genres.map((g) => `<li><span>${esc(g.label)}</span><span class="pp-genre"><i style="width:${Math.round((100 * g.share) / most)}%"></i></span><b>${num(g.share)} %</b></li>`).join("");
-  return card(own ? "Dein Lesetyp" : "Lesetyp", radarSvg(type) + (rows ? `<ul class="pp-genres">${rows}</ul>` : ""));
+  return card(own ? "Dein Lesetyp" : "Lesetyp", `<div class="pp-type">${radarSvg(type)}${rows ? `<ul class="pp-genres">${rows}</ul>` : ""}</div>`);
+}
+
+// ---- what stands out in their books, like the highlights of the overview (without bars to compare)
+
+function highlightCards(data) {
+  const list = personal(data.books, today(), { dna: dna.known(), formats: data.formats || {}, nameOf: (b) => `„${shownTitle(b)}“` });
+  if (!list.length) return "";
+  return `<div class="pp-highlights">${list.map((h) => `<section class="card"><h3>${esc(h.title)}</h3><div class="hl-value">${num(h.value, h.decimals || 0)} <small>${esc(h.unit)}</small></div>`
+    + `<p>${esc(h.text)}</p></section>`).join("")}</div>`;
 }
 
 // ---- Zeiten und Orte: two short sentences
@@ -230,11 +250,9 @@ function timesCard(data) {
   const countries = worldLoaded() ? calc.origins(data.books, places.known(), data.places || {}, 2) : [];
   const lines = [];
   if (time) {
-    if (!data.own) offer([time.oldest]);
     const main = time.decade !== null ? `<span>Meist aus den</span> <b translate="no">${time.decade}${LANG === "en" ? "s" : "ern"}</b>`
       : `<span>Meist aus dem</span> <b>${time.century}. Jahrhundert</b>`;
-    const year = time.oldest.year < 0 ? `${-time.oldest.year} v. Chr.` : String(time.oldest.year);
-    lines.push(`<p>${main}<small data-book-info="${esc(time.oldest.id)}"><span>ältestes Buch</span>: <span translate="no">${esc(shownTitle(time.oldest))}</span>, <span>${year}</span></small></p>`);
+    lines.push(`<p>${main}</p>`);
   }
   if (countries.length) {
     lines.push(`<p><span>Vor allem aus</span> ${countries.map((c) => `<b translate="no">${esc(FROM[c] || countryName(c))}</b>`).join(" <span>und</span> ")}</p>`);

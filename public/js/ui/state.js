@@ -83,6 +83,9 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   app_books: {},         // books you add in the app (stats/app_books.js), win over Goodreads
   hidden_books: {},      // books you deleted, restorable: {Book Id: {key, title, author, day}} (stats/own_books.js)
   book_edits: {},        // your corrections: {Book Id: {key, title, author, pages, year}} (stats/own_books.js)
+  following: null,       // profiles you follow: {profile id: since when (ms)}, null = never chosen (stats/follow.js)
+  about: "",             // the sentence on your profile page
+  tip: null,             // the book you recommend on your profile page (stats/profile_page.js makeTip), null = the best rated one
   estimate_log: {},      // estimate for books you start: {key: [day, percent, title, author, "v2"]} (stats/hit_list.js)
 };
 

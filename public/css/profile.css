@@ -1,0 +1,85 @@
+/* Profile page (js/ui/pages/profile.js), lists of people and the search (js/ui/people.js), "Profil bearbeiten" */
+.pp-top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-bottom: .4rem; }
+.pp-top .view-back { margin-bottom: 0; }
+.pp-top, .pp-body { max-width: 760px; margin-left: auto; margin-right: auto; }
+.pp-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pp-body > .card { margin: 0; }
+.pp-head { display: flex; gap: 1.1rem; align-items: center; margin: 0 0 .5rem; }
+.pp-head > div { flex: 1; min-width: 0; }
+.pp-head h1 { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.pp-head small, .pp-body .card small { color: var(--muted); font-size: .85rem; }
+.pp-photo { flex: none; width: 96px; height: 96px; font-size: 2.2rem; cursor: default; }
+.pp-quote { margin: .4rem 0 0; overflow-wrap: anywhere; }
+.pp-body .card > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 .8rem; }
+.pp-body .card b { font-weight: 600; }
+.pp-body .shelf { margin: 0; padding-bottom: 0; }
+.pp-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.pp-rows li { display: flex; gap: .85rem; align-items: center; }
+.pp-rows li > div, .pp-tip > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.pp-bar { width: 100%; height: 7px; margin: .45rem 0 .2rem; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.pp-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c-books); }
+.pp-tip { display: flex; gap: 1rem; align-items: flex-start; }
+.pp-tip .pill, .pp-tip > div > small:last-child:not(:nth-child(2)) { margin-top: .8rem; }
+.pp-radar { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
+.pp-radar .grid { fill: none; stroke: var(--line); }
+.pp-radar .shape { fill: var(--c-pages); fill-opacity: .28; stroke: var(--c-pages); stroke-width: 2.5; stroke-linejoin: round; }
+.pp-radar text { fill: var(--muted); font-size: 12px; }
+.pp-genres { list-style: none; margin: .8rem 0 0; padding: .8rem 0 0; border-top: 1px solid var(--line); display: grid; gap: .7rem; }
+.pp-genres li { display: grid; grid-template-columns: 6.6rem 1fr 3rem; gap: .7rem; align-items: center; }
+.pp-genres b { text-align: right; font-variant-numeric: tabular-nums; }
+.pp-genre i { display: block; height: 9px; border-radius: 5px; background: var(--c-map); }
+.pp-times { display: grid; gap: .6rem; }
+.pp-times p { margin: 0; }
+.pp-times small { display: block; margin-top: .1rem; cursor: pointer; }
+.shelf-item figcaption .pp-both { color: var(--accent-text); }
+.pp-last { margin: 0; gap: .8rem; }
+.pp-last .cover.small { --w: 44px; }
+.pp-link { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+
+/* people */
+.face { flex: none; width: 58px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.face .avatar { width: 48px; height: 48px; margin: 0 auto .3rem; font-size: 1.05rem; cursor: inherit; }
+.face small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .78rem; }
+.faces { display: flex; gap: .7rem; overflow-x: auto; padding: .3rem 0 .2rem; scrollbar-width: none; }
+.faces::-webkit-scrollbar { display: none; }
+#friends-faces { margin: 0 0 .5rem; }
+.people-list { list-style: none; margin: 0; padding: 0; }
+.person { display: flex; gap: .7rem; align-items: center; }
+.person + .person { border-top: 1px solid var(--line); }
+.person-open { flex: 1; min-width: 0; display: flex; gap: .8rem; align-items: center; padding: .6rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.person-open .avatar { flex: none; width: 42px; height: 42px; cursor: inherit; }
+.person-text { min-width: 0; display: flex; flex-direction: column; }
+.person-text strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-text small { color: var(--muted); font-size: .82rem; }
+.follow-button { flex: none; }
+.follow-button:not(.primary) { color: var(--muted); }
+.people-search input {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 100%; padding: .65rem .95rem; border: 0; border-radius: 12px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 16px;   /* 16px: iOS does not zoom in */
+}
+.card .people-search { margin-bottom: 1rem; }
+.card .people-search input, .profile-edit input { background: var(--surface-2); }
+.people-search > .people-list:not(:empty) { margin-top: .3rem; padding: 0 .95rem; border-radius: var(--radius); background: var(--surface); }
+.card .people-search > .people-list { padding: 0; }
+.people-search .note, .people-list > .note { margin: 0; padding: .6rem 0; }
+.people-search input:focus-visible, .profile-edit input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.news-item.news-follower { display: flex; align-items: center; gap: .7rem; }
+#friends-search { margin: .8rem 0 1rem; }
+#page-friends .card { max-width: 760px; box-sizing: border-box; }
+#page-friends .people-search { max-width: 760px; }
+
+/* "Profil bearbeiten" */
+.profile-edit { display: grid; gap: 1.1rem; }
+.profile-edit input { width: 100%; box-sizing: border-box; font-size: 16px; }
+.pe-hits { list-style: none; margin: .5rem 0 0; padding: 0; }
+.pe-book { width: 100%; display: flex; gap: .8rem; align-items: center; padding: .4rem 0; border: 0; background: none; color: var(--text); font: inherit; font-size: .95rem; text-align: left; }
+button.pe-book { cursor: pointer; }
+.pe-book .cover.small { --w: 36px; }
+.pe-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pe-text b { font-weight: 600; }
+.pe-text small { color: var(--muted); }
+.pe-actions { display: flex; justify-content: space-between; align-items: center; }
+
+@media (max-width: 760px) {
+  body[data-page="profile"] .topbar-right { display: none; }   /* "Folgen" stands there */
+}

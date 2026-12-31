@@ -1,14 +1,39 @@
 // Who is logged in and what they may change (the server checks the same, server/permissions.js).
 //   admin   changes every profile
-//   member  changes only their own profile, looks at the others ("Nur ansehen")
+//   member  changes only their own profile, sees the profile pages of the others
 //   demo    changes only the demo profile (in its own database)
 // Until /api/me has answered (offline start) nothing is blocked here: the server decides when syncing.
 
+import { loadGlobal, saveLocal } from "./storage.js";
+
 const me = { email: "", name: "", role: "", profile: "" };
+
+// Role and profile of the last login on this device: offline, everyone still opens only their own profile
+const LAST_KEY = "captra_last_login";
 
 export function setMe(data) {
   Object.assign(me, { email: "", name: "", role: "", profile: "" }, data || {});
-  document.body.dataset.role = me.role;   // css: members and the demo do not see "new profile"
+  if (me.role) saveLocal(LAST_KEY, JSON.stringify({ role: me.role, profile: me.profile || "" }));
+  showRole();
+}
+
+// Until /api/me answers: as at the last login
+export function knownMe() {
+  if (me.role) return { role: me.role, profile: me.profile || "" };
+  try {
+    return { role: "", profile: "", ...JSON.parse(loadGlobal(LAST_KEY) || "{}") };
+  } catch {
+    return { role: "", profile: "" };
+  }
+}
+
+export const showRole = () => { document.body.dataset.role = knownMe().role; };   // css: .admin-only, "new profile"
+
+// Opening another profile as a whole ("Profil wechseln") is only for the admin, everyone else sees its profile page
+// (ui/pages/profile.js). Nobody ever logged in on this device: no limit.
+export function mayOpen(profileId) {
+  const { role, profile } = knownMe();
+  return !role || role === "admin" || !profile || profileId === profile;
 }
 
 export const whoAmI = () => ({ ...me });

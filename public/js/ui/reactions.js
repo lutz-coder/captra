@@ -5,6 +5,7 @@
 import { news, onEvent, unseenCount } from "../stats/reactions.js";
 import { whoAmI } from "./access.js";
 import { el, esc, num, on } from "./dom.js";
+import { followersOf } from "./follow.js";
 import * as log from "./log.js";
 import { allProfiles, avatarHtml } from "./profiles.js";
 import { currentProfile, loadGlobal, saveLocal } from "./storage.js";
@@ -45,9 +46,9 @@ export async function load(force = false) {
   return running;
 }
 
-// The dot on the profile picture and the count in the menu: new likes and comments for you
+// The dot on the profile picture and the count in the menu: new likes, comments and followers for you
 export function renderBadge() {
-  const n = unseenCount(list, viewer(), seenAt());
+  const n = unseenCount(list, viewer(), seenAt()) + followersOf(viewer()).filter((f) => f.at > seenAt()).length;
   const badge = el("news-badge");
   if (badge) {
     badge.hidden = n === 0;

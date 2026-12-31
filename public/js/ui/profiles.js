@@ -12,7 +12,7 @@
 import { cleanEmail, cleanName, initial, lostOwnRow, makeId, profileForEmail, profileLine, sortProfiles } from "../data/profiles.js";
 import { today } from "../data/dates.js";
 import { userId } from "../stats/live_shelf.js";
-import { applyReadOnly, canEdit, goToLogin, setMe, whoAmI } from "./access.js";
+import { applyReadOnly, canEdit, goToLogin, knownMe, mayOpen, setMe, showRole, whoAmI } from "./access.js";
 import * as bookData from "./book_data.js";
 import { el, esc, on, setHtml, setText } from "./dom.js";
 import * as log from "./log.js";
@@ -110,6 +110,7 @@ export async function checkLogin() {
 
 export async function boot() {
   await checkLogin();
+  showRole();
   const me = whoAmI();
   let rows = allProfiles();
   const lost = lostOwnRow(rows, me, storedKeys(), today());
@@ -124,9 +125,9 @@ export async function boot() {
     startSetup(true);
     return;
   }
-  const own = rows.find((r) => r.id === me.profile) || profileForEmail(rows, login);
+  const own = rows.find((r) => r.id === knownMe().profile) || profileForEmail(rows, login);
   if (own) {
-    await enter(own.id);   // your profile first, the others via "Profil wechseln"
+    await enter(own.id);   // your profile first, the admin opens others via "Profil wechseln"
     return;
   }
   if (rows.length === 1) await enter(rows[0].id);
@@ -136,7 +137,7 @@ export async function boot() {
 // Activate a profile and open the app with its data
 export async function enter(profileId) {
   const profile = allProfiles().find((p) => p.id === profileId);
-  if (!profile) return;
+  if (!profile || !mayOpen(profileId)) return;
   useProfile(profileId);
   applyReadOnly(profileId);
   loadSettings();
@@ -181,7 +182,7 @@ export function renderProfileCard() {
 // ============================================================
 
 function showChoose(selected = "") {
-  const rows = sortProfiles(allProfiles());
+  const rows = sortProfiles(allProfiles()).filter((r) => mayOpen(r.id));
   if (!rows.length) {
     startSetup(true);
     return;
@@ -234,6 +235,8 @@ function createProfile(name) {
   saveProfiles([...rows, profile]);
   useProfile(id);
   loadSettings();
+  settings.following = {};   // someone new chooses whom to follow
+  saveSettings();
   setupState.profileId = id;
   log.info(`Profil angelegt: ${name}`);
 }

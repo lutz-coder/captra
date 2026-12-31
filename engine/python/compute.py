@@ -431,6 +431,16 @@ def single_report(e, shown=8):
 SPOTIFY_PER_LANE = PER_LANE   # every book a lane shows is checked on Spotify (remembered for 30 days)
 
 
+def rated_books(e):
+    return sum(1 for b in e["books"] if b.get("stars") is not None)
+
+
+def friends_of(inp, inputs):
+    """The profiles this one follows, with enough ratings (never chosen: all the others)."""
+    follows = inp.get("following")
+    return [f for f in inputs if f is not inp and rated_books(f) >= 20 and (follows is None or f["profile"] in follows)]
+
+
 def main(folder):
     results = []
     inputs = [json.loads(d.read_text()) for d in sorted(Path(folder).glob("*.json"))] if Path(folder).exists() else []
@@ -444,16 +454,11 @@ def main(folder):
     except Exception as error:
         public_log("Content fingerprints failed (details in the Discord report).")
         content, pending, problem = {}, None, str(error)[:300]
-    def rated_books(e):
-        return sum(1 for b in e["books"] if b.get("stars") is not None)
     # "Leute wie du" (takes ~20 minutes) only on request (ENGINE_PEOPLE=1) and only for the largest profile:
     # in the test it barely helped (1.1× better than chance), it costs 20 minutes of Hardcover requests every
     # night, and whether Hardcover allows using other people's ratings is unclear.
     largest = max(inputs, key=rated_books)["profile"] if inputs and os.environ.get("ENGINE_PEOPLE") == "1" else None
     weather_budget = {"left": weather.MONTHS_PER_RUN}   # Open-Meteo months for all profiles together
-
-    def friends_of(inp):   # the other profiles with enough ratings are "friends"
-        return [f for f in inputs if f is not inp and rated_books(f) >= 20]
 
     # First every profile's time-travel test: each lane's value is weighed against the other profiles (lane_mix.py)
     people_of, tests = {}, {}
@@ -470,7 +475,7 @@ def main(folder):
                 people_info = {"error": str(error)[:200]}
         people_of[inp["profile"]] = (people, people_info)
         try:
-            tests[inp["profile"]] = time_travel(inp, content, people, friends_of(inp))
+            tests[inp["profile"]] = time_travel(inp, content, people, friends_of(inp, inputs))
             if "error" not in tests[inp["profile"]]:
                 # measured weights for "close to your favourites" and the classics (weights.py), used in the lanes
                 tests[inp["profile"]]["weights"] = weights(inp, content, tests[inp["profile"]].get("order"))
@@ -482,7 +487,7 @@ def main(folder):
         public_log(f"Lane weighing failed: {type(error).__name__}")
         mixed, checked = {}, {}
     for inp in inputs:
-        friends = friends_of(inp)
+        friends = friends_of(inp, inputs)
         try:
             people, people_info = people_of[inp["profile"]]
             discovered = []
@@ -549,7 +554,7 @@ def main(folder):
         stored = save(result)
         public_log(f"Profile {len(results)}: {'error' if result.get('note', '').startswith('Fehler') else 'done'}{', saved' if stored else ''}")
     try:   # suggestions for profiles created after this run (lanes.py start_lanes), until their own first run
-        start = start_lanes(inputs, content, [f for f in inputs if rated_books(f) >= 20])
+        start = start_lanes(inputs, content)
         stored = save_lanes(d1, START_PROFILE, start)
         public_log(f"Start suggestions: {sum(len(w['books']) for w in start['lanes'])} books{', saved' if stored else ''}")
     except Exception as error:

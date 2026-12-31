@@ -3,6 +3,16 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.30 (December 2026)
+- **Added:** a profile page for every person: reading now with progress, a recommended book (chosen, otherwise the best
+  rated one read last), the "Lesetyp" from the book DNA, genres, times and places, what they want to read, whom they
+  follow, and the last read books with likes and comments. A sentence of your own is optional.
+- **Added:** following without a request. Only followed profiles count for the card "Freund:innen" and the lane
+  "Freund:innen lieben". Profiles from before follow each other, new ones start with nobody.
+- **Added:** "Profile finden" (search), the page "Gefolgt" on Discover, new followers under "Neuigkeiten" and on the overview.
+- **Changed:** the page "Lesevergleich" is now "Du und …" at the bottom of a profile page.
+- **Changed:** only the admin can switch to another profile as a whole, everyone else sees the profile page.
+
 ## 4.29 (December 2026)
 - **Changed:** "Gerade lese ich": the bar over all open books is quieter, stands below the books and shows the expected
   pages and when all are finished.

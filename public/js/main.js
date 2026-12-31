@@ -37,8 +37,13 @@ import * as spotify from "./ui/spotify.js";
 import * as spotifyPage from "./ui/spotify_page.js";
 import * as dataPage from "./ui/pages/data.js";
 import * as formatsPage from "./ui/pages/formats.js";
+import * as follow from "./ui/follow.js";
 import * as friendData from "./ui/friends.js";
 import * as friendsPage from "./ui/pages/friends.js";
+import * as people from "./ui/people.js";
+import * as profileEdit from "./ui/profile_edit.js";
+import * as profilePage from "./ui/pages/profile.js";
+import { knownMe, mayOpen, showRole } from "./ui/access.js";
 import "./ui/pages/news.js";   // page "Neuigkeiten" (registers itself)
 import * as reactions from "./ui/reactions.js";
 import * as listsPage from "./ui/pages/lists.js";
@@ -57,6 +62,7 @@ import * as startCard from "./ui/start_card.js";
 
 export { VERSION } from "./version.js";
 
+const PEOPLE_PAGES = ["friends", "profile"];   // show the others' settings: redraw when these change
 const FOCUS_PULL_MS = 20 * 1000;        // window clicked again: fetch other devices' changes, at most this often
 const PULL_EVERY_MS = 5 * 60 * 1000;    // and while the app is visible, this often
 
@@ -93,6 +99,7 @@ function newOrigins() {
 // Profile is chosen: show the books and refresh in the background
 async function openApp() {
   bookData.loadCached();
+  follow.init();          // since 4.30: from "everyone" to a list of your own
   controls.buildRangeOptions();
   controls.applySettingsToControls();
   profiles.renderAvatar();
@@ -144,7 +151,11 @@ async function pullAndReload() {
   try {
     const changed = await sync.pull();
     const prefix = `p:${currentProfile()}:`;
-    if (changed.some((key) => key.startsWith("p:") && !key.startsWith(prefix))) friendData.renew();   // the others' settings
+    if (changed.some((key) => key.startsWith("p:") && !key.startsWith(prefix))) {   // the others' settings
+      friendData.renew();
+      reactions.renderBadge();   // someone new follows you
+      if (PEOPLE_PAGES.includes(state.page)) router.renderCurrentPage();
+    }
     const mine = changed.filter((key) => key.startsWith(prefix) || key === PROFILES_KEY);
     if (!mine.length) return false;
     if (mine.includes(prefix + SETTINGS_KEY)) loadSettings();
@@ -190,7 +201,9 @@ async function refreshNow() {
 // Without a copy (first start, new device) the loading screen stays.
 function quickStart() {
   try {
-    const id = loadGlobal(CURRENT_KEY);
+    showRole();
+    const last = loadGlobal(CURRENT_KEY);
+    const id = last && mayOpen(last) ? last : knownMe().profile;   // members only ever see their own
     if (!id || !profiles.allProfiles().some((p) => p.id === id)) return;
     useProfile(id);
     loadSettings();
@@ -224,9 +237,16 @@ async function start() {
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)
   overviewPage.setup();
   goalQuestion.setup();   // "Was ist dein Leseziel für 2027?" in January
-  friendsPage.setup();     // card "Freund:innen" and page "Lesevergleich"
+  friendsPage.setup();     // card "Freund:innen" and page "Gefolgt"
+  people.setup();         // search "Profile finden"
+  profileEdit.setup();    // your sentence and recommendation
+  follow.setup((id) => {  // "Folgen": their books belong to the friends card from now on
+    router.renderCurrentPage();
+    friendData.loadPerson(id, () => router.renderCurrentPage()).catch(() => {});
+  });
   reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture
   listsPage.setup();
+  profilePage.setup();    // after the lists: both listen to the browser going back
   formatsPage.setup();
   recapPage.setup();
   publishedPage.setup();

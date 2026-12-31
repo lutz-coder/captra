@@ -23,12 +23,13 @@ const ACTIONS = [
   ["click", ".tile[data-tile]", "tile", "Kachel „Bibliothek in Zahlen“"],
   ["click", "#chart-overview-months-box [data-month]", "month", "Monat angetippt"],
   ["click", "details > summary", "explain", "Aufgeklappt (z. B. „Wie wird das berechnet?“)"],
+  ["click", "[data-follow]", "follow", "Folgen getippt"],
   ["click", "[data-bp-shelf]", "shelf", "Regal geändert"],
   ["click", "[data-bp-star]", "stars", "Sterne vergeben"],
   ["change", "[data-own]", "table_edit", "In „Deine Bücher“ geändert"],
   ["change", "#range-select", "range", "Zeitraum gewählt"],
 ];
-const PAGES = { explore: "Entdecken", friends: "Lesevergleich", recap: "Rückblick", formats: "Bücher sortieren", list: "Liste (alle anzeigen)", news: "Neuigkeiten", data: "Einstellungen" };
+const PAGES = { explore: "Entdecken", friends: "Gefolgt", profile: "Profilseite", recap: "Rückblick", formats: "Bücher sortieren", list: "Liste (alle anzeigen)", news: "Neuigkeiten", data: "Einstellungen" };
 
 let counts = {};
 export function count(feature) {

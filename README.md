@@ -16,7 +16,7 @@ The engine runs every night and after every deploy.
 ## At a glance
 
 - **What it does:** turns a Goodreads export (or a Reado data file) into a reading overview (goal, pace, forecasts, charts, world map of
-  authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Friends' profiles show up as a short feed and a side-by-side comparison.
+  authors and settings, series) and suggests what to read next, each suggestion with a reason ("because you liked …"). Every reader has a profile page; the people you follow show up as a short feed.
 - **How it is built:** plain JavaScript in the browser (no build step), Cloudflare Pages Functions + D1 (SQLite) as
   API and database, and a nightly engine on GitHub Actions in Node and Python (scikit-learn).
 - **How it is checked:** about 500 JavaScript tests and 180 Python tests run on every push; the deploy only happens

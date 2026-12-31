@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from features import author_mean, table  # noqa: E402
-from compute import report, compute_profile, percent, suggestions  # noqa: E402
+from compute import friends_of, report, compute_profile, percent, suggestions  # noqa: E402
 
 AXES = ["weight", "tempo", "focus", "style", "mood", "humor", "fantasy", "language"]
 
@@ -897,6 +897,17 @@ class EmptyProfile(unittest.TestCase):
         keys = {b["key"] for lane in w["lanes"] if lane["id"] == "klassiker" for b in lane["books"] + lane.get("more", [])}
         self.assertEqual(keys, {"old", "limit", "unknown-listed"})
 
+    def test_friends_are_the_followed_profiles(self):
+        def profile(name, rated, **more):
+            return {"profile": name, "books": [{"title": f"{name} {i}", "stars": 4} for i in range(rated)], **more}
+        a, b, c = profile("anna", 25), profile("ben", 25), profile("clara", 5)
+        names = lambda inp: [f["profile"] for f in friends_of(inp, [a, b, c])]
+        self.assertEqual(names(a), ["ben"], "never chosen: everyone with enough ratings")
+        a["following"] = ["clara"]
+        self.assertEqual(names(a), [], "Ben is not followed, Clara has too few ratings")
+        a["following"] = ["ben"]
+        self.assertEqual(names(a), ["ben"])
+
     def test_start_lanes_for_new_profiles(self):
         from lanes import start_lanes
         a = inp(30)
@@ -906,12 +917,12 @@ class EmptyProfile(unittest.TestCase):
                             "dna": {"axes": [3] * 8, "tags": []}, "hc": {"rating": 4.0, "ratings": 50}}]
         for b in a["books"]:
             b["key"] = b["work"] = f"b{b['id']}"
-        s = start_lanes([a], None, [a])
+        s = start_lanes([a])
         self.assertTrue(s["start"])
         keys = {b["key"] for w in s["lanes"] for b in w["books"]}
         self.assertIn("n1", keys)
         self.assertNotIn("wish", keys, "nobody's wish list")
-        self.assertTrue(any(w["id"] == "friends" for w in s["lanes"]), "favourites of the other profiles")
+        self.assertFalse(any(w["id"] == "friends" for w in s["lanes"]), "someone new follows nobody yet")
 
 
 class WishListGroups(unittest.TestCase):

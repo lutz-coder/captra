@@ -1,4 +1,4 @@
-// Friends: "Lesevergleich" figures.
+// Friends: "Du und …" figures.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { events, figures, markGone, seenShelf } from "../../public/js/stats/friends.js";

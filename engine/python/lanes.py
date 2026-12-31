@@ -359,9 +359,9 @@ def lanes(inp, content=None, friends=None, time_travel=None, mixed=None):
 START_PROFILE = "_start"   # row in rec_lanes for profiles the engine has not computed yet (server/engine_state.js)
 
 
-def start_lanes(inputs, content=None, friends=None):
-    """Suggestions for a brand-new profile, before its first run: the lanes of a profile without books (friends'
-    favourites, new and popular, classics by fame) over the pool and catalog of all profiles. Nobody's wish list,
+def start_lanes(inputs, content=None):
+    """Suggestions for a brand-new profile, before its first run: the lanes of a profile without books (new
+    and popular, classics by fame; no friends' favourites, someone new does not follow anyone yet) over the pool and catalog of all profiles. Nobody's wish list,
     Spotify playlists or buttons go in."""
     candidates, seen = [], set()
     for e in inputs:
@@ -373,7 +373,7 @@ def start_lanes(inputs, content=None, friends=None):
     first = inputs[0]
     inp = {"profile": START_PROFILE, "today": first.get("today"), "axes": first.get("axes"), "tags": first.get("tags"),
            "books": [], "candidates": candidates, "feedback": [], "series_only": first.get("series_only")}
-    w = lanes(inp, content, friends, None)
+    w = lanes(inp, content, None, None)
     return {"lanes": w["lanes"], "candidates": w["candidates"], "start": True}
 
 

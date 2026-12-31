@@ -53,6 +53,7 @@
   <link rel="stylesheet" href="css/setup.css">
   <link rel="stylesheet" href="css/discover.css">   <!-- tabs, Entdecken, views, title bar -->
   <link rel="stylesheet" href="css/friends.css">
+  <link rel="stylesheet" href="css/profile.css">
 
   <!-- Chart.js draws the charts (served from our own site, so it works offline too) -->
   <script src="vendor/chart.umd.js"></script>
@@ -141,8 +142,9 @@
             <button id="refresh-now" class="menu-refresh needs-data" title="Mit deinen Geräten abgleichen und Goodreads abfragen">
               <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Aktualisieren</span>
             </button>
+            <button id="open-my-profile">Mein Profil</button>
             <button data-page="news">Neuigkeiten <span id="news-count" class="news-count"></span></button>
-            <button id="switch-profile">Profil wechseln</button>
+            <button id="switch-profile" class="admin-only">Profil wechseln</button>
             <button id="wish-open" class="no-demo">Wunsch senden</button>
             <button data-page="data">Einstellungen</button>
           </div>
@@ -238,8 +240,10 @@
 
         <!-- what the other profiles read lately, one row per person (js/ui/pages/friends.js) -->
         <section id="friends-card" class="needs-data ov-recent ov-friends" data-views="main" hidden>
-          <h2>Freund:innen <button id="friends-more" class="count-link" type="button">Lesevergleich ›</button></h2>
+          <h2>Freund:innen <button id="friends-more" class="count-link" type="button">Gefolgt ›</button></h2>
+          <div id="friends-faces" class="faces"></div>
           <ul id="friends-list" class="fr-list"></ul>
+          <ul id="friends-follows" class="fr-follows"></ul>
         </section>
 
         <!-- highlights (js/ui/highlights.js, calculation in js/stats/highlights.js) -->
@@ -362,7 +366,7 @@
           </button>
           <button class="explore-tile" type="button" data-page="friends">
             <span class="et-icon" style="color: var(--c-en)"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.6"/><path d="M1.5 20a7 7 0 0 1 14 0z"/><circle cx="16.5" cy="8" r="3.6" opacity=".55"/><path d="M13.6 13.8A7 7 0 0 1 22.5 20h-5" opacity=".55"/></svg></span>
-            <b>Lesevergleich</b>
+            <b>Gefolgt</b>
           </button>
           <button class="explore-tile" type="button" id="explore-all-books">
             <span class="et-icon" style="color: var(--c-books)"><svg viewBox="0 0 24 24"><rect x="2.5" y="16" width="19" height="5" rx="1.4"/><rect x="4.5" y="10.2" width="15.5" height="4.8" rx="1.4" opacity=".7" transform="rotate(-5 12.25 12.6)"/><rect x="3.5" y="4.4" width="14" height="4.8" rx="1.4" opacity=".45" transform="rotate(4 10.5 6.8)"/></svg></span>
@@ -371,20 +375,28 @@
         </div>
       </section>
 
-      <!-- ===================== Lesevergleich (js/ui/pages/friends.js) ===================== -->
+      <!-- ===================== Gefolgt (js/ui/pages/friends.js) ===================== -->
       <section id="page-friends" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Entdecken</span></button>
-        <h1>Lesevergleich</h1>
-        <div id="friends-chips" class="fr-chips"></div>
+        <h1>Gefolgt</h1>
+        <div id="friends-search"></div>
         <p id="friends-empty" class="note" hidden>Noch keine anderen Profile. Wer eingeladen ist, erscheint hier.</p>
-        <div id="friends-compare" class="fr-compare"></div>
+        <div id="friends-followed" class="card"><ul id="friends-followed-list" class="people-list"></ul></div>
+        <div id="friends-rest" class="card"><h2>Weitere Profile</h2><ul id="friends-rest-list" class="people-list"></ul>
+          <p id="friends-rest-note" class="note" hidden>Alle anderen findest du über die Suche.</p></div>
+      </section>
+
+      <!-- ===================== profile page of a person (js/ui/pages/profile.js) ===================== -->
+      <section id="page-profile" class="page">
+        <div class="pp-top"><button class="view-back" type="button" data-history>‹ <span>Übersicht</span></button><div id="profile-action"></div></div>
+        <div id="profile-body" class="pp-body"></div>
       </section>
 
       <!-- ===================== Neuigkeiten: likes and comments (ui/pages/news.js) ===================== -->
       <section id="page-news" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Übersicht</span></button>
         <h1>Neuigkeiten</h1>
-        <p class="note">Likes und Kommentare zu deinen Büchern und Antworten, wo du mitgeschrieben hast.</p>
+        <p class="note">Likes und Kommentare zu deinen Büchern, Antworten, wo du mitgeschrieben hast, und wer dir neu folgt.</p>
         <p id="news-empty" class="note" hidden>Noch nichts. Wenn jemand eins deiner Bücher liked oder kommentiert, steht es hier.</p>
         <ul id="news-list" class="news-list"></ul>
       </section>
@@ -1014,7 +1026,7 @@
             <h2>Profil</h2>
             <div class="profile-actions">
               <label class="field"><span>Name</span><input id="profile-name" type="text" maxlength="30"></label>
-              <button id="switch-profile-2" class="pill">Profil wechseln</button>
+              <button id="switch-profile-2" class="pill admin-only">Profil wechseln</button>
               <button id="delete-profile" class="link-button danger">Dieses Profil löschen</button>
             </div>
             <!-- profile picture -->
@@ -1161,7 +1173,7 @@
                 <p>Ein Tipp auf ein Cover öffnet das Buch: Lesedaten, Reihe, Buch-DNA, und du kannst Sterne, Regal oder Datum ändern.</p></div></div>
             <div class="card help-step"><span class="si-icon si-people"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg></span>
               <div><h3>Mehrere Geräte und Personen</h3>
-                <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Lesevergleich“ siehst du, was du mit Freund:innen gemeinsam hast.</p></div></div>
+                <p>Jede Person hat ein eigenes Profil. Alles gleicht sich über den Server mit deinen Geräten ab. Unter „Gefolgt“ findest du andere Profile. Wem du folgst, der erscheint auf der Übersicht und bei den Vorschlägen; ganz unten auf dem Profil steht „Du und …“ mit dem, was ihr gemeinsam habt.</p></div></div>
             <div class="card help-step"><span class="si-icon si-wishes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
               <div><h3>Wünsche</h3>
                 <p>Fehlt dir etwas oder stört dich etwas? Im Profilmenü oben rechts auf „Wunsch senden“ tippen. Unter Einstellungen → Wünsche siehst du, was daraus geworden ist.</p></div></div>

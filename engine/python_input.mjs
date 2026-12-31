@@ -169,6 +169,8 @@ export function pythonInput(profile, input, { extra = [], briefs = {}, groups = 
     profile, today, axes: AXES.map(([name]) => name), tags: TAGS,
     // reading goal of this year (for the chance in the Monte Carlo forecast, engine/python/forecast.py)
     goal: Number(settings.goal_year) === Number(String(today).slice(0, 4)) ? Number(settings.goal) || 0 : 0,
+    // the profiles this one follows (stats/follow.js); null = never chosen, then everyone counts as a friend
+    following: settings.following && typeof settings.following === "object" ? Object.keys(settings.following) : null,
     books: ownBooks.filter((b) => [READ, DNF, TO_READ, READING].includes(b.shelf)),
     // friends' books the app counts as yours under another title (candidates.py drops them from the friends lane)
     known_elsewhere: knownElsewhere,

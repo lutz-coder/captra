@@ -2,7 +2,7 @@
 //
 // The copies of other profiles' books (ui/friends.js) lived in localStorage. When it was full, the largest copy
 // was pushed out first (data/storage_room.js), so a profile with many books kept vanishing from the overview and
-// "Lesevergleich" until it was fetched again, and then pushed out again. IndexedDB has room for all of them.
+// "Du und …" until it was fetched again, and then pushed out again. IndexedDB has room for all of them.
 // Only copies live here: everything can be fetched from the server again, so every failure simply returns null.
 
 const NAME = "captra";

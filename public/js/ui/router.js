@@ -29,8 +29,8 @@ export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", da
 // "formats:language" = sort languages (pages/formats.js), back to "Sprachen"
 const BACK_TO = { news: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
 
-// Pages that also work without books: settings (import) and Vorschläge (search, suggestions for new profiles)
-const OPEN_PAGES = new Set(["data", "recs"]);
+// Pages that also work without books: settings (import), Vorschläge (search, suggestions for new profiles), other people
+const OPEN_PAGES = new Set(["data", "recs", "friends", "profile", "news"]);
 
 export function register(name, render) {
   renderers.set(name, render);
@@ -133,6 +133,10 @@ export function setup() {
     // (<body> carries data-page too, hence only buttons)
     const target = event.target instanceof Element ? event.target : null;
     const back = target && target.closest(".view-back");
+    if (back && "history" in back.dataset) {   // a page with its own trail (pages/profile.js)
+      history.back();
+      return;
+    }
     if (back) {
       showPage(back.dataset.backPage || "explore", back.dataset.backView || "main");
       return;

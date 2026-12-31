@@ -9,7 +9,7 @@
 //     The app has a copy of the books on the device anyway (js/ui/book_data.js).
 //
 // New version of the app? `npm run bump X.Y.Z` raises VERSION, then the service worker clears the old cache.
-const VERSION = "4.29";
+const VERSION = "4.30";
 const APP_CACHE = `captra-app-${VERSION}`;
 const VENDOR_CACHE = `captra-vendor-${VERSION}`;
 const COVER_CACHE = "captra-covers-2";   // new name with ui/covers.js COVER_VERSION: the old covers are deleted
@@ -32,6 +32,7 @@ const APP_FILES = [
   "css/layout.css",
   "css/login.css",
   "css/overview.css",
+  "css/profile.css",
   "css/recap.css",
   "css/setup.css",
   "js/data/backup.js",
@@ -60,6 +61,7 @@ const APP_FILES = [
   "js/stats/community.js",
   "js/stats/corrections.js",
   "js/stats/dna.js",
+  "js/stats/follow.js",
   "js/stats/forecast.js",
   "js/stats/formats.js",
   "js/stats/friends.js",
@@ -77,6 +79,7 @@ const APP_FILES = [
   "js/stats/pace.js",
   "js/stats/places.js",
   "js/stats/profile_books.js",
+  "js/stats/profile_page.js",
   "js/stats/publication.js",
   "js/stats/reactions.js",
   "js/stats/reading_forecast.js",
@@ -113,6 +116,7 @@ const APP_FILES = [
   "js/ui/dom.js",
   "js/ui/edge_back.js",
   "js/ui/engine_state.js",
+  "js/ui/follow.js",
   "js/ui/forecasts.js",
   "js/ui/friends.js",
   "js/ui/genders.js",
@@ -125,6 +129,7 @@ const APP_FILES = [
   "js/ui/log.js",
   "js/ui/own_books_page.js",
   "js/ui/pages/authors.js",
+  "js/ui/pages/compare.js",
   "js/ui/pages/data.js",
   "js/ui/pages/formats.js",
   "js/ui/pages/friends.js",
@@ -132,13 +137,16 @@ const APP_FILES = [
   "js/ui/pages/lists.js",
   "js/ui/pages/news.js",
   "js/ui/pages/overview.js",
+  "js/ui/pages/profile.js",
   "js/ui/pages/published.js",
   "js/ui/pages/recap.js",
   "js/ui/pages/recs.js",
   "js/ui/pages/timeline.js",
   "js/ui/passkeys_page.js",
+  "js/ui/people.js",
   "js/ui/photo_crop.js",
   "js/ui/places.js",
+  "js/ui/profile_edit.js",
   "js/ui/profiles.js",
   "js/ui/progress_sheet.js",
   "js/ui/pull_refresh.js",

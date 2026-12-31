@@ -13,6 +13,7 @@
 // opened that profile (2., ui/live.js). So both show the same stars.
 // The calculations (feed, comparison, who read a book) are in stats/friends.js.
 
+import { isFollowed } from "./follow.js";
 import { READ, READING, TO_READ, makeBook } from "../data/books.js";
 import { today } from "../data/dates.js";
 import { byAuthorAll } from "../stats/friends.js";
@@ -47,6 +48,9 @@ function json(key, fallback) {
   }
 }
 
+// The profiles you follow (ui/follow.js): only they are loaded in the background and count as friends
+const followed = () => others().filter((p) => isFollowed(p.id));
+
 // All other profiles: [{ id, name, photo }]
 export function others() {
   const me = currentProfile();
@@ -80,7 +84,7 @@ function prepare(profile, data) {
   const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, widget: seen.items || null,
     checked: seen.checked || {}, updates: updatesOf(profile), today: today() });
   const { current } = prepared;
-  // their newest stars and reviews from the Goodreads widget win over their export (for "Lesevergleich" too)
+  // their newest stars and reviews from the Goodreads widget win over their export (for "Du und …" too)
   const books = liveShelf.withLiveRatings(prepared.books, ratedItems(profile, live));
   loaded.set(profile, { data, books, current, settings, index: byAuthorAll(books) });
 }
@@ -107,7 +111,7 @@ function warm() {
   if (!warming) {
     warming = (async () => {
       let added = false;
-      for (const p of others()) {
+      for (const p of followed()) {
         if (loaded.has(p.id)) continue;
         const data = await copyOf(p.id);
         if (data) { prepare(p.id, data); added = true; }
@@ -118,15 +122,40 @@ function warm() {
   return warming;
 }
 
-// Right away, from what is already loaded: [{ profile: { id, name, photo }, books, current, index, settings }].
+// The people you follow, right away, from what is already loaded: [{ profile: { id, name, photo }, books, current, index, settings }].
 // The copies on this device come in a moment later (warm() in refresh()).
 export function friends() {
   const list = [];
-  for (const p of others()) {
+  for (const p of followed()) {
     const f = loaded.get(p.id);
     if (f && f.books.length) list.push({ profile: p, ...f });
   }
   return list;
+}
+
+// One person, followed or not (their profile page), like an entry of friends(). null = not loaded yet (loadPerson)
+export function person(id) {
+  const profile = others().find((p) => p.id === id);
+  return profile && loaded.has(id) ? { profile, ...loaded.get(id) } : null;
+}
+
+// The books of one person: from this device at once, then from the server and Goodreads. onChange() after each news.
+const asked = new Map();     // profile → when asked last
+const fetching = new Map();  // profile → the running request (a page asks again with every redraw)
+export function loadPerson(id, onChange) {
+  if (fetching.has(id)) return fetching.get(id);
+  const run = (async () => {
+    if (!loaded.has(id)) {
+      const copy = await copyOf(id);
+      if (copy) { prepare(id, copy); onChange(); }
+    }
+    if (loaded.has(id) && Date.now() - (asked.get(id) || 0) < CHECK_MINUTES * 60 * 1000) return;
+    if (await fetchBooks(id)) onChange();
+    asked.set(id, Date.now());
+    if (await fetchShelves(id)) onChange();
+  })().finally(() => fetching.delete(id));
+  fetching.set(id, run);
+  return run;
 }
 
 // Books from the live shelves that this device saw and the export does not have yet: [{ kind, date, book }]
@@ -160,7 +189,7 @@ export function refresh(onChange = () => {}, force = false) {
     if (warmed) onChange();
     if (!ask) return warmed;
     let changed = false;
-    for (const p of others()) {
+    for (const p of followed()) {
       try {
         if (await fetchBooks(p.id)) changed = true;
       } catch (error) {
@@ -172,7 +201,7 @@ export function refresh(onChange = () => {}, force = false) {
     } catch (error) {
       log.warning(`Widget-Bücher nicht geladen: ${error.message}`);
     }
-    for (const p of others()) {
+    for (const p of followed()) {
       try {
         if (await fetchShelves(p.id, force)) changed = true;
       } catch (error) {

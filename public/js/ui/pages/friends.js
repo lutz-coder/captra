@@ -1,36 +1,26 @@
-// Friends in the app:
-//   - the card "Freund:innen" on the overview: one row per person with what they finished, started and put on
-//     "Will ich lesen" in the last two weeks. Tapping a row shows the books. Calm on purpose: no feed like on Goodreads.
-//   - the page "Lesevergleich" (tile on Entdecken): you and one other profile side by side.
-// Data: ui/friends.js, calculations: stats/friends.js.
+// Friends in the app = the profiles you follow (ui/follow.js):
+//   - the card "Freund:innen" on the overview: the profiles (yours first) and one row per person with what they
+//     finished, started and put on "Will ich lesen" in the last two weeks. Tapping a picture opens the profile page
+//     (ui/pages/profile.js), tapping the row shows the books. Below: whom they started to follow.
+//   - the page "Gefolgt" (tile on Entdecken): find profiles, everyone you follow, then the others.
+// Data: ui/friends.js, calculations: stats/friends.js, stats/follow.js.
 
-import { shownTitle } from "../titles.js";
 import { today } from "../../data/dates.js";
-import { DECIMAL } from "../../i18n.js";
-import { agoText, bundle, compare, events } from "../../stats/friends.js";
+import { agoText, bundle, events } from "../../stats/friends.js";
 import { targetOf } from "../../stats/reactions.js";
-import { addOtherBooks } from "../book_popup.js";
 import { cover } from "../covers.js";
-import { el, esc, num, on, setHtml, show, starIcons } from "../dom.js";
+import { esc, num, on, setHtml, show, starIcons } from "../dom.js";
+import * as follow from "../follow.js";
 import * as friendData from "../friends.js";
 import * as rx from "../reactions.js";
-import { avatarHtml } from "../profiles.js";
+import { MAX_PEOPLE, facesHtml, keepSearch, peopleHtml, searchHtml } from "../people.js";
+import { avatarHtml, current } from "../profiles.js";
 import { register, renderCurrentPage, showPage } from "../router.js";
-import { settings, state } from "../state.js";
+import { firstName, offer, titleHtml } from "./compare.js";
 
 const KIND = { finished: "beendet", started: "angefangen", added: "gemerkt" };
-const MAX_LIST = 8;       // books per section on "Lesevergleich" (the rest behind "alle")
-let chosen = "";          // the profile on "Lesevergleich"
+const MAX_FOLLOW_NEWS = 3;
 const open = new Set();   // expanded rows on the card
-
-// Books of others can be opened like your own (book page). Only what describes the book goes along,
-// not their stars or shelf (those are shown as theirs, under "Freund:innen" on the book page).
-function offer(books) {
-  addOtherBooks(books.map((b) => ({ id: b.id, title: b.title, author: b.author, year: b.year, pages: b.pages, isbn: b.isbn, image: b.image || "", shelf: "" })));
-}
-
-const titleHtml = (book) => `<b translate="no">${esc(shownTitle(book))}</b>`;
-const firstName = (profile) => String(profile.name || "").split(/\s+/)[0];
 
 // ============================================================ card on the overview
 
@@ -38,14 +28,27 @@ export function renderCard() {
   const day = today();
   const list = friendData.friends();
   const rows = bundle(list.map((f) => ({ profile: f.profile, events: events(f.books, { current: f.current, live: friendData.liveEvents(f.profile.id), today: day }) })));
-  show("friends-card", list.length > 0);
-  if (list.length) {
+  const others = friendData.others();
+  show("friends-card", others.length > 0);
+  if (others.length) {
     offer(rows.flatMap((r) => r.events.map((e) => e.book)));
-    setHtml("friends-list", rows.length ? rows.map((r) => rowHtml(r, day)).join("") : '<li class="note">Die letzten zwei Wochen nichts Neues.</li>');
+    // your own profile first, then whoever did something lately
+    const latest = rows.map((r) => r.profile.id);
+    const rank = (p) => (latest.includes(p.id) ? latest.indexOf(p.id) : latest.length);
+    const followed = others.filter((p) => follow.isFollowed(p.id)).sort((a, b) => rank(a) - rank(b));
+    setHtml("friends-faces", facesHtml([current(), ...followed].filter(Boolean)));
+    const empty = followed.length ? "Die letzten zwei Wochen nichts Neues." : "Du folgst noch niemandem. Unter „Gefolgt“ findest du andere Profile.";
+    setHtml("friends-list", rows.length ? rows.map((r) => rowHtml(r, day)).join("") : `<li class="note">${empty}</li>`);
+    setHtml("friends-follows", follow.news().slice(0, MAX_FOLLOW_NEWS).map((n) => followHtml(n, day)).join(""));
   }
   friendData.refresh(() => renderCurrentPage());   // in the background, redraws when something new came
   rx.load();                                        // likes and comments (ui/reactions.js)
 }
+
+// "Ben folgt jetzt Anna", every name opens the profile
+const nameButton = (id) => (id === rx.viewer() ? `<button type="button" class="fr-name" data-person="${esc(id)}">dir</button>`
+  : `<button type="button" class="fr-name" data-person="${esc(id)}" translate="no">${esc(firstName(rx.profileOf(id)))}</button>`);
+const followHtml = (n, day) => `<li>${nameButton(n.id)} <span>folgt jetzt</span> ${n.whom.map(nameButton).join(", ")} <small>${esc(agoText(n.day, day))}</small></li>`;
 
 function summary(row) {
   if (row.single && row.counts.added === 0) {
@@ -65,82 +68,28 @@ function rowHtml(row, day) {
     + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span>`
     + `${rx.sideHtml(id, targetOf(e), e.book.title)}${rx.commentsHtml(id, targetOf(e), e.book.title)}</li>`).join("")
     + (row.moreAdded ? `<li class="note">und ${num(row.moreAdded)} weitere gemerkt</li>` : "");
-  return `<li class="fr-row${expanded ? " open" : ""}">`
+  return `<li class="fr-row${expanded ? " open" : ""}"><div class="fr-line">`
+    + `<button type="button" class="avatar fr-avatar" data-person="${esc(id)}" aria-label="Profil öffnen">${avatarHtml(row.profile)}</button>`
     + `<button type="button" class="fr-head" data-friend-row="${esc(id)}" aria-expanded="${expanded}">`
-    + `<span class="avatar fr-avatar">${avatarHtml(row.profile)}</span>`
     + `<span class="fr-text"><strong>${esc(row.profile.name)}</strong><span>${summary(row)}</span></span>`
-    + `<span class="fr-covers">${covers}</span><small class="fr-ago">${esc(agoText(row.latest, day))}</small></button>`
+    + `<span class="fr-covers">${covers}</span><small class="fr-ago">${esc(agoText(row.latest, day))}</small></button></div>`
     + `<ul class="fr-books"${expanded ? "" : " hidden"}>${books}</ul></li>`;
 }
 
-// ============================================================ page "Lesevergleich"
+// ============================================================ page "Gefolgt"
 
 register("friends", () => {
-  const list = friendData.friends();
-  show("friends-empty", list.length === 0);
-  if (!list.length) {
-    setHtml("friends-chips", "");
-    setHtml("friends-compare", "");
-    friendData.refresh(() => renderCurrentPage());
-    return;
-  }
-  if (!list.some((f) => f.profile.id === chosen)) chosen = list[0].profile.id;
-  setHtml("friends-chips", list.map((f) => `<button type="button" class="chip${f.profile.id === chosen ? " active" : ""}" data-friend="${esc(f.profile.id)}">`
-    + `<span class="avatar">${avatarHtml(f.profile)}</span>${esc(f.profile.name)}</button>`).join(""));
-  const friend = list.find((f) => f.profile.id === chosen);
-  setHtml("friends-compare", compareHtml(friend));
-  friendData.refresh(() => renderCurrentPage());
+  const others = friendData.others();
+  const followed = others.filter((p) => follow.isFollowed(p.id));
+  const rest = others.filter((p) => !follow.isFollowed(p.id));
+  show("friends-empty", others.length === 0);
+  show("friends-followed", others.length > 0);
+  show("friends-rest", rest.length > 0);
+  keepSearch(() => setHtml("friends-search", others.length ? searchHtml() : ""));
+  setHtml("friends-followed-list", followed.length ? peopleHtml(followed) : '<li class="note">Du folgst noch niemandem.</li>');
+  setHtml("friends-rest-list", peopleHtml(rest.slice(0, MAX_PEOPLE)));
+  show("friends-rest-note", rest.length > MAX_PEOPLE);
 });
-
-function compareHtml(friend) {
-  const day = today();
-  const c = compare(state.books, friend.books, day, settings.formats, (friend.settings || {}).formats);
-  const name = firstName(friend.profile);
-  offer([...c.favourites, ...c.together.map((p) => p.theirs), ...c.shared.map((p) => p.theirs)]);
-  const parts = [];
-  // how alike
-  const alike = c.alike === null
-    ? `<p class="fc-note">Für einen Vergleich der Sterne fehlen noch gemeinsam bewertete Bücher (${num(c.rated)} bisher).</p>`
-    : `<p class="fc-big">${num(c.alike)} %</p><p class="fc-note">der ${num(c.rated)} Bücher, die ihr beide bewertet habt, liegen bei euch höchstens einen Stern auseinander. Im Schnitt ${starGap(c.meanGap)} Abstand.</p>`;
-  parts.push(`<div class="card fc-head"><span class="avatar fc-avatar">${avatarHtml(friend.profile)}</span>`
-    + `<div><h2>Du und ${esc(name)}</h2><p class="fc-note">${num(c.shared.length)} Bücher habt ihr beide gelesen.</p></div>${alike}</div>`);
-  // side by side
-  const rows = [
-    ["Bücher in 12 Monaten", c.me.books, c.them.books, (v) => num(v)],
-    ["Seiten pro Buch", c.me.pages, c.them.pages, (v) => num(v)],
-    ["Seiten am Tag", c.me.perDay, c.them.perDay, (v) => num(v)],
-    ["Ø Sterne", c.me.rating, c.them.rating, (v) => `${String(v).replace(".", DECIMAL)} ★`],
-    ["Hörbücher", c.me.audio, c.them.audio, (v) => `${num(v)} %`],
-    ["Gelesen insgesamt", c.me.total, c.them.total, (v) => num(v)],
-  ];
-  parts.push(`<div class="card"><table class="fc-table"><thead><tr><th></th><th>Du</th><th translate="no">${esc(name)}</th></tr></thead><tbody>`
-    + rows.map(([label, a, b, f]) => `<tr><th>${esc(label)}</th><td>${a === null ? "–" : f(a)}</td><td>${b === null ? "–" : f(b)}</td></tr>`).join("")
-    + "</tbody></table></div>");
-  if (c.disagreements.length) {
-    parts.push(`<div class="card"><h2>Da seid ihr euch uneinig</h2><ul class="fc-list">`
-      + c.disagreements.slice(0, MAX_LIST).map((p) => `<li data-book-info="${esc(p.mine.id)}">${cover(p.mine, "small")}<span>${titleHtml(p.mine)}`
-        + `<small>du ${starIcons(p.mine.rating)} · ${esc(name)} ${starIcons(p.theirs.rating)}</small></span></li>`).join("")
-      + "</ul></div>");
-  }
-  if (c.favourites.length) parts.push(shelfCard(`Lieblinge von ${name}, die du noch nicht kennst`, c.favourites, (b) => starIcons(b.rating)));
-  if (c.together.length) parts.push(shelfCard("Wollt ihr beide lesen", c.together.map((p) => p.mine), () => ""));
-  if (c.shared.length) {
-    parts.push(`<details class="card fc-shared"><summary>Gemeinsam gelesen <span class="muted">${num(c.shared.length)}</span></summary><ul class="fc-list">`
-      + [...c.shared].sort((a, b) => (b.mine.dateRead || "").localeCompare(a.mine.dateRead || "")).map((p) => `<li data-book-info="${esc(p.mine.id)}">${cover(p.mine, "small")}<span>${titleHtml(p.mine)}`
-        + `<small>du ${starIcons(p.mine.rating) || "ohne Sterne"} · ${esc(name)} ${starIcons(p.theirs.rating) || "ohne Sterne"}</small></span></li>`).join("")
-      + "</ul></details>");
-  }
-  return parts.join("");
-}
-
-function shelfCard(title, books, caption) {
-  return `<div class="card"><h2>${esc(title)}</h2><div class="shelf">`
-    + books.slice(0, 24).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
-      + `<span class="stars">${caption(b)}</span></figcaption></figure>`).join("")
-    + "</div></div>";
-}
-
-const starGap = (gap) => `${String(Math.round(gap * 10) / 10).replace(".", DECIMAL)} ★`;
 
 export function setup() {
   on("click", "[data-friend-row]", (event, button) => {
@@ -149,10 +98,5 @@ export function setup() {
     else open.add(id);
     renderCard();
   });
-  on("click", "[data-friend]", (event, button) => {
-    chosen = button.dataset.friend;
-    renderCurrentPage();
-  });
   on("click", "#friends-more", () => showPage("friends"));
 }
-

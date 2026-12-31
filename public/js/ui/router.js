@@ -25,9 +25,11 @@ export const VIEWS = {
 // Which tab at the bottom lights up: pages reached via "Entdecken" belong to "Entdecken".
 // Changeable: the list page belongs to "Vorschläge" when it was opened from there (pages/lists.js)
 export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", data: "", news: "" };
-// Where "‹ Zurück" at the top leads (page, view).
+// Names of the other pages on the back button (a page can name itself, keeps() below)
+const NAMES = { explore: "Entdecken", friends: "Gefolgt", news: "Neuigkeiten", data: "Einstellungen", recap: "Rückblick", formats: "Bücher sortieren", list: "Liste", profile: "Profil" };
+// "‹" leads to the page opened last (goBack). Only when there is none (e.g. right after a restart) to this one (page, view).
 // "formats:language" = sort languages (pages/formats.js), back to "Sprachen"
-const BACK_TO = { news: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
+const BACK_TO = { news: ["overview", "main"], data: ["overview", "main"], list: ["overview", "main"], profile: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
 
 // Pages that also work without books: settings (import), Vorschläge (search, suggestions for new profiles), other people
 const OPEN_PAGES = new Set(["data", "recs", "friends", "profile", "news"]);
@@ -59,8 +61,41 @@ function failed(label, error, element) {
   card.insertAdjacentHTML("beforeend", `<p class="card-error">Das konnte gerade nicht angezeigt werden (${esc(error && error.message)}). Der Fehler ist notiert.</p>`);
 }
 
-export function showPage(name, view = "main") {
+// ---- the way back: the pages opened since the last tab, [{ page, view, scroll, name, kept }]
+const visited = [];
+const isRoot = (name, view) => ["overview", "recs", "explore"].includes(name) && view === "main";   // the tabs: no way back
+
+// A page that shows different things under one name (a list, a profile) says what to remember when it is left:
+// keeps("list", { name: () => title, save: () => state, restore: (state) => … })
+const keepers = new Map();
+export const keeps = (page, keeper) => keepers.set(page, keeper);
+
+function leave() {
+  const keeper = keepers.get(state.page) || {};
+  const name = (keeper.name && keeper.name()) || (VIEWS[state.page] || {})[state.view] || (VIEWS[state.page] || {}).main || NAMES[state.page] || "Zurück";
+  visited.push({ page: state.page, view: state.view || "main", scroll: scroller().scrollTop, name, kept: keeper.save ? keeper.save() : null });
+}
+
+// What "‹" says, "" without a page before
+export const backName = () => (visited.length ? visited.at(-1).name : "");
+
+// To the page opened last, at the place where you left it
+export function goBack() {
+  const last = visited.pop();
+  if (!last) {
+    showPage(...(BACK_TO[`${state.page}:${state.view}`] || BACK_TO[state.page] || ["explore", "main"]), { back: true });
+    return;
+  }
+  const keeper = keepers.get(last.page);
+  if (keeper && keeper.restore) keeper.restore(last.kept);
+  showPage(last.page, last.view, { back: true });
+  setTimeout(() => scroller().scrollTo(0, last.scroll), 30);   // after the page has its height again
+}
+
+export function showPage(name, view = "main", { back = false } = {}) {
   const changed = state.page !== name || state.view !== view || !document.body.dataset.page;
+  if (isRoot(name, view)) visited.length = 0;
+  else if (changed && !back && document.body.dataset.page) leave();
   state.page = name;
   state.view = view;
   document.body.dataset.page = name;
@@ -101,11 +136,9 @@ function applyView(name, view) {
   if (title && h1) h1.textContent = title;
   const back = page.querySelector(".view-back");
   if (back) {
-    back.hidden = name in TAB_OF && view === "main";   // the tab pages themselves have no back
+    back.hidden = isRoot(name, view);
     const [toPage, toView] = BACK_TO[`${name}:${view}`] || BACK_TO[name] || ["explore", "main"];
-    back.dataset.backPage = toPage;
-    back.dataset.backView = toView;
-    back.querySelector("span").textContent = toPage === "explore" ? "Entdecken" : (VIEWS[toPage] && VIEWS[toPage][toView]) || "Zurück";
+    back.querySelector("span").textContent = backName() || (VIEWS[toPage] && VIEWS[toPage][toView]) || NAMES[toPage] || "Zurück";
   }
   setMiniTitle();
   onScroll();   // bar to match the new page (top = gone)
@@ -138,7 +171,7 @@ export function setup() {
       return;
     }
     if (back) {
-      showPage(back.dataset.backPage || "explore", back.dataset.backView || "main");
+      goBack();
       return;
     }
     const button = target ? target.closest("button[data-page]") : null;

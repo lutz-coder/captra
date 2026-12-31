@@ -22,7 +22,7 @@ import * as grUpdates from "../goodreads_updates.js";
 import * as live from "../live.js";
 import * as log from "../log.js";
 import { allProfiles, renderProfileCard } from "../profiles.js";
-import { register, renderCurrentPage } from "../router.js";
+import { backName, goBack, register, renderCurrentPage } from "../router.js";
 import { allItems, saveGlobal } from "../storage.js";
 import { saveSettings, settings, state } from "../state.js";
 import * as ownBooks from "../own_books_page.js";
@@ -57,9 +57,14 @@ function importText(result) {
 
 // Which area is open ("" = the list)
 let section = "";
+let direct = false;   // opened from another page (openSection with direct): "‹" leads back there, not to the list
 
-export function openSection(name) {
+export function openSection(name, { direct: fromOutside = false } = {}) {
   section = name;
+  direct = fromOutside && Boolean(backName());
+  document.querySelector("#page-data > .view-back").hidden = Boolean(name);
+  const link = document.querySelector(`#page-data .data-section[data-section="${name}"] [data-section-back=""]`);
+  if (link) link.textContent = `‹ ${direct ? backName() : "Einstellungen"}`;
   el("data-menu").hidden = Boolean(name);
   document.querySelector("#page-data > .lead").hidden = Boolean(name);
   for (const box of document.querySelectorAll("#page-data .data-section")) box.hidden = box.dataset.section !== name;
@@ -73,7 +78,14 @@ export function openSection(name) {
 
 export function setup() {
   on("click", "#page-data .settings-list [data-section]", (event, button) => openSection(button.dataset.section));
-  on("click", "#page-data [data-section-back]", (event, button) => openSection(button.dataset.sectionBack || ""));
+  on("click", "#page-data [data-section-back]", (event, button) => {
+    if (direct && !button.dataset.sectionBack) {
+      section = "";
+      goBack();
+    } else openSection(button.dataset.sectionBack || "");
+  });
+  // "Einstellungen" in the menu after an area was opened directly: the list, not that area again
+  on("click", '#profile-dropdown [data-page="data"]', () => { if (direct) openSection(""); });
   storeView.setup();
   ownBooks.setup();
   on("change", "#csv-input", async (event) => {
@@ -402,6 +414,6 @@ register("data", () => {
   renderProfileCard();
   renderMenu();
   renderAbout();
-  openSection(section);
+  openSection(section, { direct });
 });
 

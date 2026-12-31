@@ -748,6 +748,7 @@ export const EN = {
   "Zahl der Bände nicht nachgefragt: {t1}": "Number of volumes not requested: {=t1}",
   // sheet.js
   "‹ Zurück": "‹ Back",
+  "‹ {t1}": "‹ {t1}",
   // state.js
   "{t1} gelesene Bücher haben kein Lesedatum und fehlen in den Diagrammen nach Lesedatum.": "{t1} read books have no date read and are missing from the charts by date read.",
   "Nur Bücher mit Lesedatum im gewählten Zeitraum.": "Only books with a date read in the chosen period.",

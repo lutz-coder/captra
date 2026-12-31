@@ -16,6 +16,9 @@ each version is one commit with a matching tag. Patch versions are folded into t
   highlights of the person, no oldest book; on wide screens reading now and the recommendation,
   the "Lesetyp" and the genres stand side by side.
 - **Changed (4.30.1):** the overview shows at most three highlights.
+- **Changed (4.30.2):** "‹" always leads to the page opened last, at the same place, with its name; "Neuigkeiten" and
+  "Einstellungen" have it too.
+- **Changed (4.30.2):** the round pictures of the followed profiles are only on "Gefolgt", with your own profile on top.
 
 ## 4.29 (December 2026)
 - **Changed:** "Gerade lese ich": the bar over all open books is quieter, stands below the books and shows the expected

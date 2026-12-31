@@ -68,6 +68,6 @@ export function setup() {
   on("click", "#pe-more", () => {
     closeSheet();
     showPage("data");
-    openSection("profile");
+    openSection("profile", { direct: true });
   });
 }

@@ -4,8 +4,8 @@
 //     recent   all read books as a cover grid, newest first
 //     books    a ready list (a lane or the saved list from "Vorschläge"), loading more at the bottom; with rows
 //              (the saved list by reason): one row per group like on "Vorschläge", each opening its full list
-// Back goes with the button at the top or the browser's back gesture; the overview is then
-// at the same place again.
+// Back goes with the button at the top or the browser's back gesture, to the page it was opened from
+// (ui/router.js goBack) at the same place.
 
 import { DNF, TO_READ, isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
@@ -13,33 +13,39 @@ import { recentlyRead } from "../../stats/overview.js";
 import { cover } from "../covers.js";
 import { el, esc, num, on, scroller, setHtml, setText, show, starIcons } from "../dom.js";
 import { readingNow } from "../forecasts.js";
-import { TAB_OF, register, showPage } from "../router.js";
+import { TAB_OF, backName, goBack, keeps, register, showPage } from "../router.js";
 import { state } from "../state.js";
 import { readingItem, readingNote, sortedItems, totalBar } from "./overview.js";
 
 const PAGE_SIZE = 60;   // not all covers at once: otherwise the server must search hundreds at the same time
 const BOOKS_PAGE = 30;   // suggestions (the server searches covers only when they are shown)
 const ROW_SIZE = 10;     // covers per row on a page of rows, all of them behind "Mehr"
-const view = { kind: "reading", limit: PAGE_SIZE, backScroll: 0, from: ["overview", "main"], list: null };
+const view = { kind: "reading", limit: PAGE_SIZE, list: null };
 const below = [];        // lists opened from a list (a row's "Mehr"): back shows the list before again
 
-// list (only for kind "books"): { title, sub, books, back } or { title, sub, rows: [{ name, books, tiles }], back }
+// list (only for kind "books"): { title, sub, books, note } or { title, sub, rows: [{ name, books, tiles }] }
 // (tiles: the covers of the row as HTML, made by the page that knows the books, e.g. ui/pages/recs.js)
 export function openList(kind, list = null) {
   const scrollTop = scroller().scrollTop;
   if (state.page === "list") below.push({ ...view, scrollTop });
-  else below.length = 0;
-  // also from "Entdecken" (tile "Alle Bücher"): back leads to where you came from
-  Object.assign(view, { kind, list, limit: kind === "books" ? BOOKS_PAGE : PAGE_SIZE, backScroll: scrollTop,
-    from: state.page === "list" ? view.from : [state.page, state.view || "main"] });
-  if (state.page !== "list") TAB_OF.list = state.page === "recs" ? "recs" : "overview";   // which tab at the bottom lights up
+  else {
+    below.length = 0;
+    TAB_OF.list = state.page === "recs" ? "recs" : "overview";   // which tab at the bottom lights up
+  }
   history.pushState({ page: "list" }, "");
+  Object.assign(view, { kind, list, limit: kind === "books" ? BOOKS_PAGE : PAGE_SIZE });
   showPage("list");
+  scroller().scrollTo(0, 0);   // also when a list opens from a list
 }
 
 export { ROW_SIZE };
 
+const titleOf = ({ kind, list }) => (kind === "reading" ? "Gerade lese ich" : kind === "recent" ? "Gelesen" : (list && list.title) || "Liste");
+
 export function setup() {
+  // opening a profile or the news from a list and coming back shows the same list again
+  keeps("list", { name: () => titleOf(view), save: () => ({ view: { ...view }, below: [...below] }),
+    restore: (kept) => { Object.assign(view, kept.view); below.splice(0, below.length, ...kept.below); } });
   on("click", "#reading-count", () => openList("reading"));
   on("click", "#recent-count", () => openList("recent"));
   on("click", "#explore-all-books", () => openList("recent"));
@@ -53,7 +59,7 @@ export function setup() {
   // a row's arrow or "Mehr" on a page of rows: its full list
   on("click", "[data-list-row]", (event, btn) => {
     const row = ((view.list && view.list.rows) || [])[Number(btn.dataset.listRow)];
-    if (row) openList("books", { title: row.name, sub: "", books: row.books, back: view.list.title });
+    if (row) openList("books", { title: row.name, sub: "", books: row.books });
   });
   window.addEventListener("popstate", () => {
     if (state.page !== "list") return;
@@ -64,8 +70,7 @@ export function setup() {
       setTimeout(() => scroller().scrollTo(0, scrollTop), 30);
       return;
     }
-    showPage(...view.from);
-    setTimeout(() => scroller().scrollTo(0, view.backScroll), 30);
+    goBack();
   });
 }
 
@@ -83,11 +88,11 @@ function openTile(name) {
   if (name === "reading") return openList("reading");
   const tile = TILES[name];
   const books = state.books.filter(tile.pick).sort(tile.order);
-  return openList("books", { title: tile.title, sub: tile.sub ? `${num(books.length)} Bücher, ${tile.sub}` : `${num(books.length)} Bücher`, books, note: tile.note, back: "Übersicht" });
+  return openList("books", { title: tile.title, sub: tile.sub ? `${num(books.length)} Bücher, ${tile.sub}` : `${num(books.length)} Bücher`, books, note: tile.note });
 }
 
 function render() {
-  setText("list-back", `‹ ${view.list && view.list.back ? view.list.back : view.from[0] === "explore" ? "Entdecken" : "Übersicht"}`);
+  setText("list-back", `‹ ${below.length ? titleOf(below.at(-1)) : backName() || "Übersicht"}`);
   const more = el("list-more");
   more.hidden = true;
   show("list-reading", view.kind === "reading");

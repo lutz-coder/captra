@@ -28,7 +28,7 @@ import { clearSearch, facesHtml, keepSearch, searchHtml } from "../people.js";
 import * as places from "../places.js";
 import { allProfiles, avatarHtml } from "../profiles.js";
 import * as rx from "../reactions.js";
-import { TAB_OF, VIEWS, register, renderCurrentPage, showPage } from "../router.js";
+import { TAB_OF, backName, goBack, keeps, register, renderCurrentPage, showPage } from "../router.js";
 import { allProgress } from "../spotify.js";
 import { saveSettings, settings, state } from "../state.js";
 import { currentProfile } from "../storage.js";
@@ -43,7 +43,6 @@ const LOOK_UP = 150;       // book DNA and countries: of the newest read books, 
 // ============================================================ opening and going back
 
 const trail = [];          // [{ key, id, compare, scroll }], the last one is open
-let from = { page: "overview", view: "main", scroll: 0 };
 let lastKey = 0;
 const top = () => trail.at(-1);
 
@@ -53,9 +52,8 @@ export function openProfile(id, { compare = false } = {}) {
     if (top().id === id && top().compare === compare) return;
     top().scroll = scroller().scrollTop;
   } else {
-    trail.length = 0;
-    from = { page: state.page || "overview", view: state.view || "main", scroll: scroller().scrollTop };
-    TAB_OF.profile = from.page in TAB_OF ? TAB_OF[from.page] : "explore";   // which tab at the bottom lights up
+    trail.length = 0;   // the profiles before belong to another visit (router.js keeps them for the way back)
+    TAB_OF.profile = state.page in TAB_OF ? TAB_OF[state.page] : "explore";   // which tab at the bottom lights up
   }
   lastKey = Math.max(Date.now(), lastKey + 1);   // unique, also against older entries of the browser history
   trail.push({ key: lastKey, id, compare, scroll: 0 });
@@ -70,20 +68,13 @@ function wentBack() {
   if (state.page !== "profile" || !top() || (history.state && history.state.profile === top().key)) return;
   trail.pop();
   clearSearch();
-  const scroll = top() ? top().scroll : from.scroll;
-  if (top()) renderCurrentPage();
-  else showPage(from.page, from.view);
+  if (!top()) { goBack(); return; }   // the page before the first profile
+  const { scroll } = top();
+  renderCurrentPage();
   setTimeout(() => scroller().scrollTo(0, scroll), 30);
 }
 
-function backName() {
-  const before = trail.at(-2);
-  if (before) return before.id === currentProfile() ? "Dein Profil" : firstName(profileOf(before.id));
-  if (from.page === "friends") return "Gefolgt";
-  if (from.page === "news") return "Neuigkeiten";
-  if (from.page === "explore") return "Entdecken";
-  return (VIEWS[from.page] || {}).main || "Zurück";
-}
+const nameOf = (id) => (id === currentProfile() ? "Dein Profil" : firstName(profileOf(id)));
 
 const profileOf = (id) => allProfiles().find((p) => p.id === id);
 
@@ -110,7 +101,7 @@ register("profile", () => {
   const own = open.id === currentProfile();
   const back = document.querySelector("#page-profile .view-back");
   back.hidden = false;
-  back.querySelector("span").textContent = backName();
+  back.querySelector("span").textContent = trail.length > 1 ? nameOf(trail.at(-2).id) : backName() || "Übersicht";
   setHtml("profile-action", own ? (canEdit(open.id) ? '<button type="button" class="pill" data-profile-edit>Bearbeiten</button>' : "") : open.compare ? "" : follow.buttonHtml(open.id));
   el("mini-title").textContent = profile.name;
   keepSearch(() => setHtml("profile-body", open.compare && data && !own ? compareHtml(data.person) : bodyHtml(profile, data, own)));
@@ -301,7 +292,7 @@ function openAll(kind) {
   const books = kind === "want" ? calc.wanted(data.books) : calc.recent(data.books);
   if (!data.own) offer(books);
   const title = kind === "want" ? (data.own ? "Will ich lesen" : `${name} will lesen`) : (data.own ? "Zuletzt gelesen" : `${name} hat gelesen`);
-  openList("books", { title, sub: `${num(books.length)} Bücher, die neuesten zuerst`, books, back: data.own ? "Dein Profil" : name,
+  openList("books", { title, sub: `${num(books.length)} Bücher, die neuesten zuerst`, books,
     note: kind === "want" ? null : (b) => stars(b.rating) });
 }
 
@@ -317,6 +308,7 @@ function wantTip(id) {
 
 // Call after lists.setup(): its popstate listener has to run first, then this page knows if it is on top again
 export function setup() {
+  keeps("profile", { name: () => (top() ? nameOf(top().id) : ""), save: () => [...trail], restore: (kept) => trail.splice(0, trail.length, ...kept) });
   on("click", "[data-person]", (event, button) => openProfile(button.dataset.person));
   on("click", "#open-my-profile", () => openProfile(currentProfile()));
   on("click", "[data-compare]", (event, button) => openProfile(button.dataset.compare, { compare: true }));

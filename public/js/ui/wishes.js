@@ -163,7 +163,7 @@ export function setup() {
   on("click", "[data-wish-list]", () => {
     closeSheet();
     showPage("data");
-    openSection("wishes");
+    openSection("wishes", { direct: true });
   });
   on("click", "[data-wish-done]", (event, button) => markDone(button.dataset.wishDone, button.dataset.done === "1"));
   on("click", "[data-wish-delete]", (event, button) => remove(button.dataset.wishDelete));

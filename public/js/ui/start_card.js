@@ -16,6 +16,6 @@ export function setup() {
       return;
     }
     showPage("data");
-    openSection(way);   // "import" (Goodreads CSV) or "reado"
+    openSection(way, { direct: true });   // "import" (Goodreads CSV) or "reado"
   });
 }

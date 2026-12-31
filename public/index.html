@@ -241,7 +241,6 @@
         <!-- what the other profiles read lately, one row per person (js/ui/pages/friends.js) -->
         <section id="friends-card" class="needs-data ov-recent ov-friends" data-views="main" hidden>
           <h2>Freund:innen <button id="friends-more" class="count-link" type="button">Gefolgt ›</button></h2>
-          <div id="friends-faces" class="faces"></div>
           <ul id="friends-list" class="fr-list"></ul>
           <ul id="friends-follows" class="fr-follows"></ul>
         </section>
@@ -381,6 +380,7 @@
         <h1>Gefolgt</h1>
         <div id="friends-search"></div>
         <p id="friends-empty" class="note" hidden>Noch keine anderen Profile. Wer eingeladen ist, erscheint hier.</p>
+        <div class="card"><ul id="friends-me" class="people-list"></ul></div>
         <div id="friends-followed" class="card"><ul id="friends-followed-list" class="people-list"></ul></div>
         <div id="friends-rest" class="card"><h2>Weitere Profile</h2><ul id="friends-rest-list" class="people-list"></ul>
           <p id="friends-rest-note" class="note" hidden>Alle anderen findest du über die Suche.</p></div>
@@ -854,6 +854,7 @@
 
       <!-- ===================== Daten ===================== -->
       <section id="page-data" class="page active">
+        <button class="view-back" type="button" hidden>‹ <span>Übersicht</span></button>
         <h1>Einstellungen</h1>
         <p class="lead"></p>
 

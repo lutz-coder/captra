@@ -16,7 +16,7 @@ import { LANGUAGES, languageInfo } from "../../stats/languages.js";
 import { cover } from "../covers.js";
 import { el, esc, num, on, setHtml, setText, show, stars } from "../dom.js";
 import { merged } from "../live.js";
-import { register } from "../router.js";
+import { backName, register } from "../router.js";
 import { saveSettings, settings, state } from "../state.js";
 import { setupSwipe } from "../swipe.js";
 import { t } from "../../i18n.js";
@@ -258,7 +258,7 @@ function renderTexts() {
   page.querySelector("h1").textContent = k.title;
   page.querySelector(".lead").textContent = k.lead;
   const back = page.querySelector(".view-back span");
-  if (back) back.textContent = k.back;
+  if (back) back.textContent = backName() || k.back;
   el("fmt-book").nextElementSibling.textContent = k.kpi[0];
   el("fmt-audio").nextElementSibling.textContent = k.kpi[1];
   const left = page.querySelector('[data-swipe="left"]');

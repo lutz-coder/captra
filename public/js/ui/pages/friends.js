@@ -1,8 +1,8 @@
 // Friends in the app = the profiles you follow (ui/follow.js):
-//   - the card "Freund:innen" on the overview: the profiles (yours first) and one row per person with what they
+//   - the card "Freund:innen" on the overview: one row per person with what they
 //     finished, started and put on "Will ich lesen" in the last two weeks. Tapping a picture opens the profile page
 //     (ui/pages/profile.js), tapping the row shows the books. Below: whom they started to follow.
-//   - the page "Gefolgt" (tile on Entdecken): find profiles, everyone you follow, then the others.
+//   - the page "Gefolgt" (tile on Entdecken): find profiles, your own, everyone you follow, then the others.
 // Data: ui/friends.js, calculations: stats/friends.js, stats/follow.js.
 
 import { today } from "../../data/dates.js";
@@ -13,7 +13,7 @@ import { esc, num, on, setHtml, show, starIcons } from "../dom.js";
 import * as follow from "../follow.js";
 import * as friendData from "../friends.js";
 import * as rx from "../reactions.js";
-import { MAX_PEOPLE, facesHtml, keepSearch, peopleHtml, searchHtml } from "../people.js";
+import { MAX_PEOPLE, keepSearch, peopleHtml, searchHtml } from "../people.js";
 import { avatarHtml, current } from "../profiles.js";
 import { register, renderCurrentPage, showPage } from "../router.js";
 import { firstName, offer, titleHtml } from "./compare.js";
@@ -32,12 +32,7 @@ export function renderCard() {
   show("friends-card", others.length > 0);
   if (others.length) {
     offer(rows.flatMap((r) => r.events.map((e) => e.book)));
-    // your own profile first, then whoever did something lately
-    const latest = rows.map((r) => r.profile.id);
-    const rank = (p) => (latest.includes(p.id) ? latest.indexOf(p.id) : latest.length);
-    const followed = others.filter((p) => follow.isFollowed(p.id)).sort((a, b) => rank(a) - rank(b));
-    setHtml("friends-faces", facesHtml([current(), ...followed].filter(Boolean)));
-    const empty = followed.length ? "Die letzten zwei Wochen nichts Neues." : "Du folgst noch niemandem. Unter „Gefolgt“ findest du andere Profile.";
+    const empty = others.some((p) => follow.isFollowed(p.id)) ? "Die letzten zwei Wochen nichts Neues." : "Du folgst noch niemandem. Unter „Gefolgt“ findest du andere Profile.";
     setHtml("friends-list", rows.length ? rows.map((r) => rowHtml(r, day)).join("") : `<li class="note">${empty}</li>`);
     setHtml("friends-follows", follow.news().slice(0, MAX_FOLLOW_NEWS).map((n) => followHtml(n, day)).join(""));
   }
@@ -86,6 +81,7 @@ register("friends", () => {
   show("friends-followed", others.length > 0);
   show("friends-rest", rest.length > 0);
   keepSearch(() => setHtml("friends-search", others.length ? searchHtml() : ""));
+  setHtml("friends-me", peopleHtml([current()].filter(Boolean)));
   setHtml("friends-followed-list", followed.length ? peopleHtml(followed) : '<li class="note">Du folgst noch niemandem.</li>');
   setHtml("friends-rest-list", peopleHtml(rest.slice(0, MAX_PEOPLE)));
   show("friends-rest-note", rest.length > MAX_PEOPLE);

@@ -150,7 +150,7 @@ const spotifyBadge = (b) => (spotifyOf(b) ? '<span class="recs-tile-badge spotif
 
 // "Mehr" opens a page of its own (like "alle anzeigen" on the start page), always loading more at the bottom
 function openMore(title, books) {
-  openList("books", { title, sub: "", books, back: "Vorschläge" });
+  openList("books", { title, sub: "", books });
 }
 
 const laneBooks = (w, genres, hidden) => [...w.books, ...(w.more || [])]
@@ -625,7 +625,7 @@ export function setup() {
     const row = (name, items) => ({ name, books: items.map(asBook), tiles: items.slice(0, ROW_SIZE).map(stackTile).join("") });
     const groups = stackGroupsShown.length > 1 ? stackGroupsShown : [];
     const rows = [row("Alle", stackShown), ...groups.map((g) => row(g.name, g.books))];
-    openList("books", { title: "Will ich lesen", sub: "", rows, back: "Vorschläge" });
+    openList("books", { title: "Will ich lesen", sub: "", rows });
   });
   el("page-recs").addEventListener("toggle", (event) => {
     const card = event.target;

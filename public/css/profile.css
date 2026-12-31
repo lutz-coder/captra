@@ -46,7 +46,6 @@
 .face small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .78rem; }
 .faces { display: flex; gap: .7rem; overflow-x: auto; padding: .3rem 0 .2rem; scrollbar-width: none; }
 .faces::-webkit-scrollbar { display: none; }
-#friends-faces { margin: 0 0 .5rem; }
 .people-list { list-style: none; margin: 0; padding: 0; }
 .person { display: flex; gap: .7rem; align-items: center; }
 .person + .person { border-top: 1px solid var(--line); }

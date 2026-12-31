@@ -10,6 +10,9 @@ import * as playlistsApi from "../../functions/api/spotify/playlists.js";
 import * as adminApi from "../../functions/api/admin/spotify.js";
 import { challengeOf } from "../../server/spotify.js";
 import { readAccount, reportLines, spotifyStep } from "../../engine/spotify.mjs";
+import { keyOf } from "../../server/spotify_read.js";
+import { titleKey } from "../../public/js/data/books.js";
+import { matchBook } from "../../public/js/stats/spotify_progress.js";
 import { account, ORIGIN, setup } from "./login_helpers.mjs";
 
 const MIN = 60_000;
@@ -274,4 +277,15 @@ test("Aktualisieren finds new playlists of books you are reading; a book put on 
   const old = [{ id: "stored", name: "Momo", snapshot: "1", book_key: "", albums: [{ id: "am", name: "Momo", artists: ["Michael Ende"], ms: 0, tracks: 40, trackMs: 5 * MIN }], history: [], updated: 0 }];
   const rows = await readAccount({ api: client("acc", fake.fetchFn), books, old, today: "2026-12-31", now: 1, onlyReading: true });
   assert.deepEqual(rows.map((r) => [r.id, r.book_key, r.history.length]), [["odd", "derschwarm", 1], ["songs", "", 0], ["stored", "momo", 1]]);
+});
+
+test("series and volume: one common word is not the same series, and an old wrong match is let go", () => {
+  const books = [{ title: "Der Schatten des Windes (Der Friedhof der Vergessenen Bücher, #1)", author: "Carlos Ruiz Zafón", shelf: "to-read" },
+    { title: "Der letzte Kampf (Die Chroniken von Narnia, #7)", author: "C.S. Lewis", shelf: "to-read" }];
+  const other = { name: "Die Bücher, der Junge und die Nacht [Die Geheimnisse des Graphischen Viertels, Band 1, Roman (Ungekürzte Lesung)]", albums: [{ name: "Die Bücher, der Junge und die Nacht", tracks: 80, artists: ["Kai Meyer"] }] };
+  assert.equal(matchBook(other, books), "");
+  assert.equal(matchBook({ name: "Die Chroniken von Narnia Band 07: Die letzte Schlacht", albums: [] }, books), titleKey(books[1].title));
+  const read = books.map((b) => ({ ...b, shelf: "read" }));
+  assert.equal(keyOf({ ...other, before: titleKey(books[0].title), books: read }), "diebücherderjungeunddienacht");
+  assert.equal(keyOf({ name: "Der Schatten des Windes", albums: [], before: titleKey(books[0].title), books: read }), titleKey(books[0].title), "a right one stays");
 });

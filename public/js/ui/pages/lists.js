@@ -15,7 +15,7 @@ import { el, esc, num, on, scroller, setHtml, setText, show, starIcons } from ".
 import { readingNow } from "../forecasts.js";
 import { TAB_OF, register, showPage } from "../router.js";
 import { state } from "../state.js";
-import { readingItem, sortedItems, totalBar } from "./overview.js";
+import { readingItem, readingNote, sortedItems, totalBar } from "./overview.js";
 
 const PAGE_SIZE = 60;   // not all covers at once: otherwise the server must search hundreds at the same time
 const BOOKS_PAGE = 30;   // suggestions (the server searches covers only when they are shown)
@@ -125,7 +125,7 @@ function render() {
     const items = sortedItems(rf);
     setText("list-title", "Gerade lese ich");
     setText("list-sub", `${items.length} ${items.length === 1 ? "Buch" : "Bücher"}, zusammen ${num(rf.stackPages)} Seiten`);
-    setHtml("list-total", totalBar(items));
+    setHtml("list-total", totalBar(items, readingNote(rf)));
     show("list-total", Boolean(el("list-total").innerHTML));
     setHtml("list-reading", items.map(readingItem).join(""));
     return;

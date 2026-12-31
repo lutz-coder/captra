@@ -362,7 +362,7 @@ body.page-view-open { overflow: hidden; }
 .era-old { fill: var(--c-stars); background: var(--c-stars); }
 .era-early { fill: var(--c-pages); background: var(--c-pages); }
 .era-mid { fill: var(--c-pace); background: var(--c-pace); }
-.era-late { fill: var(--c-en); background: var(--c-en); }
+.era-late { fill: var(--c-books-soft); background: var(--c-books-soft); }
 .era-new { fill: var(--c-books); background: var(--c-books); }
 .at-dot.at-five { stroke: var(--text); stroke-width: 2; }   /* white ring (dark), no era colour */
 .at-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }

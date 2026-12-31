@@ -205,6 +205,13 @@
 /* "Bücher pro Monat" opens Verlauf (books), like the tile "Seiten".
    The arrow sits in the top right corner of the card, like on the other tiles. */
 .ov-months { position: relative; }
+/* beside "Gerade lese ich" the bars fill the card (pages/overview.js boxRatio); the svg lies in the box, so it never
+   makes the card higher */
+@media (min-width: 761px) {
+  .ov-months { display: flex; flex-direction: column; }
+  .ov-months .month-chart { flex: 1; position: relative; min-height: 14rem; }
+  .ov-months .month-bars { position: absolute; inset: 0; height: 100%; }
+}
 .ov-months h2 { padding-right: 28px; }
 .ov-months h2 .section-link {
   position: static; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none;
@@ -219,10 +226,7 @@
 .goal-question-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
 
 /* all books you are reading together (pages/overview.js totalBar) */
-.reading-total { margin: 0 0 1rem; }
+.reading-total { margin: 1.1rem 0 .9rem; }
 .reading-total:empty { display: none; }
-.reading-total p { margin: 0 0 .4rem; font-size: .92rem; color: var(--muted); }
-.reading-total p b { font-family: var(--font-num); font-size: 1.3rem; color: var(--text); }
-.reading-total p.note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: .4rem 0 0; font-size: .82rem; }
-.reading-total p.note small { font-size: inherit; }
-#list-total p.note { margin-top: .4rem; }
+.reading-total p.note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0 0 .4rem; font-size: .82rem; }
+.reading-total .reading-progress { max-width: none; margin: 0; }

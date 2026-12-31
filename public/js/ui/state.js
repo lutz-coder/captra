@@ -34,8 +34,6 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   metric: "books",       // Verlauf: "books" or "pages"
   time_unit: "month",    // Verlauf: "month", "quarter", "year"
   by_format: "all",      // Verlauf: "all" (together), "split" (read/listened separately) or "language" (German/English)
-  pub_unit: "decade",    // Erscheinungsjahr: "year", "decade", "century"
-  split_outliers: true,  // show very old books separately
   goal: 0,               // reading goal for the current year, 0 = not set
   goal_year: 0,          // for which year the goal applies
   goal_skipped: 0,       // year for which you chose "Ohne Ziel" (ui/goal_question.js)

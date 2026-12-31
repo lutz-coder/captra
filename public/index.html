@@ -222,8 +222,8 @@
           <section id="reading-card" class="ov-reading">
             <h2>Gerade lese ich <button id="reading-count" class="count-link"></button></h2>
             <p id="reading-live" class="note live-note"></p>
-            <div id="reading-total" class="reading-total"></div>
             <ul id="reading-list" class="current-list"></ul>
+            <div id="reading-total" class="reading-total"></div>
             <p id="reading-note" class="note"></p>
             <details id="reading-explain" class="explain" hidden><summary>Wie wird das berechnet?</summary>
               <div id="reading-explain-body" class="explain-body"></div>
@@ -395,8 +395,8 @@
         <h1 id="list-title"></h1>
         <p id="list-sub" class="note"></p>
         <div id="list-rows" class="list-rows" hidden></div>
-        <div id="list-total" class="reading-total card" hidden></div>
         <ul id="list-reading" class="current-list"></ul>
+        <div id="list-total" class="reading-total card" hidden></div>
         <div id="list-shelf" class="shelf all"></div>
         <button id="list-more" class="pill" hidden></button>
       </section>
@@ -554,22 +554,10 @@
           <div id="pub-timeline" class="at-box"></div>
         </div>
 
-        <div class="controls needs-data" data-views="main">
-          <div class="segmented">
-            <button data-setting="pub_unit" data-value="year">Jahr</button>
-            <button data-setting="pub_unit" data-value="decade">Jahrzehnt</button>
-            <button data-setting="pub_unit" data-value="century">Jahrhundert</button>
-          </div>
-          <label class="check">
-            <input type="checkbox" id="split-outliers" checked>
-            <span>Sehr alte Einzelstücke separat zeigen</span>
-          </label>
-        </div>
         <div class="card needs-data" data-views="main">
-          <h2 id="published-title">Aus welcher Zeit deine Bücher stammen</h2>
+          <h2>Aus welcher Zeit deine Bücher stammen</h2>
           <div class="chart-box"><canvas id="chart-published"></canvas></div>
         </div>
-        <div id="published-outliers" class="card outliers needs-data" data-views="main"></div>
         <p id="published-note" class="note needs-data"></p>
       </section>
 

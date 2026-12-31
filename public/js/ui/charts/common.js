@@ -86,23 +86,25 @@ const valueLabel = {
   afterDatasetsDraw(chart) {
     const metas = chart.data.datasets.map((_, i) => chart.getDatasetMeta(i)).filter((m) => m.type === "bar" && !m.hidden);
     if (!metas.length) return;
-    const count = chart.data.labels.length;
-    const index = chart.$marked ?? count - 1;
-    const total = chart.data.datasets.reduce((sum, ds) => sum + (Number(ds.data[index]) || 0), 0);
-    if (!total) return;
-    const bars = metas.map((m) => m.data[index]).filter(Boolean);
-    const x = bars[0].x, y = Math.min(...bars.map((b) => b.y));
-    const ctx = chart.ctx;
-    ctx.save();
-    const ds = chart.data.datasets[metas[0].index];
-    ctx.font = `700 12px ${css("--font-num")}`;   // like the number above the monthly bars of the overview
-    ctx.fillStyle = ds.strongColor || (Array.isArray(ds.backgroundColor) ? ds.backgroundColor[index] : ds.backgroundColor);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(total.toLocaleString(LOCALE), x, y - 4);
-    ctx.restore();
+    if (chart.data.datasets[metas[0].index].allValues) chart.data.labels.forEach((_, i) => drawValue(chart, metas, i));
+    else drawValue(chart, metas, chart.$marked ?? chart.data.labels.length - 1);
   },
 };
+function drawValue(chart, metas, index) {
+  const total = chart.data.datasets.reduce((sum, ds) => sum + (Number(ds.data[index]) || 0), 0);
+  if (!total) return;
+  const bars = metas.map((m) => m.data[index]).filter(Boolean);
+  const x = bars[0].x, y = Math.min(...bars.map((b) => b.y));
+  const ctx = chart.ctx;
+  ctx.save();
+  const ds = chart.data.datasets[metas[0].index];
+  ctx.font = `700 12px ${css("--font-num")}`;   // like the number above the monthly bars of the overview
+  ctx.fillStyle = ds.allValues ? css("--text") : ds.strongColor || (Array.isArray(ds.backgroundColor) ? ds.backgroundColor[index] : ds.backgroundColor);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(total.toLocaleString(LOCALE), x, y - 4);
+  ctx.restore();
+}
 function withValueLabel(config) {
   config.plugins = [...(config.plugins || []), valueLabel];
   config.options.layout = { ...(config.options.layout || {}), padding: { top: 18 } };
@@ -253,6 +255,7 @@ function chartSheet(source, index, labels, details, facts = null) {
 function mark(chart, index) {
   chart.$marked = index;   // for the number above the bar (valueLabel)
   const paler = (color) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}55` : color);
+  const colorOf = (color, j) => (Array.isArray(color) ? color[j] : color);   // one colour for all bars or one per bar
   for (const ds of chart.data.datasets) {
     const isBar = (ds.type || chart.config.type) === "bar";
     const count = ds.data.length;
@@ -260,7 +263,7 @@ function mark(chart, index) {
       if (ds.baseColor === undefined) ds.baseColor = ds.backgroundColor;
       if (index === null) ds.backgroundColor = ds.baseColor;
       else if (ds.softColor) ds.backgroundColor = Array.from({ length: count }, (_, j) => (j === index ? ds.strongColor : ds.softColor));
-      else ds.backgroundColor = Array.from({ length: count }, (_, j) => (j === index ? ds.baseColor : paler(ds.baseColor)));
+      else ds.backgroundColor = Array.from({ length: count }, (_, j) => (j === index ? colorOf(ds.baseColor, j) : paler(colorOf(ds.baseColor, j))));
     } else {
       if (ds.baseRadius === undefined) ds.baseRadius = ds.pointRadius || 0;
       ds.pointRadius = index === null ? ds.baseRadius : Array.from({ length: count }, (_, j) => (j === index ? 6 : ds.baseRadius));

@@ -120,11 +120,14 @@ test("history: months without gaps, split by format", () => {
   assert.deepEqual(timeline.cumulative([2, 0, 3]), [2, 2, 5]);
 });
 
-test("publication year: outliers, decades", () => {
-  const read = common.readBooks(sampleBooks());
-  const [normal, outliers] = publication.splitOutliers(read);
-  assert.deepEqual(outliers.map((b) => b.title), ["Odyssee"]);
-  assert.deepEqual(publication.publicationGroups(normal), [["1990er", 1], ["2000er", 1], ["2010er", 0], ["2020er", 2]]);
+test("publication year: short periods for new books, long ones for old books", () => {
+  const books = [-700, 1813, 1899, 1949, 2014, 2015, 2026, null].map((year, i) => makeBook({ id: String(i), title: `Buch ${i}`, year }));
+  const periods = publication.publicationPeriods(books, 2026);
+  assert.deepEqual(periods.map((p) => [p.label, p.books.length]), [["vor 1800", 1], ["1800–99", 2], ["1900–49", 1], ["1950–79", 0], ["1980–89", 0],
+    ["1990–99", 0], ["2000–09", 0], ["2010–14", 1], ["2015–19", 1], ["2020–24", 0], ["2025–26", 1]]);
+  assert.deepEqual([periods[0].era, periods[1].era, periods[2].era, periods[3].era, periods.at(-1).era], ["old", "old", "early", "mid", "late"]);
+  assert.deepEqual(publication.publicationPeriods(books.slice(1, 2), 2026).map((p) => p.label), ["1800–99"], "no empty bars at the edges");
+  assert.deepEqual(publication.publicationPeriods([], 2026), []);
 });
 
 test("publication year: time line keeps every book, compressed age, monthly band", () => {

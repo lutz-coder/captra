@@ -21,7 +21,7 @@ import { rebuild } from "../book_data.js";
 import { goalChart } from "../charts/lines.js";
 import { monthBars } from "../charts/months.js";
 import { cover } from "../covers.js";
-import { daysText, el, esc, num, on, setHtml, setText, show, starIcons, stars } from "../dom.js";
+import { daysText, el, esc, isPhone, num, on, setHtml, setText, show, starIcons, stars } from "../dom.js";
 import { buildRangeOptions } from "../controls.js";
 import { currentBooks, readingNow, yearForecast } from "../forecasts.js";
 import { fetchedText, merged, saved as savedLive } from "../live.js";
@@ -53,6 +53,7 @@ function shortDay(date, now = today()) {
 // ============================================================
 
 export function setup() {
+  watchMonthsBox();
   // Click on a month bar: this month turns strong blue, and a sheet shows the bars
   // big with the month's books below. In the sheet you can tap more months.
   on("click", "#chart-overview-months-box [data-month], #month-sheet [data-month]", (event, target) => {
@@ -190,6 +191,19 @@ function monthSheet(day) {
   sheetList(target.list, `${MONTHS[chosen - 1]} ${year}`, picked.map((b) => ({ text: shownTitle(b), id: b.id })));
 }
 
+// Wide screens: the card is as high as "Gerade lese ich" beside it, the bars fill it (css: .ov-months .month-chart).
+// The neighbour gets its height later (books, covers), so the bars are drawn again when the box changes.
+const boxRatio = (box) => (isPhone() || !box.clientWidth ? 0 : box.clientHeight / box.clientWidth);
+function watchMonthsBox() {
+  let last = 0;
+  new ResizeObserver(([{ target }]) => {
+    const ratio = boxRatio(target);
+    if (Math.abs(ratio - last) < 0.01) return;
+    last = ratio;
+    requestAnimationFrame(() => renderMonths(today()));   // not inside the observer: drawing changes the box again
+  }).observe(el("chart-overview-months-box"));
+}
+
 // Books per month in the current year as plain bars, the reading goal below
 function renderMonths(day) {
   const year = yearOf(day);
@@ -199,7 +213,7 @@ function renderMonths(day) {
   const fc = yearForecast();
   const month = monthForecast(state.books, day, fc ? fc.rate : 0);
   const chosen = chosenMonth >= 1 && chosenMonth <= thisMonth ? chosenMonth : thisMonth;
-  setHtml("chart-overview-months-box", monthBars(months, thisMonth, chosen, goal, month.forecast, year));
+  setHtml("chart-overview-months-box", monthBars(months, thisMonth, chosen, goal, month.forecast, year, boxRatio(el("chart-overview-months-box"))));
   const picked = [...months[chosen - 1]].sort((a, b) => (a.dateRead < b.dateRead ? 1 : -1));
   let note = "";
   if (chosen === thisMonth && month.daysLeft > 0) {
@@ -441,9 +455,10 @@ function renderReadingNow() {
     show("reading-explain", false);
     return;
   }
-  setHtml("reading-total", totalBar(items));
+  const total = totalBar(items, readingNote(rf));
+  setHtml("reading-total", total);
   setHtml("reading-list", items.slice(0, SHOWN_READING).map(readingItem).join(""));
-  setHtml("reading-note", readingNote(rf));
+  setHtml("reading-note", total ? "" : readingNote(rf));
   setHtml("reading-explain-body", explainReading(rf));
   show("reading-explain", true);
 }
@@ -453,7 +468,7 @@ export function sortedItems(rf) {
   return [...rf.items].sort((a, b) => (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9));
 }
 
-function readingNote(rf) {
+export function readingNote(rf) {
   return rf.allDone !== null && rf.allDone !== undefined ? `Alle fertig um den ${formatDate(addDays(today(), rf.allDone))}` : "";
 }
 
@@ -497,17 +512,17 @@ export function readingItem(item) {
     + `<strong translate="no">${esc(shownTitle(b))}</strong><span>${meta}</span><small>${small}</small>${progressBar(item)}</div></li>`;
 }
 
-// One bar over all the books you are reading: pages read by your entries of all their pages (own_progress.totalProgress).
+// One quiet line and a bar like the ones of the books over all the books you are reading: pages read by your entries of all their pages,
+// where the forecast expects you today (striped), and when all are finished (own_progress.totalProgress).
 // Only with more than one book (for one book its own bar says the same).
-export function totalBar(items) {
+export function totalBar(items, done = "") {
   const t = totalProgress(items, (item) => entriesFor(allProgress(), item.book));
   if (items.length < 2 || !t.pages) return "";
   const pct = (n) => Math.min(100, (100 * n) / t.pages);
-  const open = t.withoutEntry ? `<small>${num(t.withoutEntry)} ${word(t.withoutEntry, "Buch", "Bücher")} noch ohne Lesestand</small>` : "";
-  return `<p><b>${num(t.read)}</b> <span>von ${num(t.pages)} Seiten gelesen</span></p>`
-    + `<div class="progress"><div class="progress-forecast" style="width:${pct(t.expected).toFixed(1)}%"></div>`
-    + `<div class="progress-bar" style="width:${pct(t.read).toFixed(1)}%"></div></div>`
-    + `<p class="note"><span>noch ${num(t.pages - t.read)} Seiten</span>${open}</p>`;
+  return `<p class="note"><span>${num(t.read)} von ${num(t.pages)} Seiten`
+    + `${t.expected > t.read ? ` · erwartet ${num(t.expected)}` : ""}</span><span>${done}</span></p>`
+    + `<div class="progress reading-progress"><div class="progress-forecast" style="width:${pct(t.expected).toFixed(1)}%"></div>`
+    + `<div class="progress-bar" style="width:${pct(t.read).toFixed(1)}%"></div></div>`;
 }
 
 // Expected against actual. Striped = roughly where you would be today by the forecast without your entries,

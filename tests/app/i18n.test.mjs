@@ -16,6 +16,7 @@ test("translation: whole sentences, parts in between, lists and several sentence
   assert.equal(en("0 Länder aus 3 Büchern. 2 noch nicht nachgeschlagen."), "0 countries from 3 books. 2 not looked up yet.");
   assert.equal(en("auf dem Regal seit 15 Tagen · "), "on the shelf for 15 days · ");
   assert.equal(en("Band 2: „Der hohe Lord“ hat dir 4,5 ★ gefallen"), "Volume 2: you gave “Der hohe Lord” 4.5 ★", "Titel bleiben, Komma wird Punkt");
+  assert.equal(en("927 von 3,589 Seiten · erwartet 1,410"), "927 of 3,589 pages · expected 1,410");
   assert.equal(en("Der Name des Windes"), "Der Name des Windes", "Unbekanntes bleibt");
 });
 

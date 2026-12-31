@@ -37,12 +37,6 @@ export function setup() {
     renderCurrentPage();
   });
 
-  on("change", "#split-outliers", (event) => {
-    settings.split_outliers = event.target.checked;
-    saveSettings();
-    renderCurrentPage();
-  });
-
   // light/dark "like the system": redraw when the system switches (chart colours)
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (settings.mode === "auto") renderCurrentPage();
@@ -67,7 +61,6 @@ export function applySettingsToControls() {
   el("range-from").value = settings.range_from;
   el("range-to").value = settings.range_to;
   el("custom-range").hidden = settings.range !== "custom";
-  el("split-outliers").checked = Boolean(settings.split_outliers);
   applyTheme();
 }
 

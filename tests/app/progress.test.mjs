@@ -122,5 +122,5 @@ test("all open books together: entered pages of all pages, books without an entr
   const item = (id, pages, expected) => ({ book: { id }, pages, started: true, expectedOn: () => expected });
   const entries = { a: [["2026-12-30", 100, "page"]], b: [["2026-12-30", 50, "percent"]], c: [], d: [] };
   const t = totalProgress([item("a", 400, 0.5), item("b", 200, 0.1), item("c", 300, 0.2), item("d", null, 0)], (i) => entries[i.book.id], "2026-12-31");
-  assert.deepEqual(t, { read: 200, expected: 360, pages: 900, withoutEntry: 1 });
+  assert.deepEqual(t, { read: 200, expected: 360, pages: 900 });
 });

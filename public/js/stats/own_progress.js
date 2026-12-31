@@ -103,16 +103,15 @@ export function compareProgress(item, entries, day = today()) {
 
 // All books you are reading together. items: rows from readingForecast(); entriesOf(item) → its entries.
 // read: pages by your entries (a book without an entry counts 0), expected: pages by the forecast (at least your entry),
-// pages: all pages of all books with a page count, withoutEntry: how many of them have no entry
+// pages: all pages of all books with a page count
 export function totalProgress(items, entriesOf, day = today()) {
-  const sum = { read: 0, expected: 0, pages: 0, withoutEntry: 0 };
+  const sum = { read: 0, expected: 0, pages: 0 };
   for (const item of items) {
     if (!item.pages) continue;
     const c = compareProgress(item, entriesOf(item), day);
     sum.pages += item.pages;
     sum.read += (c.actual || 0) * item.pages;
     sum.expected += Math.max(c.expected || 0, c.actual || 0) * item.pages;
-    if (c.actual === null) sum.withoutEntry += 1;
   }
   return { ...sum, read: Math.round(sum.read), expected: Math.round(sum.expected) };
 }

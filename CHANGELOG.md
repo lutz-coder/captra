@@ -3,6 +3,15 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.29 (December 2026)
+- **Changed:** "Gerade lese ich": the bar over all open books is quieter, stands below the books and shows the expected
+  pages and when all are finished.
+- **Changed:** "Bücher pro Monat" fills its card on wide screens.
+- **Changed:** publication years as bars on a compressed time axis, in the colours of the time line above.
+- **Removed:** the switch year/decade/century and "Sehr alte Einzelstücke separat zeigen" (every book fits in now).
+- **Fixed:** a Spotify playlist is linked by series and volume only if the series names really match.
+- **Fixed:** report: a connection counts only with the 99 % range and at least 30 days on each side.
+
 ## 4.28 (December 2026)
 - **Added:** in January the overview asks for the reading goal of the new year.
 - **Added:** "Gerade lese ich": one bar over all open books (entered pages of all pages).

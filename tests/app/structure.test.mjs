@@ -64,7 +64,7 @@ page-published page-recap page-recs page-timeline profile-dropdown profile-email
 
 profile-photo-file profile-photo-preview profile-photo-remove profile-status pub-scatter-sub published-empty published-note
 
-published-outliers published-title range-from range-select range-to reading-card reading-count reading-explain reading-explain-body
+range-from range-select range-to reading-card reading-count reading-explain reading-explain-body
 
 reading-list reading-live reading-note recap-card recap-select recent-card recent-count recent-shelf recs-backtest recs-card recs-check-card
 
@@ -78,7 +78,7 @@ recs-profile-card recs-stack recs-stack-card recs-stack-sub recs-status refresh-
 
 saved-info setup-1 setup-2 setup-3 setup-3-actions setup-3-status setup-3-text setup-3-title setup-back setup-csv setup-export
 
-setup-goodreads setup-goodreads-status setup-name setup-next split-outliers start-error stat-dnf stat-pages_avg stat-pages_total
+setup-goodreads setup-goodreads-status setup-name setup-next start-error stat-dnf stat-pages_avg stat-pages_total
 
 stat-rating_avg stat-read stat-reading stat-rereads stat-reviews stat-to_read step-label store-about store-more store-rows store-search
 

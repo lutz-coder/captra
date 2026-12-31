@@ -95,6 +95,19 @@ class Measure(unittest.TestCase):
         self.assertAlmostEqual(r["rain"]["pages"], 8, delta=1.5)
         self.assertNotIn("travel", r)
         self.assertTrue(any("echter Zusammenhang" in line for line in weather.report(r)))
+        self.assertIn("(24.12. bis 1.1.): −1,5 Seiten/Tag (90 %: -2,5 bis 0,5;", weather._line("Zwischen den Jahren (24.12. bis 1.1.)",
+                      {"pages": -1.5, "low": -2.5, "high": 0.5, "days": 15, "other": 90, "real": False}))
+
+    def test_few_days_are_no_real_connection(self):
+        rng = np.random.default_rng(1)
+        residual = rng.normal(0, 1, 400)
+        mask = np.zeros(400, dtype=bool)
+        mask[::25] = True   # 16 days
+        residual[mask] -= 5
+        self.assertFalse(weather.effect(residual, mask, np.arange(400) // 7, rng, min_days=15)["real"])
+        mask[::8] = True
+        residual[mask] -= 5
+        self.assertTrue(weather.effect(residual, mask, np.arange(400) // 7, rng, min_days=15)["real"])
 
     def test_no_effect_in_noise(self):
         span = days("2025-01-01", 365)

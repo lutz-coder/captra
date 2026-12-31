@@ -60,7 +60,8 @@ function sameVolume(book, names) {
   const seriesWords = words(series.name, true).filter((w) => w.length >= 4);
   return names.some((n) => {
     const v = volumeOfName(n);
-    return v && v.n === series.n && seriesWords.some((w) => v.words.includes(w));
+    // at least half of the series' words: one common word ("Bücher") is not the same series
+    return v && v.n === series.n && seriesWords.length > 0 && 2 * seriesWords.filter((w) => v.words.includes(w)).length >= seriesWords.length;
   });
 }
 
@@ -104,6 +105,9 @@ export function explainMatch(playlist, books) {
   }
   return { key: "", reason };
 }
+
+// Does a match from before still hold? Asked for this one book, as if you were reading it (a read book has stricter rules).
+export const stillMatches = (playlist, book) => explainMatch(playlist, [{ ...book, shelf: READING }]).key !== "";
 
 export const matchBook = (playlist, books) => explainMatch(playlist, books).key;
 

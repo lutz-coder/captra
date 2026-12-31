@@ -9,7 +9,7 @@
 
 import { API } from "./spotify.js";
 import { READING, titleKey } from "../public/js/data/books.js";
-import { AUDIOBOOK_ALBUMS, bookTitleOf, isAudiobook, matchBook } from "../public/js/stats/spotify_progress.js";
+import { AUDIOBOOK_ALBUMS, bookTitleOf, isAudiobook, matchBook, stillMatches } from "../public/js/stats/spotify_progress.js";
 
 const ACCOUNTS_TOKEN = "https://accounts.spotify.com/api/token";
 const HISTORY_DAYS = 400;
@@ -97,7 +97,10 @@ function uniqueAlbums(tracks) {
 export function keyOf({ name, albums, linked = null, before = "", books, own = null }) {
   if (linked !== null) return linked;
   own = own || new Set(books.filter((b) => b && b.title).map((b) => titleKey(b.title)));
-  if (before && own.has(before)) return before;
+  if (before && own.has(before)) {
+    const book = books.find((b) => b && b.title && titleKey(b.title) === before);
+    if (stillMatches({ name, albums }, book)) return before;   // otherwise it was matched by an older, looser rule
+  }
   const found = matchBook({ name, albums }, books);
   if (found) return found;
   if (!isAudiobook(albums)) return "";

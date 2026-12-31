@@ -3,12 +3,13 @@
 //   with all countries in the list and the books without a country to fill in)
 //   then: time line "how old was each book when you read it" (charts/age_timeline.js, since 4.9;
 //   before a scatter chart publication year against read date, hard to use on the phone)
-//   below: books per publication year, decade or century
+//   below: books per publication period, on a compressed time axis like the one of the time line
 
-import { formatDate } from "../../data/dates.js";
+import { shortTitle } from "../../data/books.js";
+import { formatDate, today, yearOf } from "../../data/dates.js";
 import { formatYear } from "../../stats/common.js";
 import { KINDS, countryCounts } from "../../stats/places.js";
-import { ageTimeline, ageWhenRead, publicationGroups, publicationTitles, splitOutliers } from "../../stats/publication.js";
+import { ageTimeline, ageWhenRead, publicationPeriods } from "../../stats/publication.js";
 import { ageTimeline as drawTimeline, eraLegend } from "../charts/age_timeline.js";
 import { barChart } from "../charts/bars.js";
 import { countryName, loadWorld, worldMapSvg } from "../charts/world_map.js";
@@ -17,19 +18,12 @@ import * as places from "../places.js";
 import { register, safely } from "../router.js";
 import { filteredReadBooks, rangeNote, settings } from "../state.js";
 
-const PUB_UNIT_NAMES = { year: "Jahr", decade: "Jahrzehnt", century: "Jahrhundert" };
-
 register("published", () => {
   const books = filteredReadBooks();
-  const [inChart, outliers] = settings.split_outliers ? splitOutliers(books) : [books.filter((b) => b.year !== null && b.year !== undefined), []];
-  // the time line always shows every book (its age axis is compressed); the outliers only leave the bars
   safely("Zeitleiste", () => renderTimeline(books), el("pub-timeline"));
-  safely("Erscheinungsjahre", () => renderGroups(inChart), el("chart-published"));
+  safely("Erscheinungsjahre", () => renderGroups(books), el("chart-published"));
   safely("Weltkarte", () => renderMap(books), el("map-card"));
   setText("published-note", rangeNote());
-  setHtml("published-outliers", outliers.length
-    ? `<h3>Ältere Werke außerhalb der Diagramme</h3><ul>${outliers.map((b) => `<li data-book-info="${esc(b.id)}"><strong translate="no">${esc(b.title)}</strong> <span>${esc(b.author)} · ${formatYear(b.year)}${b.dateRead ? ` · gelesen ${formatDate(b.dateRead)}` : ""}</span></li>`).join("")}</ul>`
-    : "");
 });
 
 let lastTimeline = null;   // redraw when the width changes (phone turned, window resized)
@@ -54,13 +48,14 @@ function renderTimeline(books) {
   lastTimeline();
 }
 
+// the colours of the points in the time line above (css/charts.css .era-…)
+const ERA_COLORS = { old: "--c-stars", early: "--c-pages", mid: "--c-pace", late: "--c-books-soft" };
+
 function renderGroups(books) {
-  const unit = settings.pub_unit in PUB_UNIT_NAMES ? settings.pub_unit : "decade";
-  const groups = publicationGroups(books, unit);
-  barChart("chart-published", groups.map(([g]) => g), groups.map(([, n]) => n), "Bücher",
-    { details: publicationTitles(books, unit), pxPerBar: unit === "year" ? 14 : 30 });
-  // shorter title, also at the top of the big view
-  setText("published-title", `Aus welcher Zeit deine Bücher stammen · pro ${PUB_UNIT_NAMES[unit]}`);
+  const periods = publicationPeriods(books, yearOf(today()));
+  barChart("chart-published", periods.map((p) => p.label), periods.map((p) => p.books.length), "Bücher",
+    { details: periods.map((p) => p.books.map((b) => `${shortTitle(b)} (${formatYear(b.year)})`)), pxPerBar: 30,
+      colors: periods.map((p) => ERA_COLORS[p.era]), allValues: true });
 }
 
 // ============================================================

@@ -34,7 +34,7 @@ TRAVEL_KM = 50           # farther from home than this = travel day
 RAINY_MM = 1.0           # a rainy day has at least this much rain
 SUNNY_H = 6.0            # a sunny day has at least this many hours of sun
 MIN_DAYS = 30            # each side of a comparison needs at least this many days
-BOOTSTRAP = 400
+BOOTSTRAP = 2000
 MONTHS_PER_RUN = 240     # at most this many months fetched per run (20 years at home: the first run)
 
 
@@ -153,7 +153,9 @@ def _weeks(days):
 
 
 def effect(residual, mask, weeks, rng, runs=BOOTSTRAP, min_days=MIN_DAYS):
-    """Mean residual where mask minus where not, with a 90 % range from resampling weeks. None with too few days."""
+    """Mean residual where mask minus where not, with a 90 % range from resampling weeks. None with too few days.
+    real: about ten comparisons are made at once, so by chance one of them would often miss zero with the 90 % range.
+    It needs the 99 % range and MIN_DAYS on each side."""
     if mask.sum() < min_days or (~mask).sum() < min_days:
         return None
     diff = residual[mask].mean() - residual[~mask].mean()
@@ -165,9 +167,10 @@ def effect(residual, mask, weeks, rng, runs=BOOTSTRAP, min_days=MIN_DAYS):
         m = mask[pick]
         if m.sum() and (~m).sum():
             draws.append(residual[pick][m].mean() - residual[pick][~m].mean())
-    low, high = np.percentile(draws, [5, 95]) if draws else (diff, diff)
+    low, high, lowest, highest = np.percentile(draws, [5, 95, 0.5, 99.5]) if draws else (diff, diff, 0, 0)
+    enough = min(mask.sum(), (~mask).sum()) >= MIN_DAYS
     return {"pages": round(float(diff), 1), "low": round(float(low), 1), "high": round(float(high), 1),
-            "days": int(mask.sum()), "other": int((~mask).sum()), "real": bool(low > 0 or high < 0)}
+            "days": int(mask.sum()), "other": int((~mask).sum()), "real": bool(enough and (lowest > 0 or highest < 0))}
 
 
 def _correlation(a, b):
@@ -241,9 +244,9 @@ def run(d1, inp, now=None, get=fetch, budget=None):
 def _line(name, e):
     if not e:
         return f"- {name}: zu wenige Tage"
+    comma = lambda x: f"{x:g}".replace(".", ",")
     sign = "+" if e["pages"] > 0 else "−" if e["pages"] < 0 else "±"
-    range_ = f"{e['low']:g} bis {e['high']:g}".replace(".", ",")
-    return (f"- {name}: {sign}{abs(e['pages']):g} Seiten/Tag (90 %: {range_}; {e['days']} gegen {e['other']} Tage)".replace(".", ",")
+    return (f"- {name}: {sign}{comma(abs(e['pages']))} Seiten/Tag (90 %: {comma(e['low'])} bis {comma(e['high'])}; {e['days']} gegen {e['other']} Tage)"
             + (" · **echter Zusammenhang**" if e["real"] else " · kein klarer Zusammenhang"))
 
 

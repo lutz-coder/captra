@@ -12,10 +12,10 @@ import { shownTitle } from "../titles.js";
 import { MONTHS } from "../../data/dates.js";
 import { esc } from "../dom.js";
 
-// Size of the graphic (the SVG is scaled to the width of the screen, the ratio stays)
+// Size of the graphic (the SVG is scaled to the width of the screen; a higher box gives higher bars)
 const WIDTH = 560;
 const HEIGHT = 190;
-const BASELINE = 168;     // height of the base line, the month letters stand below
+const BELOW = 22;         // room below the base line for the month letters
 const BAR_WIDTH = 28;
 const TOP_SPACE = 20;     // room above the highest bar (for the number)
 const MONTH_LETTERS = "JFMAMJJASOND";
@@ -24,8 +24,10 @@ const f = (n) => n.toFixed(1);
 
 // months: twelve lists with the books of each month. currentMonth: the current month (1–12).
 // chosen: the clicked month (1–12). goal: year goal (0 = none). forecast: forecast for
-// the current month. Result: the SVG as text.
-export function monthBars(months, currentMonth, chosen, goal, forecast, year) {
+// the current month. ratio: height ÷ width of the box to fill (0 = the usual flat one). Result: the SVG as text.
+export function monthBars(months, currentMonth, chosen, goal, forecast, year, ratio = 0) {
+  const height = Math.max(HEIGHT, Math.round(WIDTH * ratio));
+  const BASELINE = height - BELOW;
   const counts = months.map((m) => m.length);
   const top = Math.max(...counts, goal ? Math.round(goal / 12) : 0, forecast, 1);
   const step = WIDTH / 12;
@@ -53,5 +55,5 @@ export function monthBars(months, currentMonth, chosen, goal, forecast, year) {
     }
     parts.push(`<text class="m-label" x="${f(x + BAR_WIDTH / 2)}" y="${BASELINE + 18}">${MONTH_LETTERS[i]}</text>`);
   });
-  return `<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" class="month-bars" role="img" aria-label="Bücher pro Monat ${year}">${parts.join("")}</svg>`;
+  return `<svg viewBox="0 0 ${WIDTH} ${height}" class="month-bars" role="img" aria-label="Bücher pro Monat ${year}">${parts.join("")}</svg>`;
 }

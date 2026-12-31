@@ -197,8 +197,9 @@ def main(folder):
     except Exception as error:
         public_log(f"Start suggestions failed: {type(error).__name__}")
     # titles and profiles only in the Discord report, never in the public log
-    write_report(check_report.report(results, full=[e["profile"] for e in inputs if e.get("full_report")]))
-    write_facts(check_report.facts(results, problem))
+    failed = []
+    write_report(check_report.report(results, full=[e["profile"] for e in inputs if e.get("full_report")], failed=failed))
+    write_facts(check_report.facts(results, problem, failed))
     return results
 
 

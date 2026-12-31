@@ -11,6 +11,8 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Added:** the report shows the average of every "Lesetyp" axis for all profiles.
 - **Removed:** the finished tests "Wie du auswählst" and "Leser:innen wie du".
 - **Removed:** unused code, styles and translations.
+- **Fixed (4.31.1):** the report no longer stops at a profile with few reading days; a broken table only drops itself.
+- **Changed (4.31.1):** "Lesetyp": every axis has its own scale, measured on all profiles.
 
 ## 4.30 (December 2026)
 - **Added:** a profile page for every person: reading now with progress, a recommended book (chosen, otherwise the best

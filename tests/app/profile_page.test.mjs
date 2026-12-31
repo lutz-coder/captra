@@ -55,6 +55,8 @@ test("Lesetyp needs a few books and stays inside the chart", () => {
   assert.equal(type.length, 6);
   assert.equal(type.find((a) => a.axis === "weight").value, 1);
   assert.ok(type.every((a) => a.value > 0 && a.value <= 1));
+  const middle = readerType(books, Object.fromEntries(books.map((b) => [b.id, { known: true, axes: [2.9, 3, 3, 2.9, 2.8, 1.85, 2.75, 3], tags: [] }])));
+  assert.ok(middle.every((a) => Math.abs(a.value - 0.5) < 0.01), "every axis has its own scale");
   assert.deepEqual(topGenres(books, dna).map((g) => g.share), [100]);
 });
 

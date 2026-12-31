@@ -15,14 +15,14 @@ import { genreMoodStats } from "./shelf_stats.js";
 import { mergeProgress, mergeSpotify, spotifyEntries } from "./spotify_progress.js";
 
 export const MIN_BOOKS = 5;   // fewer books with book DNA say little about a person
-// [axis of the book DNA, its upper end], in the order around the chart
-export const TYPE_AXES = [["weight", "schwer"], ["tempo", "rasant"], ["mood", "warm"], ["humor", "witzig"], ["fantasy", "fantastisch"], ["style", "anspruchsvoll"]];
-// The average over many books hardly ever reaches the ends of the scale (1–5): this part of it fills the chart
-const LOW = 1.5;
-const HIGH = 4.5;
+// [axis of the book DNA, its upper end, low, high], in the order around the chart. An average over many books never
+// reaches the ends (1–5), and every axis spreads differently between people (humor 1.5–2.2, fantasy 1.1–4.5): low to
+// high fills the chart, measured on 8 profiles in the check report of 2026-12-31 (table "Lesetyp").
+export const TYPE_AXES = [["weight", "schwer", 2.4, 3.4], ["tempo", "rasant", 2, 4], ["mood", "warm", 2.2, 3.4],
+  ["humor", "witzig", 1.3, 2.4], ["fantasy", "fantastisch", 1, 4.5], ["style", "anspruchsvoll", 2, 3.8]];
 
 // Average of your read books per axis → [{ axis, label, average (1–5) | null }] or null when there are too few books.
-// The check report lists it for every profile (engine/check_report.mjs), to set LOW and HIGH from measured values
+// The check report lists it for every profile (engine/check_report.mjs), to set low and high from measured values
 export function typeAverages(books, dnaById) {
   const known = books.filter((b) => isRead(b) && usable(dnaById[b.id]));
   if (known.length < MIN_BOOKS) return null;
@@ -35,8 +35,9 @@ export function typeAverages(books, dnaById) {
 // → [{ axis, label, value 0–1 }] or null when there are too few books
 export function readerType(books, dnaById) {
   const averages = typeAverages(books, dnaById);
-  return averages && averages.map(({ axis, label, average }) => {
-    const share = average === null ? 0 : (average - LOW) / (HIGH - LOW);
+  return averages && averages.map(({ axis, label, average }, i) => {
+    const [, , low, high] = TYPE_AXES[i];
+    const share = average === null ? 0 : (average - low) / (high - low);
     return { axis, label, value: Math.max(0.06, Math.min(1, share)) };
   });
 }

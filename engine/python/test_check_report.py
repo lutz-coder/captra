@@ -47,6 +47,21 @@ class CheckReport(unittest.TestCase):
         self.assertEqual(f["errors"], ["anna: Wetter: HTTP 500", "anna: Wege nicht gespeichert", "Inhalts-Fingerabdrücke: Gemini 429"])
         self.assertEqual(f["profiles"]["anna-1a2b"]["Schätzung"], self.results[0]["model"])
 
+    def test_a_profile_with_too_few_reading_days(self):
+        few = {**self.results[1], "weather": {"recorded": 3, "days_off": {"days": 12}}}
+        failed = []
+        text = check_report.report([self.results[0], few], failed=failed)
+        self.assertEqual(failed, [])
+        self.assertRegex(text, r"\| Lesetage, davon mit Ort / Urlaub \|.* 12, 3 / 0 \|")
+
+    def test_a_broken_table_leaves_the_rest_and_is_named(self):
+        broken = {**self.results[0], "weather": {"rain": {"pages": 1}}}
+        failed = []
+        text = check_report.report([broken], full=["anna-1a2b"], failed=failed)
+        self.assertIn("### Vorschläge von anna", text)   # comes after the broken table
+        self.assertNotIn("**Wetter und freie Tage**", text)
+        self.assertEqual(check_report.facts([broken], failed=failed)["errors"], ["Bericht, weather_table: KeyError 'low'"])
+
 
 if __name__ == "__main__":
     unittest.main()

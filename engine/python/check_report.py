@@ -284,7 +284,7 @@ def weather_table(results):
                 if source.get(key):
                     yield name, cell(source[key])
         if free.get("days"):
-            yield "Lesetage, davon mit Ort / Urlaub", f"{free['days']}, {r.get('recorded', 0)} / {free['vacation_days']}"
+            yield "Lesetage, davon mit Ort / Urlaub", f"{free['days']}, {r.get('recorded', 0)} / {free.get('vacation_days', 0)}"
     return matrix("Wetter und freie Tage", "Seiten/Tag", results, _collect(results, cells), "90-%-Spanne; Zahl der Tage")
 
 
@@ -300,19 +300,27 @@ def people_lines(results):
     return z
 
 
-def report(results, full=()):
-    """full: profiles whose lanes are written out"""
+def report(results, full=(), failed=None):
+    """full: profiles whose lanes are written out, failed: collects what could not be written (for facts)"""
     if not results:
         return ""
+    failed = [] if failed is None else failed
+
+    def written(part, data):
+        try:   # one broken table must not take the rest of the report with it
+            return part(data)
+        except Exception as error:
+            failed.append(f"Bericht, {part.__name__}: {type(error).__name__} {error}")
+            return []
     rows = ["## Vorschläge und Schätzung", ""]
     for part in (base_table, lanes_table, estimate_table, groups_table, classes_table, features_table, time_travel_table, weights_table, people_lines):
-        rows += part(results)
+        rows += written(part, results)
     rows += ["## Tempo, Prognose, Muster", ""]
     for part in (pace_table, entry_table, year_table, patterns_table, weather_table):
-        rows += part(results)
+        rows += written(part, results)
     for e in results:
         if e["profile"] in full:
-            rows += full_lanes(e)
+            rows += written(full_lanes, e)
     return "\n".join(rows) + "\n"
 
 
@@ -333,9 +341,9 @@ def errors(e):
     return out
 
 
-def facts(results, problem=""):
+def facts(results, problem="", failed=()):
     """→ {"errors": […], "profiles": {id: {name: value}}} (engine/overview.mjs)"""
-    found = [f"{label(e['profile'])}: {text}" for e in results for text in errors(e)]
+    found = [f"{label(e['profile'])}: {text}" for e in results for text in errors(e)] + list(failed)
     if problem:
         found.append(f"Inhalts-Fingerabdrücke: {problem}")
     profiles = {}

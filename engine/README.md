@@ -60,11 +60,11 @@ before the app uses it:
 Written every night in German, the same tables in the same order, one row or column per profile. `overview.mjs` puts
 the short part on top (`## Kurz`, `## Fehler`, `## Zahlen`) and compares with the last report: every step writes its
 numbers as JSON lines to `<report>.facts`, last night's are kept in D1 (`engine_gate`, key `facts`). The suggestions
-are written out for the admin's profile only. What the tables mean:
+are written out for the admin's profile only. A table that fails is left out and named under `## Fehler`. What the tables mean:
 
 | Table | How to read it |
 |---|---|
-| Lesetyp | average of every axis (1–5) per profile, to set the scale of the radar (`LOW`, `HIGH` in `profile_page.js`) |
+| Lesetyp | average of every axis (1–5) per profile, to set the scale of the radar (`TYPE_AXES` in `profile_page.js`) |
 | Wege | books per lane · factor against chance; `*` = value of the other profiles |
 | Sterne-Schätzung | chosen model, its order (Spearman, 1 = perfect) and mean error on the newest 20 % of the books |
 | Reihenfolge ohne eine Merkmalsgruppe | change of the order without the group; minus = the group helps |

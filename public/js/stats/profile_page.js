@@ -21,13 +21,22 @@ export const TYPE_AXES = [["weight", "schwer"], ["tempo", "rasant"], ["mood", "w
 const LOW = 1.5;
 const HIGH = 4.5;
 
-// → [{ axis, label, value 0–1 }] or null when there are too few books
-export function readerType(books, dnaById) {
+// Average of your read books per axis → [{ axis, label, average (1–5) | null }] or null when there are too few books.
+// The check report lists it for every profile (engine/check_report.mjs), to set LOW and HIGH from measured values
+export function typeAverages(books, dnaById) {
   const known = books.filter((b) => isRead(b) && usable(dnaById[b.id]));
   if (known.length < MIN_BOOKS) return null;
   return TYPE_AXES.map(([axis, label]) => {
     const values = known.map((b) => axisValue(dnaById[b.id], axis)).filter((v) => typeof v === "number");
-    const share = values.length ? (mean(values) - LOW) / (HIGH - LOW) : 0;
+    return { axis, label, average: values.length ? mean(values) : null };
+  });
+}
+
+// → [{ axis, label, value 0–1 }] or null when there are too few books
+export function readerType(books, dnaById) {
+  const averages = typeAverages(books, dnaById);
+  return averages && averages.map(({ axis, label, average }) => {
+    const share = average === null ? 0 : (average - LOW) / (HIGH - LOW);
     return { axis, label, value: Math.max(0.06, Math.min(1, share)) };
   });
 }

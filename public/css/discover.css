@@ -72,13 +72,6 @@
 body:not(.has-data) .dropdown .menu-refresh { display: none; }
 
 /* ---------- suggestions ---------- */
-.recs-refresh {
-  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .9rem;
-  border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
-}
-.recs-refresh svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.recs-refresh.busy svg { animation: spin 1s linear infinite; }
-.recs-refresh:disabled { opacity: .7; cursor: default; }
 .recs-about .card-sub { margin: 0; }
 
 /* ---------- languages: English in turquoise ---------- */
@@ -148,9 +141,6 @@ body:not(.has-data) .dropdown .menu-refresh { display: none; }
 
 /* suggestions: filter on the left, refresh on the right always visible; only the chips in between swipe sideways */
 #page-recs .recs-filter-bar { overflow: visible; }
-#page-recs .recs-filter-chips { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-#page-recs .recs-filter-chips::-webkit-scrollbar { display: none; }
-@media (max-width: 760px) { #page-recs .recs-filter-chips > .muted { display: none; } }
 .duo:has(> .card.view-off) { grid-template-columns: 1fr; }
 
 /* ---------- tick off rereads ("stimmt so") ---------- */
@@ -205,7 +195,6 @@ body:not(.has-data) .dropdown .menu-refresh { display: none; }
 .genre-row { margin: 0 0 6px; }
 .genre-row .section-title { display: flex; align-items: baseline; gap: .5rem; margin: 1.1rem .25rem .55rem; font-size: 1.2rem; }
 .genre-row .fold-count { font-size: .9rem; color: var(--muted); font-weight: 600; }
-.genre-note { margin: .2rem .25rem 1rem; }
 .panel-title { margin: .9rem 0 .5rem; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .genre-row .recs-row { margin: 0 -16px; padding: .2rem 16px .6rem; }
 .genre-row .recs-tile .cover { --w: 96px; }
@@ -213,13 +202,6 @@ body:not(.has-data) .dropdown .menu-refresh { display: none; }
 /* ---------- Stapel-Check as cover rows ---------- */
 .stack-head { display: flex; align-items: baseline; gap: .5rem; margin: 1rem 0 0; font-size: 1rem; font-weight: 600; }
 .stack-head span { color: var(--muted); font-size: .85rem; }
-.stack-row { align-items: flex-start; }
-.stack-tile { width: 96px; display: flex; flex-direction: column; gap: .15rem; }
-.stack-tile .cover { --w: 96px; }
-.stack-cover { position: relative; margin-bottom: .3rem; }
-.stack-tile strong { font-size: .8rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.stack-tile small { color: var(--muted); font-size: .72rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.stack-row.dim .cover { opacity: .6; }
 
 /* ---------- pull to refresh (js/ui/pull_refresh.js) ---------- */
 .pull-indicator {

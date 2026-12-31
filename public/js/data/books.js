@@ -70,8 +70,3 @@ export function seriesTitleKey(title) {
 export function titleKey(title) {
   return shortTitle(String(title || "")).toLocaleLowerCase("de").normalize("NFC").replace(/[^\p{L}\p{N}]/gu, "");
 }
-
-// Copy of a book with changed fields (the original stays as it is)
-export function withChanges(book, changes) {
-  return { ...book, ...changes };
-}

@@ -169,20 +169,6 @@ test("started yesterday: first day counts half, not 'longer than usual' right aw
   assert.ok(Math.abs(item.read - 75) < 1, `bisher ${item.read}`);   // halber Tag zu 150
 });
 
-test("books per day broken down, the parts add up exactly to the rate", async () => {
-  const { dailyCounts, rateAt, rateBreakdown } = await import("../../public/js/stats/forecast.js");
-  const { dayNumber } = await import("../../public/js/data/dates.js");
-  const books = [];
-  for (let i = 1; i <= 28; i++) books.push(makeBook({ id: `b${i}`, title: `B${i}`, author: "X", shelf: "read", dateRead: `2026-${String(1 + (i % 11)).padStart(2, "0")}-${String(1 + i).padStart(2, "0")}` }));
-  const today = "2026-11-29";
-  const series = dailyCounts(books, today);
-  const rows = rateBreakdown(series, dayNumber(today), 30);
-  const sum = rows.reduce((a, r) => a + r.contribution, 0);
-  assert.ok(Math.abs(sum - rateAt(series, dayNumber(today), 30)) < 1e-9);
-  assert.ok(Math.abs(rows.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);
-  assert.equal(rows[0].label, "letzte 7 Tage");
-});
-
 test("Monte Carlo from the engine: range and middle for today, chance for the goal, only when fresh", () => {
   const fc = { year: 2026, done: 230, daysLeft: 25, remaining: 15, total: 245, low: 238, high: 250, lowOffset: -7, highOffset: 5 };
   const mc = { today: "2026-12-06", days_left: 25, p10: 10, p50: 16, p90: 22, histogram: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0.2],

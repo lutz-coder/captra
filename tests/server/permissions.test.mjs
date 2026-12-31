@@ -7,17 +7,24 @@ import * as middleware from "../../functions/api/_middleware.js";
 import * as booksImport from "../../functions/api/books/import.js";
 import * as booksClear from "../../functions/api/books/clear.js";
 import * as books from "../../functions/api/books/index.js";
+import * as booksExports from "../../functions/api/books/exports.js";
+import * as booksUpdated from "../../functions/api/books/updated.js";
+import * as engineState from "../../functions/api/engine_state.js";
+import * as playlists from "../../functions/api/spotify/playlists.js";
 import * as sync from "../../functions/api/sync.js";
 import * as me from "../../functions/api/me.js";
 import * as ai from "../../functions/api/ai.js";
 import * as adminInvites from "../../functions/api/admin/invites.js";
 import * as adminUsers from "../../functions/api/admin/users.js";
 import { canEditProfile, checkRoute, devNoLogin, filterSyncChanges, mergeOwnProfileRow } from "../../server/permissions.js";
+import { prepareBooks, profileSettings } from "../../public/js/stats/profile_books.js";
 import { writeEntries } from "../../server/store.js";
 import { account, browser, ORIGIN, setup } from "./login_helpers.mjs";
 
 const ROUTES = {
-  "/api/books/import": booksImport, "/api/books/clear": booksClear, "/api/books": books, "/api/sync": sync, "/api/me": me,
+  "/api/books/import": booksImport, "/api/books/clear": booksClear, "/api/books": books,
+  "/api/books/exports": booksExports, "/api/books/updated": booksUpdated, "/api/engine_state": engineState, "/api/spotify/playlists": playlists,
+  "/api/sync": sync, "/api/me": me,
   "/api/ai": ai, "/api/admin/invites": adminInvites, "/api/admin/users": adminUsers,
 };
 
@@ -118,6 +125,51 @@ test("sync through the API: a member's change to someone else is not stored", as
   const entries = (await api(env, person1, "GET", "/api/sync?since=0")).json.entries;
   assert.equal(entries["p:person-1:goodreads_settings"], undefined);
   assert.deepEqual(JSON.parse(entries.lesestatistik_profiles.v).map((p) => p.name), ["person-1", "Person 2 K."]);
+});
+
+test("members see of the others only what these show, the admin and the owner everything", async () => {
+  const { env, person1, person2 } = await world();
+  const secret = { ...BOOK, id: "2", title: "Geheimes Buch", author: "Erika Muster" };
+  await api(env, person1, "POST", "/api/books/import", { profile: "person-1", file: "export.csv", csv: "Title", books: [BOOK, secret] });
+  const settings = { goal: 20, about: "Hallo", following: { "person-2": 1 }, formats: { 1: "audio", 2: "audio" },
+    search_recent: ["Suche"], rec_feedback: { "x|y": ["never"] }, spotify_links: { list1: "circe" },
+    spotify_best: { list1: { key: "circe", day: "2026-12-01", pct: 40 } },
+    hidden_books: { 2: { key: "geheimesbuch|muster", title: "Geheimes Buch", author: "Erika Muster", day: "2026-12-01" } },
+    app_books: { "geheimesbuch|muster": { title: "Geheimes Buch", author: "Erika Muster", shelf: "read" } } };
+  await writeEntries(env.DB, [
+    { key: "p:person-1:goodreads_settings", value: JSON.stringify(settings), t: 2 },
+    { key: "p:person-1:goodreads_csv", value: "Geheimes Buch", t: 2 },
+    { key: "lesestatistik_profiles", value: JSON.stringify([{ id: "person-1", name: "A", emails: ["a@example.org"] }, { id: "person-2", name: "B", emails: ["b@example.org"] }]), t: 2 },
+  ]);
+  const seen = (await api(env, person2, "GET", "/api/sync?since=0")).json.entries;
+  const text = JSON.stringify(seen);
+  for (const word of ["Geheimes", "geheimesbuch", "Suche", "never", "list1", "a@example.org"]) assert.ok(!text.includes(word), word);
+  assert.ok(text.includes("b@example.org"), "your own row stays whole");
+  const shown = JSON.parse(seen["p:person-1:goodreads_settings"].v);
+  assert.equal(shown.goal, 20);
+  assert.deepEqual(shown.formats, { 1: "audio" });
+  assert.deepEqual(shown.spotify_best, { 0: { key: "circe", day: "2026-12-01", pct: 40 } });
+  const all = (await api(env, person1, "GET", "/api/sync?since=0")).json.entries;
+  assert.deepEqual(JSON.parse(all["p:person-1:goodreads_settings"].v), settings);
+
+  const theirs = (await api(env, person2, "GET", "/api/books?profile=person-1")).json;
+  assert.ok(!JSON.stringify(theirs).includes("Geheimes"));
+  assert.equal(theirs.exportFile, undefined);
+  assert.equal((await api(env, person2, "GET", "/api/books/updated?profile=person-1")).json.updated, theirs.updated, "nothing new: no second download");
+  assert.equal((await api(env, person1, "GET", "/api/books?profile=person-1")).json.books.length, 2);
+  // a friend computes the same list as the owner
+  const listOf = (saved, answer) => prepareBooks({ exportBooks: answer.books, gdpr: null, settings: saved, live: null, widget: {}, today: "2026-12-31" }).books.map((b) => b.title);
+  const forFriend = profileSettings(seen, "person-1");
+  forFriend.hidden_books = { ...forFriend.hidden_books, gone: theirs.gone };
+  const own = (await api(env, person1, "GET", "/api/books?profile=person-1")).json;
+  assert.deepEqual(listOf(forFriend, theirs), ["Circe"]);
+  assert.deepEqual(listOf(profileSettings(all, "person-1"), own), ["Circe"]);
+
+  for (const path of ["/api/books/exports", "/api/engine_state", "/api/spotify/playlists"]) {
+    assert.equal((await api(env, person2, "GET", `${path}?profile=person-1`)).status, 403, path);
+    assert.equal((await api(env, person2, "GET", `${path}?profile=person-2`)).status, 200, path);
+    assert.equal((await api(env, person1, "GET", `${path}?profile=person-2`)).status, 200, path);
+  }
 });
 
 test("only the admin sees accounts and creates invites", async () => {

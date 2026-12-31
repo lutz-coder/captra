@@ -21,7 +21,6 @@ const FEWEST = 2;   // so few striking ones: the strongest month and the pages p
 const monthKey = (date) => date.slice(0, 7);
 const monthName = (key) => `${MONTHS_LONG[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
 const round1 = (x) => Math.round(x * 10) / 10;
-const booksWord = (n) => (n === 1 ? "Buch" : "Bücher");
 const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 
 // books: read books (already filtered), now: today's date "YYYY-MM-DD".

@@ -496,26 +496,3 @@ def factor(m, methods):
     if m["name"].startswith("Zufall"):
         return 1.0
     return m["liked"] / base if base else (float("inf") if m["liked"] else 0.0)
-
-
-def friends_list(inp, friends, count=15):
-    """What your friends rated with 4 or 5 stars and you do not know yet.
-
-        → [{title, author, sterne, wer}] (wer = profile name without id)
-    """
-    # by work, not by spelling: "Man's Search for Meaning" and "... trotzdem Ja zum Leben sagen" are one book
-    known_ids = {b.get("key") for b in inp["books"]} | {b.get("work") for b in inp["books"] if b.get("work")}
-    finds = {}
-    for f in friends or []:
-        name = str(f.get("profile", "")).rsplit("-", 1)[0].capitalize()
-        for b in f["books"]:
-            work = b.get("work") or b.get("key")
-            if b.get("stars") is None or b["stars"] < LIKED or b.get("key") in known_ids or work in known_ids:
-                continue
-            e = finds.setdefault(work, {"title": b["title"], "author": b.get("author", ""), "stars": 0, "who": [], "read_date": ""})
-            e["stars"] = max(e["stars"], b["stars"])
-            if name not in e["who"]:
-                e["who"].append(name)
-            e["read_date"] = max(e["read_date"], read_date(b))
-    items = sorted(finds.values(), key=lambda e: (-len(e["who"]), -e["stars"], e["read_date"] and -int(e["read_date"][:4]) or 0))
-    return [{k: e[k] for k in ("title", "author", "stars", "who")} for e in items[:count]]

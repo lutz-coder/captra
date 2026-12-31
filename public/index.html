@@ -250,11 +250,8 @@
           <h2 class="section-title">Highlights</h2>
           <div id="ov-highlights-list" class="hl-list"></div>
           <details class="explain"><summary>Wie wird das berechnet?</summary>
-            <ul>
-              <li>Dieser Monat: Ø Bücher pro abgeschlossenem Monat, anteilig bis heute, gegen diesen Monat. Unter 1 Buch Abstand = im Schnitt.</li>
-              <li>Danach die zwei auffälligsten von zwölf Vergleichen: Vorjahr, stärkster Monat, Seiten, Sterne, Genres, Hören, Tempo, Wochentag, Autor:in, dickstes und ältestes Buch, Monate ohne Pause.</li>
-              <li>Auffällig = weit weg von dem, was bei dir üblich ist. Deshalb sieht jedes Profil andere Highlights.</li>
-            </ul>
+            <p>Dieser Monat = deine Bücher − Ø pro Monat × bisheriger Teil des Monats</p>
+            <p>Danach, was am weitesten von deinem Üblichen abweicht (Seiten, Sterne, Genres, Tempo …).</p>
           </details>
         </div>
 
@@ -280,7 +277,7 @@
             <p id="reread-done-note" class="note"></p>
             <ul id="reread-list" class="reread-list"></ul>
           </details>
-          <!-- the calculation behind the forecast (at the very bottom), with your numbers (js/ui/pages/overview.js) -->
+          <!-- the calculation behind the forecast (at the very bottom), with your numbers (js/ui/pages/explain.js) -->
           <details id="goal-explain" class="explain"><summary>Wie wird das berechnet?</summary>
             <div id="goal-explain-body" class="explain-body"></div>
           </details>
@@ -459,7 +456,7 @@
         <div id="daily-card" class="card needs-data" data-views="tempo">
           <h2>Seiten pro Tag</h2>
           <details class="explain"><summary>Wie wird das berechnet?</summary>
-            <p>Seiten gleichmäßig verteilt vom Regal-Datum bis zum Beenden (höchstens 90 Tage). Parallele Bücher addieren sich.</p>
+            <p>Seiten ÷ Tage vom Start bis zum Ende (höchstens 90), parallele Bücher zusammen</p>
           </details>
           <div class="chart-box"><canvas id="chart-daily"></canvas></div>
           <p id="daily-facts" class="summary"></p>
@@ -519,11 +516,8 @@
           <h2 class="section-title">Highlights</h2>
           <div id="tl-highlights-list" class="hl-list"></div>
           <details class="explain"><summary>Wie wird das berechnet?</summary>
-            <ul>
-              <li>Dieser Monat: Ø Bücher pro abgeschlossenem Monat, anteilig bis heute, gegen diesen Monat. Unter 1 Buch Abstand = im Schnitt.</li>
-              <li>Danach die fünf auffälligsten von zwölf Vergleichen: Vorjahr, stärkster Monat, Seiten, Sterne, Genres, Hören, Tempo, Wochentag, Autor:in, dickstes und ältestes Buch, Monate ohne Pause.</li>
-              <li>Auffällig = weit weg von dem, was bei dir üblich ist. Deshalb sieht jedes Profil andere Highlights.</li>
-            </ul>
+            <p>Dieser Monat = deine Bücher − Ø pro Monat × bisheriger Teil des Monats</p>
+            <p>Danach, was am weitesten von deinem Üblichen abweicht (Seiten, Sterne, Genres, Tempo …).</p>
           </details>
         </div>
         <p id="timeline-note" class="note needs-data"></p>
@@ -681,27 +675,9 @@
         <div class="card recs-about" data-views="main">
           <h2>Über die Vorschläge</h2>
           <p id="recs-source" class="note recs-source"></p>
-          <!-- how the suggestions are computed, with your numbers from the engine (pages/recs.js drawFormulas) -->
+          <!-- with your numbers from the engine (pages/explain.js explainSuggestions) -->
           <details class="explain recs-formulas"><summary>Wie wird das berechnet?</summary>
-            <div class="explain-body">
-              <p><strong>Kandidaten:</strong> alle Bücher, die du noch nicht kennst: Bücher-Vorrat, Bücher deiner Freund:innen, die nächsten Bände deiner Reihen. Gleiche Bücher in anderer Sprache oder Schreibweise zählen als ein Werk.</p>
-              <p><strong>Jeder Weg wählt seine Bücher nach einer eigenen Regel:</strong></p>
-              <ul>
-                <li>Reihe weiterlesen: der nächste Band, wenn die Bände davor im Schnitt mindestens 3,5 ★ hatten, der letzte mehr als 2 ★ und du ihn im letzten Jahr gelesen hast.</li>
-                <li>Freund:innen lieben: beste Sterne einer Freund:in + 0,3 × Zahl der Freund:innen mit 4 oder 5 ★.</li>
-                <li>Mehr von Autor:innen, die du magst: dein Ø bei der Autor:in, ab 3,75 ★, ohne Folgebände.</li>
-                <li>Leser:innen mochten auch: wie oft die Leser:innen deiner Bücher mit 4 oder 5 ★ dieses Buch ebenfalls mit 4 oder 5 ★ bewertet haben (goodbooks-10k, 6 Millionen Goodreads-Bewertungen bis 2017), deine 5-★-Bücher zählen doppelt.</li>
-                <li>Passt zu dir: Nähe zu deinen Lieblingsbüchern (ab 4 ★) in der Buch-DNA, mit Inhaltsangabe auch nach Inhalt.</li>
-                <li>Passt zu deiner Phase gerade: kleinster Abstand in der Buch-DNA zu einem deiner letzten 3 Bücher.</li>
-                <li>Neu erschienen: aus den letzten 2 Jahren, 50 % Bekanntheit + 50 % Nähe zu deinen Lieblingsbüchern, +0,3 für gerade viel Gelesenes.</li>
-                <li>Klassiker für dich: 60 % Bekanntheit + 40 % Nähe zu deinen Lieblingsbüchern.</li>
-              </ul>
-              <p><strong>Sterne-Schätzung</strong> (Sortierung in jedem Weg) = Online-Bewertung + deine Ø Abweichung davon. Die Abweichung kommt aus deinen letzten 100 Büchern mit Online-Bewertung, neuere zählen bis zu 3× so viel. Ohne Online-Bewertung: dein Ø der letzten 50 Bücher.</p>
-              <p><strong>Knöpfe:</strong> −0,5 ★ für Bücher nah an „Nicht für mich“, +0,2 ★ für Bücher nah an „Will ich lesen“.</p>
-              <p><strong>Reihenfolge der Wege:</strong> Zeitreise-Test. Das Rechenwerk tut so, als wäre heute ein früherer Monat, und zählt, wie viele Vorschläge jedes Wegs du danach gelesen und mit mindestens 4 ★ bewertet hast. Faktor = Treffer des Wegs ÷ Treffer zufälliger Bücher. Der Test läuft ab 80 gelesenen Büchern mit Lesedatum und Buch-DNA. Es zählt deine eigene Messung (mit 90-%-Spanne); ohne eigenen Test gilt der Wert der anderen Profile.</p>
-              <p><strong>Will ich lesen:</strong> nach der Sterne-Schätzung sortiert, in Gruppen nach dem ersten passenden Grund (Reihe, Freund:innen, Autor:in, neu, Klassiker, Passt zu dir, sonst Weitere). „Lies lieber nicht mehr“: Schätzung mindestens 0,4 ★ unter deinem Ø.</p>
-              <div id="recs-formulas"></div>
-            </div>
+            <div id="recs-formulas" class="explain-body"></div>
           </details>
         </div>
         </div>

@@ -12,12 +12,13 @@
 import { cleanEmail, cleanName, initial, lostOwnRow, makeId, profileForEmail, profileLine, sortProfiles } from "../data/profiles.js";
 import { today } from "../data/dates.js";
 import { userId } from "../stats/live_shelf.js";
+import { PUBLIC_ENTRIES, publicSettingsText } from "../stats/public_settings.js";
 import { applyReadOnly, canEdit, goToLogin, knownMe, mayOpen, setMe, showRole, whoAmI } from "./access.js";
 import * as bookData from "./book_data.js";
 import { el, esc, on, setHtml, setText } from "./dom.js";
 import * as log from "./log.js";
 import { cropPhoto } from "./photo_crop.js";
-import { CURRENT_KEY, PROFILES_KEY, PROFILE_KEYS, currentProfile, loadGlobal, removeFor, removeGlobal, saveGlobal, saveLocal, useProfile } from "./storage.js";
+import { CURRENT_KEY, PROFILES_KEY, PROFILE_KEYS, SETTINGS_KEY, currentProfile, loadGlobal, removeFor, removeGlobal, saveGlobal, saveLocal, useProfile } from "./storage.js";
 import * as deviceDb from "./device_db.js";
 import { loadSettings, saveSettings, settings } from "./state.js";
 import { t } from "../i18n.js";
@@ -56,7 +57,6 @@ function saveProfiles(rows) {
 }
 
 export const current = () => allProfiles().find((p) => p.id === currentProfile()) || null;
-export const loginEmail = () => login;
 
 // Remembers e.g. the book count of the current profile (for the choice)
 export function updateCurrent(fields) {
@@ -108,9 +108,25 @@ export async function checkLogin() {
   return whoAmI();
 }
 
+// Before 4.31 every device stored the full settings of all profiles: members keep only what the others show
+// (the same rules as on the server, stats/public_settings.js)
+function tidyOthers() {
+  const { role } = whoAmI();
+  if (!role || role === "admin") return;
+  for (const key of storedKeys()) {
+    const [, id, name] = /^(?:lesestatistik_cache_syncbase:)?p:([a-z0-9-]{1,60}):(.+)$/.exec(key) || [];
+    if (!id || canEdit(id)) continue;
+    try {
+      if (!key.startsWith("p:") || !PUBLIC_ENTRIES.includes(name)) localStorage.removeItem(key);
+      else if (name === SETTINGS_KEY) localStorage.setItem(key, publicSettingsText(localStorage.getItem(key)));
+    } catch { /* no storage */ }
+  }
+}
+
 export async function boot() {
   await checkLogin();
   showRole();
+  tidyOthers();
   const me = whoAmI();
   let rows = allProfiles();
   const lost = lostOwnRow(rows, me, storedKeys(), today());

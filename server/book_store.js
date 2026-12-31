@@ -1,7 +1,7 @@
 // A look at the stored book data (Einstellungen → Gespeicherte Buchdaten).
 // Read only. Only the tables with data about books, not your book list, exports or settings.
 
-// Table → columns shown (in this order), and a short description
+// Table → columns shown (in this order), a short description, admin: only for the admin (says who reads what)
 export const STORE_TABLES = {
   book_dna: { columns: ["key", "dna", "checked"], about: "Buch-DNA: Achsen und Schlagwörter von der KI" },
   rec_pool: { columns: ["key", "title", "author", "year", "pages", "langs", "source", "added"], about: "Bücherpool für die Vorschläge" },
@@ -13,15 +13,15 @@ export const STORE_TABLES = {
   book_lookup: { columns: ["key", "pages", "author", "year", "checked"], about: "Seitenzahl, Autor:in und Jahr für Bücher ohne Export (ab 3.10)" },
   book_facts: { columns: ["key", "original", "year", "born", "series", "n", "checked"], about: "Originaltitel, Erstveröffentlichung, Geburtsjahr der Autor:in, Reihe und Band, von der KI nachgefragt (ab 3.12.4)" },
   covers: { columns: ["id", "url", "checked"], about: "Gefundene Cover" },
-  widget_books: { columns: ["profile", "kind", "review_id", "data", "updated"], about: "Bücher aus den Goodreads-Widgets, pro Person (ab 4.10)" },
+  widget_books: { columns: ["profile", "kind", "review_id", "data", "updated"], about: "Bücher aus den Goodreads-Widgets, pro Person (ab 4.10)", admin: true },
 };
 
 export const PAGE_SIZE = 50;
 
 // Reads one page of a table. Table and column names come only from STORE_TABLES (never from the request).
-export async function readStore(db, { table, q = "", offset = 0 }) {
+export async function readStore(db, { table, q = "", offset = 0, admin = false }) {
   const info = STORE_TABLES[table];
-  if (!info) return null;
+  if (!info || (info.admin && !admin)) return null;
   const keyColumn = info.columns[0];
   const search = String(q).trim().toLowerCase().slice(0, 100);
   const where = search ? `WHERE ${keyColumn} LIKE ?` : "";
@@ -34,9 +34,10 @@ export async function readStore(db, { table, q = "", offset = 0 }) {
 }
 
 // Number of entries per table for the overview
-export async function storeCounts(db) {
+export async function storeCounts(db, admin = false) {
   const tables = {};
   for (const [name, info] of Object.entries(STORE_TABLES)) {
+    if (info.admin && !admin) continue;
     let n = 0;
     try {
       const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).first();

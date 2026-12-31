@@ -2,7 +2,7 @@
 // endpoints), so hiding a button in the app is never the only protection.
 //
 //   admin   reads and changes everything, invites people (Settings → Access)
-//   member  reads every profile, changes only their own (user.profile)
+//   member  reads their own profile and what the others show (server/public_view.js), changes only their own (user.profile)
 //   demo    works in a separate database (DEMO_DB, reset every night) and changes only the demo profile there.
 //           No AI and no engine runs from the demo: those cost money or quota.
 

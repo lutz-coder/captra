@@ -13,11 +13,8 @@
 .wrap-num small { color: var(--muted); font-size: .8rem; }
 .wrap-hls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
 .wrap-hl { background: var(--surface-2); border: 0; border-radius: 18px; padding: .8rem 1rem; display: flex; flex-direction: column; }
-.wrap-hl h4, .wrap-favs h4 { margin: 0 0 .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.wrap-hl h4 { margin: 0 0 .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
 .wrap-hl span { color: var(--muted); font-size: .85rem; }
-.wrap-favs { margin-top: 1.25rem; }
-.wrap-favs ul { margin: .4rem 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .75rem; }
-.wrap-favs .more { color: var(--muted); font-size: .85rem; margin: .5rem 0 0; }
 .wrap-extras { margin: 1.25rem 0 0; color: var(--muted); font-size: .9rem; }
 
 /* KI-Feedback */
@@ -65,16 +62,6 @@
   .recap-share { flex-direction: column; align-items: stretch; }
   .wrap-head h2 { font-size: 2rem; }
 }
-
-.recap-reviews q { quotes: "„" "“"; font-style: italic; color: var(--text); }
-.recap-reviews { margin-top: 1.75rem; }
-.recap-reviews h4 { margin: 0 0 .5rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
-.recap-reviews ul { list-style: none; margin: 0; padding: 0; }
-.recap-reviews li { display: flex; gap: .9rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
-.recap-reviews li > div { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
-.recap-reviews strong { font-size: .9rem; font-weight: 500; }
-.recap-reviews span { color: var(--muted); font-size: .8rem; }
-.recap-reviews q { font-size: .9rem; margin-top: .2rem; white-space: pre-line; line-height: 1.45; }
 
 /* shorter Rückblick, the rest expandable */
 .recap-fold { border-top: 1px solid var(--line); padding: .8rem 0 .2rem; }

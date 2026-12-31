@@ -21,13 +21,11 @@ from scipy.stats import spearmanr
 from sklearn.base import clone
 from sklearn.model_selection import TimeSeriesSplit
 
-from features import read_date
 from models import MODELS, clamp, learn
 
 LIKED = 4         # from this many stars on you liked a book
 TIERS = 5
 SECTIONS = 6       # time slices: the first one is only for learning
-RECENT = 50          # "average of your last 50 books"
 
 # feature groups (column prefix → name) for the "without …" test
 GROUPS = {
@@ -79,23 +77,6 @@ def metrics(estimation, stars):
         "bottom": st[0]["share"] if st else None,     # … in the worst
         "tiers": st,
     }
-
-
-def ratings_over_time(books):
-    """Your average stars per year (by date read) → [{jahr, buecher, schnitt}]"""
-    years = {}
-    for b in books:
-        d = read_date(b)
-        if len(d) >= 4:
-            years.setdefault(d[:4], []).append(b["stars"])
-    return [{"year": j, "books": len(s), "mean_value": float(np.mean(s))} for j, s in sorted(years.items())]
-
-
-def rolling_mean(y, index):
-    """Estimate = average of your last LAST books before (and for comparison: average of all books before)."""
-    last = np.array([y[max(0, i - RECENT):i].mean() for i in index])
-    all_items = np.array([y[:i].mean() for i in index])
-    return last, all_items
 
 
 def comparison(X, y, real):
@@ -211,11 +192,6 @@ def analyze(X, y, books, model_name, params, rows=None):
     # every single feature on its own
     result["single"] = single_features(X, y)
 
-    # 3. how you rate over time
-    last, all_items = rolling_mean(y, index)
-    result["schnitt_alle"] = {"mae": float(np.abs(all_items - real).mean())}
-    result["schnitt_letzte"] = {"mae": float(np.abs(last - real).mean()), "count": RECENT}
-    result["years"] = ratings_over_time(books)
     result["gefallen_gesamt"] = float((real >= LIKED).mean())
     result["classes"] = class_test(X, y, index, estimation)
     return result

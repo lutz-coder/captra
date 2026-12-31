@@ -7,6 +7,7 @@ import numpy as np
 
 import days_off
 import weather
+from check_report import weather_table
 
 HOME = {"city": "Leipzig", "country": "DE", "region": "SN", "lat": 51.3, "lon": 12.4, "asn": 3320}
 MALTA = {"city": "Valletta", "country": "MT", "region": "", "lat": 35.9, "lon": 14.5, "asn": 1}
@@ -40,9 +41,9 @@ class DaysOff(unittest.TestCase):
         self.assertAlmostEqual(r["weekend"]["pages"], 10, delta=2)
         self.assertTrue(r["holiday"]["real"])
         self.assertIsNone(r["vacation"])
-        text = "\n".join(days_off.report(r, weather._line))
-        self.assertIn("DE-SN", text)
-        self.assertIn("Urlaub (ab 3 Reisetagen am Stück, gegen die Tage zuhause davor und danach): zu wenige Tage", text)
+        text = "\n".join(weather_table([{"profile": "person-1", "weather": {"days_off": r}}]))
+        self.assertIn("**echt**", text)
+        self.assertNotIn("| Urlaub |", text, "too few days: no row")
 
     def test_vacation_is_compared_with_the_days_around_it(self):
         # a whole month away: against its own month it would show nothing

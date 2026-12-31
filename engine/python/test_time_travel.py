@@ -50,10 +50,8 @@ class TimeTravelTest(unittest.TestCase):
         inp["books"] = inp["books"][:30] + [dict(b, date_read="") for b in inp["books"][30:60]]
         z = time_travel(inp, {}, None)
         self.assertEqual(z["skipped"], {"read": 60, "dated": 30, "with_dna": 30, "needed": 80})
-        from compute import time_travel_report
-        text = "\n".join(time_travel_report(z))
-        self.assertIn("noch nicht möglich", text)
-        self.assertIn("da sind 30", text)
+        from check_report import time_travel_table
+        self.assertIn("noch nicht möglich (gelesen mit Datum und DNA / nötig): person 30/80", "\n".join(time_travel_table([{"profile": "person-1", "time_travel": z}])))
 
     def test_content_compared_with_chance_among_books_with_fingerprint(self):
         # random fingerprints know nothing: a fair factor stays near 1, the whole-shelf chance would make it look great
@@ -64,8 +62,6 @@ class TimeTravelTest(unittest.TestCase):
         self.assertGreater(m["chance"], rng["liked"] * 1.5)
         self.assertLess(factor(m, z["methods"]), m["liked"] / rng["liked"])
         self.assertNotIn("chance", next(m for m in z["methods"] if m["name"].startswith("Buch-DNA")))
-        from compute import time_travel_report
-        self.assertIn("¹ verglichen mit dem Zufall", "\n".join(time_travel_report(z)))
 
     def test_factor(self):
         methods = [{"name": "Zufall (zum Vergleich)", "liked": 0.02}, {"name": "A", "liked": 0.1},

@@ -81,23 +81,3 @@ export function profileForEmail(profiles, email) {
   if (!clean) return null;
   return profiles.find((p) => emailsOf(p).includes(clean)) || null;
 }
-
-// Assign an address to a profile (and take it away from all others). Returns the new list.
-export function assignEmail(profiles, profileId, email) {
-  const clean = cleanEmail(email);
-  return profiles.map((p) => {
-    const emails = emailsOf(p).filter((e) => e !== clean);
-    if (p.id === profileId && clean) emails.push(clean);
-    const { email: _old, ...rest } = p;
-    return { ...rest, emails };
-  });
-}
-
-export function removeEmail(profiles, profileId, email) {
-  const clean = cleanEmail(email);
-  return profiles.map((p) => {
-    if (p.id !== profileId) return p;
-    const { email: _old, ...rest } = p;
-    return { ...rest, emails: emailsOf(p).filter((e) => e !== clean) };
-  });
-}

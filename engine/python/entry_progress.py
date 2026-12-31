@@ -127,21 +127,3 @@ def entry_progress(checkpoints, samples, groups, today):
     shown = [r for r in rows if r["sigma"] is None or r["factor"] == 1 or r["sigma"] == best["sigma"]]
     return {"sigma": best["sigma"], "factor": best["factor"], "pairs": n, "books": books,
             "rows": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()} for r in shown]}
-
-
-def report(e):
-    """Lines for the Discord report"""
-    if not e:
-        return []
-    if e.get("note"):
-        return [f"**Eingetragener Lesestand:** {e['note']}", ""]
-    pct = lambda v: f"{round(v * 100):+d} %".replace("+0 %", "0 %")   # noqa: E731
-    rows = ["#### Gerade lese ich: Was dein eingetragener Lesestand sagt", "",
-            f"Test an {e['pairs']} Paaren aus {e['books']} Büchern: aus einem Eintrag den nächsten (oder den Fertig-Tag) vorhergesagt. "
-            f"Gewählt: Breite {_comma(e['sigma'])}, Tempo nach dem Eintrag ×{_comma(e.get('factor') or 1)}.", "",
-            "| Rechnung | Ø daneben (Anteil des Buchs) | Tendenz (+ = Prognose zu weit) |", "|---|---|---|"]
-    for r in e["rows"]:
-        chosen = " ← gewählt" if r["sigma"] == e["sigma"] and r.get("factor") == e.get("factor") else ""
-        rows.append(f"| {r['name']}{chosen} | {round(r['error'] * 100)} % | {pct(r['bias'])} |")
-    rows.append("")
-    return rows

@@ -27,7 +27,7 @@ Actions are free (2,000 minutes a month for private repositories).
 4. **Prepare** (`node engine/compute.mjs`): per profile, the books exactly as the app sees them, plus book DNA,
    Hardcover data, reviews and candidates (`engine/python_input.mjs`). Data the app used to look up itself (pool,
    series, volumes, review notes) goes to `engine_state` and `engine_data`. `compute.mjs` runs the steps;
-   `profile_books.mjs` prepares a profile's books, `check_report.mjs` writes the check report. The stock also gets
+   `profile_books.mjs` prepares a profile's books, `check_report.mjs` writes the first part of the check report. The stock also gets
    the goodbooks-10k neighbours of liked books (`server/goodbooks.js`, 40 + 20 most rated per night), once the table
    `goodbooks` is loaded (workflow "goodbooks", once by hand, `engine/python/goodbooks.py`).
 5. **Compute** (`engine/python/compute.py`, scikit-learn): per profile
@@ -55,6 +55,27 @@ before the app uses it:
 | `weather.py` | weather, daylight, travel days and home network against pages per day, each day against its own month (places from `day_places`, weather from Open-Meteo, table `weather_months`) |
 | `people.py` | "Leute wie du": ratings of similar readers on Hardcover, held in memory only (`ENGINE_PEOPLE=1`) |
 
+### The check report
+
+Written every night in German, the same tables in the same order, one row or column per profile. `overview.mjs` puts
+the short part on top (`## Kurz`, `## Fehler`, `## Zahlen`) and compares with the last report: every step writes its
+numbers as JSON lines to `<report>.facts`, last night's are kept in D1 (`engine_gate`, key `facts`). The suggestions
+are written out for the admin's profile only. What the tables mean:
+
+| Table | How to read it |
+|---|---|
+| Lesetyp | average of every axis (1–5) per profile, to set the scale of the radar (`LOW`, `HIGH` in `profile_page.js`) |
+| Wege | books per lane · factor against chance; `*` = value of the other profiles |
+| Sterne-Schätzung | chosen model, its order (Spearman, 1 = perfect) and mean error on the newest 20 % of the books |
+| Reihenfolge ohne eine Merkmalsgruppe | change of the order without the group; minus = the group helps |
+| Treffer oder Reinfall | AUC for "at least 4.5 ★" and "at most 3 ★"; 0.5 = chance |
+| Zeitreise | liked books found by each method against chance, with the 90 % range |
+| Gemessene Gewichte | hits with the new weights : with today's; only used when clearly better |
+| Tempo, Jahresprognose | the 80 % range should be right in 80 % of the tests; smaller score = better |
+| Eingetragener Lesestand | how well the pace after an entry predicts the end of the book |
+| Muster | next book like the last three: above 0 = momentum, below 0 = change; `!` = clear |
+| Wetter und freie Tage | change in pages per day with the 90 % range; an effect is real only with the 99 % range and 30 days on each side |
+
 **Privacy of the logs:** the Actions log only gets short, anonymous lines (`engine/report.mjs`,
 `engine/python/report.py`). Titles, profiles and suggestions only go into the report file, which is sent to Discord.
 
@@ -62,8 +83,8 @@ before the app uses it:
 
 | What | When |
 |---|---|
-| nightly run | 1:17 UTC |
-| safety net | 4:07 UTC, computes only if no run succeeded in the last 6 hours (`ENGINE_ONLY_IF_NEEDED`) |
+| nightly run | 1:17 UTC; every scheduled run is skipped when one succeeded since midnight UTC (`engine/gate.mjs`) |
+| safety net | 4:07 UTC, in case GitHub skips the nightly run |
 | wake-up worker (`wakeup/`, Cloudflare cron) | 2:37 UTC, starts the engine if GitHub skipped the schedule |
 | after every successful deploy (push to `main`) | right away, but only when the push changed the engine's code or the last run is more than 3 hours old (`engine/gate.mjs`) |
 | "Jetzt neu berechnen" in the app | on request (`/api/engine`, needs the GitHub secret `ENGINE_TOKEN`) |

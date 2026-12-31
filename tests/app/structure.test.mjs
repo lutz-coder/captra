@@ -9,9 +9,9 @@ import { makeBook, READ, READING, TO_READ, withoutEdition, DNF } from "../../pub
 import { highlights } from "../../public/js/stats/highlights.js";
 import { GENRES, candidateKey } from "../../public/js/stats/recommend.js";
 import { firstYear, setSeriesLookup } from "../../public/js/stats/series.js";
-import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
-import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
-import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+import { moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
 import { appId, appKey, applyAppBooks, forGoodreads, goodreadsCsv, setAppBook } from "../../public/js/stats/app_books.js";
 import { readYears } from "../../public/js/stats/common.js";
 

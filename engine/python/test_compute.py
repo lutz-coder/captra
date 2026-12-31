@@ -9,7 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from features import author_mean, table  # noqa: E402
-from compute import friends_of, report, compute_profile, percent, suggestions  # noqa: E402
+from check_report import errors, report  # noqa: E402
+from compute import compute_profile, friends_of  # noqa: E402
 
 AXES = ["weight", "tempo", "focus", "style", "mood", "humor", "fantasy", "language"]
 
@@ -138,16 +139,6 @@ class Since3215(unittest.TestCase):
         self.assertIn("Kandidat 3", shelf.series_names_titles)
 
 
-class Since3214(unittest.TestCase):
-    def test_spotify_report_counts_saved_list(self):
-        from compute import spotify_report
-        e = {"spotify": True, "lanes": {"lanes": [{"books": [{"spotify": {"match_kind": "album"}}, {"spotify": {}}]}],
-                                         "stack": {"all_items": [{"spotify": {"match_kind": "album"}}, {"spotify": {}}, {"spotify": {}}]}}}
-        row = spotify_report(e)[1]
-        self.assertIn("1 von 2 geprüften Büchern aus den Wegen", row)
-        self.assertIn("von deiner Merkliste 1 von 3", row)
-
-
 class Since4135(unittest.TestCase):
     def test_spotify_audiobooks_only_estimated(self):
         from lanes import lanes
@@ -161,12 +152,13 @@ class Since4135(unittest.TestCase):
 
     def test_next_volumes_in_the_report(self):
         # what became of the next volumes of your series (engine/next_volumes.mjs), with the reason
-        from lanes import lanes, report
+        from check_report import full_lanes
+        from lanes import lanes
         e = inp(120)
         e["next_volumes_dropped"] = [{"title": "Band 3", "why": "gleiche Buch-DNA wie ein Buch von dir"}]
         w = lanes(e)
         self.assertEqual(w["next_volumes"][0], {"title": "Band 3", "why": "gleiche Buch-DNA wie ein Buch von dir"})
-        self.assertIn("Band 3 (gleiche Buch-DNA wie ein Buch von dir)", "\n".join(report(w)))
+        self.assertIn("Band 3 (gleiche Buch-DNA wie ein Buch von dir)", "\n".join(full_lanes({"profile": "person-1", "lanes": w})))
 
     def test_estimate_numbers_for_the_app(self):
         # "Wie wird das berechnet?" on Vorschläge shows your deviation and average (stats/rec_formulas.js)
@@ -211,12 +203,6 @@ class Since3212(unittest.TestCase):
         finally:
             content.d1 = old
 
-    def test_report_counts_missing_descriptions(self):
-        from compute import content_report
-        row = content_report({"mit": 3, "pending": 0, "without": 40, "error": ""})[0]
-        self.assertNotIn("kommen beim nächsten Lauf", row)
-        self.assertIn("40 haben noch keine Beschreibung", row)
-
 
 class Since3211(unittest.TestCase):
     """Series names are not books, next volume only when fresh, read date without 'added on'"""
@@ -257,11 +243,9 @@ class Tests(unittest.TestCase):
 
     def test_model_beats_the_mean_when_there_is_signal(self):
         e = compute_profile(inp())
-        maes = {t["name"]: t["mae"] for t in e["tests"]}
+        maes = {t["name"]: t["mae"] for t in e["analysis"]["all_items"]}
         self.assertLess(maes[e["model"]], maes["Durchschnitt (zum Vergleich)"])
-        # candidates with lots of humour and the fantastic first
-        self.assertGreaterEqual(e["picks"][0]["fit"], e["picks"][-1]["fit"])
-        self.assertIn("Python", report([e]))
+        self.assertIn(f"| test | {e['model']} |", report([e]))
         # chosen by how well it sorts (the estimate sorts suggestions): the best order of the real models
         self.assertEqual(e["chosen_by"], "order")
         real = [z for z in e["analysis"]["all_items"] if not z["name"].startswith("Durchschnitt") and "ohne" not in z["name"]]
@@ -275,7 +259,7 @@ class Tests(unittest.TestCase):
         self.assertGreater(a["model"]["rank"], 0.3)
         self.assertTrue(any(o["without"] == "Buch-DNA-Achsen" and o["rank"] < a["model"]["rank"] for o in a["without"]),
                         "ohne die Achsen (da steckt das Signal) wird es schlechter")
-        self.assertIn("Fünf Stufen", report([compute_profile(inp(200))]))
+        self.assertIn("Stufe 5", report([compute_profile(inp(200))]))
 
     def test_hit_or_miss_measured_when_there_is_signal(self):
         result = compute_profile(inp(200))
@@ -286,21 +270,11 @@ class Tests(unittest.TestCase):
                 learned = next(m for m in c["models"] if m["name"].startswith("eigens"))
                 self.assertGreater(learned["auc"], 0.6)
         self.assertIn("Treffer oder Reinfall", report([result]))
+        self.assertEqual(errors(result), [])
 
     def test_no_signal_no_false_tiers(self):
         a = compute_profile(inp(200, signal=False))["analysis"]
         self.assertLess(abs(a["model"]["rank"]), 0.25)
-
-    def test_suggestions_one_author_and_series(self):
-        candidates = [{"key": "a", "title": "A", "author": "X", "series_ok": True, "saved": False},
-                      {"key": "b", "title": "B", "author": "x", "series_ok": True, "saved": False},
-                      {"key": "c", "title": "C", "author": "Y", "series_ok": False, "saved": False},
-                      {"key": "d", "title": "D", "author": "Z", "series_ok": True, "saved": False}]
-        import numpy as np
-        picks = suggestions(candidates, np.array([4.5, 4.4, 4.9, 3.0]))
-        self.assertEqual([p["key"] for p in picks], ["a", "d"])
-        self.assertEqual(percent(5), 100)
-        self.assertEqual(percent(1), 0)
 
     def test_online_plus_deviation_learns_own_taste(self):
         import numpy as np
@@ -330,13 +304,6 @@ class Tests(unittest.TestCase):
         content["new"] = [0.9, 0.1]
         self.assertGreater(candidate({"key": "new"}), 0)
         self.assertTrue(candidate({"key": "unbekannt"}) != candidate({"key": "unbekannt"}))   # NaN
-
-    def test_content_report_shows_error(self):
-        from compute import content_report, people_report
-        self.assertIn("12 kommen", content_report({"mit": 3, "pending": 12, "error": ""})[0])
-        self.assertIn("Problem:** kaputt", content_report({"mit": 0, "pending": 12, "error": "kaputt"})[0])
-        self.assertEqual(content_report(None), [])
-        self.assertIn("nicht möglich", people_report({"error": "verboten", "abgerufen": 0}, None, None)[0])
 
     def test_people_like_you_finds_similar_readers_from_the_past(self):
         from people import similar_readers
@@ -423,8 +390,8 @@ class Tests(unittest.TestCase):
         names = {m["name"]: m for m in z["methods"]}
         self.assertNotIn("Inhalt ähnlich zu deinen Lieblingen", names)   # no fingerprints
         self.assertGreater(names["Buch-DNA nah an deinen Lieblingen"]["read_at"], names["Zufall (zum Vergleich)"]["read_at"] + 0.1)
-        from compute import time_travel_report
-        self.assertIn("| Zufall (zum Vergleich) |", "\n".join(time_travel_report(z)))
+        from check_report import time_travel_table
+        self.assertIn("| Zufall (zum Vergleich) |", "\n".join(time_travel_table([{"profile": "person-1", "time_travel": z}])))
         self.assertIn("skipped", time_travel({"books": books[:10], "candidates": candidates}, {}, None))
 
     def test_spotify_finds_the_right_book(self):
@@ -509,7 +476,7 @@ class Tests(unittest.TestCase):
 
     def test_friends_and_author_lanes(self):
         import numpy as np
-        from time_travel import _sequel, friend_profiles, friends_list
+        from time_travel import _sequel, friend_profiles
         self.assertTrue(_sequel("Die zwei Türme (Der Herr der Ringe, #2)"))
         self.assertFalse(_sequel("Die Gefährten (Der Herr der Ringe, #1)"))
         self.assertTrue(_sequel("Harry Potter Band 3"))
@@ -521,9 +488,6 @@ class Tests(unittest.TestCase):
         self.assertEqual(p[0], 5)
         self.assertTrue(np.isnan(p[1]))   # read only after the cut-off date
         self.assertTrue(np.isnan(p[2]))   # was not liked
-        items = friends_list({"books": [{"key": "a"}]}, friends)
-        self.assertEqual([f["title"] for f in items], ["B"])
-        self.assertEqual(items[0]["who"], ["Person-1"])
 
     def test_lanes_3_18(self):
         """Lanes: works in another language drop out, reasons from YOUR books, buttons count, continue a series."""
@@ -571,8 +535,8 @@ class Tests(unittest.TestCase):
         self.assertEqual(all_items["f1"][1]["reason"], "Person-2: 5 ★")
         self.assertTrue(any(lane["id"] == "klassiker" for lane in w["lanes"]))
         self.assertEqual(len(all_items), sum(len(lane["books"]) for lane in w["lanes"]), "jedes Buch nur in einem Weg")
-        from lanes import report as lanes_report
-        self.assertIn("Reihe weiterlesen", "\n".join(lanes_report(w)))
+        from check_report import lanes_table
+        self.assertIn("Reihe weiterlesen", "\n".join(lanes_table([{"profile": "person-1", "lanes": w}])))
 
     def test_clean_titles_3_18_1(self):
         from lanes import clean_title
@@ -623,7 +587,8 @@ class YearForecast(unittest.TestCase):
         names = [r["name"] for r in f["calibration"]]
         self.assertIn(f["method"], names)
         self.assertTrue(any(n.startswith("Bisher in der App") for n in names))
-        self.assertTrue(any("Kalibrierung" in line for line in forecast.report(f)))
+        from check_report import year_table
+        self.assertIn("| person | ", "\n".join(year_table([{"profile": "person-1", "forecast": f}])))
 
     def test_too_little(self):
         import forecast
@@ -664,7 +629,7 @@ class Since411(unittest.TestCase):
         single = single_features(X, y)
         self.assertEqual(single["plus"][0][0], "thema_kolonialismus")
         self.assertIn("thema_liebe", [c for c, _, _ in single["minus"]])
-        text = "\n".join(__import__("compute").single_report(single))
+        text = "\n".join(__import__("check_report").features_table([{"profile": "person-1", "analysis": {"single": single}}]))
         self.assertIn("Thema: kolonialismus", text)
 
 
@@ -703,7 +668,7 @@ class ReadingPace(unittest.TestCase):
         return out, day.isoformat()
 
     def test_range_and_calibration(self):
-        from reading_pace import reading_pace, report as reading_report
+        from reading_pace import reading_pace
         samples, today = self.samples()
         r = reading_pace({"today": today, "reading_samples": samples})
         g = r["groups"]["book"]
@@ -715,7 +680,8 @@ class ReadingPace(unittest.TestCase):
         self.assertGreater(g["tests"], 8)
         self.assertGreater(g["coverage"], 0.5)
         self.assertNotIn("audio", r["groups"])   # no audiobooks: nothing for them
-        self.assertTrue(any("gewählt" in line for line in reading_report(r)))
+        from check_report import pace_table
+        self.assertIn("| person | Buch |", "\n".join(pace_table([{"profile": "person-1", "reading": r}])))
 
     def test_too_few_books(self):
         from reading_pace import reading_pace

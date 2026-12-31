@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { READ, READING, TO_READ, makeBook } from "../../public/js/data/books.js";
 import { applyAppBooks, bookAppKey, setAppBook } from "../../public/js/stats/app_books.js";
-import { DESCENDING_FIRST, editBook, hideBook, restoreBook, tableRows, unhideByKey, withEdits, withoutHidden } from "../../public/js/stats/own_books.js";
+import { fingerprints, DESCENDING_FIRST, editBook, hideBook, restoreBook, tableRows, unhideByKey, withEdits, withoutHidden } from "../../public/js/stats/own_books.js";
 import { prepareBooks } from "../../public/js/stats/profile_books.js";
 import { DEFAULTS } from "../../public/js/ui/state.js";
 
@@ -86,4 +86,13 @@ test("table: search, shelf, sorting; books without a value last in both directio
   assert.deepEqual(ids({ sort: "title", descending: false, shelf: TO_READ }), ["4"]);
   assert.deepEqual(ids({ query: "autorin zeb" }), ["1"]);
   assert.ok(DESCENDING_FIRST.has("rating") && !DESCENDING_FIRST.has("title"));
+});
+
+test("another profile's deleted books: of two entries with the same title only the deleted one goes", () => {
+  const books = [book("1", "Momo"), book("2", "Momo"), book("3", "Anderes")];
+  const hashed = fingerprints(hideBook({}, books[0], "Momo", DAY));
+  assert.deepEqual(withoutHidden(books, { hashed }).map((b) => b.id), ["2", "3"]);
+  // the server left it out already and says so: the other one stays
+  assert.deepEqual(withoutHidden(books.slice(1), { hashed, gone: [hashed[0][0]] }).map((b) => b.id), ["2", "3"]);
+  assert.ok(!JSON.stringify(hashed).toLowerCase().includes("momo"));
 });

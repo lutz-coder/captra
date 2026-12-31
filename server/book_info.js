@@ -7,7 +7,7 @@
 // As soon as the book is in the export, the data from there counts.
 // Results stay in the database for 30 days (table book_lookup), so not every opening asks again.
 import { googleQueryUrl, lastName, searchTitle } from "./cover_sources.js";
-import { HARDCOVER_SEARCH, hardcoverQuery, matchHardcover } from "./hardcover.js";
+import { HARDCOVER_SEARCH, hardcoverQuery } from "./hardcover.js";
 import { SERIES_SEARCH } from "./hardcover_series.js";
 import { goodreadsSeries } from "../public/js/data/books.js";
 import { sameBook } from "./blurb.js";

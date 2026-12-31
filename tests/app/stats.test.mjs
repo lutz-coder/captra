@@ -20,11 +20,11 @@ import { makeBook, READ, READING, TO_READ, withoutEdition } from "../../public/j
 import { highlights } from "../../public/js/stats/highlights.js";
 import { GENRES, candidateKey } from "../../public/js/stats/recommend.js";
 import { firstYear, setSeriesLookup } from "../../public/js/stats/series.js";
-import { ERAS, FEATURES, choiceValue, eraWeights, setChoiceProfile } from "../../public/js/stats/dna.js";
+import { ERAS, FEATURES, eraWeights } from "../../public/js/stats/dna.js";
 import { enjoyment, paceModel, readerNorms } from "../../public/js/stats/taste.js";
-import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
-import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
-import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+import { moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
 
 const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
 
@@ -283,16 +283,11 @@ test("genres & moods: bars and genre × mood", () => {
   assert.deepEqual(stats.grid.cells[row][col], { books: 2, stars: 5 });
 });
 
-test("page counts and hidden gems against bestsellers", () => {
+test("page counts", () => {
   const books = [150, 250, 260, 800].map((pages, i) => makeBook({ id: String(i), title: `T${i}`, author: "A", shelf: READ, pages, rating: 4 + (i % 2) }));
   const hist = pageHistogram(books);
   assert.deepEqual(hist.map((b) => b.books), [1, 2, 0, 0, 0, 1]);
   assert.equal(hist[1].stars, 4.5);
-  const readers = { 0: 100, 1: 200, 2: 9000, 3: null };
-  const pop = popularityTaste(books, (b) => (readers[b.id] ? { readers: readers[b.id] } : null));
-  assert.deepEqual(pop.map((p) => p.books), [2, 0, 1]);
-  assert.equal(pop[0].stars, 4.5);
-  assert.equal(pop[2].label, "Bestseller");
 });
 
 test("new year's goal: asked in January until answered or skipped", async () => {

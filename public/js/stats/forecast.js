@@ -86,34 +86,6 @@ export function rateAt(series, t, method) {
   return weights ? weighted / weights : 0;
 }
 
-// Where does the number "books per day" come from? The same calculation as rateAt, split into periods.
-// Per period: how many books, how much weight (share of all) and what it adds to the result.
-// The contributions together give exactly rateAt(series, t, method).
-export const BREAKDOWN = [[0, 6, "letzte 7 Tage"], [7, 29, "8 bis 30 Tage zurück"], [30, 89, "31 bis 90 Tage zurück"],
-  [90, 364, "91 bis 365 Tage zurück"], [365, Infinity, "länger her"]];
-
-export function rateBreakdown(series, t, method) {
-  if (method === YEAR_AVERAGE || !series) return [];
-  const { first, counts } = series;
-  const last = Math.min(t, first + counts.length - 1);
-  const decay = Math.pow(0.5, 1 / method);
-  const rows = BREAKDOWN.map(([from, to, label]) => ({ label, from, to, books: 0, days: 0, weight: 0, weighted: 0 }));
-  let total = 0;
-  let w = 1;
-  for (let d = last, back = t - last; d >= first; d--, back++) {
-    const row = rows.find((r) => back >= r.from && back <= r.to);
-    row.books += counts[d - first];
-    row.days += 1;
-    row.weight += w;
-    row.weighted += w * counts[d - first];
-    total += w;
-    w *= decay;
-    if (w < 1e-6) break;
-  }
-  return rows.filter((r) => r.days).map((r) => ({ label: r.label, books: r.books, days: r.days,
-    share: total ? r.weight / total : 0, contribution: total ? r.weighted / total : 0 }));
-}
-
 function fromNumber(n) {
   const d = new Date(n * 86400000);
   return makeDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
@@ -209,11 +181,8 @@ export function forecast(books, today, previous = null) {
     error: chosen.error,
     results: test ? test.results.map(({ method, label, error }) => ({ method, label, error }))
       .sort((a, b) => a.error - b.error) : [],
-    // to follow along: books in the current year and average since 1 January
-    yearRate: rateAt(series, t, YEAR_AVERAGE),
     yearBooks: done,                       // for the calculation "average since 1 January"
     yearDays: t - dayNumber(makeDate(year, 1, 1)) + 1,
-    breakdown: rateBreakdown(series, t, chosen.method),   // calculation behind "books per day"
   };
 }
 

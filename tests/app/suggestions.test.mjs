@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeBook } from "../../public/js/data/books.js";
-import { FEATURES, featureVector, TAGS, inSeries, popularity, setReadersLookup, usable, useNewTags } from "../../public/js/stats/dna.js";
+import { FEATURES, featureVector, TAGS, inSeries, popularity, usable } from "../../public/js/stats/dna.js";
 import { candidateKey, coreTitle, knownWork, readByAuthor, sameTitleWithoutAuthor, titleWithoutAuthor } from "../../public/js/stats/recommend.js";
 import { backtest, enjoyment, fitTaste, predict, readerNorms, solve, spearman, tasteProfile, trainingRows, rowWeight } from "../../public/js/stats/taste.js";
 import { axesByYear, likedByPeriod, tagShift } from "../../public/js/stats/taste_change.js";
@@ -183,9 +183,6 @@ test("features: language, popularity, series; old DNA with seven axes counts (la
   assert.equal(x[index("series")], 1);
   assert.equal(x[index("popular")], 1);
   assert.equal(x[index("tag:emotional")], 1);
-  useNewTags(false);
-  assert.equal(featureVector(old, {})[index("tag:emotional")], 0);   // without the new tags in the model
-  useNewTags(true);
   assert.equal(featureVector({ known: true, axes: [3, 3, 3, 3, 3, 3, 3, 5], tags: [] }, {})[index("axis:language")], 1);
 });
 
@@ -216,33 +213,16 @@ test("\"Will ich lesen\" in groups by reason: list order kept, ungrouped books i
   assert.deepEqual(groupsOf([], []), []);
 });
 
-test("Wie wird das berechnet?: your numbers from the engine's last run", () => {
+test("Wie wird das berechnet?: every lane's rule and your numbers from the engine's last run", () => {
   assert.equal(formulaNumbers(null), null);
   const n = formulaNumbers({
-    candidates: 812,
-    estimate: { deviation: -0.18, mean: 3.81, online_books: 97 },
-    lanes: [{ name: "Reihe weiterlesen", factor: 3.04 }, { name: "Neu erschienen", factor: null }],
+    estimate: { deviation: -0.18, mean: 3.81, online_books: 97 }, weights: { five: 2, saved: 0.5, fame: 0.8, order: "lane" },
+    lanes: [{ id: "series", name: "Reihe weiterlesen", factor: 3.04, measured: { own: 3.04 } }, { id: "new", name: "Neu erschienen", factor: null },
+      { id: "klassiker", name: "Klassiker für dich", factor: 7.2, measured: { group: 7.2, weight: 0 } }],
   });
-  assert.equal(n.estimate, "Deine Abweichung von der Online-Bewertung: −0,18 ★ (aus 97 Büchern). Dein Ø: 3,81 ★.");
-  assert.equal(n.candidates, "Kandidaten im letzten Rechenlauf: 812");
-  assert.equal(n.weights, "");
-  const weighed = formulaNumbers({ lanes: [], weights: { five: 2, saved: 0.5, fame: 0.6, order: "lane" } });
-  assert.equal(weighed.weights,
-    "Gewichte aus deiner Zeitreise: 5 ★ zählt 2,0× so viel wie 4 ★, gemerkte Bücher zählen 0,5× als Lieblinge, bei Klassikern zählt die Bekanntheit 60 %.");
-  assert.equal(weighed.order, "Reihenfolge in den Wegen: nach der Regel des Wegs; die Sterne-Schätzung steht nur als Info dabei.");
-  assert.match(formulaNumbers({ lanes: [], weights: { five: 1, saved: 0, fame: 0.6, order: "tie" } }).order, /nur bei fast gleichen Büchern/);
-  assert.equal(n.order, "");
-  assert.deepEqual(n.lanes, ["Reihe weiterlesen: 3,0× so viele Treffer wie Zufall", "Neu erschienen: noch nicht gemessen"]);
-  const mixed = formulaNumbers({ lanes: [
-    { name: "Freund:innen lieben", factor: 6.1, measured: { own: 9.3, own_low: 4.1, own_high: 21, group: 3.2, weight: 0.6 } },
-    { name: "Klassiker für dich", factor: 7.2, measured: { group: 7.2, weight: 0 } },
-    { name: "Reihe weiterlesen", factor: 9.8, measured: { own: 9.8, own_low: 5.1, own_high: 18.6, group: 7.8, weight: 1 } },
-  ] });
-  assert.deepEqual(mixed.lanes, [
-    "Freund:innen lieben: 6,1× so viele Treffer wie Zufall (deine Messung 9,3×, 90 %: 4,1–21,0×; andere Profile 3,2×; deine Messung zählt 60 %)",
-    "Klassiker für dich: 7,2× so viele Treffer wie Zufall (Wert der anderen Profile, noch nicht selbst gemessen)",
-    "Reihe weiterlesen: 9,8× so viele Treffer wie Zufall (deine Messung, 90 %: 5,1–18,6×; andere Profile zum Vergleich 7,8×)",
-  ]);
-  assert.equal(formulaNumbers({ lanes: [], estimate: { deviation: 0, mean: 3.8, online_books: 0 } }, ".").estimate,
-    "Dein Ø: 3.80 ★ (noch keine Bücher mit Online-Bewertung).");
+  assert.equal(n.estimate, "Online-Bewertung − 0,18 ★ (deine Abweichung bei 97 Büchern)");
+  assert.deepEqual(n.lanes.map((w) => w.factor), ["3,0×", "–", "7,2×*"]);
+  assert.equal(n.lanes[2].rule, "80 % Bekanntheit + 20 % Nähe");
+  assert.ok(n.lanes.every((w) => w.rule));
+  assert.equal(formulaNumbers({ lanes: [], estimate: { deviation: 0, mean: 3.8, online_books: 0 } }, ".").estimate, "dein Ø 3.80 ★");
 });

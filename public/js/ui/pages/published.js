@@ -6,7 +6,7 @@
 //   below: books per publication period, on a compressed time axis like the one of the time line
 
 import { shortTitle } from "../../data/books.js";
-import { formatDate, today, yearOf } from "../../data/dates.js";
+import { today, yearOf } from "../../data/dates.js";
 import { formatYear } from "../../stats/common.js";
 import { KINDS, countryCounts } from "../../stats/places.js";
 import { ageTimeline, ageWhenRead, publicationPeriods } from "../../stats/publication.js";

@@ -2,9 +2,11 @@
 // report (Markdown for Discord).
 
 import { READ, DNF } from "../public/js/data/books.js";
+import { typeAverages } from "../public/js/stats/profile_page.js";
 import { candidateKey } from "../public/js/stats/recommend.js";
 import { AXES, MAX_TAGS, TAGS } from "../server/dna.js";
 import { bookKey } from "../server/places.js";
+import { profileLabel } from "./overview.mjs";
 import { poolId } from "./python_input.mjs";
 
 // ============================================================
@@ -83,7 +85,7 @@ export function checkReport(input, { briefOf = null, listed = null } = {}) {
   const noHc = read.filter((b) => !hcByKey[candidateKey(b.title, b.author)]);
   if (noHc.length > read.length / 3) warnings.push(`${noHc.length} von ${read.length} gelesenen Büchern ohne Hardcover-Daten`);
   const rated = books.filter((b) => (b.shelf === DNF || (b.shelf === READ && b.rating)) && dnaById[b.id] && dnaById[b.id].known);
-  return { withDna: rated.length, warnings };
+  return { withDna: rated.length, withoutDna: noDna.length, types: typeAverages(books, dnaById), warnings };
 }
 
 // Check report as text (Markdown), sent to Discord.
@@ -108,7 +110,7 @@ const providerText = (p) => {
 };
 
 // briefs and catalog in the check report
-export function catalogLines(report) {
+function catalogLines(report) {
   const lines = [];
   const s = report.book_brief;
   if (s) {
@@ -131,49 +133,67 @@ export function catalogLines(report) {
   return lines;
 }
 
+// What the summary on top needs (engine/overview.mjs)
+export function reportFacts(report) {
+  const errors = [];
+  const add = (name, error) => { if (error) errors.push(`${name}: ${error}`); };
+  add("Hardcover", report.hardcoverError);
+  add("Reihen von Hardcover", (report.seriesHardcover || {}).error);
+  add("Spotify", (report.spotify || {}).error);
+  add("Goodreads", (report.goodreads || {}).error);
+  add("Steckbriefe", (report.book_brief || {}).error);
+  const sp = report.spotify || {};
+  if (sp.errors - (sp.expired || 0) > 0) errors.push(`Spotify: ${sp.errors - sp.expired} Konten nicht gelesen`);
+  const gr = report.goodreads || {};
+  if (gr.errors) errors.push(`Goodreads: ${gr.errors} von ${gr.fetched} Profilen ohne Antwort`);
+  const profiles = {};
+  const full = [];
+  for (const [id, p] of Object.entries(report.profiles || {})) {
+    add(profileLabel(id), p.error && p.error.split("\n")[0]);
+    if (p.admin) full.push(id);
+    const g = p.goodbooks || {};
+    profiles[id] = { "Bücher": p.books, "ohne DNA": p.withoutDna ?? null, "goodbooks": g.liked ? `${g.found}/${g.liked}` : null };
+  }
+  return { errors, todo: sp.expired ? [`Spotify in captra neu verbinden (${sp.expired} ${sp.expired === 1 ? "Anmeldung" : "Anmeldungen"} abgelaufen)`] : [], profiles, full,
+    numbers: { "Minuten": report.minutes, "Bücher im Vorrat": report.catalogTotal, "Pool": report.pool, "nächste Bände": report.nextVolumes, "Spotify-Bücher": sp.books || 0,
+      "Goodreads neu": gr.added || 0, "Reihen uneinig": (report.seriesDisagree || []).length } };
+}
+
+// Your reading type on the profile page, every profile's average per axis (1–5)
+export function typeLines(profiles) {
+  const rows = Object.entries(profiles).filter(([, p]) => p.types);
+  if (!rows.length) return [];
+  const axes = rows[0][1].types;
+  const comma = (v) => (v === null ? "–" : v.toFixed(2).replace(".", ","));
+  const all = (pick) => axes.map((_, i) => comma(pick(rows.map(([, p]) => p.types[i].average).filter((v) => v !== null))));
+  return ["**Lesetyp** (Ø je Achse der Buch-DNA, 1–5)", "", `| Profil | ${axes.map((a) => a.label).join(" | ")} |`, `|${"---|".repeat(axes.length + 1)}`,
+    ...rows.map(([id, p]) => `| ${profileLabel(id)} | ${p.types.map((t) => comma(t.average)).join(" | ")} |`),
+    `| kleinster | ${all((v) => Math.min(...v)).join(" | ")} |`, `| größter | ${all((v) => Math.max(...v)).join(" | ")} |`, ""];
+}
+
+// The report of this step: compact, for reading the details (what the numbers mean: engine/README.md)
 export function summary(report) {
-  if (report.skipped) return `## Rechenwerk ${report.today}\n\nSicherheitsnetz: schon gerechnet um ${new Date(report.lastRun).toISOString().slice(11, 16)} UTC, nichts zu tun.\n`;
-  const lines = [`## Rechenwerk ${report.today}`, "",
-    `Dauer: ${report.minutes} Minuten · KI: ${report.ai ? "ja" : "nein"} · Hardcover: ${report.hardcover ? "ja" : "nein"} · Pool: ${report.pool} Bücher${report.nextVolumes ? ` · nächste Bände deiner Reihen: ${report.nextVolumes}` : ""}`, "",
-    "**Noch offen** (kommt beim nächsten Lauf dran): " + [["Reihen/Originaltitel", report.factsOpen], ["Buch-DNA", report.dnaOpen],
-      ["Rezensionen", report.reviewsOpen], ["Hardcover", report.hardcoverOpen], ["Bände der Reihen", report.volumesOpen]]
-      // Hardcover is looked up in Python (see "Nachschlagen (Python)" above): no number here
-      .filter(([, n]) => n === undefined || n === null || typeof n === "number").map(([name, n]) => `${name} ${n || 0}`).join(" · "), ""];
-  if (report.hardcoverError) lines.push(`Hardcover-Fehler: ${report.hardcoverError}`, "");
-  const hs = report.seriesHardcover;
-  if (hs || (report.seriesDisagree && report.seriesDisagree.length)) {
-    const d = report.seriesDisagree || [];
-    lines.push(`**Reihen von Hardcover** (Bände zuerst von dort, die KI nur als Ersatz): ${hs ? `${hs.asked} gefragt, ${hs.found} gefunden, noch offen ${hs.pending}${hs.error ? ` (Fehler: ${hs.error})` : ""}` : "nicht gefragt"}`
-      + (d.length ? ` · Hardcover und KI uneinig (${d.length}): ${d.slice(0, 12).join(" | ")}${d.length > 12 ? ` und ${d.length - 12} weitere` : ""}` : ""), "");
-  }
-  // what was filled in from the work (other spelling or language), without AI
-  const w = report.work;
-  if (w && (w.dna || w.dnaFromBrief || w.facts || w.hardcover || w.book_brief || w.saved_requests || w.similar || w.accents || w.hardcoverId)) {
-    lines.push(`**Gleiches Werk, andere Schreibweise/Sprache:** Buch-DNA übernommen ${w.dna} · Buch-DNA aus dem Steckbrief ${w.dnaFromBrief || 0} · Reihe/Originaltitel ${w.facts} · `
-      + `Hardcover ${w.hardcover} · Werk zugeordnet ${w.book_brief} · Steckbrief-Anfragen gespart ${w.saved_requests}` + (w.filled ? ` · Bücher für Steckbriefe nachgetragen ${w.filled}` : "")
-      + (w.similar ? ` · fast gleiche Titel verbunden ${w.similar}` : "")
-      + (w.accents ? ` · nur durch Akzente verschieden, verbunden ${w.accents}` : "")
-      + (w.hardcoverId ? ` · über die Hardcover-Nummer verbunden ${w.hardcoverId}` : "")
-      + (w.acrossProfiles ? ` · Übersetzungen zwischen Profilen erkannt ${w.acrossProfiles}` : ""), "");
-  }
-  if (report.authorsFilled) lines.push(`**Autor:in nachgetragen** (vom selben Titel in einem anderen Profil, Pool oder Vorrat): ${report.authorsFilled} Bücher`, "");
+  const w = report.work || {};
+  const lines = ["## Bücher und Profile", "",
+    `KI ${report.ai ? "ja" : "nein"} · Hardcover ${report.hardcover ? "ja" : "nein"} · offen: Reihen ${report.factsOpen || 0}, Buch-DNA ${report.dnaOpen || 0}, Rezensionen ${report.reviewsOpen || 0}, Bände ${report.volumesOpen || 0}`, "",
+    `Vom selben Werk übernommen: DNA ${w.dna || 0} (Steckbrief ${w.dnaFromBrief || 0}), Reihe/Originaltitel ${w.facts || 0}, Hardcover ${w.hardcover || 0}, Werk ${w.book_brief || 0}`
+      + ` · verbunden: ähnliche Titel ${w.similar || 0}, Akzente ${w.accents || 0}, Hardcover-Nummer ${w.hardcoverId || 0}, zwischen Profilen ${w.acrossProfiles || 0}`
+      + ` · Steckbrief-Anfragen gespart ${w.saved_requests || 0}, nachgetragen ${w.filled || 0} · Autor:in nachgetragen ${report.authorsFilled || 0}`, ""];
+  const disagree = report.seriesDisagree || [];
+  if (disagree.length) lines.push(`Reihen, Hardcover und KI uneinig (${disagree.length}), z. B.: ${disagree.slice(0, 5).join(" | ")}`, "");
   lines.push(...catalogLines(report));
   const sp = report.spotify;
-  if (sp && (sp.accounts || sp.error)) {
-    lines.push(`**Spotify-Hörbücher:** ${sp.accounts} ${sp.accounts === 1 ? "Konto" : "Konten"} gelesen, Fortschritt für ${sp.books} ${sp.books === 1 ? "Buch" : "Bücher"}`
-      + (sp.expired ? ` · ${sp.expired} Anmeldung abgelaufen (in captra neu verbinden)` : "")
-      + (sp.errors - (sp.expired || 0) > 0 ? ` · ${sp.errors - sp.expired} Fehler` : "")
-      + (sp.error ? ` · Fehler: ${sp.error}` : ""), "");
-    if (sp.lines && sp.lines.length) lines.push(...sp.lines.map((l) => `- ${l}`), "");
+  if (sp && sp.accounts) {
+    // unmatched playlists and those with progress; the rest stands at 0 %
+    const lead = (sp.lines || []).filter((l) => !l.endsWith(", 0 %"));
+    lines.push(`**Spotify:** ${sp.accounts} Konten, ${sp.books} Bücher, davon ${(sp.lines || []).length - lead.length} bei 0 %`, "", ...lead.map((l) => `- ${l}`), "");
   }
-  for (const [profile, p] of Object.entries(report.profiles || {})) {
-    lines.push(`### ${profile}`, "");
-    if (p.error) { lines.push("**Fehler:**", "```", p.error, "```", ""); continue; }
-    lines.push(`${p.books} Bücher, ${p.withDna ?? "–"} mit Buch-DNA und Sternen · für Python vorbereitet in ${p.seconds} s`
-      + (p.goodbooks && p.goodbooks.liked ? ` · goodbooks: ${p.goodbooks.found} von ${p.goodbooks.liked} Lieblingsbüchern (ab 4 ★) gefunden` : ""), "");
-    // the app data was bigger than one D1 row (server/engine_state.js MAX_ROW) and was saved in parts
-    if (p.dataParts > 1) lines.push(`App-Daten in ${p.dataParts} Teilen gespeichert (größer als eine Zeile in D1).`, "");
-    lines.push(p.warnings && p.warnings.length ? `**Komisch:**\n${p.warnings.map((w) => `- ${w}`).join("\n")}` : "Nichts Komisches gefunden.", "");
-  }
+  const profiles = Object.entries(report.profiles || {});
+  lines.push(...typeLines(report.profiles || {}));
+  const odd = profiles.flatMap(([id, p]) => [
+    ...(p.error ? [`${profileLabel(id)}: ${p.error}`] : []),
+    ...(p.warnings || []).map((text) => `${profileLabel(id)}: ${text}`),
+    ...(p.dataParts > 1 ? [`${profileLabel(id)}: App-Daten in ${p.dataParts} Teilen`] : [])]);   // bigger than one D1 row
+  if (odd.length) lines.push("**Auffällig**", "", ...odd.map((l) => `- ${l.replace(/\s*\n\s*/g, " ")}`), "");
   return `${lines.join("\n")}\n`;
 }

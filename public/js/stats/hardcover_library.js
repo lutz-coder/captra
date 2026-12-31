@@ -28,13 +28,3 @@ export function matchLibrary(books, library, originalOf = () => "") {
   }
   return result;
 }
-
-// All content warnings Hardcover has for your books and the suggestions, most frequent first.
-// Hardcover writes the same one in upper or lower case ("Animal death", "animal death"): merged, capitalised.
-export const warningKey = (w) => String(w || "").trim().toLowerCase();
-export function warningList(infos, max = 30) {
-  const count = {};
-  for (const info of infos) for (const w of new Set(((info && info.warnings) || []).map(warningKey))) if (w) count[w] = (count[w] || 0) + 1;
-  return Object.entries(count).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max)
-    .map(([w]) => w[0].toUpperCase() + w.slice(1));
-}

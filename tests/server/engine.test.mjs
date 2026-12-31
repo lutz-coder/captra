@@ -293,17 +293,6 @@ test("the engine writes one input file per profile for Python", async () => {
   assert.ok(data.candidates.every((c) => !rated.some((b) => b.title === c.title)), "nichts, was du schon kennst");
 });
 
-test("safety net: computes only when the last run was a while ago", async () => {
-  const db = await filledDbWithBriefs();
-  const first = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {}, onlyIfNeeded: true });
-  assert.ok(!first.skipped, "noch nie gerechnet");
-  const second = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {}, onlyIfNeeded: true });
-  assert.ok(second.skipped, "gerade erst gerechnet");
-  assert.match(summary(second), /Sicherheitsnetz/);
-  const normal = await run({ DB: db }, { lookups: false, today: "2026-12-01", log: () => {} });
-  assert.ok(!normal.skipped, "der normale Lauf rechnet immer");
-});
-
 test("engine: briefs before the single lookups, report names briefs and stock", async () => {
   const db = await filledDbWithBriefs();
   const asked = [];

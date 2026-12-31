@@ -155,29 +155,3 @@ def check(tests):
         if any(v is not None for v in scores.values()):
             out[p] = {k: (round(v, 2) if v is not None else None) for k, v in scores.items()} | {"lanes": len(names)}
     return out
-
-
-def _x(v):
-    return f"{v:.1f}×".replace(".", ",")
-
-
-def report(mixed, checked=None):
-    """Report rows for one profile: own value with range, group, weight, mixed"""
-    if not mixed:
-        return []
-    rows = ["**Eigene Messung und andere Profile** (die App ordnet nach deiner Messung, ohne eigenen Test nach den anderen):", "",
-            "| Weg | eigene Messung (90 %) | andere Profile (90 %) | eigene zählt | App |", "|---|---|---|---|---|"]
-    for name, e in sorted(mixed.items(), key=lambda kv: -(kv[1]["factor"] or 0)):
-        mine = f"{_x(e['own'])} ({_x(e['own_low'])}–{_x(e['own_high'])}, {e['hits']} gemocht)" if "own" in e else "–"
-        theirs = f"{_x(e['group'])} ({_x(e['group_low'])}–{_x(e['group_high'])}, {e['profiles']} Profile)" if "group" in e else "–"
-        rows.append(f"| {name} | {mine} | {theirs} | {round(e['weight'] * 100)} % | {_x(e['factor']) if e['factor'] else '–'} |")
-    between = next((e["between"] for e in mixed.values() if "between" in e), None)
-    if between is not None:
-        rows += ["", f"Wie verschieden die Profile sind (aus allen Wegen zusammen gemessen): typisch Faktor "
-                     f"{math.exp(between):.1f} nach oben oder unten.".replace(".", ",", 1)]
-    if checked:
-        word = lambda v: "–" if v is None else f"{v:.2f}".replace(".", ",")
-        rows += ["", f"Prüfung (erste Hälfte der Zeitpunkte ordnet die Wege, die zweite zeigt, welche Reihenfolge stimmte; "
-                     f"1 = genau gleich, 0 = Zufall; {checked['lanes']} Wege): nur eigene {word(checked['own'])} · "
-                     f"nur andere Profile {word(checked['group'])} · gewichtet {word(checked['mixed'])}"]
-    return rows + [""]

@@ -239,39 +239,3 @@ def run(d1, inp, now=None, get=fetch, budget=None):
     result["since"] = since
     result["travel_days"] = sum(1 for d in w["days"].values() if d["travel"])
     return result
-
-
-def _line(name, e):
-    if not e:
-        return f"- {name}: zu wenige Tage"
-    comma = lambda x: f"{x:g}".replace(".", ",")
-    sign = "+" if e["pages"] > 0 else "−" if e["pages"] < 0 else "±"
-    return (f"- {name}: {sign}{comma(abs(e['pages']))} Seiten/Tag (90 %: {comma(e['low'])} bis {comma(e['high'])}; {e['days']} gegen {e['other']} Tage)"
-            + (" · **echter Zusammenhang**" if e["real"] else " · kein klarer Zusammenhang"))
-
-
-def report(r):
-    if not r:
-        return []
-    z = _weather_report(r)
-    free = days_off.report(r.get("days_off"), _line)
-    return [*z[:-1], *free, ""] if free else z
-
-
-def _weather_report(r):
-    z = ["#### Wetter, freie Tage und Orte (Messung, noch nicht in der App)", ""]
-    if r.get("error") or r.get("note"):
-        return z + [r.get("error") or r["note"], ""]
-    if "rain" not in r:
-        since = f" seit {r['since']} (erster Tag mit Ort)" if r.get("since") else ""
-        return z + [f"Erst {r.get('days', 0)} Lesetage mit Wetter{since}: zu wenige (nötig: {2 * MIN_DAYS}).", ""]
-    since = f" seit {r['since']}" if r.get("since") else ""
-    z.append(f"{r['days']} Tage{since}, im Schnitt {r['mean']:g} Seiten/Tag, jeder Tag verglichen mit seinem Monat.".replace(".", ",", 1))
-    z += [_line("Regentage (ab 1 mm)", r["rain"]), _line(f"Sonnige Tage (ab {SUNNY_H:g} h Sonne)", r["sun"]),
-          _line("Wärmere Tage (über dem Median)", r["warm"])]
-    if r.get("daylight") is not None:
-        z.append(f"- Tageslicht und Seiten über die Monate: Korrelation {r['daylight']:g}".replace(".", ","))
-    z.append(f"- Orte bekannt: {r.get('recorded', 0)} Tage, davon {r.get('travel_days', 0)} unterwegs (über {TRAVEL_KM} km von zuhause)")
-    if "travel" in r:
-        z += [_line("Reisetage", r.get("travel")), _line("Im WLAN von zuhause (Anbieter)", r.get("home_net"))]
-    return z + [""]

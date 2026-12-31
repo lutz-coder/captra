@@ -5,13 +5,11 @@
    ============================================================ */
 
 .chart-box { position: relative; height: 300px; }
-.chart-box.tall { height: 380px; }
 .chart-box.small { height: 220px; }
 
 
 @media (max-width: 760px) {
   .chart-box { height: 240px; }
-  .chart-box.tall { height: 400px; }
 }
 
 /* books per month (overview): bars in the books colour, the current month stronger */
@@ -83,8 +81,6 @@
 .mood-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .75rem 0 1rem; }
 .mood-chips .pill { font-size: .85rem; padding: .35rem .8rem; }
 .mood-chips .pill.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.recs-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
-.recs-options .segmented { width: auto; }
 /* suggestions as a row of covers, scrollable to the right, percent on the cover */
 /* The row reaches to the card edge (while scrolling), but the first cover lines up with the
    text of the card. scroll-padding makes sure snapping does not push this margin away. */
@@ -94,18 +90,11 @@
 .recs-row::-webkit-scrollbar { display: none; }
 .recs-tile { position: relative; flex: none; scroll-snap-align: start; cursor: pointer; }
 .recs-tile .cover { --w: 112px; box-shadow: 0 2px 10px rgb(0 0 0 / .22); }
-.recs-tile.surprise .cover { box-shadow: 0 0 0 2px var(--orange), 0 2px 10px rgb(0 0 0 / .22); }
-.recs-tile-fit { position: absolute; right: 6px; bottom: 6px; padding: .12rem .45rem; border-radius: 99px; background: rgb(0 0 0 / .62);
-  color: #fff; font-family: var(--font-num); font-size: .78rem; font-weight: 700; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: none; }
 .recs-tile-badge { position: absolute; left: 6px; top: 6px; padding: .08rem .4rem; border-radius: 99px; background: var(--orange); color: #fff; font-size: .62rem; font-weight: 650; pointer-events: none; }
 /* suggestion info in the book window (js/ui/book_popup.js setPopupExtra) */
 .bp-rec { display: flex; flex-direction: column; gap: .5rem; margin: 1rem 0 .2rem; padding: .85rem 1rem; border-radius: var(--radius); background: var(--surface-2); }
 .recs-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
-.recs-fit { flex: none; display: inline-flex; align-items: baseline; padding: .2rem .55rem; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-family: var(--font-num); }
-.recs-fit b { font-size: 1rem; font-weight: 700; }
-.recs-fit small { font-size: .7rem; margin-left: 1px; opacity: .85; }
 .recs-facts { margin: 0; font-size: .8rem; color: var(--muted); }
-.recs-badge { display: inline-block; margin-bottom: .35rem; padding: .1rem .5rem; border-radius: 99px; background: var(--orange); color: #fff; font-size: .7rem; font-weight: 650; letter-spacing: .02em; }
 .recs-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
 .recs-tag { padding: .12rem .55rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: .74rem; }
 .recs-tag.hit { border-color: transparent; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
@@ -155,21 +144,11 @@
   .sheet { width: 100%; max-height: 92vh; border-radius: 26px 26px 0 0; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
   .sheet-chart { height: 210px; }
 }
-
-/* Leute wie du + Stapel-Check (pages/recs.js) */
-.recs-search-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .list-rows .lane:first-child .section-title { margin-top: .2rem; }   /* "Will ich lesen" by reason (pages/lists.js) */
 .recs-stack details { border-top: 1px solid var(--line); padding: .7rem 0 .2rem; }
 .recs-stack details:first-child { border-top: 0; }
 .recs-stack summary { cursor: pointer; font-weight: 600; }
 .recs-stack summary span { color: var(--muted); font-weight: 400; margin-left: .3rem; }
-.stack-list { list-style: none; margin: .5rem 0 0; padding: 0; }
-.stack-list li { display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border-top: 1px solid var(--line); cursor: pointer; }
-.stack-list li:first-child { border-top: 0; }
-.stack-list li > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.stack-list strong { font-size: .95rem; }
-.stack-list span, .stack-list small { color: var(--muted); font-size: .83rem; }
-.stack-fit { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--accent-text, var(--accent)); }
 
 /* taste over the years (Rückblick) */
 .taste-shift h3, .taste-periods h3 { margin: 1.2rem 0 .4rem; font-size: 1.05rem; }
@@ -218,9 +197,6 @@ body.page-view-open { overflow: hidden; }
 .check-stars i { font-style: normal; font-weight: 600; }
 .check-stars.ok i { color: var(--good, #34c759); }
 .check-stars.off i, .check-stars.off { color: var(--orange); }
-/* explanations below the reading profile */
-.recs-pairs { grid-column: 1 / -1; }
-.recs-pairs ul { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .9rem; }
 
 /* filter button and chosen moods above the suggestions (pages/recs.js drawMoods, openFilter) */
 .recs-filter-bar { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 .2rem; overflow-x: auto; scrollbar-width: none; }
@@ -231,55 +207,22 @@ body.page-view-open { overflow: hidden; }
   border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .recs-filter-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .recs-filter-btn.active { border-color: var(--accent); color: var(--accent-text); }
-.recs-filter-chips { display: flex; gap: .35rem; flex: none; font-size: .82rem; }
-.recs-chip { flex: none; padding: .3rem .65rem; border-radius: 99px; border: 0; background: var(--accent-soft); color: var(--accent-text);
-  font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.recs-chip span { opacity: .7; margin-left: .15rem; }
 .recs-filter-panel { padding: .2rem .1rem .6rem; }
 .recs-filter-panel .card-sub { margin-top: 0; }
 
 /* reading kinds in the reading profile (pages/recs.js drawGroups) */
 #recs-groups h3 { margin: 1.25rem 0 .25rem; font-size: 1rem; }
-.recs-groups { list-style: none; margin: .5rem 0 0; padding: 0; }
-.recs-groups li { display: flex; flex-direction: column; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--line); }
-.recs-groups li:first-child { border-top: 0; }
-.recs-groups span { color: var(--muted); font-size: .85rem; }
 
 /* numbers above the book list in the chart sheet (charts/common.js chartSheet) */
 .sheet-facts { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 .8rem; }
 .sheet-facts span { display: flex; flex-direction: column; min-width: 4.5rem; padding: .45rem .7rem; border-radius: 14px; background: var(--surface-2); font-size: .78rem; color: var(--muted); }
 .sheet-facts b { font-size: 1.15rem; color: var(--text); font-variant-numeric: tabular-nums; }
-.recs-groups .recs-bars { margin-top: .45rem; }   /* bars per reading kind */
-/* calculation behind the estimate in the book window (pages/recs.js explainHtml) */
-.explain-title { margin: 0 0 .3rem; font-size: 1rem; }
-.explain-stars { width: 100%; font-size: .85rem; }
-.explain-stars td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
-.explain-stars tr.plus td:last-child { color: var(--c-map); }
-.explain-evidence { display: block; color: var(--muted); font-size: .72rem; margin-top: 1px; }   /* what the row is based on */
-.explain-stars tr.minus td:last-child { color: var(--c-pages); }
-.explain-stars tr.sum td { font-weight: 600; border-bottom: 0; }
 
 /* sections in the reading profile */
 .recs-insights { display: grid; gap: 1rem; margin-top: 1rem; }
 .recs-insight h3 { font-size: 1rem; margin: 0 0 .4rem; }
 .recs-insight h4 { font-size: .85rem; margin: 0 0 .3rem; color: var(--muted); font-weight: 600; }
 .recs-insight p { margin: .25rem 0; font-size: .9rem; }
-.recs-insight .chip { display: inline-block; padding: .15rem .55rem; margin: .1rem 0; border-radius: 999px; background: var(--surface-2); font-size: .85rem; }
-.recs-insight .chip small { color: var(--muted); }
-.era-curve { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; align-items: stretch; text-align: center; }
-.era-col { display: flex; flex-direction: column; font-size: .75rem; }
-.era-up, .era-down { height: 36px; display: flex; justify-content: center; }
-.era-up { align-items: flex-end; border-bottom: 1px solid var(--line, rgba(127,127,127,.35)); }
-.era-down { align-items: flex-start; }
-.era-up i, .era-down i { display: block; width: 60%; max-width: 28px; }
-.era-up i { background: var(--accent); border-radius: 4px 4px 0 0; }
-.era-down i { background: var(--orange); border-radius: 0 0 4px 4px; }
-.era-col small { display: block; margin-top: .15rem; }
-
-/* status line "Lädt im Hintergrund" at the top of the page Vorschläge */
-.busy-line { display: grid; gap: .35rem; margin: 0 0 .9rem; font-size: .8rem; color: var(--muted); }
-.busy-track { display: block; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
-.busy-track i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .4s ease; }
 
 /* genre × mood (deviation from your own average), series with covers, top 10 with covers */
 .heat { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: .85rem; table-layout: fixed; }
@@ -292,24 +235,13 @@ body.page-view-open { overflow: hidden; }
 .heat td.empty { background: transparent; border: 1px dashed var(--line); }
 @media (max-width: 760px) { .heat tbody th { width: 5.2rem; font-size: .72rem; } .heat { font-size: .78rem; border-spacing: 3px; } }
 
-.ser-groups, .ser-list, .author-rows { list-style: none; margin: 0; padding: 0; }
-.ser-group + .ser-group { margin-top: 1rem; }
-.ser-group h3 { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: .25rem 0 .25rem; display: inline; }
-.ser-group summary { cursor: pointer; list-style: none; padding: .25rem 0; }
-.ser-group summary::-webkit-details-marker { display: none; }
-.ser-group summary::after { content: " ›"; color: var(--muted); }
-.ser-group details[open] summary::after { content: " ⌄"; }
+.ser-list, .author-rows { list-style: none; margin: 0; padding: 0; }
 .ser-list li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
 .ser-list li:last-child { border-bottom: 0; }
 .ser-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
 .ser-count { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ser-sub { display: block; color: var(--muted); font-size: .8rem; margin-top: .1rem; }
-.ser-covers, .ar-covers { display: flex; gap: 6px; margin-top: .55rem; overflow-x: auto; scrollbar-width: none; align-items: center; }
-.vol-cover.wished .cover { opacity: .4; }
-.vol-cover.reading .cover { outline: 2px solid var(--orange); outline-offset: 1px; }
-.vol-missing { flex: none; width: 40px; aspect-ratio: 2 / 3; border-radius: 4px; border: 1.5px dashed var(--line); color: var(--muted);
-  display: grid; place-items: center; font-size: .75rem; }
-.vol-missing.next { border-color: var(--accent-text, var(--accent)); color: var(--accent-text, var(--accent)); }
+.ar-covers { display: flex; gap: 6px; margin-top: .55rem; overflow-x: auto; scrollbar-width: none; align-items: center; }
 .author-rows li { display: grid; grid-template-columns: 1.6rem 1fr; gap: .5rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
 .author-rows li:last-child { border-bottom: 0; }
 .ar-rank { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; padding-top: .05rem; }

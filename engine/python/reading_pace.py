@@ -193,34 +193,3 @@ def reading_pace(inp):
     except Exception as error:   # the pace range must not fail because of it
         entry = {"sigma": None, "error": f"{type(error).__name__}: {error}"[:200]}
     return {"today": inp["today"], "groups": groups, "entry": entry}
-
-
-def report(r):
-    """Lines for the Discord report"""
-    if not r:
-        return []
-    if r.get("error") or r.get("note"):
-        return [f"**Tempo-Spanne (Monte Carlo):** {r.get('error') or r.get('note')}", ""]
-    c = lambda v, p=1: "–" if v is None else f"{v:.{p}f}".replace(".", ",")   # noqa: E731
-    pct = lambda v: "–" if v is None else f"{round(v * 100)} %"   # noqa: E731
-    rows = ["#### Gerade lese ich: Tempo-Spanne (Monte Carlo)", ""]
-    for group, label in (("book", "Bücher"), ("audio", "Hörbücher")):
-        g = (r.get("groups") or {}).get(group)
-        if not g:
-            continue
-        if g.get("note"):
-            rows += [f"**{label}:** {g['note']}", ""]
-            continue
-        rows += [f"**{label}:** {g['method']}: {c(g['p10'])} bis {c(g['p90'])} Seiten/Tag (Mitte {c(g['p50'])})."
-                 + (" Im Test war die bisherige Spanne besser: sie bleibt." if g.get("keep_app_range") else ""), "",
-                 f"Kalibrierung an {g['calibration'][0]['tests']} Büchern (nur mit den Büchern davor gerechnet):", "",
-                 "| Rechnung | getroffen (Soll 80 %) | Ø schnell ÷ langsam | Wertung |", "|---|---|---|---|"]
-        shown = g["calibration"][:8] + [row for row in g["calibration"][8:] if not row["window"]]
-        for row in shown:
-            chosen = (not row["window"]) if g.get("keep_app_range") else row["name"] == g["method"]
-            rows.append(f"| {row['name']}{' ← gewählt' if chosen else ''} | {pct(row['coverage'])} | {c(row['width'])} | {c(row['score'], 2)} |")
-        rows.append("")
-    from entry_progress import report as entry_report   # noqa: PLC0415
-    entry = r.get("entry") or {}
-    rows += [f"**Eingetragener Lesestand:** Fehler: {entry['error']}", ""] if entry.get("error") else entry_report(entry)
-    return rows

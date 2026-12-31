@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeBook } from "../../public/js/data/books.js";
-import { authorsToAsk, genderCounts, genderInfo, genderReport, sharesOf } from "../../public/js/stats/genders.js";
+import { authorsToAsk, genderInfo, genderReport, sharesOf } from "../../public/js/stats/genders.js";
 
 const read = (id, author, rating, pages) => makeBook({ id, title: `Buch ${id}`, author, rating, pages, shelf: "read", dateRead: "2026-05-01" });
 
@@ -25,7 +25,6 @@ test("report: groups, shares that add up to 100, top authors, open books", () =>
   assert.equal(report.groups.d.count, 0);
   assert.deepEqual(report.shares, { w: 50, m: 25, d: 0, x: 25 });
   assert.deepEqual(report.topAuthors.w, [["A", 2]]);
-  assert.deepEqual(genderCounts(books, {}, known), { w: 2, m: 1, d: 0, x: 1, open: 1 });
   assert.equal(genderReport([read("9", "Z", 4, 100)], {}, {}), null);
 });
 

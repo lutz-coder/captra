@@ -102,26 +102,6 @@ function jsonArray(text) {
   }
 }
 
-export function parseTone(text, count) {
-  const result = {};
-  const raw = String(text || "");
-  const start = raw.indexOf("[");
-  const end = raw.lastIndexOf("]");
-  if (start < 0 || end < start) return result;
-  let items;
-  try {
-    items = JSON.parse(raw.slice(start, end + 1));
-  } catch {
-    return result;
-  }
-  for (const item of Array.isArray(items) ? items : []) {
-    const n = Number(item && item.n);
-    const t = Number(item && item.t);
-    if (n >= 1 && n <= count && Number.isFinite(t)) result[n] = Math.max(-2, Math.min(2, Math.round(t)));
-  }
-  return result;
-}
-
 // reviews: [{ id, rating, text }]. Returns: { tone: { id: -2 … 2 }, notes: { id: { p, k } }, pending, unavailable? }
 export async function cachedTone(env, reviews, { now = Date.now(), chatFn = ask, fetchFn = fetch } = {}) {
   const db = env.DB;

@@ -7,7 +7,7 @@ import { checkFraction, fractionToPercent, prefill } from "../../public/js/stats
 import * as own from "../../public/js/stats/own_progress.js";
 import * as places from "../../public/js/stats/places.js";
 import { readingForecast } from "../../public/js/stats/reading_forecast.js";
-import { TAGS, FEATURES, featureVector, inSeries, popularity, setReadersLookup, usable, useNewTags } from "../../public/js/stats/dna.js";
+import { TAGS, FEATURES, featureVector, inSeries, popularity, usable } from "../../public/js/stats/dna.js";
 import { readerNorms, trainingRows, enjoyment } from "../../public/js/stats/taste.js";
 import { sameSeries, seriesGate, seriesOf } from "../../public/js/stats/series.js";
 
@@ -15,13 +15,11 @@ const index = (key) => FEATURES.findIndex(([k]) => k === key);
 
 const readBook = (title, author, rating, extra = {}) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2026-11-01", ...extra });
 
-test("progress: entering, the last one per day, deleting", () => {
+test("progress: entering, the last one per day", () => {
   let entries = own.addEntry({}, "Rote Kreuze", "2026-11-24", 50, "page");
   entries = own.addEntry(entries, "Rote Kreuze", "2026-11-25", 100, "page");
   entries = own.addEntry(entries, "Rote Kreuze", "2026-11-25", 120, "page");
   assert.deepEqual(entries.rotekreuze, [["2026-11-24", 50, "page"], ["2026-11-25", 120, "page"]]);
-  assert.deepEqual(own.removeEntry(entries, "Rote Kreuze", "2026-11-24").rotekreuze, [["2026-11-25", 120, "page"]]);
-  assert.deepEqual(own.removeEntry(own.removeEntry(entries, "Rote Kreuze", "2026-11-24"), "Rote Kreuze", "2026-11-25"), {});
   assert.equal(own.checkEntry(300, "page", 288), "Das Buch hat nur 288 Seiten.");
   assert.equal(own.checkEntry(101, "percent", 288), "Prozent gehen nur bis 100.");
   assert.equal(own.checkEntry(80, "percent", null), "");
@@ -38,7 +36,7 @@ test("progress: expected against actual", () => {
   assert.equal(c.actual, 0.5);
   assert.equal(c.actualDay, "2026-11-24");
   assert.equal(c.diff, 20);
-  assert.equal(own.compareText(c), "Erwartet heute ca. 30 % · eingetragen 50 % (24.11.), mindestens 20 % vor der Prognose");
+  assert.equal(c.atLeast, true);
   // entered before the start: does not count (belongs to an earlier session)
   const old = own.addEntry({}, "Rote Kreuze", "2026-11-01", 90, "percent");
   assert.equal(own.compareProgress(item, own.entriesFor(old, book), today).actual, null);
@@ -77,29 +75,27 @@ test("the expectation is set at midnight: started today = 0 %, otherwise the sta
 });
 
 test("an entry from today is compared with today's expectation", async () => {
-  const { compareProgress, compareText } = await import("../../public/js/stats/own_progress.js");
+  const { compareProgress } = await import("../../public/js/stats/own_progress.js");
   const item = { started: true, pages: 400, book: { dateStarted: "2026-11-26" },
     expectedOn: (d) => (d < "2026-11-26" ? 0 : d === "2026-11-26" ? 0.015 : 0.045) };
   const c = compareProgress(item, [["2026-11-27", 1, "percent"]], "2026-11-27");
   assert.equal(Math.round(100 * c.expected), 2);
   assert.equal(c.diff, -1);
-  assert.match(compareText(c), /wie erwartet/);
 });
 
 test("an older entry is compared with the current expectation", async () => {
-  const { compareProgress, compareText } = await import("../../public/js/stats/own_progress.js");
+  const { compareProgress } = await import("../../public/js/stats/own_progress.js");
   const book = makeBook({ id: "p", title: "Die Partie seines Lebens", author: "Walter Tevis", pages: 251, shelf: "currently-reading", dateStarted: "2026-11-27" });
   const item = { book, pages: 251, started: true, expectedOn: (day) => ({ "2026-11-26": 0.2, "2026-11-27": 0.45, "2026-11-28": 0.65 })[day] || 0 };
   // 66 % on 27.11., today 65 % expected: at most "as expected", no longer "46 % ahead"
   const ahead = compareProgress(item, [["2026-11-27", 66, "percent"]], "2026-11-29");
   assert.equal(ahead.diff, 1);
-  assert.match(compareText(ahead), /66 % \(27\.11\.\), wie erwartet/);
   // 30 % on 27.11., today 65 % expected: no statement, maybe read on
   const old = compareProgress(item, [["2026-11-27", 30, "percent"]], "2026-11-29");
   assert.equal(old.diff, null);
-  assert.match(compareText(old), /seitdem nichts eingetragen/);
+  assert.equal(old.stale, true);
   // 90 % on 28.11.: at least 25 % ahead
-  assert.match(compareText(compareProgress(item, [["2026-11-28", 90, "percent"]], "2026-11-29")), /mindestens 25 % vor der Prognose/);
+  assert.equal(compareProgress(item, [["2026-11-28", 90, "percent"]], "2026-11-29").diff, 25);
 });
 
 test("start dates: the one you enter wins, the one the app saw fills gaps, never after the end", async () => {

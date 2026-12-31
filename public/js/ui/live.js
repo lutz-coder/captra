@@ -11,7 +11,7 @@
 // (settings.started_seen). That is a real start date for the forecast, also for
 // books you started after your data copy.
 
-import { READING, titleKey } from "../data/books.js";
+import { titleKey } from "../data/books.js";
 import { addDays, today } from "../data/dates.js";
 import { applyStartDates } from "../stats/corrections.js";
 import { withEdits, withoutHidden } from "../stats/own_books.js";

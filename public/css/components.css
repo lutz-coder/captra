@@ -115,7 +115,6 @@ code { font-size: .92em; background: var(--accent-soft); padding: .05em .35em; b
 .bar-fill { height: 100%; border-radius: 999px; background: var(--c-books); }
 .bar-value { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: right; }
 .pill:disabled { opacity: .5; cursor: default; }
-.label-short { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chips { gap: 1.75rem; }
 .chip { display: inline-flex; flex-direction: column; color: var(--muted); font-size: .8rem; }
@@ -175,8 +174,6 @@ a.pill { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Mobil: Reiter unten als Tab-Leiste */
 @media (max-width: 760px) {
-  .nav .label-long { display: none; }
-  .nav .label-short { display: inline; }
   .cover { --w: 84px; }
 }
 
@@ -223,10 +220,6 @@ a.pill { display: inline-flex; align-items: center; text-decoration: none; }
   .books-mode { width: 100%; }
   .books-mode button { flex: 1; padding-left: .3rem; padding-right: .3rem; }
 }
-
-/* Verlauf: Bücher/Seiten and Alle/Buch+headphones/DE EN fit in one row (symbols instead of words) */
-.seg-icon { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
-.seg-icon + .seg-icon { margin-left: 3px; }
 #page-timeline .controls { flex-wrap: nowrap; }
 #page-timeline .controls .segmented { width: auto; flex: 1 1 auto; }
 #page-timeline .controls .segmented:first-child { flex: 0 1 auto; }

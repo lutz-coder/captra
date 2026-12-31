@@ -207,32 +207,3 @@ def year_forecast(inp, goal=0, reading=None):
         result["goal"] = goal
         result["goal_chance"] = round(float(np.mean(done + sims >= goal - 0.5)), 3)
     return result
-
-
-def report(f):
-    """Lines for the Discord report"""
-    if not f:
-        return []
-    if f.get("error"):
-        return [f"**Prognose (Monte Carlo):** Fehler: {f['error']}", ""]
-    if f.get("note"):
-        return [f"**Prognose (Monte Carlo):** {f['note']}", ""]
-    c = lambda v, p=1: "–" if v is None else f"{v:.{p}f}".replace(".", ",")   # noqa: E731
-    pct = lambda v: "–" if v is None else f"{round(v * 100)} %"   # noqa: E731
-    rows = ["#### Prognose bis Silvester (Monte Carlo)", "",
-            f"{f['done']} gelesen, noch {f['days_left']} Tage. {f['method']}: noch {c(f['p10'], 0)} bis {c(f['p90'], 0)} Bücher "
-            f"(Mitte {c(f['p50'], 0)}), also {f['done'] + round(f['p10'])}–{f['done'] + round(f['p90'])} bis Silvester."
-            + (f" Mit {f['open_now']} angefangenen Büchern, jedes mit eigenem Tempo." if f.get("with_open") else "")
-            + (" Im Test war die bisherige Spanne der App besser: sie bleibt, Monte Carlo gibt nur die Chance fürs Ziel." if f.get("keep_app_range") else "")
-            + (f" Ziel {f['goal']} erreicht in {pct(f.get('goal_chance'))} der Durchläufe." if f.get("goal") else ""), ""]
-    if f.get("calibration"):
-        rows += [f"**Kalibrierung** ({f['calibration'][0]['tests']} Zeitpunkte, je {f['horizon']} Tage vorausgerechnet): "
-                 f"Wie oft lag das echte Ergebnis in der 80-%-Spanne? Gewählt wird die kleinste Bewertung "
-                 "(Breite plus Strafe für jedes Buch außerhalb).", "",
-                 "| Rechnung | getroffen (Soll 80 %) | Ø Breite | Ø daneben (Mitte) | Bewertung |", "|---|---|---|---|---|"]
-        for r in f["calibration"]:
-            chosen = r["name"] == f["method"] and not f.get("keep_app_range") or (not r["block"] and f.get("keep_app_range"))
-            mark = " ← gewählt" if chosen else ""
-            rows.append(f"| {r['name']}{mark} | {pct(r['coverage'])} | {c(r['width'])} | {c(r['error'])} | {c(r['score'])} |")
-        rows.append("")
-    return rows

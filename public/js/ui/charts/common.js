@@ -34,8 +34,6 @@ export function css(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export const chartsAvailable = () => Boolean(Chart);
-
 // Replaces an old chart with a new one.
 //   width: the chart should be at least this wide on the Mac, otherwise it is swiped (0 = never)
 //   phone: "rows" or "columns" (see above); only matters for bar charts
@@ -270,9 +268,4 @@ function mark(chart, index) {
     }
   }
   chart.update("none");
-}
-
-// Ticks exactly at these points (instead of the ones Chart.js picks automatically)
-export function fixedTicks(values) {
-  return (axis) => { axis.ticks = values.map((value) => ({ value })); };
 }

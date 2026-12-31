@@ -150,7 +150,7 @@ test("engine step: progress goes into the profile's entries for this run, the ne
   assert.ok(logs.every((l) => !/Schwarm|person1|person2/i.test(l)), "the public log has no titles or names");
 
   // the app reads the playlists (no token in them)
-  const reader = await account(env, { role: "member", profile: "person-3" });
+  const reader = await account(env, { role: "member", profile: "person-1" });
   const { json } = await call(env, reader, playlistsApi, "GET", "/api/spotify/playlists?profile=person-1");
   assert.equal(json.playlists[0].book_key, "derschwarm");
   assert.ok(!JSON.stringify(json).includes("ref2"));

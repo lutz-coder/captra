@@ -148,5 +148,4 @@ export function rangeNote() {
   return "Nur Bücher mit Lesedatum im gewählten Zeitraum.";
 }
 
-export const hasBooks = () => state.books.length > 0;
 export const readCount = () => state.books.filter(isRead).length;

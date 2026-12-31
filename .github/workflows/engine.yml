@@ -8,7 +8,8 @@ name: Engine
 on:
   schedule:
     - cron: "17 1 * * *"   # every night at 1:17 UTC. GitHub sometimes starts a little later.
-    # Safety net in case GitHub skips the first run: only computes when no run succeeded in the last 6 hours.
+    # Safety net in case GitHub skips the first run. Both only compute when no run succeeded since midnight UTC
+    # (engine/gate.mjs); usually the wake-up worker (wakeup/) was first.
     - cron: "7 4 * * *"
   # after every push, once the Deploy workflow has put the new version (and the migrated database) online.
   # It only computes when the push changed the engine's code or the last run is older than 3 hours (engine/gate.mjs).
@@ -53,10 +54,9 @@ jobs:
       SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}           # optional
       SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
       ENGINE_OUTPUT: engine/output   # input for the Python engine, only during the run
-      ENGINE_ONLY_IF_NEEDED: ${{ github.event.schedule == '7 4 * * *' && '1' || '' }}   # safety net
+      ENGINE_ONCE_A_NIGHT: "1"   # engine/gate.mjs
       ENGINE_AFTER_DEPLOY: ${{ github.event_name == 'workflow_run' && '1' || '' }}   # engine/gate.mjs
       ENGINE_LOOKUP: python   # briefs and Hardcover are looked up by Python (databases first, AI last)
-      ENGINE_CHOICE_TEST: "1"   # report-only test on reading choice (engine/python/choice_test.py), not in the demo
       # The log is public once the repository is public: the detailed check report goes into this file
       # and is sent to Discord in the last step (engine/discord.mjs). Never print titles or profile names.
       ENGINE_REPORT_FILE: engine/output/report.md
@@ -104,29 +104,17 @@ jobs:
       - name: Compute (JavaScript, used by the app)
         if: steps.gate.outputs.compute == 'true'
         run: node engine/compute.mjs ${{ inputs.compute_only && '--compute-only' || '' }}
-      # goodbooks-10k ratings for the report-only test "Leser:innen wie du" (engine/python/reader_stars.py): downloaded
-      # once at the pinned commit (engine/python/goodbooks.py), then kept in GitHub's cache, never in D1
-      - name: goodbooks data (cached)
-        if: steps.gate.outputs.compute == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/goodbooks
-          key: goodbooks-6dd165b555a7b47b2dd36743a425776e641ff50c
-      - name: goodbooks download (only without the cache)
-        if: steps.gate.outputs.compute == 'true'
-        continue-on-error: true
-        run: python -c "import sys; sys.path.insert(0, 'engine/python'); import goodbooks; goodbooks.download(sys.argv[1])" "$RUNNER_TEMP/goodbooks"
       - name: Compute (Python, recommendations)
         if: steps.gate.outputs.compute == 'true'
         id: python
         continue-on-error: true
-        env:
-          GOODBOOKS_DIR: ${{ runner.temp }}/goodbooks
         run: python engine/python/compute.py engine/output
-      # how much the run read, in the report; after a successful run the code counts as computed (engine/gate.mjs)
+      # the summary on top of the report with the reads (engine/overview.mjs); after a successful run the code counts as computed (engine/gate.mjs)
       - name: Reads and code
         if: ${{ always() && steps.gate.outputs.compute == 'true' }}
-        run: node engine/gate.mjs --done ${{ job.status }}
+        env:
+          ENGINE_FAILED_STEPS: "${{ steps.lookup.outcome == 'failure' && 'Nachschlagen' || '' }},${{ steps.python.outcome == 'failure' && 'Vorschläge und Schätzung' || '' }},${{ job.status == 'failure' && 'Vorbereiten' || '' }}"
+        run: node engine/gate.mjs --done ${{ steps.python.outcome == 'failure' && 'failure' || job.status }}
       # Always last, also after an error: report to Discord, and a short note with the run link if something failed
       - name: Send to Discord
         if: ${{ always() }}

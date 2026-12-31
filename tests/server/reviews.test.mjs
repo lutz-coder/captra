@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cachedHardcover } from "../../server/hardcover.js";
-import { parseNotes, cachedTone, parseTone, plainText, toneKey } from "../../server/review_tone.js";
+import { parseNotes, cachedTone, plainText, toneKey } from "../../server/review_tone.js";
 import { fakeD1 } from "./fake_d1.mjs";
 import { dnaPrompt, parseDna } from "../../server/dna.js";
 
@@ -17,13 +17,12 @@ test("reviews: praise and criticism, shifted answers are dropped", () => {
   assert.equal(result[2], undefined);
 });
 
-test("reviews: checksum, HTML removed, reading the answer", () => {
+test("reviews: checksum, HTML removed", () => {
   assert.equal(toneKey(4, "Toll"), toneKey(4, "Toll"));
   assert.notEqual(toneKey(4, "Toll"), toneKey(5, "Toll"));
   assert.equal(toneKey(4, "Toll").length, 16);
   assert.equal(plainText("Eins<br />meiner <i>liebsten</i> &amp; besten"), "Eins meiner liebsten & besten");
   assert.equal(plainText("a<<i>br>b &amp;quot;"), "ab &quot;", "nested tags leave nothing behind");
-  assert.deepEqual(parseTone('Hier: [{"n":1,"t":2},{"n":2,"t":-5},{"n":9,"t":1}]', 2), { 1: 2, 2: -2 });
 });
 
 test("reviews: ask once, then from the table (without book and without text)", async () => {

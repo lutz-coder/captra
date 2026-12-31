@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { READ, READING, TO_READ, makeBook, withoutEdition } from "../../public/js/data/books.js";
-import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
-import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
+import { moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary } from "../../public/js/stats/hardcover_library.js";
 import { candidateKey } from "../../public/js/stats/recommend.js";
-import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
-import { FEATURES, featureVector, inSeries, popularity, setReadersLookup, usable, useNewTags } from "../../public/js/stats/dna.js";
+import { genreMoodStats, moodsOf, pageHistogram, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+import { FEATURES, featureVector, inSeries, popularity, usable } from "../../public/js/stats/dna.js";
 
 const dna = (weight = 3, tags = []) => ({ known: true, axes: [weight, 3, 3, 3, 3, 3, 3, 3], tags });
 
@@ -32,32 +32,13 @@ test("Hardcover library: matching by ISBN, edition title and original title", ()
   assert.equal(Object.keys(result).length, 3);
 });
 
-test("Hardcover moods: weighted by popularity and number of moods, at most half", () => {
+test("Hardcover moods: other spellings", () => {
   assert.equal(moodKey("Light-hearted"), "lighthearted");
-  assert.equal(communityShare(null), 0);
-  assert.equal(communityShare({ readers: 5000, moods: [] }), 0);
-  const few = communityShare({ readers: 20, moods: ["dark"] });
-  const many = communityShare({ readers: 20000, moods: ["dark", "sad", "reflective"] });
-  assert.ok(few < 0.05, "kaum bekannt, eine Stimmung: KI bleibt fast allein");
-  assert.ok(many > 0.45 && many <= MAX_SHARE);
-  const mixed = blendDna({ known: true, axes: [3, 3, 3, 3, 4, 3, 3, 3], tags: [] }, { readers: 20000, moods: ["Dark", "Reflective", "Mysterious"] });
-  assert.ok(mixed.axes[4] < 4, "düster zieht Wärme runter");
-  assert.ok(mixed.axes[1] < 3, "nachdenklich zieht das Tempo runter");
-  assert.ok(mixed.tags.includes("geheimnisvoll") && mixed.tags.includes("nachdenklich"));
-  const unknown = { known: false, axes: [], tags: [] };
-  assert.equal(blendDna(unknown, { readers: 20000, moods: ["dark"] }), unknown);
-  const { dna: all, mixed: count } = blendAll({ a: dna(), b: dna() }, (id) => (id === "a" ? { readers: 9000, moods: ["funny", "hopeful", "lighthearted"] } : null));
-  assert.equal(count, 1);
-  assert.ok(all.a.axes[5] > 3, "witzig");
-  assert.deepEqual(all.b, dna());
+  assert.equal(moodKey("thought-provoking"), "reflective");
 });
 
-test("popularity from Hardcover reader counts: pool books directly, own books through the lookup", () => {
+test("popularity from Hardcover reader counts: unknown = middle", () => {
   assert.ok(popularity({ hc: { readers: 50000 } }) > 0.9);
   assert.ok(popularity({ hc: { readers: 30 } }) < -0.9);
   assert.equal(popularity({}), 0);
-  setReadersLookup((b) => (b.title === "Bekannt" ? 20000 : null));
-  assert.ok(popularity({ title: "Bekannt" }) > 0.5);
-  assert.equal(popularity({ title: "Unbekannt" }), 0);
-  setReadersLookup(null);
 });

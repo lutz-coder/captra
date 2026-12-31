@@ -19,7 +19,7 @@ export function runLink(env = process.env) {
 }
 
 export function firstLines(text, max = MAX_CONTENT) {
-  const lines = String(text || "").split("\n").filter((l) => l.trim()).slice(0, 6).join("\n");
+  const lines = String(text || "").split("\n").filter((l) => l.trim()).slice(0, 10).join("\n");
   return lines.length > max ? `${lines.slice(0, max - 1)}…` : lines;
 }
 

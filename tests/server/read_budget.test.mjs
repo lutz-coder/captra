@@ -89,7 +89,7 @@ test("readsToday adds the rows read of all databases of the account, null when t
   assert.equal(await readsToday({ accountId: "a", token: "t", fetchFn: answer(none), now }), 0);
 });
 
-test("gate: no run at 90 % of the day limit, after a deploy only for changed engine code or an old last run", () => {
+test("gate: no run at 90 % of the day limit, one scheduled run a night, after a deploy only for changed engine code or an old last run", () => {
   const now = 100 * HOUR;
   const full = decideRun({ readToday: 4_600_000, now });
   assert.equal(full.compute, false);
@@ -98,6 +98,11 @@ test("gate: no run at 90 % of the day limit, after a deploy only for changed eng
   // nightly or by hand: always, as long as there is room
   assert.deepEqual(decideRun({ readToday: 1_000_000, now }), { compute: true, allowance: 3_500_000, reason: "geplanter oder gestarteter Lauf" });
   assert.equal(decideRun({ readToday: null, now }).compute, true);
+  // a scheduled run: only one a night (since midnight UTC), a run the evening before does not count
+  assert.equal(decideRun({ scheduled: true, lastDone: 97 * HOUR, now }).compute, false);
+  assert.equal(decideRun({ scheduled: true, lastDone: 95 * HOUR, now }).compute, true);
+  assert.equal(decideRun({ scheduled: true, now }).compute, true);
+  assert.equal(decideRun({ lastDone: 97 * HOUR, now }).compute, true, "by hand: always");
   // after a deploy
   const recent = now - HOUR;
   assert.equal(decideRun({ afterDeploy: true, hash: "a", savedHash: "a", lastComputed: recent, now }).compute, false);

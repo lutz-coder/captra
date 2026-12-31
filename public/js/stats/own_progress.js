@@ -42,16 +42,6 @@ export function addEntry(entries, title, day, value, unit) {
   return { ...entries, [key]: list };
 }
 
-// Delete an entry (by its day)
-export function removeEntry(entries, title, day) {
-  const key = titleKey(title);
-  const list = (entries[key] || []).filter(([d]) => d !== day);
-  const result = { ...entries };
-  if (list.length) result[key] = list;
-  else delete result[key];
-  return result;
-}
-
 export const entriesFor = (entries, book) => (entries || {})[titleKey(book.title)] || [];
 
 // The newest entry as readable text: "Seite 120 von 350 (34 %)" or "45 %"
@@ -114,21 +104,6 @@ export function totalProgress(items, entriesOf, day = today()) {
     sum.expected += Math.max(c.expected || 0, c.actual || 0) * item.pages;
   }
   return { ...sum, read: Math.round(sum.read), expected: Math.round(sum.expected) };
-}
-
-// Short sentence: "Erwartet heute ca. 45 % · eingetragen 38 % (23.11.), 3 % hinter der Prognose"
-export function compareText(c, dateText = (d) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`) {
-  const pct = (share) => `${Math.round(share * 100)} %`;
-  const parts = [];
-  if (c.expected !== null) parts.push(`erwartet heute ca. ${pct(c.expected)}`);
-  if (c.actual !== null) {
-    let how = "";
-    if (c.stale) how = ", seitdem nichts eingetragen";
-    else if (c.diff !== null) how = Math.abs(c.diff) < 3 ? ", wie erwartet" : c.diff > 0 ? `, ${c.atLeast ? "mindestens " : ""}${c.diff} % vor der Prognose` : `, ${-c.diff} % hinter der Prognose`;
-    parts.push(`eingetragen ${pct(c.actual)} (${dateText(c.actualDay)})${how}`);
-  }
-  const text = parts.join(" · ");
-  return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
 
 // Short for the overview: "4 % · erwartet 55 %" (your entry first, then the forecast)

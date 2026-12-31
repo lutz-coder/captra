@@ -10,7 +10,7 @@
 //   Otherwise: still open.
 // languageInfo() also says where the answer comes from (for "automatisch erkannt" in the book window).
 
-import { READING, isRead, shortTitle } from "../data/books.js";
+import { isRead, shortTitle } from "../data/books.js";
 import { mean, round } from "./common.js";
 
 export const LANGUAGES = { de: "Deutsch", en: "Englisch" };
@@ -148,6 +148,3 @@ export function languageReport(books, own, allBooks) {
     bestEnglish: best,
   };
 }
-
-// Books where a language makes sense (like relevantBooks in formats.js)
-export const languageRelevant = (books) => books.filter((b) => isRead(b) || b.shelf === READING);

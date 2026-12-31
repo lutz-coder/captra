@@ -15,21 +15,47 @@ import { bookAppKey } from "./app_books.js";
 
 export const EDIT_FIELDS = ["title", "author", "pages", "year"];
 
-// entries: { id: { key, … } } → (book) → entry or null. all: the books that decide whether an id is still there
+// A short fingerprint of a text (cyrb53): enough to recognise a book you know, not to read which one it is
+export function fingerprint(text) {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (const char of String(text)) {
+    const code = char.codePointAt(0);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+const titlePart = (key) => key.split("|")[0];
+
+// Deleted books for the other profiles (stats/public_settings.js): [[id, key, title key]], all as fingerprints
+export const fingerprints = (hidden) => Object.entries(hidden || {}).filter(([, e]) => e && e.key)
+  .map(([id, e]) => [id, e.key, titlePart(e.key)].map(fingerprint));
+
+// entries: { id: { key, … } }, or of another profile { hashed: fingerprints(), gone: [ids the server left out already] }
+// → (book) → entry or null. all: the books that decide whether an id is still there
 function finder(entries, all) {
-  const list = Object.entries(entries || {}).filter(([, e]) => e && e.key);
+  const hashed = entries && entries.hashed;
+  const form = hashed ? fingerprint : String;
+  const list = hashed ? hashed.map(([id, key, title]) => ({ id, key, title, entry: { key } }))
+    : Object.entries(entries || {}).filter(([, e]) => e && e.key).map(([id, e]) => ({ id, key: e.key, title: titlePart(e.key), entry: e }));
   if (!list.length) return null;
-  const byId = new Map(list);
-  const ids = new Set(all.map((b) => String(b.id)));
+  const byId = new Map(list.map((e) => [e.id, e.entry]));
+  const ids = new Set(all.map((b) => form(b.id)));
+  const present = hashed ? new Set([...ids, ...(entries.gone || [])]) : ids;
   const index = (rows) => ({
-    byKey: new Map(rows.map(([, e]) => [e.key, e])),
-    byTitle: new Map(rows.map(([, e]) => [e.key.split("|")[0], e])),   // a book only in the grid widget has no author yet
+    byKey: new Map(rows.map((e) => [e.key, e.entry])),
+    byTitle: new Map(rows.map((e) => [e.title, e.entry])),   // a book only in the grid widget has no author yet
   });
   const every = index(list);
-  const lost = index(list.filter(([id]) => !ids.has(id)));
+  const lost = index(list.filter((e) => !present.has(e.id)));
   return (b) => {
-    const { byKey, byTitle } = ids.has(String(b.id)) ? lost : every;   // a book only on the live shelf: any entry fits
-    return byId.get(String(b.id)) || byKey.get(bookAppKey(b)) || (b.author ? null : byTitle.get(titleKey(b.title))) || null;
+    const id = form(b.id);
+    const { byKey, byTitle } = ids.has(id) ? lost : every;   // a book only on the live shelf: any entry fits
+    return byId.get(id) || byKey.get(form(bookAppKey(b))) || (b.author ? null : byTitle.get(form(titleKey(b.title)))) || null;
   };
 }
 

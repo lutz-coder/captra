@@ -87,7 +87,6 @@ export function css(name) {
 }
 
 export const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
-export const canHover = () => window.matchMedia("(hover: hover)").matches;
 
 // Bar list like the top 10: [{ label, detail, value, shown }]
 export function barsHtml(rows, color = "") {
@@ -104,5 +103,3 @@ export function scroller() {
   const main = document.querySelector("main");
   return main && getComputedStyle(main).overflowY === "auto" ? main : document.scrollingElement || document.documentElement;
 }
-// where the scroll event of scroller() arrives (the document's comes on window)
-export const scrollTarget = () => (scroller() === document.querySelector("main") ? scroller() : window);

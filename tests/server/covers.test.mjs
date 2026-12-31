@@ -6,7 +6,7 @@ import { CoverSearchIncomplete, findCover, resetGooglePause } from "../../server
 import * as src from "../../server/cover_sources.js";
 import { fakeD1 } from "./fake_d1.mjs";
 import { dnaPrompt, parseDna } from "../../server/dna.js";
-import { cachedTone, parseTone, plainText, toneKey } from "../../server/review_tone.js";
+import { cachedTone, plainText, toneKey } from "../../server/review_tone.js";
 
 const IMAGE = new Uint8Array(5000).fill(120);   // looks like an image for the test
 

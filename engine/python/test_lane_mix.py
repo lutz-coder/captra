@@ -79,10 +79,10 @@ class LaneMixTest(unittest.TestCase):
         self.assertEqual(set(checked), set(tests))
         self.assertTrue(all(-1 <= v <= 1 for c in checked.values() for k, v in c.items() if k != "lanes" and v is not None))
         mixed = lane_mix.mix_all(tests)
-        text = "\n".join(lane_mix.report(mixed["person-1"], checked["person-1"]))
-        self.assertIn("| Weg | eigene Messung (90 %)", text)
-        self.assertIn("Prüfung", text)
-        self.assertIn("Wie verschieden die Profile sind", text)
+        from check_report import time_travel_table
+        text = "\n".join(time_travel_table([{"profile": p, "time_travel": tests[p], "lane_mix": mixed[p], "lane_check": checked[p]} for p in tests]))
+        self.assertIn("| Prüfung eigene / andere / gemischt |", text)
+        self.assertRegex(text, r"\d× \(\d+,\d–\d+,\d\)")
         import lanes
         inp = library(seed=1)[0]
         inp["today"] = "2026-12-14"

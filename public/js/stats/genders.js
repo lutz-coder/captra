@@ -28,13 +28,6 @@ export function genderInfo(book, own = {}, known = {}) {
 
 export const genderOf = (book, own = {}, known = {}) => genderInfo(book, own, known).gender;
 
-// { w, m, d, x, open }
-export function genderCounts(books, own, known) {
-  const counts = { w: 0, m: 0, d: 0, x: 0, open: 0 };
-  for (const b of books) counts[genderOf(b, own, known)]++;
-  return counts;
-}
-
 function summary(items) {
   const rated = items.map((b) => b.rating).filter(Boolean);
   const paged = items.map((b) => b.pages).filter(Boolean);

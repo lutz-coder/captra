@@ -2,7 +2,7 @@
 // What you are reading and when you will finish is in reading_forecast.js.
 
 import { DNF, READING, TO_READ, isRead } from "../data/books.js";
-import { dayOfYear, daysInYear, makeDate, monthOf, today as todayDate, yearOf } from "../data/dates.js";
+import { dayOfYear, daysInYear, monthOf, today as todayDate, yearOf } from "../data/dates.js";
 import { mean, round, sum } from "./common.js";
 
 // How many books are on which shelf
@@ -72,5 +72,3 @@ export function newestEntry(books) {
   const days = books.flatMap((b) => [b.dateAdded, b.dateRead]).filter(Boolean);
   return days.length ? days.reduce((a, b) => (a > b ? a : b)) : null;
 }
-
-export const firstOfYear = (year) => makeDate(year, 1, 1);

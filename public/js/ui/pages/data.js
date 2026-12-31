@@ -21,6 +21,7 @@ import { download, el, esc, num, on, setHtml, setText } from "../dom.js";
 import * as grUpdates from "../goodreads_updates.js";
 import * as live from "../live.js";
 import * as log from "../log.js";
+import { canEdit } from "../access.js";
 import { allProfiles, renderProfileCard } from "../profiles.js";
 import { backName, goBack, register, renderCurrentPage } from "../router.js";
 import { allItems, saveGlobal } from "../storage.js";
@@ -221,11 +222,14 @@ async function refreshLive() {
 // Sicherung
 // ============================================================
 
+// Without the entries of profiles you may not change
+const ownItems = (items) => Object.fromEntries(Object.entries(items).filter(([key]) => !key.startsWith("p:") || canEdit(key.split(":")[1])));
+
 async function downloadBackup() {
   setText("backup-status", "Sammle deine Daten …");
   const books = {};
   try {
-    for (const profile of allProfiles()) {
+    for (const profile of allProfiles().filter((p) => canEdit(p.id))) {   // yours, the admin saves all
       const data = await bookData.everything(profile.id);
       if (data.updated) books[profile.id] = data;
     }
@@ -233,7 +237,7 @@ async function downloadBackup() {
     setText("backup-status", `Die Bücher konnten nicht vom Server geholt werden (${error.message}). Probier es gleich nochmal.`);
     return;
   }
-  const data = backup.collect(allItems(), books, new Date().toISOString());
+  const data = backup.collect(ownItems(allItems()), books, new Date().toISOString());
   download(backup.fileName(today()), JSON.stringify(data));
   setText("backup-status", `Sicherung heruntergeladen: ${backup.describe(data)}.`);
 }
@@ -250,10 +254,10 @@ async function restoreBackup(event) {
     return;
   }
   if (!confirm(t(`Sicherung mit ${backup.describe(data)} einspielen? Was hier schon gespeichert ist, wird dabei überschrieben.`))) return;
-  for (const [key, value] of Object.entries(data.items)) saveGlobal(key, value);
+  for (const [key, value] of Object.entries(ownItems(data.items))) saveGlobal(key, value);
   setText("backup-status", "Spiele die Bücher zurück in die Datenbank …");
   try {
-    for (const [profile, saved] of Object.entries(data.books)) await bookData.restore(profile, saved);
+    for (const [profile, saved] of Object.entries(data.books)) if (canEdit(profile)) await bookData.restore(profile, saved);
   } catch (error) {
     setText("backup-status", `Einstellungen sind zurück, die Bücher aber nicht (${error.message}).`);
     return;

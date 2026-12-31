@@ -6,10 +6,10 @@ import { readByAuthor, sameWorkByDna, candidateKey } from "../../public/js/stats
 import { seriesGate, seriesOf, setSeriesLookup, sameSeries } from "../../public/js/stats/series.js";
 import { cachedSeries, parseSeries } from "../../server/series_check.js";
 import { readFileSync } from "node:fs";
-import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
-import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
-import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
-import { FEATURES, featureVector, inSeries, popularity, setReadersLookup, usable, useNewTags } from "../../public/js/stats/dna.js";
+import { moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+import { FEATURES, featureVector, inSeries, popularity, usable } from "../../public/js/stats/dna.js";
 import { enjoyment } from "../../public/js/stats/taste.js";
 
 const readBookIn2020 = (title, author, rating) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2020-01-01" });

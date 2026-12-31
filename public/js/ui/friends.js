@@ -76,9 +76,13 @@ export function ratedItems(profile, live = liveData(entries(profile), profile)) 
   return liveShelf.newestRated(json(SEEN_KEY, {})[profile], live);
 }
 
+// Their deleted books; gone: those the server left out of the books already (server/public_view.js)
+const hiddenOf = (settings, data) => (data.gone ? { ...settings.hidden_books, gone: data.gone } : settings.hidden_books);
+
 function prepare(profile, data) {
   const e = entries(profile);
   const settings = profileSettings(e, profile);
+  settings.hidden_books = hiddenOf(settings, data);
   const live = liveData(e, profile);
   const seen = json(SEEN_KEY, {})[profile] || {};
   const prepared = prepareBooks({ exportBooks: data.books || [], gdpr: data.gdpr || null, settings, live, widget: seen.items || null,
@@ -163,8 +167,9 @@ export function liveEvents(profile) {
   const seen = json(SEEN_KEY, {})[profile];
   if (!seen || !seen.items) return [];
   const rated = new Map(ratedItems(profile).map((x) => [x.reviewId, x]));
-  const hidden = profileSettings(entries(profile), profile).hidden_books;
-  const known = ((loaded.get(profile) || {}).data || {}).books || [];
+  const data = (loaded.get(profile) || {}).data || {};
+  const hidden = hiddenOf(profileSettings(entries(profile), profile), data);
+  const known = data.books || [];
   const events = Object.values(seen.items).filter((x) => x.date && !x.gone).map((x) => {
     const r = (x.kind === "finished" && rated.get(x.reviewId)) || x;
     return {

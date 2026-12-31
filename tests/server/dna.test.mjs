@@ -5,7 +5,7 @@ import { readStore, storeCounts, STORE_TABLES } from "../../server/book_store.js
 import { parseDna, AXES, cachedDna, dnaPrompt, TAGS } from "../../server/dna.js";
 import { ask, hasAi } from "../../server/llm.js";
 import { fakeD1 } from "./fake_d1.mjs";
-import { cachedTone, parseTone, plainText, toneKey } from "../../server/review_tone.js";
+import { cachedTone, plainText, toneKey } from "../../server/review_tone.js";
 
 const DAY = 24 * 3600 * 1000;
 

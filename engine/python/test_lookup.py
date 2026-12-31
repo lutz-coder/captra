@@ -228,7 +228,7 @@ class Since3212(unittest.TestCase):
         self.assertEqual(b["book_brief"]["unbekannt"], 2)
         self.assertEqual(b["book_brief"]["verworfen"], ["Buch 2 (KI: „Quatsch“, kennt es nicht)"], "ab 3.21.5 mit der Antwort der KI")
         self.assertEqual(b["book_brief"]["pending"], 1)
-        self.assertIn("Ohne passende Antwort (auch einzeln nicht): Buch 2", lookup.report_text(b))
+        self.assertIn("Ohne passende Antwort: Buch 2", lookup.report_text(b))
         self.assertEqual(b["book_brief"]["probleme"], [], "lesbare, aber unpassende Antwort ist kein Fehler")
 
     def test_old_known_brief_stays_on_unknown(self):
@@ -449,7 +449,7 @@ class Run(unittest.TestCase):
         self.assertEqual(d1("SELECT series, n FROM book_facts WHERE key = 'harry|rowling'")[0], {"series": "Harry Potter", "n": 1})
         self.assertEqual(json.loads(d1("SELECT data FROM hardcover_books WHERE key = 'harry|rowling'")[0]["data"])["orig"], True)
         text = lookup.report_text(b)
-        self.assertIn("2 neu, 1 kennt die KI nicht", text)
+        self.assertIn("| Steckbriefe | 3 | 2 |", text)
         self.assertIn("Gemini 1", text)
 
     def test_not_understood_goes_into_report_with_sample(self):
@@ -479,7 +479,7 @@ class Run(unittest.TestCase):
         self.assertEqual(sizes, [4, 2, 2])
         self.assertEqual(b["book_brief"]["halbiert"], 1)
         self.assertEqual(b["book_brief"]["asked"], 4)
-        self.assertIn("Paket halbiert", lookup.report_text(b))
+        self.assertIn("1× Paket halbiert", lookup.report_text(b))
 
 
 class AiErrors320(unittest.TestCase):

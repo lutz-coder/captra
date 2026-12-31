@@ -1,8 +1,6 @@
 // The engine: computes at night what the app would otherwise compute when it opens.
 //
 // Runs on GitHub Actions (.github/workflows/engine.yml), every night and on request. Steps:
-//   0. Safety net: the second nightly start (ENGINE_ONLY_IF_NEEDED=1) only computes if no run succeeded in the
-//      last hours (GitHub sometimes skips scheduled runs).
 //   0a. The catalog grows (server/works.js): books on two topics and what is popular on Hardcover.
 //   0b. Book briefs (server/briefs.js): ONE AI request per new book with everything (series, original title,
 //       book DNA, countries). The older single lookups (1a, 1b) only ask for what the brief could not settle,
@@ -21,9 +19,9 @@
 //        node engine/compute.mjs --compute-only   (without asking the AI or Hardcover)
 //        node engine/compute.mjs --list <file>    (only the list of books for engine/python/lookup.py)
 
-import { READ, DNF, READING, TO_READ, seriesTitleKey, shortTitle, titleKey, withoutEdition } from "../public/js/data/books.js";
+import { READ, DNF, READING, TO_READ, seriesTitleKey, shortTitle, withoutEdition } from "../public/js/data/books.js";
 import { isReadLimit } from "./read_budget.mjs";
-import { publicLine, writeReport } from "./report.mjs";
+import { publicLine, writeFacts, writeReport } from "./report.mjs";
 import { matchLibrary } from "../public/js/stats/hardcover_library.js";
 import { candidateKey, knownWork, readByAuthor, setWorkLookup } from "../public/js/stats/recommend.js";
 import { originalOf, seriesOf, setSeriesLookup } from "../public/js/stats/series.js";
@@ -53,10 +51,10 @@ import { addGoodbooksStock, ownBooks, readersOf } from "../server/goodbooks.js";
 import { hardcoverSeriesStep, readBookSeries } from "../server/hardcover_series.js";
 import { knownBooks, poolId, pythonInput, starsOf } from "./python_input.mjs";
 import { engineProfiles, profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, titlesWithoutAuthor } from "./profile_books.mjs";
-import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary } from "./check_report.mjs";
+import { reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, reportFacts, summary } from "./check_report.mjs";
 
 // also from here, as before the split
-export { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, catalogLines, summary };
+export { profileSettings, liveData, prepareBooks, liveBooks, fillMissingAuthors, reviewStamp, appData, dnaGood, briefRank, checkReport, lookupList, summary };
 
 // Hardcover allows 60 requests per minute and one round makes up to 10: pause 12 s between rounds
 // (1.2 s gave ~120 requests per minute and error 429).
@@ -68,7 +66,6 @@ const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const BRIEF_CALLS = 100;               // at most this many brief requests per run (12 books each)
 const BRIEF_MINUTES = 15;              // time budget for the briefs per run
 const BRIEF_PAUSE_MS = 25_000;         // pause after every Groq request (Groq counts tokens per minute)
-const ALREADY_COMPUTED_HOURS = 6;          // the safety net does not compute if a run succeeded this recently
 export const catalogId = (key) => `v:${key}`;
 export const spotifyId = (key) => `s:${key}`;   // audiobook on a Spotify playlist, no book of yours yet
 export const nextVolumeId = (key) => `r:${key}`;   // next volume of one of your series (engine/next_volumes.mjs)
@@ -101,19 +98,11 @@ async function untilDone(name, step, { rounds = 60, deadline, wait = 0, log }) {
 // pythonLookups: briefs and Hardcover are looked up by the Python engine (engine/python/lookup.py, databases
 // first, AI only for book DNA and gaps). items = path: only write the list of books for Python and stop.
 export async function run(env, { now = Date.now(), today = localToday(), lookups = true, minutes = 40, log = console.log, chatFn, fetchFn = fetch,
-  outputDir = "", onlyIfNeeded = false, pythonLookups = false, items = "" } = {}) {
+  outputDir = "", pythonLookups = false, items = "" } = {}) {
   const db = env.DB;
   const deadline = now + minutes * 60_000;
   const opts = { fetchFn, ...(chatFn ? { chatFn } : {}) };
   const report = { started: new Date(now).toISOString(), today, ai: hasAi(env), hardcover: Boolean(env.HARDCOVER_TOKEN), profiles: {} };
-  // 0. Safety net: computed recently? Then do nothing.
-  if (onlyIfNeeded) {
-    const last = await db.prepare("SELECT MAX(computed) AS t FROM engine_state").first().catch(() => null);
-    if (last && last.t && now - last.t < ALREADY_COMPUTED_HOURS * 3600_000) {
-      log(`Already computed (${new Date(last.t).toISOString()}), the safety net is not needed.`);
-      return { ...report, skipped: true, lastRun: last.t };
-    }
-  }
   // without AI (for lookups that should only read the tables)
   const cacheOnly = { ...env, GEMINI_API_KEY: "", GROQ_API_KEY: "", AI: undefined };
   const { results: profileRows } = await db.prepare("SELECT profile FROM book_updates").all();
@@ -536,6 +525,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     // before, the name came from the title alone and differed from the AI's name, so the volume before was not found
     series_name: seriesOf(b.from, dna[b.from.id])?.name || b.series_name, series_number: b.series_number }));
 
+  // the admin's lanes are written out in the check report, the others' only counted
+  const admins = new Set(((await db.prepare(`SELECT profile FROM "user" WHERE role = 'admin'`).all().catch(() => ({}))).results || []).map((r) => r.profile));
   // 3. + 4. learn and save per profile
   for (const p of prepared) {
     const started = Date.now();
@@ -558,7 +549,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       for (const t of (notes[b.id] || {}).k || []) themes.critique[t] = (themes.critique[t] || 0) + 1;
     }
     const input = { books: p.books, current: p.current, settings: p.settings, dnaById: dna, hcByKey, pool: pool.filter((b) => !seriesOnly.has(b.key)), tones, themes, notes, today };
-    const profileReport = { books: p.books.length, goodbooks: { liked: p.goodbooks.liked, found: p.goodbooks.matched } };
+    const profileReport = { admin: admins.has(p.profile), books: p.books.length, goodbooks: { liked: p.goodbooks.liked, found: p.goodbooks.matched } };
     try {
       Object.assign(profileReport, checkReport(input, { briefOf, listed: listedKeys }), { seconds: Math.round((Date.now() - started) / 100) / 10 });
       // only send the Hardcover data of your books and the pool
@@ -566,14 +557,14 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
       const hardcover = Object.fromEntries(Object.entries(hcByKey).filter(([key, v]) => v && wanted.has(key)));
       const computed = Date.now();
       // nothing learned here (training): Python computes it, the app reads it from the table rec_lanes
-      await saveEngineState(db, p.profile, { computed, training: null, hardcover, report: { ...report, profiles: undefined, ...profileReport } });
+      await saveEngineState(db, p.profile, { computed, training: null, hardcover, report: profileReport });   // only what concerns this profile: its members may read it
       // everything the app would otherwise look up itself, so it does not need to.
       // Plus the input for the Python engine (engine/python/), one file per profile
       if (outputDir) {
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending,
-          seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, knownElsewhere: knownElsewhere(p, prepared), seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
+          fullReport: admins.has(p.profile), seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, knownElsewhere: knownElsewhere(p, prepared), seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;
@@ -623,12 +614,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // bring an older database up to the current table names first (server/migrations.js)
   migrate(env.DB).then((changes) => { for (const change of changes) console.log(`Database migration: ${change}`); })
     .then(() => run(env, { lookups, minutes: Number(process.env.ENGINE_MINUTES) || 40, outputDir: process.env.ENGINE_OUTPUT || "",
-    onlyIfNeeded: process.env.ENGINE_ONLY_IF_NEEDED === "1",
     pythonLookups: process.env.ENGINE_LOOKUP === "python", items: listAt > 0 ? process.argv[listAt + 1] || "" : "" }))
     .then(async (report) => {
       // The log is public: only counts there. The detailed check report goes to Discord (engine/report.mjs).
       console.log(publicLine(report));
-      if (listAt < 0) await writeReport(summary(report));
+      if (listAt < 0) { await writeReport(summary(report)); await writeFacts(reportFacts(report)); }
       // profiles stopped by the engine's share of the D1 day limit are no error: the next run does them
       const failed = Object.values(report.profiles || {}).some((p) => p.error && !isReadLimit(p.error));
       process.exitCode = failed ? 1 : 0;

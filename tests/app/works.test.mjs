@@ -8,9 +8,9 @@ import { cachedSeries, parseSeries, sameTitle, SERIES_PER_CALL } from "../../ser
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blendAll, blendDna, communityShare, MAX_SHARE, moodKey } from "../../public/js/stats/community.js";
-import { matchLibrary, warningList } from "../../public/js/stats/hardcover_library.js";
-import { genreMoodStats, moodsOf, pageHistogram, popularityTaste, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
+import { moodKey } from "../../public/js/stats/community.js";
+import { matchLibrary } from "../../public/js/stats/hardcover_library.js";
+import { genreMoodStats, moodsOf, pageHistogram, seriesProgress, strictVsOthers } from "../../public/js/stats/shelf_stats.js";
 
 const readBookIn2020 = (title, author, rating) => makeBook({ id: title, title, author, rating, shelf: "read", dateRead: "2020-01-01" });
 

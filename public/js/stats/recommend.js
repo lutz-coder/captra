@@ -218,4 +218,3 @@ export const GENRES = [
   // general prose: novels without a classic genre and no non-fiction
   ["fiktion", "Fiktion", (d) => !hasTag(d, "sachbuch") && !GENRE_TAGS.some((t) => hasTag(d, t))],
 ];
-export const GENRE_NAMES = Object.fromEntries(GENRES.map(([id, label]) => [id, label]));

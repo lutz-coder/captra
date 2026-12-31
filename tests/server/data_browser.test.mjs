@@ -12,7 +12,7 @@ test("stored book data: counting, searching, paging, only allowed tables", async
     await db.prepare("INSERT INTO book_dna (key, dna, checked) VALUES (?, ?, ?)").bind(`buch ${String(i).padStart(2, "0")}|autorin`, '{"known":true}', 1).run();
   }
   await db.prepare("INSERT INTO book_dna (key, dna, checked) VALUES (?, ?, ?)").bind("circe|miller", '{"known":true}', 1).run();
-  const counts = await storeCounts(db);
+  const counts = await storeCounts(db, true);
   assert.equal(counts.book_dna.count, 61);
   assert.equal(Object.keys(counts).length, Object.keys(STORE_TABLES).length);
   const first = await readStore(db, { table: "book_dna" });
@@ -22,6 +22,8 @@ test("stored book data: counting, searching, paging, only allowed tables", async
   const found = await readStore(db, { table: "book_dna", q: "Circe" });
   assert.equal(found.total, 1);
   assert.equal(found.rows[0].key, "circe|miller");
+  assert.equal(await readStore(db, { table: "widget_books" }), null, "who reads what: only the admin");
+  assert.equal((await storeCounts(db)).widget_books, undefined);
   assert.equal(await readStore(db, { table: "entries" }), null);   // not the settings and the book list
   assert.equal(await readStore(db, { table: "books; DROP TABLE covers" }), null);
 });

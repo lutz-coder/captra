@@ -1,21 +1,21 @@
 // Page "Übersicht": metrics, books per month, reading goal with forecast, what you are reading,
 // reading pace and numbers about your library.
 //
-// ui/forecasts.js computes the two forecasts. Only their texts are here, including the
-// expandable explanations "Wie wird das berechnet?" with your real numbers.
+// ui/forecasts.js computes the two forecasts. Only their texts are here; the formulas behind them
+// ("Wie wird das berechnet?") are in explain.js.
 
 import { isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
 import { MONTHS, addDays, dayNumber, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
 import { LANG } from "../../i18n.js";
 import { NOT_READ_AGAIN, estimateRereadDates, undatedRereads } from "../../stats/corrections.js";
-import { RANGE, monthForecast } from "../../stats/forecast.js";
+import { monthForecast } from "../../stats/forecast.js";
 import { heardInYear } from "../../stats/formats.js";
 import { goalChartSeries, goalProgress } from "../../stats/goal.js";
 import { booksPerMonth, libraryFacts, newestEntry, recentlyRead, shelfCounts, yearNumbers } from "../../stats/overview.js";
 import { compareProgress, entriesFor, shortCompareText, totalProgress } from "../../stats/own_progress.js";
 import { allProgress } from "../spotify.js";
-import { GROUP_LABELS, MAX_DAYS, NEARLY_DONE, SAMPLE_BOOKS } from "../../stats/reading_forecast.js";
+import { MAX_DAYS } from "../../stats/reading_forecast.js";
 import { apply as applyGdpr } from "../../stats/gdpr.js";
 import { rebuild } from "../book_data.js";
 import { goalChart } from "../charts/lines.js";
@@ -27,6 +27,7 @@ import { currentBooks, readingNow, yearForecast } from "../forecasts.js";
 import { fetchedText, merged, saved as savedLive } from "../live.js";
 import { renderHighlights } from "../highlights.js";
 import { renderGoalQuestion } from "../goal_question.js";
+import { explainReading, explainYear } from "./explain.js";
 import { renderCard as renderFriends } from "./friends.js";
 import { register, renderCurrentPage, safely } from "../router.js";
 import { openSheet, sheetList } from "../sheet.js";
@@ -216,7 +217,6 @@ function renderMonths(day) {
   const month = monthForecast(state.books, day, fc ? fc.rate : 0);
   const chosen = chosenMonth >= 1 && chosenMonth <= thisMonth ? chosenMonth : thisMonth;
   setHtml("chart-overview-months-box", monthBars(months, thisMonth, chosen, goal, month.forecast, year, boxRatio(el("chart-overview-months-box"))));
-  const picked = [...months[chosen - 1]].sort((a, b) => (a.dateRead < b.dateRead ? 1 : -1));
   let note = "";
   if (chosen === thisMonth && month.daysLeft > 0) {
     note = `<p class="muted month-forecast">Bis Monatsende etwa ${month.forecast} · noch ${month.daysLeft} ${word(month.daysLeft, "Tag", "Tage")}</p>`;
@@ -293,7 +293,7 @@ function renderGoal(day) {
   show("goal-empty", !goal);
   // The forecast exists without a goal too: then only the sentence and the explanation
   setHtml("goal-forecast-line", fc ? forecastSentence(fc) : "");
-  setHtml("goal-explain-body", fc ? explainYearForecast(fc, goal) : "<p>Noch zu wenige Bücher mit Lesedatum.</p>");
+  setHtml("goal-explain-body", fc ? explainYear(fc) : "<p>Noch zu wenige Bücher mit Lesedatum.</p>");
   show("goal-explain", Boolean(fc));
   if (!goal) return;
 
@@ -328,73 +328,6 @@ const rangeText = (fc) => (fc.low !== null && fc.high !== null && fc.low !== fc.
 function forecastSentence(fc) {
   if (fc.daysLeft <= 0) return "";
   return `Bei deinem aktuellen Tempo schaffst du bis Silvester voraussichtlich <strong>${fc.total} Bücher</strong>${rangeText(fc)}.`;
-}
-
-// the calculation behind "Bücher pro Tag", in periods (stats/forecast.js rateBreakdown)
-function rateTable(fc) {
-  if (!fc.breakdown || !fc.breakdown.length) return "";
-  const rows = fc.breakdown.map((r) => `<tr><th>${esc(r.label)}</th><td>${num(r.books)}</td><td>${num(100 * r.share, 0)} %</td><td>${num(r.contribution, 3)}</td></tr>`).join("");
-  return `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Zeitraum</th><td>Bücher</td><td>Gewicht</td><td>Beitrag</td></tr></thead><tbody>${rows}`
-    + `<tr class="chosen"><th>Σ Bücher/Tag</th><td></td><td>100 %</td><td>${num(fc.rate, 3)}</td></tr></tbody></table></div>`;
-}
-
-// Step 4 with the engine's Monte Carlo (engine/python/forecast.py, stats/forecast.js withMonteCarlo)
-const STRETCHES = { 1: "einzelne Tage", 7: "Wochen", 28: "4-Wochen-Blöcke" };
-function variantName(r) {
-  if (!r.block) return "<span>Bisher: Tempo + Spanne aus alten Fehlern</span>";
-  const weight = r.half_life ? `Halbwertszeit ${num(r.half_life)} Tage` : "alle Tage gleich";
-  if (r.open) return `<span>Angefangene Bücher + neue</span>, <span>${weight}</span>`;
-  return `<span>${esc(STRETCHES[r.block] || `${r.block} Tage`)}</span>, <span>${weight}</span>`;
-}
-
-function monteCarloExplain(fc) {
-  const m = fc.mc;
-  const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
-  const n = m.keepApp ? 5 : 4;
-  const chosenRow = m.calibration.find((r) => r.name === m.method) || {};
-  const parts = [`<p><strong>${n}. Monte Carlo</strong> (${variantName(chosenRow)}): `
-    + `<span>4000 × ${fc.daysLeft} Tage aus deinen Lesetagen gezogen</span>`
-    + (m.withOpen ? ` <span>+ ${num(m.openNow)} angefangene Bücher mit eigenem Tempo</span>` : "")
-    + ` → <span>noch ${num(m.p10, 0)}–${num(m.p90, 0)} Bücher, Mitte ${num(m.p50, 0)}.</span>`
-    + (m.keepApp ? " <span>Spanne aus 4. bleibt (Test unten), Monte Carlo nur für die Ziel-Chance.</span>"
-      : ` <span>Bis Silvester:</span> <strong>${fc.low}–${fc.high}</strong>, <span>Mitte</span> <strong>${fc.total}</strong>.`)
-    + (m.scaled ? ` <span>Gerechnet am ${esc(m.engineDay)}, auf die Tage bis heute umgerechnet.</span>` : "") + "</p>"];
-  if (m.calibration.length) {
-    const chosen = (r) => (m.keepApp ? !r.block : r.name === m.method);
-    const rows = m.calibration.map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${variantName(r)}</th>`
-      + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 1)}</td></tr>`).join("");
-    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>${num(m.tests)} Zeitpunkte × ${num(m.horizon)} Tage, nur mit den Tagen davor.</span> `
-      + "<span>Wertung = Breite + Strafe pro Fehltreffer, die kleinste gewinnt.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen (Soll 80 %)</td><td>Ø Breite</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
-  }
-  return parts.join("");
-}
-
-// "Wie wird das berechnet?" for the year forecast, with your numbers: formulas and tables, few words
-function explainYearForecast(fc, goal) {
-  const parts = [];
-  const rate = fc.rate;
-  if (fc.fallback) {
-    parts.push(`<p><strong>Tempo</strong> = Bücher seit 1. Januar ÷ Tage = ${num(fc.yearBooks)} ÷ ${num(fc.yearDays)} = <strong>${num(rate, 3)}</strong>/Tag. (Für die Gewichtung fehlen noch Testzeitpunkte, mindestens 8.)</p>`);
-  } else {
-    parts.push(`<p><strong>1. Tempo</strong>, jüngere Tage zählen mehr (Halbwertszeit ${fc.halfLife || "–"} Tage): <strong>${num(rate, 3)}</strong> Bücher/Tag = ${num(rate * 7, 2)}/Woche · Ø seit 1. Januar ${num(fc.yearRate * 7, 2)}/Woche</p>`);
-    parts.push(rateTable(fc));
-    const rows = fc.results.map((r) => `<tr${r.method === fc.method ? ' class="chosen"' : ""}><th>${esc(r.label)}</th><td>${num(r.error, 1)}</td></tr>`).join("");
-    parts.push(`<p><strong>2. Gewichtung</strong> per Backtest: ${fc.tests} Zeitpunkte, je ${fc.horizon} Tage vorausgerechnet. Ø Fehler in Büchern:</p>`
-      + `<div class="table-wrap"><table class="explain-table"><tbody>${rows}</tbody></table></div>`
-      + "<p>Gewechselt wird erst, wenn eine andere mehr als 10 % besser ist.</p>");
-  }
-  if (fc.mc && !fc.mc.keepApp) {
-    parts.push(`<p><strong>3. Tempo allein:</strong> ${num(fc.done)} + ${fc.daysLeft} × ${num(rate, 3)} = ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ ${fc.mc.paceTotal}</p>`);
-    parts.push(monteCarloExplain(fc));
-  } else parts.push(`<p><strong>3. Bis Silvester:</strong> ${num(fc.done)} + ${fc.daysLeft} × ${num(rate, 3)} = ${num(fc.done)} + ${num(fc.remaining, 1)} ≈ <strong>${fc.total}</strong></p>`);
-  if (fc.low !== null && (!fc.mc || fc.mc.keepApp)) {
-    const books = (n) => `${n >= 0 ? "+" : "−"}${num(Math.abs(n), 1)}`;
-    parts.push(`<p><strong>4. Spanne:</strong> 80 % der Backtest-Abweichungen (${RANGE[0] * 100}.–${RANGE[1] * 100}. Perzentil) = ${books(fc.lowOffset)} bis ${books(fc.highOffset)} → <strong>${fc.low}–${fc.high}</strong></p>`);
-  }
-  if (fc.mc && fc.mc.keepApp) parts.push(monteCarloExplain(fc));
-  if (goal) parts.push(`<p>Diagramm: gestrichelt = Prognose, Fläche = Spanne, grau gepunktet = Plan (${num(goal)} gleichmäßig verteilt).</p>`);
-  return parts.join("");
 }
 
 // ============================================================
@@ -461,7 +394,7 @@ function renderReadingNow() {
   setHtml("reading-total", total);
   setHtml("reading-list", items.slice(0, SHOWN_READING).map(readingItem).join(""));
   setHtml("reading-note", total ? "" : readingNote(rf));
-  setHtml("reading-explain-body", explainReading(rf));
+  setHtml("reading-explain-body", explainReading(rf, sortedItems(rf)));
   show("reading-explain", true);
 }
 
@@ -538,80 +471,6 @@ function progressBar(item) {
   const mark = c.expected !== null ? `<i class="progress-expected" style="left:${pct(c.expected)}%"></i>` : "";
   return `<div class="progress reading-progress" title="${esc(text)}"><div class="progress-forecast" style="width:${pct(c.expected)}%"></div>`
     + `<div class="progress-bar" style="width:${pct(c.actual)}%"></div>${mark}</div><small class="reading-progress-text">${esc(text)}</small>`;
-}
-
-const sourceText = {
-  own: (p) => `${num(p.pages)} Seiten ÷ ${num(p.effDays, 1)} Lesetage (letzte ${p.samples} ${p.groupLabel})`,
-  book: () => "Tempo deiner Bücher (zu wenige eigene)",
-  audio: () => "Tempo deiner Hörbücher (zu wenige eigene)",
-  year: () => "Seiten-Ø dieses Jahres (zu wenige beendet)",
-};
-
-// Step 4 with the engine's Monte Carlo for the pace (engine/python/reading_pace.py, stats/reading_forecast.js withPaceRange)
-function paceVariant(r) {
-  if (!r.window) return "<span>Bisher: langsames bis schnelles Viertel</span>";
-  const weight = r.half_life ? `Halbwertszeit ${num(r.half_life)} Tage` : "alle gleich";
-  return `<span>letzte ${num(r.window)} Bücher</span>, <span>${weight}</span>${r.smooth ? ", <span>geglättet</span>" : ""}`;
-}
-
-function paceMonteCarloExplain(label, p, n, narrowed = []) {
-  const m = p.mc;
-  const pct = (v) => (v === null || v === undefined ? "–" : `${Math.round(v * 100)} %`);
-  const chosen = (r) => (m.keepApp ? !r.window : r.window === m.window && r.half_life === m.half_life && r.smooth === m.smooth);
-  const chosenRow = (m.calibration || []).find(chosen) || m;
-  const parts = [`<p><strong>${n}. Monte Carlo, ${esc(label)}</strong> (${paceVariant(m)}): `
-    + "<span>4000 × Tempo eines nächsten Buchs, gezogen aus deinen beendeten</span> → "
-    + `<span>10 % ${num(m.p10, 1)} · 50 % ${num(m.p50, 1)} · 90 % ${num(m.p90, 1)} Seiten/Tag.</span>`
-    + (m.keepApp ? " <span>Spanne aus 1. bleibt (Test unten).</span>" : "")
-    + ` <span>Gerechnet am ${esc(formatDate(m.engineDay))}.</span></p>`];
-  if (narrowed.length) {
-    const rows = narrowed.map((i) => `<tr><th>${esc(shownTitle(i.book))}</th><td>${num(i.range.days, 1)}</td>`
-      + `<td>${i.range.entryPace ? num(i.range.entryPace, 1) : "–"}</td>`
-      + `<td>${Math.round(i.range.kept * 100)} %</td><td>${num(i.range.low, 1)}–${num(i.range.high, 1)}</td><td>${num(i.range.mid, 1)}</td></tr>`).join("");
-    parts.push("<p><strong>Pro Buch:</strong> "
-      + "<span>Tempo &lt; 95 % Seiten ÷ Lesetage (sonst wärst du schon fertig).</span> "
-      + `<span>Mit Eintrag: Gewicht = Glocke um dein Tempo, Breite ${num(m.entrySigma, 1)} ÷ √Lesetage bis zum Eintrag.</span> `
-      + (m.entryFactor && m.entryFactor !== 1 ? `<span>Gelesen = Eintrag + ${num(m.entryFactor, 1)} × Mitte × Lesetage danach.</span> `
-        : "<span>Gelesen = Eintrag + Mitte × Lesetage danach.</span> ")
-      + "<span>„erwartet“ = ohne deine Einträge.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><td>Lesetage</td><td>dein Tempo</td><td>bleiben</td><td>Seiten/Tag</td><td>Mitte</td></tr></thead><tbody>${rows}</tbody></table></div>`);
-  }
-  const rows = (m.calibration || []).filter((r, i) => i < 6 || !r.window || chosen(r)).map((r) => `<tr${chosen(r) ? ' class="chosen"' : ""}><th>${paceVariant(r)}</th>`
-    + `<td>${pct(r.coverage)}</td><td>${num(r.width, 1)}</td><td>${num(r.score, 2)}</td></tr>`).join("");
-  if (rows) {
-    parts.push(`<p><strong>${n + 1}. Kalibrierung:</strong> <span>${num(chosenRow.tests || m.tests)} Bücher, jedes nur mit den Büchern davor.</span> `
-      + "<span>Wertung = Breite + Strafe pro Fehltreffer, die kleinste gewinnt.</span></p>"
-      + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Rechnung</th><td>getroffen (Soll 80 %)</td><td>schnell ÷ langsam</td><td>Wertung</td></tr></thead><tbody>${rows}</tbody></table></div>`);
-  }
-  return parts.join("");
-}
-
-// "Wie wird das berechnet?" for "Gerade lese ich", with your numbers
-function explainReading(rf) {
-  const parts = [];
-  const paceRows = Object.entries(rf.paces).filter(([, p]) => p && (p.open || p.source === "own")).map(([group, p]) => {
-    const label = GROUP_LABELS[group];
-    const source = (sourceText[p.source] || sourceText.year)({ ...p, groupLabel: label });
-    const range = p.mc && !p.mc.keepApp ? "Monte Carlo, unten" : "langsames/schnelles Viertel";
-    return `<li><strong>${label}: ${num(p.pace)} Seiten/Tag</strong> = ${source} · Spanne ${num(p.rangeLow)}–${num(p.rangeHigh)} (${range}) · ${p.open} offen → je ${num(p.perBook, 1)}/Tag</li>`;
-  });
-  parts.push(`<p><strong>1. Tempo</strong> pro Art (Buch, Hörbuch getrennt): Seiten ÷ Lesetage der letzten ${SAMPLE_BOOKS} Bücher. Zwei offene Bücher = je ½ Lesetag.</p><ul>${paceRows.join("")}</ul>`);
-  const rows = sortedItems(rf).filter((i) => i.remaining !== null).map((i) => {
-    const how = !i.started ? "–" : `${num(i.read)}${i.slowEstimate ? " (langsam)" : ""}`;
-    const rest = i.overdue ? `${num(i.remaining)} *` : num(i.remaining);
-    return `<tr><th>${esc(shownTitle(i.book))}</th><td>${i.group === "audio" ? "Hörbuch" : "Buch"}</td><td>${num(i.pages)}</td><td>${how}</td><td>${rest}</td><td>${i.daysLeft === null || i.overdue ? "–" : i.daysLeft}</td></tr>`;
-  }).join("");
-  parts.push(`<p><strong>2. Erwartet gelesen</strong> = Tage seit Start (Starttag ½) × Tempo. Mit Eintrag: dein letzter Stand plus Tempo × Lesetage danach.</p>`
-    + `<div class="table-wrap"><table class="explain-table"><thead><tr><th>Titel</th><th>Art</th><th>Seiten</th><th>erwartet</th><th>offen</th><th>Tage</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    + `<p class="note">* länger dran als üblich: mit ${num(NEARLY_DONE * 100)} % Rest gerechnet</p>`);
-  parts.push("<p><strong>3. Vorausrechnen</strong> Tag für Tag: offene Bücher teilen sich das Tempo; ist eins fertig, bekommen die anderen mehr.</p>");
-  let step = 4;
-  for (const [group, p] of Object.entries(rf.paces)) {
-    if (!p || !p.open || !p.mc) continue;
-    parts.push(paceMonteCarloExplain(GROUP_LABELS[group], p, step, rf.items.filter((i) => i.group === group && i.range)));
-    step += 2;
-  }
-  return parts.join("");
 }
 
 // ============================================================

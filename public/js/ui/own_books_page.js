@@ -14,7 +14,7 @@ import { LANGUAGES, detectLanguages } from "../stats/languages.js";
 import { DESCENDING_FIRST, editBook, hideBook, restoreBook, tableRows } from "../stats/own_books.js";
 import { t } from "../i18n.js";
 import { rebuild } from "./book_data.js";
-import { el, esc, num, on, setHtml, setText, show } from "./dom.js";
+import { esc, num, on, setHtml, setText, show } from "./dom.js";
 import { currentBooks } from "./forecasts.js";
 import { saveSettings, settings, state } from "./state.js";
 import { shownTitle } from "./titles.js";

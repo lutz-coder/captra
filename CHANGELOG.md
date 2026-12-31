@@ -3,6 +3,15 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.31 (December 2026)
+- **Changed:** the server gives members only their own data; of others only what profile pages and friends need.
+- **Changed:** the engine computes once per night; the later schedules only step in when no run succeeded.
+- **Changed:** "Wie wird das berechnet?": short formulas and tables with your own numbers.
+- **Changed:** the check report starts with a short summary, errors and changes; below one compact table per topic.
+- **Added:** the report shows the average of every "Lesetyp" axis for all profiles.
+- **Removed:** the finished tests "Wie du auswählst" and "Leser:innen wie du".
+- **Removed:** unused code, styles and translations.
+
 ## 4.30 (December 2026)
 - **Added:** a profile page for every person: reading now with progress, a recommended book (chosen, otherwise the best
   rated one read last), the "Lesetyp" from the book DNA, genres, times and places, what they want to read, whom they

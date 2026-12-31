@@ -33,7 +33,7 @@ import dnb  # noqa: E402
 import themes  # noqa: E402
 from sources import DETAILS_PER_REQUEST, SEARCH, SERIES_SEARCH, Hardcover, author_by_title, author_of_series, goodreads_series, normal_title, pending as hardcover_pending, work_key  # noqa: E402
 from connection import ReadLimitReached, d1 as d1_real  # noqa: E402
-from report import public_log, write_report  # noqa: E402
+from report import public_log, write_facts, write_report  # noqa: E402
 
 MINUTES = 25
 MIN_WORDS = 25         # shorter descriptions are no good for the content embedding
@@ -669,97 +669,62 @@ def authors_by_title(d1, hc, titles, now):
 PROVIDERS = {"gemini": "Gemini", "groq": "Groq"}
 
 
+def _some(items, shown=12):
+    return ", ".join(items[:shown]) + (f" (+{len(items) - shown})" if len(items) > shown else "")
+
+
+def _stock(v):
+    """[(source, added)] of the book stock: what came in tonight"""
+    rows = [(t["name"], t) for t in v.get("themes") or []]
+    rows += [(name, v[key]) for key, name in (("hardcover", "Hardcover viel gelesen"), ("hardcoverNew", "Hardcover neu"), ("hardcoverMostRead", "Hardcover meistgelesen"),
+                                              ("openlibrary", "Open Library"), ("series", "Bände der Reihen"), ("goodbooks", "goodbooks")) if v.get(key)]
+    return [(name, (r.get("added") or 0) + (r.get("popular") or 0), r) for name, r in rows]
+
+
 def report_text(b):
-    z = ["## Nachschlagen (Python)", "",
-         "Datenbanken zuerst (Hardcover), die KI nur noch für Buch-DNA, Titel in anderen Sprachen, Reihen und Länder.", ""]
+    """Compact: one row per lookup, then the books it could not settle. Errors stand in the summary (facts)."""
+    z = ["## Nachschlagen", ""]
     if b.get("error"):
-        return "\n".join(z + [f"**Fehler:** {b['error']}", ""]) + "\n"
-    h = b["hardcover"]
-    z.append(f"**Hardcover:** {h['asked']} gesucht, {h['found']} gefunden, noch offen {max(0, h['pending'])}"
-             + (f" · Fehler: {h['error']}" if h.get("error") else "") + f" · Details (Beschreibung, Reihe, Jahr) für {b['details']} Bücher"
-             + (f" · Fehler: {b['detailfehler']}" if b.get("detailfehler") else ""))
-    a = b.get("authors")
-    if a and a["asked"]:
-        z.append(f"- Autor:in nur über den Titel (z. B. Goodreads live): {a['asked']} gesucht, {a['found']} gefunden"
-                 + (f" ({', '.join(a['names'][:5])})" if a["names"] else "") + (f" · Fehler: {a['error']}" if a.get("error") else ""))
-    z.append("")
-    s = b["book_brief"]
-    who = ", ".join(f"{PROVIDERS.get(k, k)} {n}" for k, n in s["provider"].items())
-    z.append(f"**Buch-Steckbriefe:** {s['stored']} neu, {s['unbekannt']} kennt die KI nicht, {s['asked']} gefragt"
-             + (f" ({who} Anfragen)" if who else "") + f", noch offen {max(0, s['pending'])}"
-             + (f" · {s['halbiert']}× zu lange Antwort, Paket halbiert" if s.get("halbiert") else ""))
+        return "\n".join(z + [f"Abgebrochen: {b['error']}", ""]) + "\n"
+    h, s = b["hardcover"], b["book_brief"]
+    a, be, re_, n, t = (b.get(k) or {} for k in ("authors", "beschreibungen", "series_list", "dnb", "themes"))
+    who = ", ".join(f"{PROVIDERS.get(k, k)} {n_}" for k, n_ in s["provider"].items())
+    rows = [("Hardcover", h["asked"], h["found"], max(0, h["pending"]), f"Details für {b['details']}"),
+            ("Autor:in nur über den Titel", a.get("asked", 0), a.get("found", 0), 0, _some(a.get("names") or [], 5)),
+            ("Steckbriefe", s["asked"], s["stored"], max(0, s["pending"]),
+             f"unbekannt {s['unbekannt']}" + (f", {who}" if who else "") + (f", {s['halbiert']}× Paket halbiert" if s.get("halbiert") else "")),
+            ("Beschreibungen", be.get("asked", 0), be.get("new", 0), 0, "übersprungen" if be.get("uebersprungen") else ""),
+            ("Reihen", re_.get("asked", 0), re_.get("new", 0), re_.get("pending", 0),
+             "übersprungen" if re_.get("uebersprungen") else f"nur ein Buch der Reihe: {len(re_.get('single') or [])}"),
+            ("Deutsche Titel (DNB)", n.get("asked", 0), n.get("found", 0), 0, f"nicht gefunden {n.get('missing', 0)}"),
+            ("Buch-DNA, zweite Runde", t.get("done", 0) + t.get("unknown", 0), t.get("done", 0),
+             max(0, t.get("pending", 0) - t.get("done", 0) - t.get("unknown", 0)), f"aus der Inhaltsangabe {t.get('from_description', 0)}, Google {t.get('searched', 0)}")]
+    z += ["| Was | gefragt | neu | offen | |", "|---|---|---|---|---|", *(f"| {' | '.join(str(c) for c in r)} |" for r in rows), ""]
+    lists = [("Ohne passende Antwort", s.get("verworfen")), ("Bandnummer von Hardcover statt KI", re_.get("korrigiert")),
+             ("Reihe der KI verworfen", re_.get("verworfen")), ("Reihe zugeordnet", re_.get("zugeordnet")), ("DNB kennt den Titel nicht", n.get("missing_titles"))]
+    z += [f"- {name}: {_some(items)}" for name, items in lists if items]
     if s.get("ohne_dna"):
-        z.append("- Bekannt, aber ohne brauchbare Buch-DNA (Achsen fehlten oder falsch): "
-                 + ", ".join(f"{PROVIDERS.get(k, k)} {n}" for k, n in s["ohne_dna"].items()) + " · wird nächste Nacht neu gefragt")
-        if s.get("ohne_dna_probe"):
-            z.append(f"  Beispiel: `{s['ohne_dna_probe']}`")
-    for name, text in (("beschreibungen", "Beschreibungen für ältere Steckbriefe"), ("series_list", "Reihen von Hardcover")):
-        if (b.get(name) or {}).get("uebersprungen"):
-            z.append(f"- {text}: diesmal übersprungen (keine Zeit mehr übrig)")
-    be = b.get("beschreibungen")
-    if be and be.get("asked"):
-        z.append(f"- Beschreibungen für ältere Steckbriefe (für die Inhalts-Fingerabdrücke): {be['asked']} bei Hardcover gefragt, "
-                 f"{be['new']} neu, {be['without']} ohne brauchbare Beschreibung" + (f" · Fehler: {be['error']}" if be.get("error") else ""))
-    re_ = b.get("series_list")
-    if re_ and re_.get("asked"):
-        z.append(f"- Reihen von Hardcover (wo die KI keine nannte): {re_['asked']} gefragt, {re_['new']} Bücher einer Reihe zugeordnet"
-                 + (f", noch offen {re_['pending']}" if re_.get("pending") else "")
-                 + (f" · Fehler: {re_['error']}" if re_.get("error") else ""))
-        if re_.get("korrigiert"):
-            z.append(f"  - Bandnummer von Hardcover statt KI: {', '.join(re_['korrigiert'][:15])}" + (f" und {len(re_['korrigiert']) - 15} weitere" if len(re_["korrigiert"]) > 15 else ""))
-        if re_.get("verworfen"):
-            z.append(f"  - Reihe der KI verworfen (Hardcover kennt die Bücher, keine Reihe): {', '.join(re_['verworfen'][:15])}"
-                     + (f" und {len(re_['verworfen']) - 15} weitere" if len(re_["verworfen"]) > 15 else ""))
-        if re_.get("zugeordnet"):
-            z.append(f"  - zugeordnet: {', '.join(re_['zugeordnet'][:15])}" + (f" und {len(re_['zugeordnet']) - 15} weitere" if len(re_["zugeordnet"]) > 15 else ""))
-        if re_.get("single"):
-            z.append(f"  - nicht übernommen (nur ein Buch dieser Reihe bei derselben Autor:in): {', '.join(re_['single'][:15])}"
-                     + (f" und {len(re_['single']) - 15} weitere" if len(re_["single"]) > 15 else ""))
-    if s.get("verworfen"):
-        z.append(f"- Ohne passende Antwort (auch einzeln nicht): {', '.join(s['verworfen'][:12])}"
-                 + (f" und {len(s['verworfen']) - 12} weitere" if len(s["verworfen"]) > 12 else ""))
-    for p in s["probleme"]:
-        z.append(f"- Problem: {p}")
-    z.append("")
-    n = b.get("dnb")
-    if n:
-        z.append(f"**Deutsche Titel bei der DNB geprüft:** {n['asked']} gefragt, {n['found']} gefunden, {n['missing']} nicht gefunden"
-                 + " (dort zeigt die App den Originaltitel)" + (f", {n['german_original']} deutschsprachige Originale" if n.get("german_original") else "")
-                 + (f" · Fehler: {n['error']}" if n.get("error") else ""))
-        if n.get("missing_titles"):
-            z.append(f"- nicht gefunden: {', '.join(n['missing_titles'][:12])}" + (f" und {len(n['missing_titles']) - 12} weitere" if len(n["missing_titles"]) > 12 else ""))
-        z.append("")
-    t = b.get("themes")
-    if t:
-        z.append(f"**Buch-DNA, zweite Runde** (Themen, Zeit, Erzählform, Originalsprache): {t['done']} ergänzt"
-                 + (f", davon {t['from_description']} nur aus der Inhaltsangabe" if t.get("from_description") else "")
-                 + (f", {t['searched']} per Google-Suche gefragt" if t.get("searched") else "")
-                 + f", {t['unknown']} weiter unbekannt, noch offen {max(0, t['pending'] - t['done'] - t['unknown'])}"
-                 + (f" · Fehler: {t['error']}" if t.get("error") else ""))
-        z.append("")
-    v = b.get("catalog")
-    if v or b.get("catalogTotal") is not None:
-        parts = [f"{t['name']}: {t.get('named', 0)} genannt, {t['added']} neu" + (f" (Fehler: {t['error']})" if t.get("error") else "") for t in (v or {}).get("themes") or []]
-        if (v or {}).get("hardcover"):
-            h = v["hardcover"]
-            parts.append(f"Hardcover viel gelesen: {h.get('added', 0)} neu"
-                         + (f", {h['authorsFixed']} Autor:innen korrigiert" if h.get("authorsFixed") else "")
-                         + (f" (Fehler: {h['error']})" if h.get("error") else ""))
-        if (v or {}).get("openlibrary"):
-            o = v["openlibrary"]
-            parts.append(f"Open Library gerade gefragt: {o.get('named', 0)} genannt, {o.get('added', 0)} neu" + (f" (Fehler: {o['error']})" if o.get("error") else ""))
-        if (v or {}).get("series"):
-            r = v["series"]
-            parts.append(f"Bände deiner Reihen: {r.get('named', 0)} genannt, {r.get('added', 0)} neu"
-                         + (f", noch offen {r['open']}" if r.get("open") else "") + (f" (Fehler: {r['error']})" if r.get("error") else ""))
-        g = (v or {}).get("goodbooks")
-        if g:
-            parts.append("goodbooks: Tabelle noch nicht geladen (Workflow „goodbooks“ einmal von Hand starten)" if g.get("missing")
-                         else f"goodbooks: {g.get('added', 0)} von Leser:innen deiner Lieblingsbücher, {g.get('popular', 0)} viel gelesene neu"
-                         + (f", noch offen {g['open']}" if g.get("open") else "") + (f" (Fehler: {g['error']})" if g.get("error") else ""))
-        z.append(f"**Bücher-Vorrat:** {b.get('catalogTotal', '?')} Bücher" + (f" · heute: {' · '.join(parts)}" if parts else ""))
-        z.append("")
-    return "\n".join(z) + "\n"
+        z.append("- Steckbrief ohne brauchbare DNA: " + ", ".join(f"{PROVIDERS.get(k, k)} {n_}" for k, n_ in s["ohne_dna"].items())
+                 + (f", z. B. `{s['ohne_dna_probe']}`" if s.get("ohne_dna_probe") else ""))
+    stock = _stock(b.get("catalog") or {})
+    if stock:
+        z.append("- Vorrat, neu aus: " + ", ".join(f"{name} {added}" for name, added, _ in stock))
+    return "\n".join(z) + "\n\n"
+
+
+def facts(b):
+    """Errors and numbers for the summary on top (engine/overview.mjs)"""
+    if b.get("error"):
+        return {"errors": [f"Nachschlagen: {b['error']}"]}
+    s, stock = b["book_brief"], _stock(b.get("catalog") or {})
+    parts = [("Hardcover", b["hardcover"]), ("Autor:in über den Titel", b.get("authors")), ("Beschreibungen", b.get("beschreibungen")), ("Reihen", b.get("series_list")),
+             ("DNB", b.get("dnb")), ("Buch-DNA, zweite Runde", b.get("themes")), *((f"Vorrat, {name}", r) for name, _, r in stock), ("Vorrat", b.get("catalog"))]
+    errors = [f"{name}: {part['error']}" for name, part in parts if part and part.get("error")]
+    errors += [f"Hardcover-Details: {b['detailfehler']}"] if b.get("detailfehler") else []
+    errors += [f"Steckbriefe: {p}" for p in s["probleme"]]
+    missing = (((b.get("catalog") or {}).get("goodbooks")) or {}).get("missing")
+    return {"errors": errors, "todo": ["den Workflow „goodbooks“ auf GitHub einmal von Hand starten"] if missing else [],
+            "numbers": {"neue Steckbriefe": s["stored"], "Steckbriefe offen": max(0, s["pending"]), "neu im Vorrat": sum(added for _, added, _ in stock)}}
 
 
 def main(path):
@@ -768,6 +733,7 @@ def main(path):
         return None
     items = json.loads(Path(path).read_text())
     b = run(items, minutes=float(os.environ.get("ENGINE_LOOKUP_MINUTES") or MINUTES))
+    write_facts(facts(b))
     write_report(report_text(b))   # only in the Discord report: it names books
     public_log(f"Lookup done: Hardcover {b.get('hardcover', {}).get('asked', 0)} asked, briefs {b.get('book_brief', {}).get('stored', 0)} saved"
                f", {sum((b.get('book_brief', {}).get('ohne_dna') or {}).values())} of them without usable book DNA"

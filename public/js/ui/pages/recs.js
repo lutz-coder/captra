@@ -14,7 +14,7 @@
 // That is gone: the time travel test showed that the lanes hit better.
 
 import { READ, TO_READ } from "../../data/books.js";
-import { formatDate, today } from "../../data/dates.js";
+import { today } from "../../data/dates.js";
 import { unhideByKey } from "../../stats/own_books.js";
 import { appId, appKey, setAppBook } from "../../stats/app_books.js";
 import { TAG_NAMES, hasTag } from "../../stats/dna.js";
@@ -30,6 +30,7 @@ import { register, renderCurrentPage, safely } from "../router.js";
 import { openSheet } from "../sheet.js";
 import { saveSettings, settings, state } from "../state.js";
 import { request } from "../sync.js";
+import { explainSuggestions } from "./explain.js";
 import { drawTaste } from "./recap.js";
 import { ROW_SIZE, openList } from "./lists.js";
 import { LOCALE, DECIMAL } from "../../i18n.js";
@@ -78,17 +79,8 @@ function draw() {
   drawProfile(data);
   safely("Geschmack über die Zeit", drawTaste, el("taste-card"));   // in the reading profile
   drawSource();
-  drawFormulas(data);
+  setHtml("recs-formulas", explainSuggestions(formulaNumbers(data, DECIMAL)));
   restoreFolds();
-}
-
-// "Wie wird das berechnet?" at the bottom: the formulas stand in index.html, here only your numbers
-function drawFormulas(data) {
-  const n = formulaNumbers(data, DECIMAL);
-  if (!n) { setHtml("recs-formulas", ""); return; }
-  const lines = [n.estimate, n.weights, n.order, n.candidates].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join("");
-  const lanes = n.lanes.length ? `<p>Zeitreise-Faktoren:</p><ul>${n.lanes.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
-  setHtml("recs-formulas", lines || lanes ? `<p><strong>Deine Zahlen</strong></p>${lines}${lanes}` : "");
 }
 
 // ------------------------------------------------------------ register books for the book window

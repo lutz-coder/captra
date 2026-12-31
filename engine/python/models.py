@@ -14,7 +14,7 @@ from sklearn.linear_model import Ridge
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin, clone
+from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 from sklearn.dummy import DummyRegressor
 
 
@@ -126,12 +126,3 @@ def final(name, X, y):
     model, settings = MODELS[name]
     learned, params = learn(model, settings, X, y)
     return learned, params
-
-
-def top_features(learned, columns, count=8):
-    """What pulls the model most (only readable directly for the linear model)."""
-    ridge = getattr(learned, "named_steps", {}).get("ridge") if hasattr(learned, "named_steps") else None
-    if ridge is None:
-        return []
-    pairs = sorted(zip(columns, ridge.coef_), key=lambda p: -abs(p[1]))[:count]
-    return [{"merkmal": s, "wirkung": round(float(w), 3)} for s, w in pairs]

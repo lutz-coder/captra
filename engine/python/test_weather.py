@@ -1,6 +1,5 @@
 """Weather, daylight and places against pages per day (weather.py)."""
 
-import json
 import sqlite3
 import unittest
 from datetime import date, timedelta
@@ -8,6 +7,7 @@ from datetime import date, timedelta
 import numpy as np
 
 import weather
+from check_report import weather_table
 
 
 def memory_d1():
@@ -94,9 +94,7 @@ class Measure(unittest.TestCase):
         self.assertTrue(r["rain"]["real"])
         self.assertAlmostEqual(r["rain"]["pages"], 8, delta=1.5)
         self.assertNotIn("travel", r)
-        self.assertTrue(any("echter Zusammenhang" in line for line in weather.report(r)))
-        self.assertIn("(24.12. bis 1.1.): −1,5 Seiten/Tag (90 %: -2,5 bis 0,5;", weather._line("Zwischen den Jahren (24.12. bis 1.1.)",
-                      {"pages": -1.5, "low": -2.5, "high": 0.5, "days": 15, "other": 90, "real": False}))
+        self.assertIn("**echt**", "\n".join(weather_table([{"profile": "person-1", "weather": r}])))
 
     def test_few_days_are_no_real_connection(self):
         rng = np.random.default_rng(1)
@@ -131,7 +129,6 @@ class Measure(unittest.TestCase):
         self.assertEqual(r["since"], "2026-10-10")
         self.assertEqual(r["days"], 65)
         self.assertTrue(all(s >= "2026-10-01" for s in got))
-        self.assertIn("seit 2026-10-10", "\n".join(weather.report(r)))
 
     def test_run_without_places(self):
         self.assertIn("note", weather.run(memory_d1(), {"profile": "p", "reading_days": [], "today": "2026-12-14"}))

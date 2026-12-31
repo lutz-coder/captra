@@ -126,9 +126,6 @@
 .bp-progress input { width: 6.5rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
 .bp-progress .segmented { width: auto; }
 .bp-progress-error { margin: .5rem 0 0; color: var(--error); font-size: .88rem; }
-.bp-progress-history { list-style: none; margin: .7rem 0 0; padding: 0; font-size: .85rem; color: var(--muted); }
-.bp-progress-history li { padding: .15rem 0; }
-.bp-progress-history .link-button { padding: 0 .3rem; font-size: 1rem; line-height: 1; }
 @media (max-width: 760px) {
   .bp-progress .segmented { width: auto; }
   .bp-progress .segmented button { flex: none; }
@@ -141,7 +138,6 @@
 
 /* small progress sheet (ui/progress_sheet.js) */
 .progress-sheet { width: min(440px, calc(100% - 2rem)); }
-.progress-sheet .ps-author { margin: 0 0 .8rem; color: var(--muted); font-size: .92rem; }
 .progress-sheet .ps-form input { flex: 1; min-width: 5rem; font-size: 1.05rem; }
 /* plain: small switch at the top, one field (two for fractions) and save */
 .progress-sheet .ps-modes { width: auto; margin: 0 0 .8rem; font-size: .85rem; }

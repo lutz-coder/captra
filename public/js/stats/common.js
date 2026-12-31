@@ -64,17 +64,4 @@ export function sum(values) {
   return values.reduce((a, b) => a + b, 0);
 }
 
-// Sort a list by several keys: sortBy(books, (b) => [b.author, b.title])
-export function sortBy(items, key) {
-  return [...items].sort((a, b) => {
-    const ka = key(a);
-    const kb = key(b);
-    for (let i = 0; i < ka.length; i++) {
-      if (ka[i] < kb[i]) return -1;
-      if (ka[i] > kb[i]) return 1;
-    }
-    return 0;
-  });
-}
-
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

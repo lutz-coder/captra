@@ -108,16 +108,3 @@ def _vacation(days, dates, pages, weeks, place_days, vacation, rng, effect):
         return None
     mask = np.array([days[i] in vacation for i in index])
     return effect(np.array(residual), mask, weeks[index], rng, min_days=MIN_DAYS)
-
-
-def report(r, line):
-    """line: weather._line"""
-    if not r or "weekend" not in r:
-        return []
-    where = "-".join(x for x in (r["country"], r["region"]) if x) or "Land unbekannt"
-    return ["", f"Freie Tage ({r['days']} Tage seit {r['since']}, Feiertage: {where}):",
-            line("Feiertage unter der Woche", r["holiday"]), line("Wochenende", r["weekend"]),
-            line("Zwischen den Jahren (24.12. bis 1.1.)", r["between"]),
-            line(f"Urlaub (ab {TRIP_DAYS} Reisetagen am Stück, gegen die Tage zuhause davor und danach)", r["vacation"]),
-            f"- Bekannt: {r['vacation_days']} Urlaubstage, {r['short_days']} Tage auf Kurztrips. "
-            "Ohne eingetragenen Lesestand verteilt captra die Seiten gleichmäßig auf die Lesetage, einzelne freie Tage zeigen sich dann kaum."]

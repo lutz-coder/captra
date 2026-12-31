@@ -8,9 +8,9 @@
 
 import { READ, READING, TO_READ, titleKey } from "../data/books.js";
 import { hasTag } from "./dna.js";
-import { GENRES, coreTitle } from "./recommend.js";
+import { GENRES } from "./recommend.js";
 import { askedSeriesOf, consistentVolumes, omnibusOf, originalOf, seriesOf } from "./series.js";
-import { MOOD_MAP, MOOD_NAMES, moodKey } from "./community.js";
+import { MOOD_NAMES, moodKey } from "./community.js";
 
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
 const round = (v, digits = 2) => (v === null ? null : Math.round(v * 10 ** digits) / 10 ** digits);
@@ -52,7 +52,7 @@ export function moodsOf(dna, hc) {
   const set = new Set();
   for (const m of (hc && hc.moods) || []) {
     const key = moodKey(m);
-    if (key in MOOD_MAP && MOOD_NAMES[key]) set.add(MOOD_NAMES[key]);
+    if (MOOD_NAMES[key]) set.add(MOOD_NAMES[key]);
   }
   for (const [tag, name] of Object.entries(DNA_MOODS)) if (hasTag(dna, tag)) set.add(name);
   return [...set];
@@ -350,19 +350,5 @@ export function pageHistogram(books) {
   return PAGE_BINS.map(([low, high, label]) => {
     const list = read.filter((b) => b.pages >= low && b.pages <= high);
     return { label, books: list.length, stars: round(mean(list.filter((b) => b.rating > 0).map((b) => b.rating))) };
-  });
-}
-
-// ============================================================
-// Hidden gems against bestsellers
-// ============================================================
-// By the number of readers on Hardcover
-export const POPULARITY_BINS = [[0, 499, "Geheimtipps", "unter 500 Leser:innen"], [500, 4999, "Mittelfeld", "500 bis 5.000"],
-  [5000, Infinity, "Bestseller", "ab 5.000"]];
-export function popularityTaste(books, hcOf) {
-  const pairs = rated(books).map((b) => ({ book: b, hc: hcOf(b) })).filter((p) => p.hc && p.hc.readers > 0);
-  return POPULARITY_BINS.map(([low, high, label, range]) => {
-    const list = pairs.filter((p) => p.hc.readers >= low && p.hc.readers <= high);
-    return { label, range, books: list.length, stars: round(mean(list.map((p) => p.book.rating))) };
   });
 }

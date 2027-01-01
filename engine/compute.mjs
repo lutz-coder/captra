@@ -36,7 +36,9 @@ import { cachedTone } from "../server/review_tone.js";
 import { cachedSeries } from "../server/series_check.js";
 import { cachedSizes, sizeKey } from "../server/series_sizes.js";
 import { readEntries } from "../server/store.js";
-import { missingBriefs, readBriefs, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
+import { cachedDetails } from "../server/blurb.js";
+import { useGoogleKey } from "../server/cover_sources.js";
+import { missingBriefs, readBriefs, unknownWithBlurb, briefRound, BRIEFS_PER_CALL, BRIEFS_PER_CALL_SMALL } from "../server/briefs.js";
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
 import { fetchWidget, readUpdates, refreshUpdates } from "../server/goodreads_updates.js";
 import { readChecks, readWidget } from "../server/widget_books.js";
@@ -156,8 +158,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     // what the Goodreads widget shows before it is in the export: the brief gives it its other titles (works), with which
     // the app finds the page count (server/book_info.js workTitles)
     ...liveBooks(raw, byTitle).map((e) => ({ key: candidateKey(e.title, e.author), title: e.title, author: e.author, year: 0, dnaKey: bookKey(e.title, e.author) })),
-    ...pool.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
-    ...catalog.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author) })),
+    ...[...pool, ...catalog].map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: bookKey(b.title, b.author), stock: true })),
   ].filter((b) => b.title && b.author);
 
   // all spellings and languages of a book = one work (server/work_groups.js)
@@ -174,11 +175,12 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const accentsLinked = linkAccents(groups);
   // the best brief per work (valid book DNA before "known" before "unknown to the AI")
   const briefByGroup = new Map();
-  for (const [key, brief] of Object.entries(knownBriefs)) {
+  const rememberBrief = (key, brief) => {
     const g = groups.of(key);
     const old = briefByGroup.get(g);
     if (!old || briefRank(brief) > briefRank(old)) briefByGroup.set(g, brief);
-  }
+  };
+  for (const [key, brief] of Object.entries(knownBriefs)) rememberBrief(key, brief);
   const briefOf = (b) => briefByGroup.get(groups.of(candidateKey(b.title, b.author))) || null;
   // works that need not be asked again: brief known AND with valid book DNA
   const listedKeys = new Set(keyed.map((b) => b.key));
@@ -320,6 +322,16 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     const pending = (await missingBriefs(db, addition, now)).filter((b) => !briefOk.has(groups.of(b.key)));
     briefTodo.unshift(...pending);   // your books first
     report.work.filled = pending.length;
+    // their briefs count too (also "the AI does not know it"); otherwise the report called them never asked
+    for (const [key, brief] of Object.entries(await readBriefs(db, addition.map((b) => b.key)))) rememberBrief(key, brief);
+  }
+  // your books the AI did not know: once more with their blurb (only the list for Python, which asks the AI)
+  if (items) {
+    const waiting = new Set(briefTodo.map((b) => b.key));
+    const own = [...keyed.filter((b) => !b.stock), ...addition].filter((b) => !waiting.has(b.key) && !briefOk.has(groups.of(b.key)));
+    const again = await unknownWithBlurb(db, own, (title, author) => cachedDetails(db, "", title, author, now, fetchFn), now);
+    briefTodo.unshift(...again);
+    if (again.length) log(`Unknown books asked again with a blurb: ${again.length}`);
   }
 
   // 1b. Book DNA: your books, what you are reading, the pool (as in ui/pages/recs.js dnaRequests)
@@ -608,6 +620,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     GOOGLE_BOOKS_KEY: process.env.GOOGLE_BOOKS_KEY || "",
     SPOTIFY_CLIENT_ID: process.env.SPOTIFY_CLIENT_ID || "",
   };
+  useGoogleKey(env.GOOGLE_BOOKS_KEY);
   const lookups = !process.argv.includes("--compute-only");
   // --list <file> only writes the list of books for the Python lookup (engine/python/lookup.py)
   const listAt = process.argv.indexOf("--list");

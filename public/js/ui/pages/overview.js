@@ -448,16 +448,17 @@ export function readingItem(item) {
 }
 
 // One quiet line and a bar like the ones of the books over all the books you are reading: pages read by your entries of all their pages,
-// where the forecast expects you today (striped), and when all are finished (own_progress.totalProgress).
+// where the forecast expects you today (striped, with a fine line), and when all are finished (own_progress.totalProgress).
 // Only with more than one book (for one book its own bar says the same).
 export function totalBar(items, done = "") {
   const t = totalProgress(items, (item) => entriesFor(allProgress(), item.book));
   if (items.length < 2 || !t.pages) return "";
   const pct = (n) => Math.min(100, (100 * n) / t.pages);
   return `<p class="note"><span>${num(t.read)} von ${num(t.pages)} Seiten`
-    + `${t.expected > t.read ? ` · erwartet ${num(t.expected)}` : ""}</span><span>${done}</span></p>`
+    + `${t.expected ? ` · erwartet ${num(t.expected)}` : ""}</span><span>${done}</span></p>`
     + `<div class="progress reading-progress"><div class="progress-forecast" style="width:${pct(t.expected).toFixed(1)}%"></div>`
-    + `<div class="progress-bar" style="width:${pct(t.read).toFixed(1)}%"></div></div>`;
+    + `<div class="progress-bar" style="width:${pct(t.read).toFixed(1)}%"></div>`
+    + `${t.expected ? `<i class="progress-expected" style="left:${pct(t.expected).toFixed(1)}%"></i>` : ""}</div>`;
 }
 
 // Expected against actual. Striped = roughly where you would be today by the forecast without your entries,

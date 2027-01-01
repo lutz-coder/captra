@@ -28,6 +28,8 @@ export function mergeFacts(rows) {
 // "397 (+2)", "Random Forest (vorher Ridge)"
 function withChange(value, before) {
   if (before === undefined || before === null || value === before || value === null || value === undefined) return show(value);
+  const same = typeof value === "number" && typeof before === "number" && number(Math.abs(value - before)) === number(0);
+  if (same) return show(value);   // a change that rounds to zero is none
   if (typeof value === "number" && typeof before === "number") return `${show(value)} (${value > before ? "+" : "−"}${number(Math.abs(value - before))})`;
   return `${show(value)} (vorher ${show(before)})`;
 }

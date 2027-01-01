@@ -15,6 +15,7 @@ import * as friendData from "../friends.js";
 import * as rx from "../reactions.js";
 import { MAX_PEOPLE, keepSearch, peopleHtml, searchHtml } from "../people.js";
 import { avatarHtml, current } from "../profiles.js";
+import { reviewHtml } from "../review_text.js";
 import { register, renderCurrentPage, showPage } from "../router.js";
 import { firstName, offer, titleHtml } from "./compare.js";
 
@@ -53,6 +54,13 @@ function summary(row) {
   return Object.entries(row.counts).filter(([, n]) => n).map(([kind, n]) => `${num(n)} ${KIND[kind]}`).join(" · ");
 }
 
+// Under a closed row: the newest review of the last two weeks
+function newestReview(row) {
+  const e = row.events.find((x) => x.kind === "finished" && x.book.review);
+  if (!e) return "";
+  return `<div class="fr-review">${row.single ? "" : `<small translate="no">${titleHtml(e.book)}</small>`}${reviewHtml(e.book.review)}</div>`;
+}
+
 function rowHtml(row, day) {
   const id = row.profile.id;
   const expanded = open.has(id);
@@ -60,14 +68,14 @@ function rowHtml(row, day) {
   // heart and speech bubble on the right, double tap on the row likes, comments below (ui/reactions.js)
   const books = row.events.map((e) => `<li class="fr-event"${rx.rowAttrs(id, targetOf(e), e.book.title)}>${cover(e.book, "small")}`
     + `<span class="fr-event-text"><small>${esc(KIND[e.kind])} · ${esc(agoText(e.date, day))}</small>`
-    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span>`
+    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}${e.kind === "finished" ? reviewHtml(e.book.review) : ""}</span>`
     + `${rx.sideHtml(id, targetOf(e), e.book.title)}${rx.commentsHtml(id, targetOf(e), e.book.title)}</li>`).join("")
     + (row.moreAdded ? `<li class="note">und ${num(row.moreAdded)} weitere gemerkt</li>` : "");
   return `<li class="fr-row${expanded ? " open" : ""}"><div class="fr-line">`
     + `<button type="button" class="avatar fr-avatar" data-person="${esc(id)}" aria-label="Profil öffnen">${avatarHtml(row.profile)}</button>`
     + `<button type="button" class="fr-head" data-friend-row="${esc(id)}" aria-expanded="${expanded}">`
     + `<span class="fr-text"><strong>${esc(row.profile.name)}</strong><span>${summary(row)}</span></span>`
-    + `<span class="fr-covers">${covers}</span><small class="fr-ago">${esc(agoText(row.latest, day))}</small></button></div>`
+    + `<span class="fr-covers">${covers}</span><small class="fr-ago">${esc(agoText(row.latest, day))}</small></button></div>${expanded ? "" : newestReview(row)}`
     + `<ul class="fr-books"${expanded ? "" : " hidden"}>${books}</ul></li>`;
 }
 

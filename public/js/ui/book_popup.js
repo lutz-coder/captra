@@ -13,7 +13,7 @@
 //   what the page Vorschläge adds (setPopupExtra: match, reasons, save)
 //   "Bei dir": shelf, stars (tap a star; tap it again for half a star), read date. Goes into settings.app_books
 //     (stats/app_books.js) and wins over the Goodreads export.
-//   reading progress (books you are reading), blurb (folded after a few lines), your review
+//   reading progress (books you are reading), blurb (folded after a few lines), your review (write it here)
 //   Freund:innen: who of the other profiles knows the book (ui/friends.js)
 //   Dein Lesen: when, how long, pages a day compared with your other books
 //   series, more by the author, what the book is like (book DNA)
@@ -50,9 +50,10 @@ import { currentBooks } from "./forecasts.js";
 import { deleteBook } from "./own_books_page.js";
 import { openProgress } from "./progress_sheet.js";
 import { avatarHtml } from "./profiles.js";
+import { reviewHtml, setup as setupReviews } from "./review_text.js";
 import { renderCurrentPage } from "./router.js";
 import { saveSettings, settings, state } from "./state.js";
-import { LOCALE, DECIMAL } from "../i18n.js";
+import { LOCALE, DECIMAL, t } from "../i18n.js";
 
 const details = new Map();   // book id → { text, year, pages } from the server
 const others = new Map();    // books outside your export (id → { id, title, author, year, pages, isbn, origin, hc })
@@ -91,7 +92,7 @@ export function closeBook() {
 
 // Tapping should open nothing here: in the sorting game the card is swiped,
 // and buttons/selects in a book row have their own job.
-const IGNORE_INSIDE = "#game-stack, button, select, input, a, .review";
+const IGNORE_INSIDE = "#game-stack, button, select, input, textarea, a, .review, .rv";
 
 // The book for the id: what you are reading (with progress), otherwise from the export. A book of someone else
 // (friend, suggestion) that you have too opens as YOUR book: "Bei dir" shows your shelf and stars, "Freund:innen"
@@ -142,7 +143,11 @@ function back() {
 }
 
 function draw(book) {
+  const writing = document.activeElement && document.activeElement.id === "bp-review-text" ? document.activeElement.selectionStart : null;
   setHtml("book-popup-body", content(book));
+  if (writing === null || !el("bp-review-text")) return;   // redrawn while you write (the blurb arrived): carry on there
+  el("bp-review-text").focus();
+  el("bp-review-text").setSelectionRange(writing, writing);
 }
 
 function content(book) {
@@ -153,7 +158,7 @@ function content(book) {
     + appEntryHtml(book)
     + (isCurrent(book) ? progressHtml(book) : "")
     + blurbSection(book)
-    + (book.review && mine ? `<section class="bp-section"><h3>Deine Rezension</h3><div class="bp-review">${book.review.split(/\n\s*\n/).map((part) => `<p>${esc(part)}</p>`).join("")}</div></section>` : "")
+    + (mine ? ownReviewHtml(book) : "")
     + friendsHtml(book)
     + (mine ? yourReadingHtml(book) : "")
     + seriesHtml(book)
@@ -260,6 +265,44 @@ function saveAppEntry(fields) {
   changed();
 }
 
+// Your review: from Goodreads or written here (app entry, it wins). draft: the text while you write, so a redraw keeps it
+const MAX_REVIEW = 5000;
+let draft = null;   // { key: the book (bookAppKey), text }
+
+function ownReviewHtml(book) {
+  const key = bookAppKey(book);
+  if (draft && draft.key === key) {
+    return `<section class="bp-section"><h3>Deine Rezension</h3><textarea id="bp-review-text" rows="6" maxlength="${MAX_REVIEW}" aria-label="Deine Rezension" `
+      + `placeholder="Wie war’s?" translate="no">${esc(draft.text)}</textarea><p class="note">Alle mit Zugang zu captra können sie lesen.</p>`
+      + '<p class="bp-review-actions"><button type="button" class="pill" data-bp-review-save>Speichern</button><button type="button" class="link-button" data-bp-review-cancel>Abbrechen</button></p></section>';
+  }
+  if (!book.review && !(isRead(book) || book.shelf === DNF)) return "";
+  const text = book.review ? `<div class="bp-review" translate="no">${book.review.split(/\n\s*\n/).map((part) => `<p>${esc(part)}</p>`).join("")}</div>` : "";
+  return `<section class="bp-section"><h3>Deine Rezension</h3>${text}<button type="button" class="link-button bp-review-edit" data-bp-review>${book.review ? "Bearbeiten" : "Rezension schreiben"}</button></section>`;
+}
+
+function editReview(start) {
+  const book = find(openId);
+  draft = start && book ? { key: bookAppKey(book), text: book.review || "" } : null;
+  if (book) draw(book);
+  if (start) el("bp-review-text")?.focus();
+}
+
+function saveReview() {
+  const review = draft.text.replace(/\r\n?/g, "\n").trim();
+  const book = find(openId);
+  draft = null;
+  if (book && review !== (book.review || "")) saveAppEntry({ review });
+  else if (book) draw(book);
+}
+
+// "Wieder wie Goodreads" deletes the entry. A review written here exists nowhere else, so it asks first
+function resetEntry() {
+  const entry = (settings.app_books || {})[bookAppKey(find(openId))];
+  if (entry && entry.review && !confirm(t("Dabei wird auch deine Rezension aus der App gelöscht. Trotzdem?"))) return;
+  saveAppEntry(null);
+}
+
 // Your start date (settings.start_dates, by title: it fits the export book and the widget book alike)
 // A date field. Empty, Safari shows today's date in it (looks like a real date), so a word lies over it instead;
 // tapping still opens the date picker.
@@ -321,7 +364,7 @@ function friendsHtml(book) {
     const when = isRead(theirs) && theirs.dateRead ? ` · ${formatDate(theirs.dateRead)}` : "";
     const stars = isRead(theirs) && theirs.rating ? ` <span class="star-icons">${"★".repeat(Math.round(theirs.rating))}</span>` : "";
     return `<li><span class="avatar">${avatarHtml(profile)}</span><span><strong>${esc(profile.name)}</strong>`
-      + `<small>${esc(SHELF_TEXT[theirs.shelf] || "")}${stars}${esc(when)}</small></span></li>`;
+      + `<small>${esc(SHELF_TEXT[theirs.shelf] || "")}${stars}${esc(when)}</small>${reviewHtml(theirs.review)}</span></li>`;
   }).join("");
   return `<section class="bp-section"><h3>Freund:innen</h3><ul class="bp-friends">${rows}</ul></section>`;
 }
@@ -532,7 +575,12 @@ export function setup() {
     renderCurrentPage();
     closeBook();
   });
-  on("click", "#book-popup [data-bp-app-reset]", () => saveAppEntry(null));
+  on("click", "#book-popup [data-bp-app-reset]", resetEntry);
+  on("click", "#book-popup [data-bp-review]", () => editReview(true));
+  on("click", "#book-popup [data-bp-review-cancel]", () => editReview(false));
+  on("click", "#book-popup [data-bp-review-save]", saveReview);
+  on("input", "#bp-review-text", (event, field) => { if (draft) draft.text = field.value; });
+  setupReviews();
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest(IGNORE_INSIDE)) return;

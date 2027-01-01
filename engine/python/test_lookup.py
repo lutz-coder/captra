@@ -231,6 +231,22 @@ class Since3212(unittest.TestCase):
         self.assertIn("Ohne passende Antwort: Buch 2", lookup.report_text(b))
         self.assertEqual(b["book_brief"]["probleme"], [], "lesbare, aber unpassende Antwort ist kein Fehler")
 
+    def test_blurb_goes_along(self):
+        d1 = fake_d1()
+        for sql in lookup.TABLES:
+            d1(sql)
+        books = [{"key": "daslicht|boyle", "title": "Das Licht", "author": "T. C. Boyle", "year": 0, "dnaKey": "das licht|boyle", "tries": 2, "blurb": "Ein Roman über Timothy Leary."}]
+        prompts = []
+
+        def ask_ai(prompt, schema):
+            prompts.append(prompt)
+            return json.dumps([{"n": 1, "t": "Das Licht", "k": 0}]), "gemini", "gemini-test"
+        lookup.run({"now": 1_764_633_600_000, "axes": AXES, "tags": TAGS, "book_brief": books, "hardcover": []}, d1=d1, ask_ai=ask_ai,
+                   sleep=lambda *_: None, hardcover_an=False)
+        self.assertIn("Inhalt: Ein Roman über Timothy Leary.", prompts[0])
+        row = d1("SELECT data, tries FROM book_briefs")[0]
+        self.assertEqual(json.loads(row["data"]), {"known": False, "sources": {"description": True}})   # not asked again because of it
+
     def test_old_known_brief_stays_on_unknown(self):
         d1 = fake_d1()
         for sql in lookup.TABLES:

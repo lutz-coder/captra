@@ -1,6 +1,6 @@
 // Likes and comments on what the others read (friends card, "Neuigkeiten" at the profile picture). Since 4.8.
 //
-// A reaction belongs to an event of a profile (owner): "finished|<title key>", "started|…" or "added|…"
+// A reaction belongs to an event of a profile (owner): "finished|<title key>", "started|…", "added|…" or "tip|…"
 // (stats/reactions.js targetOf). author = the profile that liked or commented. Likes: one per person and event,
 // not on your own; comments also on your own (answers).
 // Everyone logged in reads all reactions (members read every profile anyway), but writes only as their own
@@ -41,7 +41,7 @@ export function checkReaction({ owner, target, title, author, kind, text }) {
   if (!KINDS.includes(kind)) return { error: "Unbekannte Reaktion." };
   if (owner === author && kind === "like") return { error: "Eigene Bücher kann man nicht liken." };   // answering is fine
   const t = clean(target, 300);
-  if (!/^(finished|started|added)\|.+/.test(t)) return { error: "Unbekanntes Ereignis." };
+  if (!/^(finished|started|added|tip)\|.+/.test(t)) return { error: "Unbekanntes Ereignis." };
   const body = kind === "comment" ? clean(text, MAX_TEXT) : "";
   if (kind === "comment" && !body) return { error: "Der Kommentar ist leer." };
   return { reaction: { owner, target: t, title: clean(title, 200), author, kind, text: body } };

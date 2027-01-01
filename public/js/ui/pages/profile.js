@@ -182,9 +182,11 @@ function tipCard(tip, books, name, own, id) {
   const button = own || !canEdit(currentProfile()) ? ""
     : mine ? `<small>${mine.shelf === TO_READ ? "Steht auf deiner Liste" : mine.shelf === READING ? "Liest du gerade" : "Kennst du schon"}</small>`
     : `<button type="button" class="pill" data-tip-want="${esc(id)}">Will ich lesen</button>`;
-  return card(own ? "Deine Empfehlung" : `${esc(name)} empfiehlt`, `<div class="pp-tip">${cover(tip)}<div>${titleHtml(tip)}${authorHtml(tip)}`
+  // likes and comments like on a finished book (ui/reactions.js), one thread per recommended book
+  const target = targetOf({ kind: "tip", book: tip });
+  return card(own ? "Deine Empfehlung" : `${esc(name)} empfiehlt`, `<div class="pp-tip"${rx.rowAttrs(id, target, tip.title)}>${cover(tip)}<div>${titleHtml(tip)}${authorHtml(tip)}`
     + `${theirs && theirs.rating ? `<span class="stars">${starIcons(theirs.rating)}</span>` : ""}`
-    + `${tip.note ? `<p class="pp-quote" translate="no">„${esc(tip.note)}“</p>` : ""}${button}</div></div>`,
+    + `${tip.note ? `<p class="pp-quote" translate="no">„${esc(tip.note)}“</p>` : ""}${button}</div>${rx.sideHtml(id, target, tip.title)}${rx.commentsHtml(id, target, tip.title)}</div>`,
   own && canEdit(id) ? '<button type="button" class="count-link" data-profile-edit>ändern ›</button>' : "");
 }
 

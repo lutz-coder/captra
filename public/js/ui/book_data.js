@@ -19,6 +19,7 @@ import { readArchive } from "../data/gdpr.js";
 import { isReadoFile, parseReado } from "../data/reado.js";
 import { today } from "../data/dates.js";
 import { applyAppBooks, savedOnShelf } from "../stats/app_books.js";
+import { withKnownAuthors } from "../stats/live_shelf.js";
 import { applyReadDates } from "../stats/corrections.js";
 import { apply as applyGdpr } from "../stats/gdpr.js";
 import { withEdits, withoutHidden } from "../stats/own_books.js";
@@ -53,6 +54,7 @@ export function rebuild() {
       books = applyAppBooks(before, settings.app_books);
     }
   }
+  books = withKnownAuthors(books, settings.live_info);
   // always the year of first publication (stats/series.js firstYear, AI lookup from ui/series.js)
   // last: books you deleted and your corrections (stats/own_books.js; settings → "Deine Bücher")
   state.allBooks = books;

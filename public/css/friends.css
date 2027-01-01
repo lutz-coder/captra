@@ -110,3 +110,10 @@
 .news-head > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .news-head small { color: var(--muted); font-size: .78rem; }
 .news-head .rx-avatar { width: 30px; height: 30px; font-size: .7rem; }
+
+/* the others' reviews (js/ui/review_text.js), on the friends card and the book page */
+.rv { margin-top: .3rem; font-size: .88rem; line-height: 1.45; }
+.rv p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
+.fr-review { margin: -.2rem 0 .3rem 53px; }   /* under the name, next to the picture */
+.fr-review .rv { margin-top: 0; }
+.fr-review > small { color: var(--muted); }

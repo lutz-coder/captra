@@ -29,6 +29,7 @@ from connection import USER_AGENT
 
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 DAILY = ["temperature_2m_max", "temperature_2m_min", "precipitation_sum", "sunshine_duration", "daylight_duration", "cloud_cover_mean"]
+FETCH_TRIES = 3
 FINAL_AFTER_DAYS = 6     # the archive is complete about five days later; until then a month is fetched again
 TRAVEL_KM = 50           # farther from home than this = travel day
 RAINY_MM = 1.0           # a rainy day has at least this much rain
@@ -100,8 +101,14 @@ def fetch(place, start, end):
     lat, lon = place.split(",")
     params = {"latitude": lat, "longitude": lon, "start_date": start, "end_date": end, "daily": ",".join(DAILY), "timezone": "auto"}
     request = urllib.request.Request(f"{ARCHIVE}?{urllib.parse.urlencode(params)}", headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        return json.load(answer)
+    for attempt in range(FETCH_TRIES):   # the free service sometimes does not answer for a moment
+        try:
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                return json.load(answer)
+        except OSError:   # timeout, connection or HTTP error
+            if attempt == FETCH_TRIES - 1:
+                raise
+            time.sleep(10 * (attempt + 1))
 
 
 def by_day(payload):

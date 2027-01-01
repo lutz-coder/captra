@@ -3,7 +3,7 @@
 // A reaction: { id, owner, target, title, author, kind: "like" | "comment", text, created (ms) }
 //   owner:  the profile whose event it is (who finished, started or saved the book)
 //   target: the event, "finished|<title key>" (targetOf): the same book finished by the same person = one thread,
-//           whether it came from the export or the live shelf
+//           whether it came from the export or the live shelf; "tip|<title key>": the book they recommend on their profile
 //   author: who liked or commented
 //
 //   onEvent()   likes and comments of one event (friends card)
@@ -45,5 +45,5 @@ export function news(reactions, me, seenAt = 0) {
 
 export const unseenCount = (reactions, me, seenAt) => news(reactions, me, seenAt).filter((n) => n.unseen).length;
 
-// "beendet", "angefangen", "gemerkt" from a target
+// "beendet", "angefangen", "gemerkt", "empfohlen" from a target
 export const kindOf = (target) => String(target || "").split("|")[0];

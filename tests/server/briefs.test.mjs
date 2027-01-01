@@ -171,3 +171,23 @@ test("briefs with broken book DNA from before the fix are asked again, however o
   await book_brief(db, b.title, b.author, { known: false }, { tries: 3, checked: Date.UTC(2026, 11, 6, 1) });
   assert.equal((await missingBriefs(db, [b], now)).length, 0, "unknown books keep their limit");
 });
+
+test("books the AI did not know are asked again once there is a blurb", async () => {
+  const { unknownWithBlurb } = await import("../../server/briefs.js");
+  const db = fakeD1();
+  const entry = (title, author) => ({ key: candidateKey(title, author), title, author });
+  await book_brief(db, "Das Licht", "T. C. Boyle", { known: false }, { tries: 2 });
+  await book_brief(db, "Ohne Text", "A B", { known: false });
+  await book_brief(db, "Schon gefragt", "C D", { known: false, sources: { description: true } });
+  await book_brief(db, "Bekannt", "E F", { known: true, dna: DNA });
+  const books = [entry("Das Licht", "T. C. Boyle"), entry("Ohne Text", "A B"), entry("Schon gefragt", "C D"), entry("Bekannt", "E F"), entry("Neu", "G H")];
+  const asked = [];
+  const details = async (title) => { asked.push(title); return { text: title === "Das Licht" ? "Ein Roman über Timothy Leary." : "" }; };
+  const todo = await unknownWithBlurb(db, books, details);
+  assert.deepEqual(asked.sort(), ["Das Licht", "Ohne Text"]);
+  assert.deepEqual(todo.map((b) => [b.title, b.tries, b.blurb]), [["Das Licht", 2, "Ein Roman über Timothy Leary."]]);
+  // a few per night, the next ones the night after
+  const nights = [];
+  for (const now of [0, DAY]) await unknownWithBlurb(db, books, async (title) => { nights.push(title); return { text: "" }; }, now, 1);
+  assert.equal(new Set(nights).size, 2);
+});

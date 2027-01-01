@@ -46,6 +46,11 @@ test("the next volume of a series with the same book DNA is not the volume you r
   const next = { title: "A Court of Wings and Ruin", author: "Sarah J. Maas", source: "series", series_name: "Das Reich der sieben Höfe", series_number: 3 };
   assert.equal(sameWorkByDna(next, axes, byAuthor, dnaById), null, "volume 3 is another book than volume 2");
   assert.ok(sameWorkByDna({ ...next, series_number: 2 }, axes, byAuthor, dnaById), "the same volume number still counts as the same work");
+  // volume 1 often names no series ("Charlie und die Schokoladenfabrik"): it must not block volume 2
+  const first = makeBook({ id: "c1", title: "Charlie und die Schokoladenfabrik", author: "Roald Dahl", rating: 4, shelf: "read", dateRead: "2026-08-25" });
+  const second = { title: "Charlie und der große gläserne Fahrstuhl", author: "Roald Dahl", source: "series", series_name: "Charlie Bucket", series_number: 2 };
+  assert.equal(sameWorkByDna(second, axes, readByAuthor([first]), { c1: axes }), null);
+  assert.ok(sameWorkByDna({ ...second, source: "pool", series_number: 0 }, axes, readByAuthor([first]), { c1: axes }), "without a number the DNA still decides");
 });
 
 test("the AI's original title recognises the translation, whatever the year", async () => {

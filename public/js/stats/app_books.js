@@ -1,7 +1,9 @@
 // Books you add in the app (the app still takes from Goodreads, but has more authority).
 //
 // Stored in the settings (settings.app_books, the same on all devices):
-//   { key: { title, author, shelf, rating, dateRead, undated, dateAdded, pages, year, isbn, image, changed } }
+//   { key: { title, author, shelf, rating, dateRead, undated, dateAdded, pages, year, isbn, image, changed, shelfDay, review } }
+//   shelfDay: the day you chose the shelf (changed: the day of any change)
+//   review: only when you wrote one in the app ("" = you removed the one from Goodreads)
 //   undated: true = "schon früher gelesen": read, but without a date. Counts as a known book (no longer
 //   in the suggestions), but in no year and no month of the statistics.
 // Key as everywhere in suggestions: title without series, only letters and digits | last name (candidateKey).
@@ -9,7 +11,9 @@
 // Rules:
 //   - If the same book is in the Goodreads export, what you entered in the app wins (shelf, stars, date),
 //     unless Goodreads marked it read on the day of your entry or later (overtaken()).
-//     Everything else (pages, review, reading data from the data copy …) still comes from Goodreads.
+//     Everything else (pages, reading data from the data copy …) still comes from Goodreads.
+//   - captra must also work for someone who no longer keeps Goodreads up to date: a book you put on a shelf here is not
+//     moved back by an older state of the Goodreads shelf "currently-reading" (appSince, live_shelf.merge).
 //   - If it is not (yet) in the export, it is a book of its own with the id "app:<key>".
 //   - Goodreads lets no apps write into it. Hence goodreadsCsv(): a file for the import on
 //     goodreads.com with everything that is missing or different there.
@@ -35,6 +39,9 @@ export function overtaken(entry, book) {
   return Boolean(book && entry.shelf && entry.shelf !== READ && book.shelf === READ && book.dateRead && since && book.dateRead >= since);
 }
 
+// Your own text, if you wrote one in the app
+const ownReview = (entry) => (entry.review === undefined ? {} : { review: entry.review, appReview: true });
+
 // Books with your app entries. books: as from the export (after data copy and live shelf).
 export function applyAppBooks(books, appBooks) {
   const entries = Object.entries(appBooks || {});
@@ -46,14 +53,19 @@ export function applyAppBooks(books, appBooks) {
     const i = byKey.get(key);
     if (i !== undefined) {
       const b = out[i];
-      if (overtaken(e, b)) continue;
+      if (overtaken(e, b)) {
+        if (e.review) out[i] = { ...b, ...ownReview(e) };
+        continue;
+      }
       out[i] = {
         ...b,
+        ...ownReview(e),
         shelf: e.shelf || b.shelf,
         rating: e.rating === undefined ? b.rating : e.rating,
         dateRead: e.shelf && e.shelf !== READ ? null : e.undated ? null : e.dateRead || b.dateRead,
         undated: !!e.undated,
         fromApp: true,
+        appSince: e.shelfDay || e.changed || e.dateAdded || "",
       };
       continue;
     }
@@ -61,13 +73,14 @@ export function applyAppBooks(books, appBooks) {
       id: appId(key), title: e.title, author: e.author || "", shelf: e.shelf || TO_READ, rating: e.rating ?? null,
       dateRead: e.shelf === READ && !e.undated ? e.dateRead || null : null, dateAdded: e.dateAdded || null, pages: e.pages || null,
       year: e.year || null, isbn: e.isbn || "", pos: out.length + 1, fromApp: true, image: e.image || "",
+      appSince: e.shelfDay || e.changed || e.dateAdded || "", ...ownReview(e),
     }));
     if (e.undated) out[out.length - 1].undated = true;
   }
   return out;
 }
 
-// Change an entry (fields: shelf, rating, dateRead, undated). Returns the new app_books (the old object stays).
+// Change an entry (fields: shelf, rating, dateRead, undated, review). Returns the new app_books (the old object stays).
 // fields = null deletes the entry (then Goodreads applies again).
 export function setAppBook(appBooks, book, fields, day) {
   const key = bookAppKey(book);
@@ -84,6 +97,8 @@ export function setAppBook(appBooks, book, fields, day) {
     shelf: old.shelf || book.shelf || TO_READ, rating: old.rating ?? book.rating ?? null, dateRead: old.dateRead ?? book.dateRead ?? null,
     // a read book without a date stays without one when you change its stars (only "Gelesen" on another shelf is today)
     undated: next[key] ? !!old.undated : book.shelf === READ && !book.dateRead,
+    shelfDay: fields.shelf || !old.shelf ? day : old.shelfDay || old.changed || day,
+    ...(old.review === undefined ? {} : { review: old.review }),
     ...fields, changed: day,
   };
   if (fields.dateRead) entry.undated = false;   // a date entered: no longer "read earlier"

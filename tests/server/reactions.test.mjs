@@ -29,6 +29,11 @@ test("checks: own events, unknown kinds and empty comments are refused", () => {
   assert.equal(checkReaction({ ...base, kind: "comment", text: "x".repeat(900) }).reaction.text.length, 500);
 });
 
+test("the book someone recommends can be liked too", () => {
+  const { reaction } = checkReaction({ owner: "anna-1", author: "ben-2", target: targetOf({ kind: "tip", book: { title: "Dune" } }), title: "Dune", kind: "like" });
+  assert.equal(reaction.target, "tip|dune");
+});
+
 test("like, comment and delete only as your own profile", async () => {
   const env = setup();
   const person1 = await account(env, { role: "admin", profile: "person-1" });

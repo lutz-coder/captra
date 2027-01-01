@@ -92,6 +92,7 @@ export function prepareBooks({ exportBooks, gdpr, settings, live, widget = null,
   // "did-not-finish", "to-read", "favorites" (ui/live.js refreshShelves)
   if (settings.goodreads_id && live && live.shelves) books = liveShelf.withLiveShelves(books, live.shelves);
   books = applyAppBooks(books, settings.app_books);   // entries made in the app win over Goodreads (as in ui/book_data.js)
+  books = liveShelf.withKnownAuthors(books, settings.live_info);
   const all = books;
   // deleted books and your corrections last, as in ui/book_data.js
   const yours = (list) => withEdits(withoutHidden(list, settings.hidden_books, all).map(withFirstYear), settings.book_edits, all);

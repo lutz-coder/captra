@@ -86,6 +86,7 @@ export function withLiveRatings(books, readItems, info = {}) {
     if (!isRead(b)) return b;
     const item = live.get(titleKey(b.title)) || otherTitle(b);
     if (!item) return b;
+    if (b.fromApp) return b.appReview || b.review || !item.review ? b : { ...b, review: item.review };   // your entry in the app wins
     const rating = item.rating ?? b.rating;
     const review = item.review || b.review || "";
     return rating === b.rating && review === (b.review || "") ? b : { ...b, rating, review, ratingLive: true };
@@ -129,7 +130,10 @@ const authorOf = (item, info) => item.author || lookedUpAuthor(info[titleKey(ite
 //   info: { titleKey: { pages, author } } for books not yet in the export (looked up by the server)
 //   firstSeen: { reviewId: "2026-11-06" }, when the app first saw a book in the widget.
 //     Missing entries are filled in here with today (the object is changed).
-// Result: reading (what you are reading according to Goodreads), new (of those not yet in the export),
+// What you entered in the app counts more than an older state of the shelf (app_books.js): a book you marked read there
+// is not reread because Goodreads still has it on "currently-reading" (only when it came onto the shelf later), and one
+// you are reading according to the app stays, also when it was never on the Goodreads shelf.
+// Result: reading (what you are reading according to Goodreads and the app), new (of those not yet in the export),
 //         gone ("currently-reading" in the export, but no longer in the widget)
 export function merge(books, live, firstSeen, today, info = {}) {
   const byKey = new Map();
@@ -151,6 +155,7 @@ export function merge(books, live, firstSeen, today, info = {}) {
     const match = candidates.find((b) => b.shelf === READING) || candidates[0];
     if (match && !used.has(match.id)) {
       used.add(match.id);
+      if (match.fromApp && match.shelf !== READING && (!seen || seen <= match.appSince)) continue;
       // if it is elsewhere in the export (e.g. "read" and you are rereading it), the day counts
       // on which the app first saw it on the shelf
       // without a page count in the export (often audiobooks), or another edition (found by author under another
@@ -169,8 +174,19 @@ export function merge(books, live, firstSeen, today, info = {}) {
       added.push(book);
     }
   }
-  const gone = books.filter((b) => b.shelf === READING && !used.has(b.id));
-  return { reading, new: added, gone };
+  const missing = books.filter((b) => b.shelf === READING && !used.has(b.id));
+  reading.push(...missing.filter((b) => b.fromApp));
+  return { reading, new: added, gone: missing.filter((b) => !b.fromApp) };
+}
+
+// Goodreads exports some books with "Unknown Author": then the one the app looked up for the shelf counts.
+// The entries in the app hang on the old name, so it stays in sourceAuthor (like a correction, own_books.js).
+export function withKnownAuthors(books, info = {}) {
+  return books.map((b) => {
+    if (!/^unknown( author)?$/i.test(b.author || "")) return b;
+    const found = lookedUpAuthor(info[titleKey(b.title)]);
+    return found ? { ...b, author: found, sourceAuthor: b.sourceAuthor ?? b.author } : b;
+  });
 }
 
 // Books you finished on Goodreads that are not yet read in the export.

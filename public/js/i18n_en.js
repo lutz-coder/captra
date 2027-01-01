@@ -15,6 +15,12 @@ export const EN = {
   "Export": "export",
   "Exporten": "exports",
   "{n1} Einträgen": "{n1} entries",
+  // book_popup.js, review_text.js: reviews
+  "Rezension schreiben": "Write a review",
+  "Wie war’s?": "How was it?",
+  "Alle mit Zugang zu captra können sie lesen.": "Everyone with access to captra can read it.",
+  "Dabei wird auch deine Rezension aus der App gelöscht. Trotzdem?": "This also deletes the review you wrote in the app. Continue?",
+  "empfohlen": "recommended",
   // csv.js
   "Das sieht nicht nach einem Goodreads-Export aus. Es fehlen die Spalten: {t1}": "This doesn't look like a Goodreads export. Missing columns: {=t1}",
   // gdpr.js

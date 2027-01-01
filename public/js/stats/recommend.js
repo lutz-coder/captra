@@ -161,8 +161,10 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
   if (!mine || !candidateDna || !candidateDna.known || !candidateDna.axes) return null;
   const a = candidateDna;
   // the next volume of your series brings its number (engine/next_volumes.mjs): the AI often gives every volume of a
-  // series the same book DNA, so without the number volume 3 looked like the volume 2 you read
-  const sa = seriesOf(candidate, a) || (candidate.series_number ? { name: candidate.series_name || "", n: candidate.series_number } : null);
+  // series the same book DNA, so without the number volume 3 looked like the volume 2 you read. Your own book often has
+  // no number (volume 1 mostly names no series): then the same DNA says nothing either, titles are compared by findWork
+  const next = candidate.source === "series" && candidate.series_number;
+  const sa = next ? { name: candidate.series_name || "", n: candidate.series_number } : seriesOf(candidate, a);
   return mine.find((book) => {
     // only for wish list books: the pool often has the year of a later edition
     if (candidate.source === "tbr" && candidate.year && book.year && Math.abs(candidate.year - book.year) > 1) return false;
@@ -170,7 +172,7 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
     const b = dnaById[book.id];
     if (!b || !b.known || !b.axes) return false;
     const sb = seriesOf(book, b);
-    if (sa && sb && sa.n !== sb.n) return false;
+    if (sa && sb ? sa.n !== sb.n : next) return false;
     const n = Math.min(a.axes.length, b.axes.length);
     if (n < 7) return false;
     let sum = 0;

@@ -19,7 +19,8 @@
 .pp-rows li > div, .pp-tip > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .pp-bar { display: block; width: 100%; height: 7px; margin: .45rem 0 .2rem; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .pp-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c-books); }
-.pp-tip { display: flex; gap: 1rem; align-items: flex-start; }
+.pp-tip { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: flex-start; position: relative; touch-action: manipulation; }
+.pp-tip > .rx { flex: 0 0 100%; }
 .pp-tip .pill, .pp-tip > div > small:last-child:not(:nth-child(2)) { margin-top: .8rem; }
 .pp-radar { display: block; width: 100%; max-width: 440px; margin: 0 auto; }
 .pp-radar .grid { fill: none; stroke: var(--line); }

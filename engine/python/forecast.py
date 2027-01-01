@@ -16,6 +16,10 @@ of its past errors. Here the engine plays the rest of the year through many time
      score (width of the range plus a penalty for every book outside of it; Gneiting & Raftery 2007). The best one
      goes to the app; if the app's old range wins, it stays and the Monte Carlo only gives the chance for the goal.
      Coverage is reported next to it, so you can see whether it is honest.
+  5. Honest range (since 4.32): drawing from the past cannot know that your pace itself changes, so far ahead the
+     range was much too narrow (half a year ahead it held 20 % of the outcomes instead of 80 %). Every variant
+     therefore also draws from its own misses at the test points, up or down alike, so the middle stays. How much of
+     them (SPREADS) is what scores best when each test point is judged by the misses of the others.
 
 The test points overlap (each one looks a few weeks ahead), so the coverage is a rough value, not an exact one.
 """
@@ -37,6 +41,7 @@ MAX_TESTS = 52                   # one year of weekly test points
 MIN_HISTORY = 90                 # a test point needs this many days before it
 MIN_TESTS = 8
 MIN_HORIZON, MAX_HORIZON = 14, 180
+SPREADS = (0, 0.5, 0.75, 1)      # share of the past misses added to the range (0 = the plain simulation)
 SEED = 20261206                  # same draws every night: the range does not wobble without a reason
 
 
@@ -96,6 +101,29 @@ def interval_score(low, high, actual, alpha=1 - NOMINAL):
     return (high - low) + (2 / alpha) * max(0.0, low - actual) + (2 / alpha) * max(0.0, actual - high)
 
 
+def widen(sims, misses, spread, rng, scale=1.0):
+    """Adds past misses (in books, up or down alike) to the simulated totals. scale: further ahead than tested"""
+    if not spread or not len(misses):
+        return sims
+    size = rng.choice(np.abs(misses), len(sims)) * rng.choice((-1, 1), len(sims))
+    return np.maximum(0, sims + spread * scale * size)
+
+
+def judge(sims, actuals, rng):
+    """One variant at all test points (sims: draws per point, actuals: what you really read). → the spread that scores
+    best, with its coverage, width, score and error, and the misses it draws from"""
+    misses = np.array([actual - np.median(x) for x, actual in zip(sims, actuals)])
+    best = None
+    for spread in SPREADS:
+        ranges = [np.quantile(widen(x, np.delete(misses, i), spread, rng), QUANTILES) for i, x in enumerate(sims)]
+        score = float(np.mean([interval_score(low, high, a) for (low, _, high), a in zip(ranges, actuals)]))
+        if best is None or score < best["score"]:
+            best = {"spread": spread, "score": score, "misses": misses,
+                    "coverage": float(np.mean([low <= a <= high for (low, _, high), a in zip(ranges, actuals)])),
+                    "width": float(np.mean([high - low for low, _, high in ranges])), "error": float(np.mean(np.abs(misses)))}
+    return best
+
+
 def _cutoffs(n, horizon):
     """Test points (index of the last known day), newest first, each with `horizon` known days after it"""
     points = []
@@ -126,21 +154,13 @@ def calibrate(counts, horizon, rng):
     cuts = _cutoffs(len(counts), horizon)
     if len(cuts) < MIN_TESTS:
         return []
+    actuals = [counts[t + 1:t + 1 + horizon].sum() for t in cuts]
     rows = []
     for block in BLOCKS:
         for half_life in HALF_LIVES:
-            inside, widths, scores, errors = [], [], [], []
-            for t in cuts:
-                sims = simulate(counts[:t + 1], horizon, block, half_life, rng, draws=1000)
-                low, mid, high = np.quantile(sims, QUANTILES)
-                actual = counts[t + 1:t + 1 + horizon].sum()
-                inside.append(low <= actual <= high)
-                widths.append(high - low)
-                scores.append(interval_score(low, high, actual))
-                errors.append(abs(mid - actual))
+            sims = [simulate(counts[:t + 1], horizon, block, half_life, rng, draws=1000) for t in cuts]
             rows.append({"name": method_name(block, half_life), "block": block, "half_life": half_life, "tests": len(cuts),
-                         "coverage": float(np.mean(inside)), "width": float(np.mean(widths)),
-                         "score": float(np.mean(scores)), "error": float(np.mean(errors))})
+                         **judge(sims, actuals, rng)})
     # for comparison: the app's range so far (pace × days, plus the 10 %/90 % value of its past errors)
     inside, widths, scores, errors = [], [], [], []
     for t in cuts:
@@ -185,12 +205,15 @@ def year_forecast(inp, goal=0, reading=None):
     mc = [r for r in tests if r["block"]]
     chosen = mc[0] if mc else {"name": method_name(7, 180), "block": 7, "half_life": 180, "tests": 0}
     # was the app's own range better in the test? Then it stays; the Monte Carlo only gives the chance for the goal
-    keep_app = bool(tests) and not tests[0]["block"]
+    # Without a single test point (too few reading days) nothing says how wide the range must be: the app's number stays
+    keep_app = not tests or not tests[0]["block"]
     open_now = 0
     if chosen.get("open"):
         sims, open_now = simulate_open(inp, counts, first, days_left, chosen["half_life"], config, np.random.default_rng(SEED), DRAWS)
     else:
         sims = simulate(counts, days_left, chosen["block"], chosen["half_life"], np.random.default_rng(SEED))
+    # a miss grows with the days ahead; tested are at most MAX_HORIZON
+    sims = widen(sims, chosen.get("misses", []), chosen.get("spread", 0), np.random.default_rng(SEED), max(1.0, days_left / horizon) ** 0.5)
     low, mid, high = (float(v) for v in np.quantile(sims, QUANTILES))
     more = np.rint(sims).astype(int)
     histogram = np.bincount(more) / len(more)   # chance for 0, 1, 2 … more books
@@ -201,7 +224,7 @@ def year_forecast(inp, goal=0, reading=None):
         "histogram": [round(float(p), 4) for p in histogram],
         "coverage": chosen.get("coverage"), "tests": chosen.get("tests", 0), "nominal": NOMINAL, "keep_app_range": keep_app,
         "with_open": bool(chosen.get("open")), "open_now": open_now,
-        "calibration": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()} for r in tests],
+        "calibration": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k != "misses"} for r in tests],
     }
     if goal:
         result["goal"] = goal

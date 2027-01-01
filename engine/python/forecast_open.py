@@ -176,7 +176,7 @@ def open_at(periods, current, cut, today):
 
 def calibrate_open(inp, counts, first, horizon, cuts, pace_config, rng, draws=1000):
     """Rows like forecast.calibrate for the open-books variants (one per half-life), at the same test points"""
-    from forecast import interval_score, QUANTILES   # noqa: PLC0415 (avoid an import cycle)
+    from forecast import judge   # noqa: PLC0415 (avoid an import cycle)
     samples = _prepare(inp.get("reading_samples"))
     periods = periods_of(inp)
     today = _ordinal(inp["today"])
@@ -184,8 +184,8 @@ def calibrate_open(inp, counts, first, horizon, cuts, pace_config, rng, draws=10
     current = inp.get("open_books") or []
     if not samples or not periods:
         return []
-    results = {h: {"inside": [], "widths": [], "scores": [], "errors": []} for h in HALF_LIVES}
-    tested = 0
+    results = {h: [] for h in HALF_LIVES}
+    actuals = []
     for t in cuts:
         cut = first + t
         pools = pace_pool(samples, cut + 1, pace_config, rng, draws)
@@ -198,21 +198,13 @@ def calibrate_open(inp, counts, first, horizon, cuts, pace_config, rng, draws=10
             books.append(b)
         opened = finished_open(books, pools, horizon, rng, draws)
         starts, news = new_counts(periods, first, cut, horizon)
-        actual = counts[t + 1:t + 1 + horizon].sum()
-        tested += 1
+        actuals.append(counts[t + 1:t + 1 + horizon].sum())
         for h in HALF_LIVES:
-            sims = opened + draw_new(starts, news, cut, h, rng, draws)
-            low, mid, high = np.quantile(sims, QUANTILES)
-            r = results[h]
-            r["inside"].append(low <= actual <= high)
-            r["widths"].append(high - low)
-            r["scores"].append(interval_score(low, high, actual))
-            r["errors"].append(abs(mid - actual))
-    if not tested:
+            results[h].append(opened + draw_new(starts, news, cut, h, rng, draws))
+    if not actuals:
         return []
-    return [{"name": method_name(h), "block": -1, "half_life": h, "tests": tested, "open": True,
-             "coverage": float(np.mean(r["inside"])), "width": float(np.mean(r["widths"])),
-             "score": float(np.mean(r["scores"])), "error": float(np.mean(r["errors"]))} for h, r in results.items()]
+    return [{"name": method_name(h), "block": -1, "half_life": h, "tests": len(actuals), "open": True, **judge(sims, actuals, rng)}
+            for h, sims in results.items()]
 
 
 def simulate_open(inp, counts, first, days_left, half_life, pace_config, rng, draws):

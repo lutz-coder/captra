@@ -3,6 +3,18 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.32 (January 2027)
+- **Added:** write your own review on the book page; it wins over the one from Goodreads.
+- **Added:** reviews of the people you follow on the book page and in the card "Freund:innen", long ones with "mehr".
+- **Added:** likes and comments on the book someone recommends on their profile.
+- **Changed:** shelves chosen in the app win over an older Goodreads shelf, so captra also works without Goodreads.
+- **Changed:** the range of the year forecast includes how far past forecasts were off.
+- **Changed:** books the AI did not know are asked again with their blurb.
+- **Fixed:** "Gerade lese ich": "erwartet" for all books is the sum of the books and no longer grows with your entries.
+- **Fixed:** next volumes were dropped when volume 1 names no series.
+- **Fixed:** "Unknown Author" from Goodreads is replaced by the author the app found.
+- **Fixed:** report: unknown books no longer count as never asked; the weather is asked again after a failure.
+
 ## 4.31 (December 2026)
 - **Changed:** the server gives members only their own data; of others only what profile pages and friends need.
 - **Changed:** the engine computes once per night; the later schedules only step in when no run succeeded.

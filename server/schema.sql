@@ -461,7 +461,7 @@ CREATE TABLE IF NOT EXISTS invites (
 CREATE TABLE IF NOT EXISTS reactions (
   id       TEXT    PRIMARY KEY,
   owner    TEXT    NOT NULL,              -- profile whose event it is
-  target   TEXT    NOT NULL,              -- "finished|<title key>", "started|…", "added|…" (stats/reactions.js)
+  target   TEXT    NOT NULL,              -- "finished|<title key>", "started|…", "added|…", "tip|…" (stats/reactions.js)
   title    TEXT    NOT NULL DEFAULT '',   -- book title, for "Neuigkeiten"
   author   TEXT    NOT NULL,              -- profile that liked or commented
   kind     TEXT    NOT NULL,              -- "like" or "comment"

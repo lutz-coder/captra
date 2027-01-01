@@ -596,6 +596,19 @@ class YearForecast(unittest.TestCase):
         f = forecast.year_forecast({"today": "2026-12-06", "books": self.books(lambda d: 1, start="2026-11-01")})
         self.assertEqual(f["tests"], 0)       # no test points yet: a plain default, no calibration
         self.assertEqual(f["calibration"], [])
+        self.assertTrue(f["keep_app_range"])  # a range nobody tested would only pretend
+
+    def test_range_grows_with_past_misses(self):
+        import forecast
+        # reads more and more: the plain simulation cannot know that, its past misses can
+        f = forecast.year_forecast({"today": "2026-06-30", "books": self.books(lambda d: int(d.toordinal() % max(1, 12 - (d.toordinal() - 739252) // 50) == 0), end="2026-06-30")})
+        chosen = next(r for r in f["calibration"] if r["name"] == f["method"])
+        self.assertGreater(chosen["spread"], 0)
+        self.assertNotIn("misses", chosen)
+        self.assertGreaterEqual(chosen["coverage"], 0.7)
+        import numpy as np
+        wide = forecast.widen(np.full(4000, 50.0), np.array([10, 20]), 1, np.random.default_rng(1))
+        self.assertEqual(sorted(set(wide)), [30, 40, 60, 70])
 
     def test_interval_score(self):
         import forecast

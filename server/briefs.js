@@ -210,6 +210,28 @@ export async function missingBriefs(db, books, now = Date.now()) {
   return todo;
 }
 
+// Books of yours the AI did not know: asked again once as soon as there is a blurb to send along, whatever the
+// waiting time says. details(title, author) → { text } (server/blurb.js cachedDetails, remembers "nothing found" too).
+// At most `limit` blurbs a night, each night the next ones.
+export const BLURBS_PER_RUN = 15;
+const BLURB_CHARS = 900;
+export async function unknownWithBlurb(db, books, details, now = Date.now(), limit = BLURBS_PER_RUN) {
+  await ensureTables(db);
+  const unique = [...new Map(books.filter((b) => b.key && b.title && b.author).map((b) => [b.key, b])).values()];
+  const rows = await rowsByKey(db, "book_briefs", "key", unique.map((b) => b.key), "key, data, tries");
+  const open = unique.filter((b) => {
+    const data = rows.has(b.key) ? JSON.parse(rows.get(b.key).data || "{}") : null;
+    return data && data.known === false && !(data.sources && data.sources.description);
+  });
+  const start = open.length > limit ? (Math.floor(now / DAY) * limit) % open.length : 0;
+  const todo = [];
+  for (const b of [...open.slice(start), ...open.slice(0, start)].slice(0, limit)) {
+    const { text } = await details(b.title, b.author);
+    if (text) todo.push({ ...b, tries: rows.get(b.key).tries, blurb: text.slice(0, BLURB_CHARS) });
+  }
+  return todo;
+}
+
 // Save the answers: brief, work, and the old tables (only where nothing good is there yet)
 async function save(db, batch, answers, now) {
   const statements = [];

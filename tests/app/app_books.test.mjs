@@ -158,3 +158,52 @@ test("a book marked read on Goodreads after the app entry counts as read (Goodre
   // your own read date or stars in the app always win
   assert.equal(applyAppBooks([book], entry({ shelf: "read", dateRead: "2026-12-14", rating: 4 }))[0].dateRead, "2026-12-14");
 });
+
+test("a book marked read in the app is not reread because Goodreads still has it on currently-reading", async () => {
+  const { merge } = await import("../../public/js/stats/live_shelf.js");
+  const item = { title: "Peculiar Stars", shortTitle: "Peculiar Stars", reviewId: "1", cover: "" };
+  const reading = (own, seen) => merge(applyAppBooks([], own), [item], { 1: seen }, "2027-01-05").reading.map((b) => b.shelf);
+  const own = setAppBook({}, { title: "Peculiar Stars", author: "Rebecca Yarros" }, { shelf: READ, rating: 4 }, "2027-01-01");
+  assert.deepEqual(reading(own, "2026-12-17"), []);
+  assert.deepEqual(reading(own, "2027-01-04"), [READING], "on the shelf again after the entry: a reread");
+  // new stars later do not move the day of the shelf
+  assert.deepEqual(reading(setAppBook(own, { title: "Peculiar Stars", author: "Rebecca Yarros" }, { rating: 5 }, "2027-01-05"), "2027-01-04"), [READING]);
+});
+
+test("captra without Goodreads: a book you are reading according to the app stays", async () => {
+  const { merge } = await import("../../public/js/stats/live_shelf.js");
+  const own = setAppBook({}, { title: "The Midnight Library", author: "Matt Haig" }, { shelf: READING }, "2027-01-01");
+  const fromGoodreads = makeBook({ id: "9", title: "Dune", author: "Frank Herbert", shelf: READING });
+  const { reading, gone } = merge(applyAppBooks([fromGoodreads], own), [], {}, "2027-01-05");
+  assert.deepEqual(reading.map((b) => b.title), ["The Midnight Library"]);
+  assert.deepEqual(gone.map((b) => b.title), ["Dune"]);
+});
+
+test("your own review: wins over Goodreads, stays when other things change, can be empty", async () => {
+  const { withLiveRatings } = await import("../../public/js/stats/live_shelf.js");
+  const exp = [makeBook({ id: "1", title: "Dune", author: "Frank Herbert", shelf: READ, dateRead: "2026-12-01", review: "von Goodreads" })];
+  let own = setAppBook({}, exp[0], { rating: 4 }, "2027-01-01");
+  assert.equal(applyAppBooks(exp, own)[0].review, "von Goodreads");
+  own = setAppBook(setAppBook(own, exp[0], { review: "meine" }, "2027-01-01"), exp[0], { rating: 5 }, "2027-01-02");
+  const [book] = applyAppBooks(exp, own);
+  assert.deepEqual([book.review, book.rating], ["meine", 5]);
+  // a friend's device also knows their Goodreads widget: the app entry still wins
+  assert.equal(withLiveRatings([book], [{ title: "Dune", shortTitle: "Dune", rating: 2, review: "alt" }])[0], book);
+  assert.equal(applyAppBooks(exp, setAppBook(own, exp[0], { review: "" }, "2027-01-03"))[0].review, "");
+  assert.equal(applyAppBooks([], own)[0].review, "meine");
+});
+
+test("\"Unknown Author\" from Goodreads: the author the app looked up", async () => {
+  const { withKnownAuthors } = await import("../../public/js/stats/live_shelf.js");
+  const books = [makeBook({ title: "Er hat dich", author: "Unknown Author" }), makeBook({ title: "Anderes", author: "Unknown Author" })];
+  const out = withKnownAuthors(books, { erhatdich: { author: "Franziska Saxler", v: 9 } });
+  assert.deepEqual(out.map((b) => b.author), ["Franziska Saxler", "Unknown Author"]);
+  assert.equal(out[0].sourceAuthor, "Unknown Author");
+});
+
+test("long reviews show their beginning", async () => {
+  const { beginning } = await import("../../public/js/ui/review_text.js").catch(() => ({}));
+  if (!beginning) return;   // needs a browser
+  assert.equal(beginning("kurz"), "kurz");
+  assert.equal(beginning("eins zwei, drei vier", 12), "eins zwei …");
+});

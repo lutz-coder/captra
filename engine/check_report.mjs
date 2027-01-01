@@ -62,8 +62,7 @@ export function checkReport(input, { briefOf = null, listed = null } = {}) {
     const odd = noDna.filter((b) => briefOf(b) && briefOf(b).known !== false);
     const detail = (list) => list.slice(0, 3).map((b) => {
       const k = candidateKey(b.title, b.author);
-      const where = listed ? (listed.has(k) ? "steht auf der Liste" : "steht NICHT auf der Liste") : "";
-      return `${b.title} – ${b.author || "ohne Autor:in"} [${k}${where ? `, ${where}` : ""}]`;
+      return `${b.title} – ${b.author || "ohne Autor:in"} [${k}${listed && !listed.has(k) ? ", steht NICHT auf der Liste" : ""}]`;
     }).join(", ");
     // why is the book DNA missing despite a brief?
     const why = (list) => {
@@ -93,7 +92,7 @@ export function checkReport(input, { briefOf = null, listed = null } = {}) {
 export function lookupList({ now, briefTodo, hcList, noAuthor = [] }) {
   return {
     now, axes: AXES.map(([id, left, right]) => ({ id, left, right })), tags: TAGS, maxTags: MAX_TAGS,
-    book_brief: briefTodo.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: b.dnaKey || bookKey(b.title, b.author), tries: b.tries || 0 })),
+    book_brief: briefTodo.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: b.dnaKey || bookKey(b.title, b.author), tries: b.tries || 0, ...(b.blurb ? { blurb: b.blurb } : {}) })),
     hardcover: hcList.map((b) => ({ key: b.key, title: b.title, author: b.author, original: b.original || "" })),
     // second book DNA round (engine/python/themes.py): same order, your books first
     dna_more: hcList.map((b) => ({ key: b.key, dnaKey: bookKey(b.title, b.author), title: b.title, author: b.author })),

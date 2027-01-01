@@ -64,7 +64,8 @@
 /* friends who know the book */
 .bp-friends { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .bp-friends li { display: flex; gap: .7rem; align-items: center; }
-.bp-friends .avatar { width: 34px; height: 34px; cursor: default; }
+.bp-friends li:has(.rv) { align-items: flex-start; }
+.bp-friends .avatar { width: 34px; height: 34px; flex: none; cursor: default; }
 .bp-friends li > span:last-child { display: flex; flex-direction: column; }
 .bp-friends small { color: var(--muted); font-size: .85rem; }
 .bp-friends .star-icons, .bp-volumes .star-icons { color: var(--c-stars); }
@@ -171,3 +172,12 @@ li.current[data-progress] { cursor: pointer; }
 .bp-spotify select { max-width: 100%; }   /* Spotify playlist of the book (ui/spotify_page.js bookSpotifyChoice) */
 
 .bp-delete { margin: 1.25rem 0 0; }
+
+/* write your review */
+#bp-review-text {
+  width: 100%; box-sizing: border-box; resize: vertical; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 1rem; line-height: 1.5;
+}
+#bp-review-text:focus { outline: none; border-color: var(--accent); }
+.bp-review-actions { display: flex; align-items: center; gap: 1rem; margin: .7rem 0 0; }
+.bp-review + .bp-review-edit { margin-top: .6rem; }

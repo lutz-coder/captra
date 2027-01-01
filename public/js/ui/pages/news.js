@@ -10,7 +10,7 @@ import * as rx from "../reactions.js";
 import { avatarHtml } from "../profiles.js";
 import { register } from "../router.js";
 
-const KIND = { finished: "beendet", started: "angefangen", added: "gemerkt" };
+const KIND = { finished: "beendet", started: "angefangen", added: "gemerkt", tip: "empfohlen" };
 const MAX_CARDS = 60;
 let since = 0;        // "new" = after this (when you last looked before opening the page now)
 let lastDrawn = 0;

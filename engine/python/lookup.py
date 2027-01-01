@@ -77,7 +77,8 @@ def write(d1, command, columns, rows):
 def book_brief(answer, hc, details):
     """AI answer + Hardcover → brief in the format of server/briefs.js (the app and compute.mjs read it like that)."""
     if not answer.get("known"):
-        return {"known": False}
+        # asked with a description and still unknown: not asked again because of it (server/briefs.js unknownWithBlurb)
+        return {"known": False, **({"sources": {"description": True}} if (details or {}).get("description") else {})}
     details = details or {}
     born = details.get("born") or answer.get("born") or 0
     years = [j for j in (details.get("year"), (hc or {}).get("year"), answer.get("year")) if j and (not born or j >= born + ai.MIN_AGE)]
@@ -538,6 +539,11 @@ never ask it)"""
                 report["detailfehler"] = str(error)[:200]
                 break
     report["details"] = len(details)
+    # Hardcover has no description: the blurb the list brought along (your books the AI did not know, engine/compute.mjs)
+    details_of = {}
+    for b in books:
+        d = details.get((hc_of.get(b["key"]) or {}).get("id")) or {}
+        details_of[b["key"]] = d if d.get("description") or not b.get("blurb") else {**d, "description": b["blurb"]}
 
     # e. descriptions for older briefs (content embeddings)
     # f. series and volume from Hardcover where the AI named none
@@ -569,7 +575,7 @@ never ask it)"""
             single = []
             size = 1
         batch = books[pos:pos + min(ai.BATCH.get(provider, 5), size)]
-        ask_all = [{**b, "hc": details.get((hc_of.get(b["key"]) or {}).get("id"), {})} for b in batch]
+        ask_all = [{**b, "hc": details_of[b["key"]]} for b in batch]
         prompt = ai.ask(ask_all, items["axes"], items["tags"], items.get("maxTags", 8))
         try:
             text, provider, model = ask_ai(prompt, ai.schema(items["tags"], len(items["axes"]), items.get("maxTags", 8)))
@@ -600,7 +606,7 @@ never ask it)"""
             ai.wait(provider, sleep)
             continue
         failures = 0
-        done = [(b, book_brief(answers[i + 1], hc_of.get(b["key"]), details.get((hc_of.get(b["key"]) or {}).get("id"))))
+        done = [(b, book_brief(answers[i + 1], hc_of.get(b["key"]), details_of[b["key"]]))
                   for i, b in enumerate(batch) if (i + 1) in answers]
         # books without a matching answer are asked once more one by one at the end of the run, then named in the report
         for i, b in enumerate(batch):

@@ -9,7 +9,7 @@ import { shownTitle } from "../titles.js";
 import { MONTHS, addDays, dayNumber, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
 import { LANG } from "../../i18n.js";
 import { NOT_READ_AGAIN, estimateRereadDates, undatedRereads } from "../../stats/corrections.js";
-import { monthForecast } from "../../stats/forecast.js";
+import { monthForecast, perComingMonth } from "../../stats/forecast.js";
 import { heardInYear } from "../../stats/formats.js";
 import { goalChartSeries, goalProgress } from "../../stats/goal.js";
 import { booksPerMonth, libraryFacts, newestEntry, recentlyRead, shelfCounts, yearNumbers } from "../../stats/overview.js";
@@ -173,6 +173,15 @@ function renderKpis(day) {
   }
 }
 
+// What the month bars show beside the books: goal and forecast (without a forecast the coming months follow the goal)
+function barValues(months, day, month, chosen) {
+  const goal = currentGoal(day);
+  const fc = yearForecast();
+  const currentMonth = monthOf(day);
+  const coming = fc ? perComingMonth(fc.total, months.map((m) => m.length), currentMonth, month.forecast) : goal / 12;
+  return { currentMonth, chosen, goal, forecast: month.forecast, coming, year: yearOf(day) };
+}
+
 // The sheet for the month bars: the same bars big, the books of the chosen month below
 function monthSheet(day) {
   const year = yearOf(day);
@@ -189,7 +198,7 @@ function monthSheet(day) {
     target.chart.id = "month-sheet";
     target.chart.classList.add("month-chart");
   }
-  target.chart.innerHTML = monthBars(months, thisMonth, chosen, currentGoal(day), month.forecast, year);
+  target.chart.innerHTML = monthBars(months, barValues(months, day, month, chosen));
   const picked = [...months[chosen - 1]].sort((a, b) => (a.dateRead < b.dateRead ? 1 : -1));
   sheetList(target.list, `${MONTHS[chosen - 1]} ${year}`, picked.map((b) => ({ text: shownTitle(b), id: b.id })));
 }
@@ -212,11 +221,10 @@ function renderMonths(day) {
   const year = yearOf(day);
   const thisMonth = monthOf(day);
   const months = booksPerMonth(state.books, year);
-  const goal = currentGoal(day);
   const fc = yearForecast();
   const month = monthForecast(state.books, day, fc ? fc.rate : 0);
   const chosen = chosenMonth >= 1 && chosenMonth <= thisMonth ? chosenMonth : thisMonth;
-  setHtml("chart-overview-months-box", monthBars(months, thisMonth, chosen, goal, month.forecast, year, boxRatio(el("chart-overview-months-box"))));
+  setHtml("chart-overview-months-box", monthBars(months, { ...barValues(months, day, month, chosen), ratio: boxRatio(el("chart-overview-months-box")) }));
   let note = "";
   if (chosen === thisMonth && month.daysLeft > 0) {
     note = `<p class="muted month-forecast">Bis Monatsende etwa ${month.forecast} · noch ${month.daysLeft} ${word(month.daysLeft, "Tag", "Tage")}</p>`;

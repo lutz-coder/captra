@@ -162,7 +162,8 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
   const a = candidateDna;
   // the next volume of your series brings its number (engine/next_volumes.mjs): the AI often gives every volume of a
   // series the same book DNA, so without the number volume 3 looked like the volume 2 you read. Your own book often has
-  // no number (volume 1 mostly names no series): then the same DNA says nothing either, titles are compared by findWork
+  // no number (volume 1 mostly names no series): then the same DNA counts only together with the same year of first
+  // publication ("Communion" = "Lieben lernen", both 2002); titles are compared by findWork
   const next = candidate.source === "series" && candidate.series_number;
   const sa = next ? { name: candidate.series_name || "", n: candidate.series_number } : seriesOf(candidate, a);
   return mine.find((book) => {
@@ -172,7 +173,8 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
     const b = dnaById[book.id];
     if (!b || !b.known || !b.axes) return false;
     const sb = seriesOf(book, b);
-    if (sa && sb ? sa.n !== sb.n : next) return false;
+    const sameYear = Boolean(candidate.first_year) && candidate.first_year === book.year;
+    if (sa && sb ? sa.n !== sb.n : next && !sameYear) return false;
     const n = Math.min(a.axes.length, b.axes.length);
     if (n < 7) return false;
     let sum = 0;

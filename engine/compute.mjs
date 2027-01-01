@@ -532,6 +532,8 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
 
   // the next volumes of your series (origin "series": only the lane "Reihe weiterlesen" takes later volumes)
   const nextVolumeCandidates = (p) => p.nextVolumes.map((b) => ({ key: b.key, title: b.title, author: b.author, year: null, pages: null,
+    // separate from year: findWork takes two books of one author and year for the same work, two volumes can share a year
+    first_year: briefOf(b)?.year || null,
     langs: [], source: "series", origin: "series", dnaId: nextVolumeId(b.key), hc: hcInfo[b.key] || null,
     // the series name as Python sees the volume before (with its book DNA, as python_input.mjs seriesFields):
     // before, the name came from the title alone and differed from the AI's name, so the volume before was not found

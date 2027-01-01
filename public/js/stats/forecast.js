@@ -194,6 +194,15 @@ export function monthForecast(books, today, rate) {
   return { done, forecast: Math.round(done + rate * daysLeft), daysLeft };
 }
 
+// Books per coming month, so that all bars of the year add up to the year forecast: what is left of it after the
+// past months and the forecast of the current one, spread evenly. counts: books per month (twelve numbers).
+export function perComingMonth(total, counts, currentMonth, monthTotal) {
+  const left = 12 - currentMonth;
+  if (!left) return 0;
+  const before = counts.slice(0, currentMonth - 1).reduce((a, b) => a + b, 0);
+  return Math.max(0, (total - before - monthTotal) / left);
+}
+
 // ── Monte Carlo from the engine (engine/python/forecast.py) ─────────────────────────────────
 // At night the engine plays the rest of the year through 4000 times with stretches of your real reading days and
 // checks on your past how often its 80 % range was right (calibration). Here only today's numbers go in:

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeBook } from "../../public/js/data/books.js";
-import { authorsToAsk, genderInfo, genderReport, sharesOf } from "../../public/js/stats/genders.js";
+import { authorsToAsk, genderInfo, genderReport, openAuthors, sharesOf } from "../../public/js/stats/genders.js";
 
 const read = (id, author, rating, pages) => makeBook({ id, title: `Buch ${id}`, author, rating, pages, shelf: "read", dateRead: "2026-05-01" });
 
@@ -37,4 +37,11 @@ test("shares always add up to 100", () => {
 test("only authors not known yet are asked for, each once", () => {
   const books = [read("1", "A"), read("2", "A"), read("3", "B"), makeBook({ id: "4", title: "Ohne" })];
   assert.deepEqual(authorsToAsk(books, { B: "" }), ["A"]);
+});
+
+test("open authors: each once, most books first, never translators or known ones", () => {
+  const books = [read("1", "A", 5, 300), read("2", "D", 4, 200), read("3", "C", 3, 400), read("4", "C", 4, 100)];
+  assert.deepEqual(openAuthors(books, {}, { A: "w", C: "", D: "" }), [
+    { author: "C", count: 2, title: "Buch 3" }, { author: "D", count: 1, title: "Buch 2" }]);
+  assert.deepEqual(openAuthors(books, { C: "d", D: "x" }, { A: "w" }), []);
 });

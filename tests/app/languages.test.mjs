@@ -1,7 +1,7 @@
 // Language of a book (German/English).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeBook } from "../../public/js/data/books.js";
+import { makeBook, withoutEdition } from "../../public/js/data/books.js";
 import * as languages from "../../public/js/stats/languages.js";
 import * as own from "../../public/js/stats/own_progress.js";
 import * as places from "../../public/js/stats/places.js";
@@ -27,6 +27,10 @@ test("language: own choice before ISBN before title before author", () => {
   const books = [
     makeBook({ id: "1", title: "Vom Ende der Einsamkeit", author: "Benedict Wells", isbn: "9783257261554" }),
     makeBook({ id: "2", title: "Hard Land", author: "Benedict Wells" }),
+    makeBook({ id: "5", title: "Die Wahrheit über das Lügen", author: "Benedict Wells" }),
+    makeBook({ id: "6", title: "Becks letzter Sommer", author: "Benedict Wells" }),
+    makeBook({ id: "7", title: "Der Alchimist", author: "Paulo Coelho" }),
+    makeBook({ id: "8", title: "Eleven Minutes", author: "Paulo Coelho" }),
     makeBook({ id: "3", title: "Normal People", author: "Sally Rooney" }),
     makeBook({ id: "4", title: "Paradise Garden", author: "Elena Fischer" }),
   ];
@@ -35,7 +39,24 @@ test("language: own choice before ISBN before title before author", () => {
   assert.deepEqual(found["2"], { lang: "de", source: "author" });
   assert.deepEqual(found["3"], { lang: "de", source: "own" });
   assert.deepEqual(found["4"], { lang: "open", source: "open" });
+  assert.equal(found["8"].lang, "open", "one other book by the author is no proof: the sorting page asks");
   const report = languages.languageReport(books.map((b) => ({ ...b, shelf: "read", rating: 4 })), { 3: "en" }, books);
-  assert.equal(report.total, 3);
-  assert.equal(report.englishShare, 33);
+  assert.equal(report.total, 6);
+  assert.equal(report.englishShare, 17);
+});
+
+test("language: the edition named in the title still counts after it was cut off", () => {
+  const books = [
+    makeBook({ id: "1", title: "David Copperfield (German Edition)", author: "Charles Dickens", shelf: "read" }),
+    makeBook({ id: "2", title: "Oliver Twist", author: "Charles Dickens", isbn: "9783257261554" }),
+    makeBook({ id: "3", title: "A Tale of Two Cities", author: "Charles Dickens" }),
+  ].map(withoutEdition);
+  assert.equal(books[0].title, "David Copperfield");
+  assert.deepEqual(languages.languageInfo(books[0], {}, books), { lang: "de", source: "title" });
+  assert.equal("editionLanguage" in withoutEdition(makeBook({ id: "4", title: "Emma (Kindle Edition)" })), false);
+  // a book that is not in the list yet is judged together with the others by the author
+  const started = makeBook({ id: "9", title: "Hard", author: "Benedict Wells" });
+  const wells = ["Vom Ende der Einsamkeit", "Becks letzter Sommer", "Die Wahrheit über das Lügen"]
+    .map((title, i) => makeBook({ id: `w${i}`, title, author: "Benedict Wells" }));
+  assert.deepEqual(languages.languageInfo(started, {}, wells), { lang: "de", source: "author" });
 });

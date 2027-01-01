@@ -43,9 +43,16 @@ export function makeBook(fields) {
 export const isRead = (book) => book.shelf === READ;
 
 // Remove additions like "(German Edition)" or "(Kindle Edition)" from the title. They come from the
-// Goodreads export and say nothing. Series additions like "(Eragon, #1)" stay.
-const EDITION = /\s*\((?:German|English|Kindle|Deutsche|deutsche|Englische|englische)\s+(?:Edition|Ausgabe)\)\s*$/;
-export const withoutEdition = (book) => (EDITION.test(book.title || "") ? { ...book, title: book.title.replace(EDITION, "") } : book);
+// Goodreads export and do not belong to it. Series additions like "(Eragon, #1)" stay. The language it names is kept as
+// editionLanguage ("de"/"en"), for books without an ISBN (stats/languages.js).
+const EDITION = /\s*\((German|English|Kindle|Deutsche|deutsche|Englische|englische)\s+(?:Edition|Ausgabe)\)\s*$/;
+const EDITION_LANGUAGE = { german: "de", deutsche: "de", english: "en", englische: "en" };
+export function withoutEdition(book) {
+  const found = EDITION.exec(book.title || "");
+  if (!found) return book;
+  const language = EDITION_LANGUAGE[found[1].toLowerCase()];
+  return { ...book, title: book.title.replace(EDITION, ""), ...(language ? { editionLanguage: language } : {}) };
+}
 
 // title without the series part: "Eragon (Eragon, #1)" → "Eragon"
 export function shortTitle(book) {

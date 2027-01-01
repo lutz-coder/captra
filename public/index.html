@@ -434,7 +434,7 @@
             <button data-setting="metric" data-value="pages">Seiten</button>
           </div>
           <!-- period as a switch (js/ui/pages/timeline.js fills the buttons) -->
-          <div id="tl-range" class="segmented tl-range" data-views="main tempo"></div>
+          <div id="tl-range" class="segmented tl-range"></div>
         </div>
         <!-- on the page "Tempo", drawn by ui/pages/timeline.js -->
         <div id="pace-card" class="card needs-data" data-views="tempo">
@@ -490,7 +490,7 @@
         <!-- view "Geschlecht": gender of the authors (ui/pages/genders_card.js) -->
         <div id="gender-card" class="card needs-data" data-views="gender" hidden>
           <h2>Wer deine Bücher schreibt</h2>
-          <p class="card-sub">Nur die Autorin oder der Autor, keine Übersetzer:innen. Laut Wikidata oder von dir im Buch-Fenster festgelegt.</p>
+          <p class="card-sub">Nur die Autorin oder der Autor, keine Übersetzer:innen. Laut Wikidata oder von dir festgelegt.</p>
           <p id="gs-empty" class="note"></p>
           <div id="gs-content">
             <div id="gs-split" class="fs-split"></div>
@@ -499,6 +499,7 @@
             <ul id="gs-facts" class="fs-facts"></ul>
           </div>
           <p id="gs-open" class="note"></p>
+          <ul id="gs-open-list" class="gs-open-list"></ul>
         </div>
         <!-- here instead of in Einstellungen -->
         <div class="card downloads needs-data" data-views="formats language">

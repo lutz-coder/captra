@@ -191,6 +191,7 @@ class Since3212(unittest.TestCase):
         import sqlite3
         import content
         db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
         db.row_factory = sqlite3.Row
         db.execute("CREATE TABLE book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER, checked INTEGER)")
         text = "A long description of a novel about friendship and grief in New York. " * 2
@@ -597,6 +598,9 @@ class YearForecast(unittest.TestCase):
         self.assertEqual(f["tests"], 0)       # no test points yet: a plain default, no calibration
         self.assertEqual(f["calibration"], [])
         self.assertTrue(f["keep_app_range"])  # a range nobody tested would only pretend
+        from check_report import year_table
+        text = "\n".join(year_table([{"profile": "person-1", "forecast": f}]))
+        self.assertNotIn(" / ".join([str(f["done"] + round(f["p50"]))] * 2), text)   # no number that nobody tested
 
     def test_range_grows_with_past_misses(self):
         import forecast

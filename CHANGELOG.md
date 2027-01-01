@@ -18,6 +18,13 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Changed (4.32.1):** the year forecast stands once in the goal card; "Liest gerade" on profiles unfolds after three books.
 - **Changed (4.32.1):** highlights: records (thickest, oldest, fastest, strongest month) look at the last half year, all-time ones stay 30 days.
 - **Changed (4.32.1):** friends card: a review takes two quiet lines; opened, cover and heart stay at the top.
+- **Changed (4.32.2):** "Bücher pro Monat": coming months show the year forecast, the monthly goal is a dotted line.
+- **Added (4.32.2):** "Geschlecht": authors Wikidata does not know are listed with a direct choice.
+- **Added (4.32.2):** the period can be chosen on "Sprachen", "Buch & Hörbuch" and "Geschlecht" too.
+- **Fixed (4.32.2):** "(German Edition)" in the title counts as the language; other books by the author only when
+  at least three agree; the sorting page asks about the rest.
+- **Fixed (4.32.2):** a read book in translation was suggested as the next volume of its series.
+- **Fixed (4.32.2):** report: no year forecast without a test, the right reason for dropped next volumes.
 
 ## 4.31 (December 2026)
 - **Changed:** the server gives members only their own data; of others only what profile pages and friends need.

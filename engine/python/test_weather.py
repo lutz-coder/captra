@@ -12,6 +12,7 @@ from check_report import weather_table
 
 def memory_d1():
     con = sqlite3.connect(":memory:")
+    unittest.addModuleCleanup(con.close)
     con.row_factory = sqlite3.Row
     con.execute("CREATE TABLE weather_months (place TEXT, month TEXT, data TEXT, checked INTEGER, PRIMARY KEY (place, month))")
     con.execute("CREATE TABLE day_places (profile TEXT, day TEXT, city TEXT, country TEXT, region TEXT, lat REAL, lon REAL, asn INTEGER)")

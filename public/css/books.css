@@ -157,5 +157,11 @@ q.review.open { -webkit-line-clamp: unset; display: block; }
 #gender-card .fs-compare { margin: 1rem 0; }
 .gs-split-text span:not(.muted) { font-weight: 600; }
 .gs-split-text span:not(.muted)::before { content: ""; display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--dot); margin-right: .35rem; }
+/* authors Wikidata does not know: name left, the choice right; on the phone below each other */
+.gs-open-list { list-style: none; margin: .8rem 0 0; padding: 0; display: grid; gap: .9rem; }
+.gs-open-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.gs-open-list small { display: block; color: var(--muted); }
+.gs-open-list .segmented { background: var(--surface-2); }
+.gs-open-list .segmented button { padding: .4rem .8rem; }
 
 .back-link { display: inline-block; margin-bottom: .5rem; font-size: .9rem; text-decoration: none; }

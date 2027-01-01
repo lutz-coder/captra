@@ -17,6 +17,7 @@ EMPTY = '<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfR
 
 def memory_d1():
     con = sqlite3.connect(":memory:")
+    unittest.addModuleCleanup(con.close)
     con.row_factory = sqlite3.Row
     con.execute("CREATE TABLE works (work TEXT PRIMARY KEY, original TEXT, title_en TEXT, title_de TEXT, author TEXT, year INTEGER, created INTEGER)")
 

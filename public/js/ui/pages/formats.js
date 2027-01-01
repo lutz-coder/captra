@@ -44,7 +44,7 @@ const KINDS = {
   },
   language: {
     values: LANGUAGES, store: () => settings.languages, icons: { de: LANG_ICON("DE"), en: LANG_ICON("EN") },
-    valueOf: (b) => languageInfo(b, settings.languages, allBooks()).lang,
+    valueOf: (b) => languageInfo(b, settings.languages, state.books).lang,
     title: "Deutsch oder Englisch?",
     lead: "Nur Bücher, deren Sprache die App nicht selbst erkennt (ISBN, Titel, Autor:in).",
     kpi: ["auf Deutsch", "auf Englisch"], back: "Sprachen",

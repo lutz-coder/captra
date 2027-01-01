@@ -2,12 +2,12 @@
 // different genders, e.g. a couple writing under one name).
 //
 // Order, the first answer wins:
-//   1. You set it yourself (in the book window), per author: settings.author_genders = { "Name": "w" | "m" | "d" | "x" }
+//   1. You set it yourself (in the book window or on the page "Geschlecht"), per author: settings.author_genders = { "Name": "w" | "m" | "d" | "x" }
 //   2. Wikidata, looked up once per person by the server (/api/genders, server/author_genders.js)
 //   Otherwise: open. Nothing is guessed from first names.
 // Only the named author counts, translators and illustrators never do.
 
-import { isRead } from "../data/books.js";
+import { isRead, shortTitle } from "../data/books.js";
 import { mean, round } from "./common.js";
 
 export const GENDERS = { w: "Frau", m: "Mann", d: "divers", x: "gemischt" };
@@ -61,6 +61,19 @@ export function genderReport(books, own, known) {
     return [g, [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "de")).slice(0, 3)];
   }));
   return { total, open, groups, shares, topAuthors };
+}
+
+// Authors of read books without a known gender, for the choice on the page: [{ author, count, title }], most books first.
+// The title is one of their books, as a reminder who it is.
+export function openAuthors(books, own, known) {
+  const open = new Map();
+  for (const b of books) {
+    if (!isRead(b) || !b.author || genderOf(b, own, known) !== OPEN) continue;
+    const entry = open.get(b.author) || { author: b.author, count: 0, title: shortTitle(b) };
+    entry.count++;
+    open.set(b.author, entry);
+  }
+  return [...open.values()].sort((a, b) => b.count - a.count || a.author.localeCompare(b.author, "de"));
 }
 
 // Percentages that add up to exactly 100 (largest remainder), so the bar is always full

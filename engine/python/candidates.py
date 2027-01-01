@@ -76,7 +76,7 @@ def shelf(inp, content=None, friends=None):
                 known_hc.add(b["hc"]["id"])
         if b.get("stars") is not None:   # also without a date read (read = "", counts as read earlier)
             before_books.append(_entry(b, read_at=read_date(b), stars=b["stars"], content=content))
-    candidates, seen = [], set()
+    candidates, seen = [], {}   # seen: work → source of the candidate that is in
     is_series = series_entry_check(inp, friends)
     shelf.series_names = 0
     shelf.series_names_titles = []
@@ -98,7 +98,7 @@ def shelf(inp, content=None, friends=None):
         if e["key"] in known_ids or e["work"] in known_ids:
             return dropped(e, "schon gelesen (gleiches Werk)")
         if e["work"] in seen:
-            return dropped(e, "steht schon auf Will ich lesen")
+            return dropped(e, "steht schon auf Will ich lesen" if seen[e["work"]] == "tbr" else "schon unter den Kandidaten")
         if e["dna_v"] is None:
             return dropped(e, "noch keine Buch-DNA")
         if e["hc"].get("id") and e["hc"]["id"] in known_hc:
@@ -115,7 +115,7 @@ def shelf(inp, content=None, friends=None):
             shelf.series_names += 1
             shelf.series_names_titles.append(e["title"])
             return dropped(e, "Titel ist ein Reihenname")
-        seen.add(e["work"])
+        seen[e["work"]] = e["source"]
         candidates.append(e)
 
     # your wish list first (the same work from the pool is then dropped)

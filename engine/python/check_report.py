@@ -247,8 +247,11 @@ def year_table(results):
             return None
         chosen = next((r for r in f["calibration"] if (not r["block"] if f.get("keep_app_range") else r["name"] == f["method"])), None)
         done = f["done"]
-        return [label(e["profile"]), done, f["days_left"], f"{done + round(f['p10'])} / {done + round(f['p50'])} / {done + round(f['p90'])}",
-                f"{f['goal']}: {pct(f.get('goal_chance'))}" if f.get("goal") else NO, f["method"], *_calibration(f["calibration"], chosen)]
+        # without a single test the simulation is only the pace so far (91 / 91 / 91), the app then shows its own number
+        tested = bool(f["calibration"])
+        return [label(e["profile"]), done, f["days_left"],
+                f"{done + round(f['p10'])} / {done + round(f['p50'])} / {done + round(f['p90'])}" if tested else NO,
+                f"{f['goal']}: {pct(f.get('goal_chance'))}" if f.get("goal") and tested else NO, f["method"], *_calibration(f["calibration"], chosen)]
     return table("Jahresprognose", ["Profil", "gelesen", "Tage", "Silvester 10/50/90 %", "Ziel: Chance", "gewählt", "getroffen · Wertung", "beste"],
                  [row(e) for e in results])
 

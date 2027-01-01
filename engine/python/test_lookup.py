@@ -21,6 +21,7 @@ TAGS = ["klassiker", "fantasy", "liebe"]
 
 def fake_d1():
     db = sqlite3.connect(":memory:")
+    unittest.addModuleCleanup(db.close)
     db.row_factory = sqlite3.Row
     for sql in [
         "CREATE TABLE book_facts (key TEXT PRIMARY KEY, series TEXT NOT NULL, n REAL NOT NULL, original TEXT NOT NULL, year INTEGER NOT NULL, born INTEGER NOT NULL, checked INTEGER NOT NULL)",

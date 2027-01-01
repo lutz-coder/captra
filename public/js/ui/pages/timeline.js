@@ -8,7 +8,7 @@ import { formatCounts, formatOf, formatReport, relevantBooks } from "../../stats
 import { LANGUAGES, languageCounts, languageOf, languageReport } from "../../stats/languages.js";
 import { GENDERS, genderOf } from "../../stats/genders.js";
 import * as genders from "../genders.js";
-import { renderGenderCard } from "./genders_card.js";
+import { renderGenderCard, setup as setupGenderCard } from "./genders_card.js";
 import { durations } from "../../stats/gdpr.js";
 import { dailyPages, movingAverage, paceWindows } from "../../stats/pace.js";
 import { cumulative, dailyTotals, readOverTime, splitOverTimeBy, titlesOverTime } from "../../stats/timeline.js";
@@ -194,6 +194,7 @@ function renderRangeButtons() {
 
 // "Eigener": the same as "Eigener Zeitraum …" in the choice (controls.js then sets from/to)
 export function setup() {
+  setupGenderCard();
   on("click", "[data-range-custom]", () => {
     el("range-select").value = "custom";
     el("range-select").dispatchEvent(new Event("change", { bubbles: true }));

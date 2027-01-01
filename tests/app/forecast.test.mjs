@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
-import { chooseMethod, forecast, monthForecast, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
+import { chooseMethod, forecast, monthForecast, perComingMonth, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
 import { conditionalRange, entryRange, openBooks, progressCheckpoints, readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
 import { readPeriods, readingSamples } from "../../engine/python_input.mjs";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
@@ -336,4 +336,12 @@ test("reading now: the engine's factor for the pace after your entry", () => {
   assert.ok(Math.abs(faster.range.mid - 1.5 * plain.range.mid) < 1e-9);
   assert.ok(faster.read > plain.read && faster.daysLeft <= plain.daysLeft);
   assert.equal(faster.expectedOn("2026-12-05"), plain.expectedOn("2026-12-05"));   // "erwartet" stays without entries
+});
+
+test("coming months: all bars of the year add up to the year forecast", () => {
+  const counts = [5, 7, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const each = perComingMonth(100, counts, 3, 6);   // March: 2 read so far, about 6 at the end
+  assert.equal(5 + 7 + 6 + 9 * each, 100);
+  assert.equal(perComingMonth(10, counts, 3, 6), 0);   // never below zero
+  assert.equal(perComingMonth(100, counts, 12, 6), 0);
 });

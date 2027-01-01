@@ -211,3 +211,14 @@ test("two translations with the same number and a shared word are one work", asy
   const mine = [{ id: "1", title: "Reise um die Erde in 80 Tagen", author: "Jules Verne", shelf: "read" }];
   assert.equal(findWork({ title: "In 80 Tagen um die Welt", author: "Jules Verne", year: 1873 }, byAuthorAll(mine))?.id, "1");
 });
+
+test("the next volume with the same DNA and the same first year is the translation you read", () => {
+  // "Communion" came back as a next volume although it was read as "Lieben lernen", which has no number
+  const mine = { known: true, axes: [2, 1, 3, 4, 3, 1, 1, 4], tags: ["sachbuch", "liebe", "nachdenklich", "inspirierend"] };
+  const pool = { known: true, axes: [3, 1, 4, 3, 4, 1, 1, 4], tags: ["feministisch", "sachbuch", "gesellschaft", "liebe", "psychologie", "inspirierend"] };
+  const byAuthor = readByAuthor([makeBook({ id: "ll", title: "Lieben lernen", author: "bell hooks", year: 2002, rating: 3, shelf: "read", dateRead: "2026-08-25" })]);
+  const next = { title: "Communion", author: "bell hooks", source: "series", series_name: "Love Song to the Nation", series_number: 2, year: null };
+  assert.ok(sameWorkByDna({ ...next, first_year: 2002 }, pool, byAuthor, { ll: mine }));
+  assert.equal(sameWorkByDna({ ...next, first_year: 2004 }, pool, byAuthor, { ll: mine }), null);
+  assert.equal(sameWorkByDna({ ...next, first_year: null }, pool, byAuthor, { ll: mine }), null);
+});

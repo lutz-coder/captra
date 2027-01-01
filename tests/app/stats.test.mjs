@@ -307,8 +307,13 @@ test("highlights: other readers get other highlights, only what stands out", asy
   const names = (books, options) => highlights(books, "2025-12-31", options).map((h) => h.title);
   const loyal = names(make((i) => (i < 20 ? { author: "Lieblingsautorin" } : {})));
   assert.ok(loyal.includes("Treueste Leseliebe"));
-  const thick = names(make((i) => (i === 5 ? { pages: 1400, year: 1605 } : {})));
+  const thick = names(make((i) => (i === 5 ? { pages: 1400, year: 1605 } : {})), { period: true });
   assert.ok(thick.includes("Dickster Brocken") && thick.includes("Weiteste Zeitreise") && !thick.includes("Treueste Leseliebe"));
+  // without a chosen period the records look at the last half year; one of all time counts for 30 days
+  const thickest = (at) => (highlights(make((i) => (at[i] ? { pages: at[i] } : {})), "2025-12-31").find((h) => h.title === "Dickster Brocken") || {}).text;
+  assert.equal(thickest({ 5: 1400 }), undefined);
+  assert.equal(thickest({ 5: 1400, 40: 900 }), "Buch 40 war dein dickstes Buch im letzten halben Jahr.");
+  assert.equal(thickest({ 5: 1400, 40: 900, 47: 1500 }), "Buch 47 war dein dickstes Buch überhaupt.");
   const formats = Object.fromEntries(make(() => ({})).map((b, i) => [b.id, i >= 36 ? "audio" : "book"]));
   assert.ok(names(make(() => ({})), { formats }).includes("Hören oder lesen"));
   assert.ok(highlights(make((i) => ({ rating: i < 30 ? 3 : 5 })), "2025-12-31").length <= SHOWN + 1);

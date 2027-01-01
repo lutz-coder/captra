@@ -1,5 +1,5 @@
 // A review as text: short ones in full, of long ones the beginning and "mehr". Used for the others' reviews on the
-// book page ("Freund:innen") and on the friends card of the overview.
+// book page ("Freund:innen") and in the opened rows of the friends card (overview).
 
 import { esc, on } from "./dom.js";
 
@@ -18,8 +18,8 @@ export function reviewHtml(review) {
   if (!text) return "";
   const start = beginning(text);
   const open = start === text || opened.has(text);
-  return `<div class="rv"><p translate="no">${esc(open ? text : start)}</p>`
-    + `${open ? "" : `<button type="button" class="rx-more" data-rv-more="${esc(text)}">mehr</button>`}</div>`;
+  return `<div class="rv"><p><span translate="no">${esc(open ? text : start)}</span>`
+    + `${open ? "" : ` <button type="button" class="rx-more" data-rv-more="${esc(text)}">mehr</button>`}</p></div>`;
 }
 
 export function setup() {

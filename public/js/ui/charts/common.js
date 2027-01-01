@@ -196,6 +196,19 @@ export function legend(boxWidth = 12, boxHeight = 12) {
   return { display: true, position: "bottom", labels: { color: css("--muted"), boxWidth, boxHeight } };
 }
 
+// Legend of a line chart: every entry as a short piece of its line (solid, dashed, dotted), a filled area as a small field.
+// Series without a name or without a value are left out.
+export function lineLegend() {
+  const color = css("--muted");
+  const shown = (ds) => ds.label && ds.data.some((v) => v !== null);
+  return { display: true, position: "bottom", labels: { color, usePointStyle: true, pointStyleWidth: 22, boxHeight: 10, padding: 16,
+    generateLabels: (chart) => chart.data.datasets.flatMap((ds, datasetIndex) => (!shown(ds) ? [] : [{
+      text: ds.label, datasetIndex, hidden: !chart.isDatasetVisible(datasetIndex), fontColor: color,
+      fillStyle: ds.backgroundColor, strokeStyle: ds.borderColor, lineWidth: ds.borderWidth, lineDash: ds.borderDash || [],
+      pointStyle: ds.fill ? "rect" : "line",
+    }])) } };
+}
+
 // The books of a bar are neither in the tooltip nor below the chart; they appear
 // after a click in a sheet of their own: the chart big at the top, the books below (ui/sheet.js).
 //   details: per bar the book titles, labels: the label per bar

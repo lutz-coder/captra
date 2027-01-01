@@ -114,6 +114,11 @@
 /* the others' reviews (js/ui/review_text.js), on the friends card and the book page */
 .rv { margin-top: .3rem; font-size: .88rem; line-height: 1.45; }
 .rv p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
-.fr-review { margin: -.2rem 0 .3rem 53px; }   /* under the name, next to the picture */
-.fr-review .rv { margin-top: 0; }
-.fr-review > small { color: var(--muted); }
+/* under the name, next to the picture: at most two lines */
+.fr-review {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  margin: -.2rem 0 .7rem 53px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: .88rem; line-height: 1.45; text-align: left; overflow-wrap: anywhere;
+}
+.fr-review b { color: var(--text); font-weight: 500; }
+.fr-event > .rv { grid-column: 2 / -1; margin-top: -.45rem; }   /* a row of its own: cover, heart and bubble stay next to the title */

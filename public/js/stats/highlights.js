@@ -23,11 +23,15 @@ const monthName = (key) => `${MONTHS_LONG[Number(key.slice(5, 7)) - 1]} ${key.sl
 const round1 = (x) => Math.round(x * 10) / 10;
 const WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 
+// Records (thickest book, oldest, fastest, strongest month) would stay the same for years. So they look at the last
+// half year; only a record of all time counts as such, for RECORD_DAYS days (latest()). In a period you chose
+// yourself (period: true) they look at all of it.
+//
 // books: read books (already filtered), now: today's date "YYYY-MM-DD".
 // If the chosen period ends before today (e.g. 2025), now is the end of the period and
 // thisMonth false: then there is no "Dieser Monat".
 // dna: { book id: book DNA }, formats: settings.formats, nameOf(book): the title to show
-export function highlights(books, now, { thisMonth = true, dna = {}, formats = {}, nameOf = (b) => b.title } = {}) {
+export function highlights(books, now, { thisMonth = true, period = !thisMonth, dna = {}, formats = {}, nameOf = (b) => b.title } = {}) {
   const dated = books.filter((b) => isRead(b) && b.dateRead);
   if (dated.length < 3) return [];
   const perMonth = new Map();
@@ -68,10 +72,14 @@ export function highlights(books, now, { thisMonth = true, dna = {}, formats = {
   }
 
   // 2) your strongest month
-  const best = keys.reduce((a, k) => (get(k).books > get(a).books ? k : a), keys[0]);
+  const strongest = (list) => list.reduce((a, k) => (get(k).books > get(a).books ? k : a), list[0]);
+  const ever = strongest(keys);
+  const fresh = !period && ever >= monthKey(addDays(now, -RECORD_DAYS));
+  const best = period || fresh ? ever : strongest(keys.filter((k) => k > monthKey(addDays(now, -RECENT_DAYS))));
   const usual = mean(keys.map((k) => get(k).books));
-  found.push({ score: usual ? get(best).books / usual / 1.8 : 0, title: "Stärkster Monat", text: `Am meisten hast du im ${monthName(best)} gelesen.`, about: `Am meisten gelesen im ${monthName(best)}.`,
-    value: get(best).books, unit: get(best).books === 1 ? "Buch" : "Bücher" });
+  const since = period ? "" : fresh ? " überhaupt" : " im letzten halben Jahr";
+  if (best) found.push({ score: usual ? get(best).books / usual / 1.8 : 0, title: "Stärkster Monat", text: `Dein stärkster Monat${since}: ${monthName(best)}.`,
+    about: `Der stärkste Monat${since}: ${monthName(best)}.`, value: get(best).books, unit: get(best).books === 1 ? "Buch" : "Bücher" });
 
   // 3) thicker or thinner: the last 3 finished months against all before (pages per book)
   const recent = done.slice(-3);
@@ -89,7 +97,7 @@ export function highlights(books, now, { thisMonth = true, dna = {}, formats = {
     found.push({ score: Math.abs(change) / 0.15, title: "Seiten pro Buch", text, value: Math.round(r), unit: "Seiten",
       bars: [{ label: "davor", value: Math.round(a) }, { label: "letzte 3 Monate", value: Math.round(r), strong: true }] });
   }
-  const ctx = { dated, now, thisMonth, dna, formats, nameOf, perMonth, done, get };
+  const ctx = { dated, now, thisMonth, period, dna, formats, nameOf, perMonth, done, get };
   for (const candidate of CANDIDATES) {
     const h = candidate(ctx);
     if (h && h.score >= 1) found.push(h);
@@ -111,6 +119,17 @@ const split = (list, now, days = RECENT_DAYS) => {
   const from = addDays(now, -days);
   return [list.filter((b) => b.dateRead > from), list.filter((b) => b.dateRead <= from)];
 };
+
+// The record by value(x): → { top, since } (since: the words for its time), or null without a book in the last half year
+const RECORD_DAYS = 30;
+function latest(list, value, { now, period }, dayOf = (b) => b.dateRead) {
+  const most = (items) => items.reduce((a, b) => (value(b) > value(a) ? b : a));
+  const ever = most(list);
+  if (period) return { top: ever, since: "" };
+  if (dayOf(ever) > addDays(now, -RECORD_DAYS)) return { top: ever, since: " überhaupt" };
+  const recent = list.filter((x) => dayOf(x) > addDays(now, -RECENT_DAYS));
+  return recent.length ? { top: most(recent), since: " im letzten halben Jahr" } : null;
+}
 
 const CANDIDATES = [
   // this year against last year up to the same day
@@ -137,22 +156,28 @@ const CANDIDATES = [
       text: `Von niemandem hast du mehr gelesen als von ${top[0][0]}.`, about: `Am häufigsten gelesen: ${top[0][0]}.` };
   },
   // the thickest book, far above your usual
-  function thickest({ dated, nameOf }) {
+  function thickest(ctx) {
+    const { dated, nameOf } = ctx;
     const pages = dated.filter((b) => b.pages);
     if (pages.length < 10) return null;
     const usual = median(pages.map((b) => b.pages));
-    const book = pages.reduce((a, b) => (b.pages > a.pages ? b : a));
-    return { score: book.pages / usual / 2.2, title: "Dickster Brocken", value: book.pages, unit: "Seiten", text: `${nameOf(book)} war dein dickstes Buch.`, about: `Das dickste Buch: ${nameOf(book)}.`,
+    const record = latest(pages, (b) => b.pages, ctx);
+    if (!record) return null;
+    const { top: book, since } = record;
+    return { score: book.pages / usual / 2.2, title: "Dickster Brocken", value: book.pages, unit: "Seiten", text: `${nameOf(book)} war dein dickstes Buch${since}.`, about: `Das dickste Buch${since}: ${nameOf(book)}.`,
       bars: [{ label: "sonst meist", value: Math.round(usual) }, { label: "dieses Buch", value: book.pages, strong: true }] };
   },
   // read faster than any other: only with a real start date
-  function fastest({ dated, nameOf }) {
+  function fastest(ctx) {
+    const { dated, nameOf } = ctx;
     const paced = dated.filter((b) => b.dateStarted && b.pages >= 150 && b.dateStarted <= b.dateRead)
       .map((b) => ({ b, perDay: b.pages / (daysBetween(b.dateStarted, b.dateRead) + 1) }));
     if (paced.length < 8) return null;
     const usual = median(paced.map((x) => x.perDay));
-    const top = paced.reduce((a, b) => (b.perDay > a.perDay ? b : a));
-    return { score: top.perDay / usual / 3.5, title: "Verschlungen", value: Math.round(top.perDay), unit: "Seiten am Tag", text: `So schnell wie ${nameOf(top.b)} hast du sonst nichts gelesen.`, about: `So schnell gelesen: ${nameOf(top.b)}.`,
+    const record = latest(paced, (x) => x.perDay, ctx, (x) => x.b.dateRead);
+    if (!record) return null;
+    const { top, since } = record;
+    return { score: top.perDay / usual / 3.5, title: "Verschlungen", value: Math.round(top.perDay), unit: "Seiten am Tag", text: `${nameOf(top.b)} hast du am schnellsten gelesen${since}.`, about: `Am schnellsten gelesen${since}: ${nameOf(top.b)}.`,
       bars: [{ label: "sonst meist", value: Math.round(usual) }, { label: "dieses Buch", value: Math.round(top.perDay), strong: true }] };
   },
   // stars lately against before
@@ -208,12 +233,15 @@ const CANDIDATES = [
       bars: [{ label: "davor", value: Math.round(100 * b) }, { label: "letztes halbes Jahr", value: Math.round(100 * r), strong: true }] };
   },
   // the oldest book, when it is really old
-  function oldest({ dated, now, nameOf }) {
+  function oldest(ctx) {
+    const { dated, now, nameOf } = ctx;
     const known = dated.filter((b) => b.year);
     if (known.length < 10) return null;
-    const book = known.reduce((a, b) => (b.year < a.year ? b : a));
+    const record = latest(known, (b) => -b.year, ctx);
+    if (!record) return null;
+    const { top: book, since } = record;
     const age = yearOf(now) - book.year;
     const usual = median(known.map((b) => yearOf(now) - b.year));
-    return age < 100 ? null : { score: Math.min(2.5, 0.8 + age / 400) * (usual > 60 ? 0.6 : 1), title: "Weiteste Zeitreise", value: age, unit: "Jahre alt", text: `${nameOf(book)} ist dein ältestes Buch.` };
+    return age < 100 ? null : { score: Math.min(2.5, 0.8 + age / 400) * (usual > 60 ? 0.6 : 1), title: "Weiteste Zeitreise", value: age, unit: "Jahre alt", text: `${nameOf(book)} war dein ältestes Buch${since}.` };
   },
 ];

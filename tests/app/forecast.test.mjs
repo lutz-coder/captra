@@ -70,7 +70,10 @@ test("month forecast and goal", () => {
   const series = goalChartSeries(books, 150, "2026-11-23", fc);
   assert.equal(series.actual[10], null);         // November is still running
   assert.equal(series.forecast[9], series.actual[9]);   // forecast starts at the end of October
-  assert.ok(series.low[11] <= series.forecast[11] && series.forecast[11] <= series.high[11]);
+  assert.deepEqual([series.low[11], series.forecast[11], series.high[11]], [fc.low, fc.total, fc.high]);
+  // with the engine's numbers the dashed line ends at the number in the text too, not at the pace
+  const engine = goalChartSeries(books, 150, "2026-11-23", { ...fc, low: fc.total - 30, total: fc.total - 20, high: fc.total - 10 });
+  assert.deepEqual([engine.low[11], engine.forecast[11], engine.high[11]], [fc.total - 30, fc.total - 20, fc.total - 10]);
 });
 
 test("forecasting: when a book is finished, the others go faster", () => {
@@ -170,13 +173,12 @@ test("started yesterday: first day counts half, not 'longer than usual' right aw
 });
 
 test("Monte Carlo from the engine: range and middle for today, chance for the goal, only when fresh", () => {
-  const fc = { year: 2026, done: 230, daysLeft: 25, remaining: 15, total: 245, low: 238, high: 250, lowOffset: -7, highOffset: 5 };
+  const fc = { year: 2026, done: 230, daysLeft: 25, remaining: 15, total: 245, low: 238, high: 250 };
   const mc = { today: "2026-12-06", days_left: 25, p10: 10, p50: 16, p90: 22, histogram: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0.2],
     method: "Monte Carlo, Wochen, alle Tage gleich", coverage: 0.78, tests: 52, horizon: 25,
     calibration: [{ name: "Monte Carlo, Wochen, alle Tage gleich", block: 7, coverage: 0.78 }, { name: "Bisher in der App: Tempo + Spanne aus alten Fehlern", block: 0, coverage: 0.6 }] };
   const same = withMonteCarlo(fc, mc, "2026-12-06", 246);
   assert.deepEqual([same.low, same.total, same.high], [240, 246, 252]);
-  assert.equal(same.highOffset, 252 - 245);   // the chart's range ends at high
   assert.equal(Math.round(same.mc.chance * 100), 50);   // 230 + 16 and 230 + 22 reach 246
   assert.equal(same.mc.calibration.length, 2);
   // a day later with one more book read: scaled to 24 days

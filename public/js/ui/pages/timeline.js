@@ -76,9 +76,9 @@ register("timeline", () => {
   safely("Gelesen und gehört", renderFormats, el("formats-card"));
   safely("Geschlecht", renderGender, el("gender-card"));
   safely("Highlights", () => {
-    const [, end] = currentRange();
+    const [start, end] = currentRange();
     const past = Boolean(end && end < today());   // past period → no "Dieser Monat"
-    renderHighlights("tl-highlights", timelineBooks(), past ? end : today(), { thisMonth: !past });
+    renderHighlights("tl-highlights", timelineBooks(), past ? end : today(), { thisMonth: !past, period: Boolean(start) });
   }, el("tl-highlights"));
   safely("Einordnen", renderOpenCount);
 });

@@ -1,7 +1,7 @@
 // Line charts: a simple line (e.g. books in total, stars over time),
 // pages per day (bars + line) and the reading goal (read, forecast with range, plan).
 
-import { baseOptions, css, draw, legend, withBookTooltip } from "./common.js";
+import { baseOptions, css, draw, legend, lineLegend, withBookTooltip } from "./common.js";
 
 // color: colour of the metric from css/colors.css, e.g. "--c-books"
 export function lineChart(canvasId, labels, values, name, { yMin = null, yMax = null, details = null, pxPerPoint = 18, color = "--c-books" } = {}) {
@@ -37,7 +37,7 @@ export function lineChart(canvasId, labels, values, name, { yMin = null, yMax = 
 //   pxPerDay: room per day on the Mac (otherwise it is swiped)
 export function booksAndPagesChart(canvasId, days, books, pages, { months = [], details = null, facts = null, pxPerDay = 0.6 } = {}) {
   const options = baseOptions("Bücher");
-  options.plugins.legend = legend(14, 2);
+  options.plugins.legend = lineLegend();
   withBookTooltip(options, details, canvasId, months, facts);
   const firstBooks = books.length ? books[0] : 0;
   const lastBooks = books.length ? books[books.length - 1] : 0;
@@ -129,7 +129,7 @@ const MONTHS_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "
 // e.g. German and English summed up. series: [{ name, values, color }]
 export function splitTotalsChart(canvasId, days, series, yTitle, { months = [], details = null, facts = null, pxPerDay = 0.6 } = {}) {
   const options = baseOptions(yTitle);
-  options.plugins.legend = legend(14, 2);
+  options.plugins.legend = lineLegend();
   withBookTooltip(options, details, canvasId, months, facts);
   options.scales.x = monthAxis(options.scales.x, days, canvasId, pxPerDay);
   options.interaction = { mode: "index", intersect: false };
@@ -166,7 +166,7 @@ export function pagesRange(booksFirst, booksLast, pagesFirst, pagesLast) {
 // Several lines (e.g. read and listened). series: [{ name, values, color }]
 export function multiLineChart(canvasId, labels, series, yTitle, { pxPerPoint = 18, yMin = null, yMax = null } = {}) {
   const options = baseOptions(yTitle);
-  options.plugins.legend = legend(14, 2);
+  options.plugins.legend = lineLegend();
   if (yMin !== null) { options.scales.y.beginAtZero = false; options.scales.y.min = yMin; }
   if (yMax !== null) options.scales.y.max = yMax;
   return draw(canvasId, {
@@ -209,10 +209,7 @@ export function goalChart(canvasId, { labels, actual, plan, forecast, low, high 
   const accent = css("--c-books");
   const muted = css("--muted");
   const options = baseOptions("Bücher");
-  options.plugins.legend = {
-    ...legend(14, 2),
-    labels: { ...legend(14, 2).labels, filter: (item) => item.text !== "" },   // do not show the lower edge of the range
-  };
+  options.plugins.legend = lineLegend();
   // On hover (Mac) or tap (phone): all values of this month, as whole books
   options.interaction = { mode: "index", intersect: false, axis: "x" };
   options.plugins.tooltip.filter = (item) => item.dataset.label !== "" && item.raw !== null;

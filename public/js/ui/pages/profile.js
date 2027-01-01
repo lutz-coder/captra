@@ -36,13 +36,14 @@ import { shownTitle } from "../titles.js";
 import { compareHtml, firstName, offer, titleHtml } from "./compare.js";
 import { openList } from "./lists.js";
 
+const NOW = 3;             // books in "Liest gerade", the rest unfolds
 const SHELF = 12;          // covers in "Will lesen", the rest behind "alle"
 const LAST = 5;            // rows in "Zuletzt gelesen"
 const LOOK_UP = 150;       // book DNA and countries: of the newest read books, enough for a picture of the person
 
 // ============================================================ opening and going back
 
-const trail = [];          // [{ key, id, compare, scroll }], the last one is open
+const trail = [];          // [{ key, id, compare, scroll, allNow }], the last one is open
 let lastKey = 0;
 const top = () => trail.at(-1);
 
@@ -164,12 +165,15 @@ const authorHtml = (b) => `<small translate="no">${esc(b.author || "")}</small>`
 function nowCard(data) {
   if (!data.current.length) return "";
   if (!data.own) offer(data.current);
-  return card("Liest gerade", `<ul class="pp-rows">${data.current.map((b) => {
+  const all = Boolean(top() && top().allNow);
+  const more = data.current.length > NOW
+    ? ` <button type="button" class="count-link" data-pp-now>${all ? "weniger anzeigen" : `alle ${data.current.length} Bücher anzeigen`}</button>` : "";
+  return card("Liest gerade", `<ul class="pp-rows">${(all ? data.current : data.current.slice(0, NOW)).map((b) => {
     const share = calc.progressOf(b, data.progress);
     const percent = share === null ? null : Math.round(share * 100);
     return `<li>${cover(b, "small")}<div>${titleHtml(b)}${authorHtml(b)}`
       + (percent === null ? "" : `<span class="pp-bar"><i style="width:${percent}%"></i></span><small>${percent} %</small>`) + "</div></li>";
-  }).join("")}</ul>`);
+  }).join("")}</ul>`, more);
 }
 
 function tipCard(tip, books, name, own, id) {
@@ -314,6 +318,7 @@ export function setup() {
   on("click", "[data-person]", (event, button) => openProfile(button.dataset.person));
   on("click", "#open-my-profile", () => openProfile(currentProfile()));
   on("click", "[data-compare]", (event, button) => openProfile(button.dataset.compare, { compare: true }));
+  on("click", "[data-pp-now]", () => { top().allNow = !top().allNow; renderCurrentPage(); });
   on("click", "[data-pp-all]", (event, button) => openAll(button.dataset.ppAll));
   on("click", "[data-tip-want]", (event, button) => wantTip(button.dataset.tipWant));
   window.addEventListener("popstate", wentBack);

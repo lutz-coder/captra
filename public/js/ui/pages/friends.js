@@ -54,11 +54,11 @@ function summary(row) {
   return Object.entries(row.counts).filter(([, n]) => n).map(([kind, n]) => `${num(n)} ${KIND[kind]}`).join(" · ");
 }
 
-// Under a closed row: the newest review of the last two weeks
+// Under a closed row: the newest review of the last two weeks, two quiet lines; a tap opens the row
 function newestReview(row) {
   const e = row.events.find((x) => x.kind === "finished" && x.book.review);
   if (!e) return "";
-  return `<div class="fr-review">${row.single ? "" : `<small translate="no">${titleHtml(e.book)}</small>`}${reviewHtml(e.book.review)}</div>`;
+  return `<button type="button" class="fr-review" data-friend-row="${esc(row.profile.id)}" translate="no">${row.single ? "" : `${titleHtml(e.book)} `}${esc(e.book.review)}</button>`;
 }
 
 function rowHtml(row, day) {
@@ -68,8 +68,8 @@ function rowHtml(row, day) {
   // heart and speech bubble on the right, double tap on the row likes, comments below (ui/reactions.js)
   const books = row.events.map((e) => `<li class="fr-event"${rx.rowAttrs(id, targetOf(e), e.book.title)}>${cover(e.book, "small")}`
     + `<span class="fr-event-text"><small>${esc(KIND[e.kind])} · ${esc(agoText(e.date, day))}</small>`
-    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}${e.kind === "finished" ? reviewHtml(e.book.review) : ""}</span>`
-    + `${rx.sideHtml(id, targetOf(e), e.book.title)}${rx.commentsHtml(id, targetOf(e), e.book.title)}</li>`).join("")
+    + `${titleHtml(e.book)}${e.kind === "finished" && e.book.rating ? `<span class="stars">${starIcons(e.book.rating)}</span>` : ""}</span>`
+    + `${rx.sideHtml(id, targetOf(e), e.book.title)}${e.kind === "finished" ? reviewHtml(e.book.review) : ""}${rx.commentsHtml(id, targetOf(e), e.book.title)}</li>`).join("")
     + (row.moreAdded ? `<li class="note">und ${num(row.moreAdded)} weitere gemerkt</li>` : "");
   return `<li class="fr-row${expanded ? " open" : ""}"><div class="fr-line">`
     + `<button type="button" class="avatar fr-avatar" data-person="${esc(id)}" aria-label="Profil öffnen">${avatarHtml(row.profile)}</button>`

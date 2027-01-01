@@ -171,8 +171,6 @@ export function forecast(books, today, previous = null) {
     // less than what is already read is impossible
     low: lowOffset === null ? null : Math.round(Math.max(done, done + remaining + lowOffset)),
     high: highOffset === null ? null : Math.round(Math.max(done, done + remaining + highOffset)),
-    lowOffset,                             // books, this much less than the forecast (mostly negative)
-    highOffset,                            // books, this much more than the forecast
     missLow: enough ? quantile(chosen.misses, RANGE[0]) : null,    // as in the tests (horizon days)
     missHigh: enough ? quantile(chosen.misses, RANGE[1]) : null,
     fallback,
@@ -210,7 +208,6 @@ export function withMonteCarlo(fc, mc, today, goal = 0) {
   const low = Math.round(fc.done + mc.p10 * scale);
   const mid = Math.round(fc.done + mc.p50 * scale);
   const high = Math.round(fc.done + mc.p90 * scale);
-  const pace = fc.done + fc.remaining;   // the middle line of the chart stays the pace; the range ends at low/high
   let chance = null;
   if (goal) {
     chance = 0;
@@ -218,14 +215,14 @@ export function withMonteCarlo(fc, mc, today, goal = 0) {
   }
   const rows = Array.isArray(mc.calibration) ? mc.calibration : [];
   // in the test the app's own range was better: it stays, the Monte Carlo only gives the chance for the goal
-  const range = mc.keep_app_range ? {} : { total: mid, low, high, lowOffset: low - pace, highOffset: high - pace };
+  const range = mc.keep_app_range ? {} : { total: mid, low, high };
   return {
     ...fc,
     ...range,
     mc: {
       keepApp: Boolean(mc.keep_app_range),
       method: mc.method, coverage: mc.coverage ?? null, tests: mc.tests || 0, nominal: mc.nominal || 0.8,
-      horizon: mc.horizon, chance, scaled: scale < 1, engineDay: mc.today, paceTotal: Math.round(pace),
+      horizon: mc.horizon, chance, scaled: scale < 1, engineDay: mc.today, paceTotal: Math.round(fc.done + fc.remaining),
       withOpen: Boolean(mc.with_open), openNow: mc.open_now || 0,   // with the books you are reading (forecast_open.py)
       p10: mc.p10 * scale, p50: mc.p50 * scale, p90: mc.p90 * scale,
       // the chosen variant, the app's old range and the best of the rest, for "Wie wird das berechnet?"

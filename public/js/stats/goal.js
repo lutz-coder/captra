@@ -60,13 +60,12 @@ export function goalChartSeries(books, goal, today, fc) {
       const last = actual[actual.length - 1];
       forecast.push(last); low.push(last); high.push(last);
     } else {
-      const more = fc.rate * ahead;
-      // the range grows with the distance from today: on New Year's Eve it is as wide as fc.low/fc.high
+      // from today straight to the same numbers as in the text: on New Year's Eve fc.total and its range fc.low to fc.high
       const share = fc.daysLeft ? Math.min(1, ahead / fc.daysLeft) : 1;
-      const volume = (offset) => (offset === null ? null : Math.round(Math.max(done, done + more + offset * share) * 10) / 10);
-      forecast.push(Math.round((done + more) * 10) / 10);
-      low.push(volume(fc.lowOffset));
-      high.push(volume(fc.highOffset));
+      const towards = (value) => (value === null ? null : Math.round((done + (value - done) * share) * 10) / 10);
+      forecast.push(towards(fc.total));
+      low.push(towards(fc.low));
+      high.push(towards(fc.high));
     }
   }
   return { labels, actual, plan, forecast, low, high };

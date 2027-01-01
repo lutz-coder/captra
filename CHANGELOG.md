@@ -14,6 +14,10 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Fixed:** next volumes were dropped when volume 1 names no series.
 - **Fixed:** "Unknown Author" from Goodreads is replaced by the author the app found.
 - **Fixed:** report: unknown books no longer count as never asked; the weather is asked again after a failure.
+- **Fixed (4.32.1):** goal chart: the dashed forecast ends at the number in the text, inside its range; clean legend symbols.
+- **Changed (4.32.1):** the year forecast stands once in the goal card; "Liest gerade" on profiles unfolds after three books.
+- **Changed (4.32.1):** highlights: records (thickest, oldest, fastest, strongest month) look at the last half year, all-time ones stay 30 days.
+- **Changed (4.32.1):** friends card: a review takes two quiet lines; opened, cover and heart stay at the top.
 
 ## 4.31 (December 2026)
 - **Changed:** the server gives members only their own data; of others only what profile pages and friends need.

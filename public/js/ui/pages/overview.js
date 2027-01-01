@@ -291,8 +291,8 @@ function renderGoal(day) {
   el("goal-input").value = goal ? String(goal) : "";
   show("goal-details", Boolean(goal));
   show("goal-empty", !goal);
-  // The forecast exists without a goal too: then only the sentence and the explanation
-  setHtml("goal-forecast-line", fc ? forecastSentence(fc) : "");
+  // The forecast exists without a goal too: then only the sentence and the explanation (with a goal it stands in the facts)
+  setHtml("goal-forecast-line", fc && !goal ? forecastSentence(fc) : "");
   setHtml("goal-explain-body", fc ? explainYear(fc) : "<p>Noch zu wenige Bücher mit Lesedatum.</p>");
   show("goal-explain", Boolean(fc));
   if (!goal) return;
@@ -314,7 +314,11 @@ function renderGoal(day) {
     lines.push(`<li>Ziel erreicht in <strong>${chanceText(fc.mc.chance)}</strong> der durchgespielten Jahresenden.</li>`);
   }
   if (!g.reached && g.perWeekNeeded !== null && fc) {
-    lines.push(`<li>Für dein Ziel brauchst du noch ${num(g.perWeekNeeded, 1)} Bücher pro Woche, gerade liest du etwa ${num(fc.perWeek, 1)}.</li>`);
+    lines.push(`<li>Für dein Ziel brauchst du noch ${num(g.perWeekNeeded, 1)} Bücher pro Woche.</li>`);
+    // the simulated year ends also draw from quieter times: without this note both numbers seem to contradict each other
+    const calmer = fc.mc && !fc.mc.keepApp && fc.mc.paceTotal > fc.total;
+    lines.push(calmer ? `<li>Gerade liest du etwa ${num(fc.perWeek, 1)} pro Woche, die Prognose rechnet auch ruhigere Phasen ein.</li>`
+      : `<li>Gerade liest du etwa ${num(fc.perWeek, 1)} pro Woche.</li>`);
   }
   setHtml("goal-facts", lines.join(""));
   goalChart("chart-goal", goalChartSeries(state.books, goal, day, fc));
@@ -327,7 +331,7 @@ const rangeText = (fc) => (fc.low !== null && fc.high !== null && fc.low !== fc.
 
 function forecastSentence(fc) {
   if (fc.daysLeft <= 0) return "";
-  return `Bei deinem aktuellen Tempo schaffst du bis Silvester voraussichtlich <strong>${fc.total} Bücher</strong>${rangeText(fc)}.`;
+  return `Bis Silvester schaffst du voraussichtlich <strong>${fc.total} Bücher</strong>${rangeText(fc)}.`;
 }
 
 // ============================================================

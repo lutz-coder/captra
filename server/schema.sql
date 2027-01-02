@@ -489,6 +489,26 @@ CREATE TABLE IF NOT EXISTS reactions (
 CREATE INDEX IF NOT EXISTS reactions_created ON reactions (created);
 CREATE UNIQUE INDEX IF NOT EXISTS reactions_one_like ON reactions (owner, target, author) WHERE kind = 'like';
 
+-- Books recommended to a person (server/tips.js creates it on first use too)
+CREATE TABLE IF NOT EXISTS book_tips (
+  id       TEXT    PRIMARY KEY,
+  sender   TEXT    NOT NULL,              -- profile that recommends
+  receiver TEXT    NOT NULL,              -- profile that gets it (follows the sender)
+  book     TEXT    NOT NULL,              -- "title key|last name" (stats/app_books.js appKey)
+  title    TEXT    NOT NULL,
+  author   TEXT    NOT NULL DEFAULT '',
+  year     INTEGER NOT NULL DEFAULT 0,
+  pages    INTEGER NOT NULL DEFAULT 0,
+  isbn     TEXT    NOT NULL DEFAULT '',
+  image    TEXT    NOT NULL DEFAULT '',
+  note     TEXT    NOT NULL DEFAULT '',   -- the sentence with it
+  answer   TEXT    NOT NULL DEFAULT '',   -- '' open, 'saved' or 'no' (never shown to the sender)
+  created  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS book_tips_receiver ON book_tips (receiver, created);
+CREATE INDEX IF NOT EXISTS book_tips_sender ON book_tips (sender, created);
+CREATE UNIQUE INDEX IF NOT EXISTS book_tips_once ON book_tips (sender, receiver, book);
+
 -- Change wishes from the app (server/wishes.js creates it on first use too)
 CREATE TABLE IF NOT EXISTS wishes (
   id       TEXT    PRIMARY KEY,

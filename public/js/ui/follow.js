@@ -38,6 +38,8 @@ export function init() {
   saveSettings();
 }
 
+// Everyone who follows this profile, also those from before there was following (without a date)
+export const everyFollower = (id) => ids().filter((other) => other !== id && followedBy(other).includes(id));
 export const followersOf = (id) => newFollowers(everybody(), id);
 // On the overview: whom the people you follow started to follow
 export function news() {

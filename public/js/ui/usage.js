@@ -24,6 +24,7 @@ const ACTIONS = [
   ["click", "#chart-overview-months-box [data-month]", "month", "Monat angetippt"],
   ["click", "details > summary", "explain", "Aufgeklappt (z. B. „Wie wird das berechnet?“)"],
   ["click", "[data-follow]", "follow", "Folgen getippt"],
+  ["click", "#tip-form button[type=submit]", "tip", "Buch empfohlen"],
   ["click", "[data-bp-shelf]", "shelf", "Regal geändert"],
   ["click", "[data-bp-star]", "stars", "Sterne vergeben"],
   ["change", "[data-own]", "table_edit", "In „Deine Bücher“ geändert"],

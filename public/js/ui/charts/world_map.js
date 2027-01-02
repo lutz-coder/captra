@@ -8,6 +8,9 @@ import { LANG } from "../../i18n.js";
 
 let world = null;
 
+// The part of the map that is shown: without the far north (ice, hardly any books), so the countries get larger
+const SHOWN = { x: 16, y: 128, right: 892 };
+
 // Load the map once (it is in the service worker, so it works offline too)
 export async function loadWorld() {
   if (!world) {
@@ -41,5 +44,5 @@ export function worldMapSvg(counts) {
     const title = c.code ? `${c.name}: ${n} ${n === 1 ? "Buch" : "Bücher"}` : c.name;
     return `<path class="wm-${shade(n, max)}" d="${c.d}"${c.code ? ` data-country="${c.code}"` : ""}><title>${esc(title)}</title></path>`;
   }).join("");
-  return `<svg class="world-map" viewBox="0 0 ${world.width} ${world.height}" role="img" aria-label="Weltkarte">${paths}</svg>`;
+  return `<svg class="world-map" viewBox="${SHOWN.x} ${SHOWN.y} ${SHOWN.right - SHOWN.x} ${world.height - SHOWN.y}" role="img" aria-label="Weltkarte">${paths}</svg>`;
 }

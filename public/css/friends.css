@@ -104,6 +104,22 @@
 .news-badge[hidden] { display: none; }
 .news-count:not(:empty) { margin-left: .3rem; color: var(--error); font-weight: 600; }
 .news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+/* a book somebody recommends to you: overview and "Neuigkeiten" (ui/tips.js) */
+.tips-list { display: grid; gap: 12px; margin-bottom: 12px; }
+.tips-list[hidden] { display: none; }
+.tips-list .card { margin: 0; }
+.tip-head { display: flex; gap: .6rem; align-items: center; margin-bottom: .8rem; }
+.tip-head .avatar { flex: none; width: 30px; height: 30px; font-size: .7rem; cursor: default; }
+.tip-head > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.tip-head b { font-weight: 600; }
+.tip-head small, .tip-book small { color: var(--muted); font-size: .85rem; }
+.tip-book { display: flex; gap: 1rem; align-items: flex-start; cursor: pointer; }
+.tip-book .cover { --w: 72px; flex: none; }
+.tip-book > div:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tip-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .8rem; }
+.tip-from { display: block; margin-top: .3rem; color: var(--muted); font-size: .75rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 96px; }
+.owned-sort { display: flex; align-items: center; gap: .8rem; margin: .2rem .25rem 1rem; }
+.owned-sort small { color: var(--muted); }
 .news-item { padding: 1rem 1.1rem; }
 .news-item.unseen { box-shadow: 0 0 0 2px var(--accent); }
 .news-head { display: flex; gap: .55rem; align-items: center; margin-bottom: .3rem; }

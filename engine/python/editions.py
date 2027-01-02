@@ -30,7 +30,8 @@ MINUTES = 4            # at most this much of the lookup time
 RETRY_DAYS = 90        # an edition neither source knows is asked again after this many days
 FIXES_PER_NIGHT = 60   # wrong books forgotten and asked again per night
 YEARS_APART = 2        # from this difference on two years mean two books (a year apart happens between sources)
-RULES = 3              # version of true_original: raised when the rules change, then every edition is judged again
+RULES = 4              # version of the rules below: raised when they change, then every edition is judged again
+SINCE_LANGUAGE = 3     # since these rules Hardcover alone corrects only without a recorded language (ask_again)
 
 TABLE = ("CREATE TABLE IF NOT EXISTS book_editions (key TEXT PRIMARY KEY, isbn TEXT NOT NULL, dnb INTEGER NOT NULL, original TEXT NOT NULL, "
          "language TEXT NOT NULL, title_de TEXT NOT NULL, author TEXT NOT NULL, hc INTEGER NOT NULL, hc_title TEXT NOT NULL, "
@@ -182,10 +183,10 @@ def true_original(edition, book, facts, english="", twin=False):
 
 
 def ask_again(d1, write, books, saved):
-    """Corrections from before the current rules that rest on Hardcover alone (the DNB names no original) lose their truth,
+    """Corrections from before the rules SINCE_LANGUAGE that rest on Hardcover alone (the DNB names no original) lose their truth,
     and the book is asked again without it: after a correction the AI repeats it, so the new rules could never undo it.
     → books; they are judged in the next run, when the new answer is there"""
-    doubtful = [b for b in books if (e := saved.get(b["key"])) and e["truth"] and not e["original"] and e["judged"] < RULES]
+    doubtful = [b for b in books if (e := saved.get(b["key"])) and e["truth"] and not e["original"] and e["judged"] < SINCE_LANGUAGE]
     for b in doubtful:
         saved[b["key"]]["truth"] = ""
         forget(d1, b)
@@ -193,14 +194,34 @@ def ask_again(d1, write, books, saved):
     return doubtful
 
 
+def two_books(a, b):
+    """Two German editions whose titles in the DNB and on your shelf are all clearly different. Their DNB title can be the one of
+    the series ("Die Chroniken von Narnia"), so every title counts. a, b: (edition, book)"""
+    (one, book), (other, second) = a, b
+    return bool(one["dnb"] and other["dnb"]) and not any(
+        alike(t, u) for t in (one["title_de"], book["title"]) for u in (other["title_de"], second["title"]))
+
+
+def doubles(book, books, facts, saved):
+    """Your other books of this author for which the AI named the same original although they are different books:
+    at least one of the answers is wrong. Where the DNB names the original it is settled."""
+    def name(b):
+        return normal_title(b["author"]), normal_title((facts.get(b["key"]) or {}).get("original"))
+    mine = name(book)
+    return [b for b in books if mine[1] and b["key"] != book["key"] and saved.get(b["key"]) and name(b) == mine
+            and two_books((saved[book["key"]], book), (saved[b["key"]], b))]
+
+
 def find_wrong(d1, read, write, books, saved):
-    """Judges every edition once per version of the rules. → [{book, truth, before}]: books the AI mixed up, at most FIXES_PER_NIGHT"""
+    """Judges every edition once per version of the rules.
+    → [{book, truth, before}]: books the AI mixed up, at most FIXES_PER_NIGHT,
+      [{book, other}]: books to ask again, told that they are not the other one (doubles)"""
     fresh = [b for b in books if (saved.get(b["key"]) or {"judged": RULES})["judged"] < RULES]
     authors = {normal_title(b["author"]) for b in fresh}
     facts = read(d1, "book_facts", "key", [b["key"] for b in books if normal_title(b["author"]) in authors], "key, original, year")
     briefs = read(d1, "book_briefs", "key", [b["key"] for b in fresh], "key, work, data")
     named = Counter((normal_title(b["author"]), normal_title(facts[b["key"]]["original"])) for b in books if b["key"] in facts)
-    wrong, judged = [], []
+    wrong, judged, unsure = [], [], {}
     for b in fresh:
         edition = saved[b["key"]]
         if b["key"] not in facts:   # nothing looked up yet: the brief is asked with the right title anyway (hints)
@@ -216,10 +237,15 @@ def find_wrong(d1, read, write, books, saved):
         if truth:
             edition["truth"] = truth
             wrong.append({"book": b, "truth": truth, "before": facts[b["key"]]["original"] or english})
-        elif brief:
+            continue
+        if brief:
             _keep_german_title(d1, b, edition, brief["work"])
+        for other in doubles(b, books, facts, saved):
+            unsure.setdefault(b["key"], {"book": b, "other": other["title"]})
+            unsure.setdefault(other["key"], {"book": other, "other": b["title"]})
     store(d1, write, judged)
-    return wrong
+    corrected = {w["book"]["key"] for w in wrong}
+    return wrong, [u for key, u in unsure.items() if key not in corrected and not saved[key]["original"] and not saved[key]["truth"]]
 
 
 def _json(row):
@@ -259,11 +285,15 @@ def hints(items, saved):
             b["original"] = truth
 
 
-def _look_up_again(items, book):
-    """Puts a forgotten book on the lists of this run, its Hardcover search without the old original"""
-    if not any(b["key"] == book["key"] for b in items["book_brief"]):
-        items["book_brief"].insert(0, {"key": book["key"], "title": book["title"], "author": book["author"], "year": book.get("year") or 0,
-                                       "dnaKey": book["dnaKey"], "tries": 0})
+def _look_up_again(items, book, other=""):
+    """Puts a forgotten book on the lists of this run, its Hardcover search without the old original.
+    other: the book it was mixed up with (the AI is told, ai.py)"""
+    brief = next((b for b in items["book_brief"] if b["key"] == book["key"]), None)
+    if not brief:
+        brief = {"key": book["key"], "title": book["title"], "author": book["author"], "year": book.get("year") or 0, "dnaKey": book["dnaKey"], "tries": 0}
+        items["book_brief"].insert(0, brief)
+    if other:
+        brief["other"] = other
     items["hardcover"] = [{"key": book["key"], "title": book["title"], "author": book["author"], "original": ""},
                           *(h for h in items["hardcover"] if h["key"] != book["key"])]
 
@@ -278,16 +308,21 @@ def run(d1, read, write, hc, items, now, clock, end, sleep, get=fetch, can_ask=T
     # an author Goodreads did not name
     nameless = [[b["title"], saved[b["key"]]["author"], now] for b in books if not b.get("author") and (saved.get(b["key"]) or {}).get("author")]
     write(d1, "INSERT OR REPLACE INTO title_authors", ["title", "author", "checked"], nameless)
-    report["corrected"], report["again"] = [], []
+    report["corrected"], report["again"], report["doubles"] = [], [], []
     if can_ask:   # without an AI nothing would come back for what is forgotten here
         named = [b for b in books if b.get("author")]
         again = ask_again(d1, write, named, saved)
         report["again"] = [b["title"] for b in again]
         for b in again:
             _look_up_again(items, b)
-        for w in find_wrong(d1, read, write, named, saved):
+        wrong, unsure = find_wrong(d1, read, write, named, saved)
+        for w in wrong:
             forget(d1, w["book"])
             _look_up_again(items, w["book"])
             report["corrected"].append(f"{w['book']['title']} (war {w['before']}, ist {w['truth']})")
+        for u in unsure:
+            forget(d1, u["book"])
+            _look_up_again(items, u["book"], u["other"])
+            report["doubles"].append(u["book"]["title"])
     hints(items, saved)
     return report

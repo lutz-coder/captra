@@ -1,13 +1,14 @@
 // "Neuigkeiten" (profile picture → menu): likes and comments on your books and answers in threads you wrote in,
-// and new followers, as far back as they go (the friends card only shows the last two weeks). One card per book event, newest first;
+// new followers and recommended books (ui/tips.js), as far back as they go (the friends card only shows the last two weeks). One card per book event, newest first;
 // new ones (since you last looked) are marked. Opening the page counts as seen (the dot on the picture goes away).
 // Data and threads: ui/reactions.js.
 
-import { kindOf } from "../../stats/reactions.js";
-import { setHtml, esc, show } from "../dom.js";
+import { kindOf, targetOf } from "../../stats/reactions.js";
+import { setHtml, esc, show, starIcons } from "../dom.js";
 import { buttonHtml, followersOf } from "../follow.js";
 import * as rx from "../reactions.js";
 import { avatarHtml } from "../profiles.js";
+import * as tips from "../tips.js";
 import { register } from "../router.js";
 
 const KIND = { finished: "beendet", started: "angefangen", added: "gemerkt", tip: "empfohlen" };
@@ -35,12 +36,15 @@ register("news", () => {
     threads.get(key).items.push(item);
   }
   const followers = followersOf(self);
-  show("news-empty", threads.size + followers.length === 0);
+  const recommended = tips.newsCards(since, dateText);
+  show("news-empty", threads.size + followers.length + recommended.length === 0);
   const cards = [...[...threads.values()].map((t) => ({ at: t.items[0].reaction.created, html: threadCard(t, self) })),
-    ...followers.map((f) => ({ at: f.at, html: followerCard(f) }))].sort((a, b) => b.at - a.at);
+    ...followers.map((f) => ({ at: f.at, html: followerCard(f) })), ...recommended.map((r) => ({ at: r.at, html: tipCard(r) }))].sort((a, b) => b.at - a.at);
   setHtml("news-list", cards.slice(0, MAX_CARDS).map((c) => c.html).join(""));
+  tips.markSeen();
   rx.markSeen();
   rx.load();
+  tips.load();
 });
 
 function threadCard(t, self) {
@@ -51,6 +55,15 @@ function threadCard(t, self) {
   return `<li class="card news-item${unseen ? " unseen" : ""}"><div class="news-head">${who}`
     + `<span><strong translate="no">${esc(t.title || "")}</strong><small><span>${whose}</span> · <span>${esc(KIND[kindOf(t.target)] || "")}</span> · <span>${esc(dateText(latest.created))}</span></small></span></div>`
     + rx.threadHtml(t.owner, t.target, t.title) + "</li>";
+}
+
+// A book somebody recommends to you, or one you recommended that they have read: with its likes and comments
+function tipCard({ unseen, html, owner, book, small }) {
+  if (html) return `<li class="card news-item${unseen ? " unseen" : ""}">${html}</li>`;
+  const target = targetOf({ kind: "finished", book });
+  return `<li class="card news-item${unseen ? " unseen" : ""}"><div class="news-head"><span class="avatar rx-avatar">${avatarHtml(rx.profileOf(owner))}</span>`
+    + `<span><strong translate="no">${esc(firstName(owner))}: ${esc(book.title)}</strong>${small}</span></div>`
+    + `${book.rating ? `<span class="stars">${starIcons(book.rating)}</span>` : ""}${rx.threadHtml(owner, target, book.title)}</li>`;
 }
 
 // Someone follows you: a tap opens their profile, "Folgen" follows back

@@ -170,6 +170,9 @@
         <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
         <div class="card empty-hint start-card"></div>
 
+        <!-- a book somebody recommends to you (js/ui/tips.js) -->
+        <div id="tips-list" class="tips-list needs-data" data-views="main" hidden></div>
+
         <!-- in January: the goal for the new year (js/ui/goal_question.js) -->
         <form id="goal-question" class="card goal-question needs-data" data-views="main" hidden>
           <h2 id="goal-question-title"></h2>
@@ -384,7 +387,7 @@
       <section id="page-news" class="page">
         <button class="view-back" type="button" hidden>‹ <span>Übersicht</span></button>
         <h1>Neuigkeiten</h1>
-        <p class="note">Likes und Kommentare zu deinen Büchern, Antworten, wo du mitgeschrieben hast, und wer dir neu folgt.</p>
+        <p class="note">Likes und Kommentare zu deinen Büchern, Antworten, Empfehlungen und wer dir neu folgt.</p>
         <p id="news-empty" class="note" hidden>Noch nichts. Wenn jemand eins deiner Bücher liked oder kommentiert, steht es hier.</p>
         <ul id="news-list" class="news-list"></ul>
       </section>

@@ -28,6 +28,7 @@ import { fetchedText, merged, saved as savedLive } from "../live.js";
 import { renderHighlights } from "../highlights.js";
 import { renderGoalQuestion } from "../goal_question.js";
 import { explainReading, explainYear } from "./explain.js";
+import { renderCards as renderTips } from "../tips.js";
 import { renderCard as renderFriends } from "./friends.js";
 import { register, renderCurrentPage, safely } from "../router.js";
 import { openSheet, sheetList } from "../sheet.js";
@@ -104,6 +105,7 @@ register("overview", () => {
   const day = today();
   const page = el("page-overview");
   safely("Datenstand", () => renderDataStatus(day), el("data-status"));
+  safely("Empfehlungen", () => renderTips(), el("tips-list"));
   safely("Leseziel fürs neue Jahr", () => renderGoalQuestion(day), el("goal-question"));
   safely("Leseziel-Ring", () => renderGoalRing(day), el("goal-ring-card"));
   safely("Kennzahlen", () => renderKpis(day), page.querySelector(".kpis"));

@@ -13,6 +13,8 @@
 //   what the page Vorschläge adds (setPopupExtra: match, reasons, save)
 //   "Bei dir": shelf, stars (tap a star; tap it again for half a star), read date. Goes into settings.app_books
 //     (stats/app_books.js) and wins over the Goodreads export.
+//     For books you want to read: whether you own them (stats/owned.js). Who recommended it (ui/tips.js, private)
+//   "Empfehlen" at the top: recommend it to people who follow you (ui/tips.js)
 //   reading progress (books you are reading), blurb (folded after a few lines), your review (write it here)
 //   Freund:innen: who of the other profiles knows the book (ui/friends.js)
 //   Dein Lesen: when, how long, pages a day compared with your other books
@@ -53,6 +55,8 @@ import { avatarHtml } from "./profiles.js";
 import { reviewHtml, setup as setupReviews } from "./review_text.js";
 import { renderCurrentPage } from "./router.js";
 import { saveSettings, settings, state } from "./state.js";
+import * as tips from "./tips.js";
+import { ownedOf, withOwned } from "../stats/owned.js";
 import { LOCALE, DECIMAL, t } from "../i18n.js";
 
 const details = new Map();   // book id → { text, year, pages } from the server
@@ -191,7 +195,7 @@ function heroHtml(book) {
     + `<div class="bp-hero-main">${cover(book)}<div class="bp-hero-text">`
     + `<h1 id="book-popup-title" translate="no">${esc(book.shownAs || translated(book) ? shownTitle(book) : book.title)}</h1>`
     + (book.author ? `<p class="bp-author" translate="no">${esc(book.author)}</p>` : "")
-    + `<div class="bp-chips">${chips.filter(Boolean).map((c) => `<span class="bp-chip">${esc(c)}</span>`).join("")}${waiting}</div>`
+    + `<div class="bp-chips">${chips.filter(Boolean).map((c) => `<span class="bp-chip">${esc(c)}</span>`).join("")}${waiting}</div>${tips.buttonHtml()}`
     + "</div></div></header>";
 }
 
@@ -238,8 +242,12 @@ function appEntryHtml(book) {
     ? '<div class="bp-row"><span>Angefangen am</span><div class="bp-date-row">'
       + `${dateField(started, shelf === READ && !undated && dateRead ? dateRead : today(), "data-bp-start", "Angefangen am", "unbekannt")}</div></div>`
     : "";
+  // at home: only while you want to read it (a read book may have been borrowed)
+  const owned = ownedOf(book, settings.owned);
+  const ownedButton = (value, label) => `<button type="button" data-bp-owned="${value}"${owned === value ? ' class="active"' : ""}>${label}</button>`;
+  const ownedRow = shelf === TO_READ ? `<div class="bp-row"><span>Besitze ich</span><div class="segmented bp-owned">${ownedButton("yes", "Ja")}${ownedButton("no", "Nein")}</div></div>` : "";
   return '<section class="bp-section bp-app"><h3>Bei dir</h3>'
-    + `<div class="segmented bp-shelves">${shelfButtons}</div>${shelfActionsFn(book) || ""}${starsRow}${startRow}${dateRow}`
+    + `<div class="segmented bp-shelves">${shelfButtons}</div>${shelfActionsFn(book) || ""}${starsRow}${startRow}${dateRow}${ownedRow}${isMine(book) ? tips.sourceRow(book) : ""}`
     + `<p class="note bp-source">${note}</p></section>`;
 }
 
@@ -563,11 +571,22 @@ export function setup() {
   on("click", "#book-popup [data-bp-shelf]", (event, button) => {
     const book = find(openId);
     if (book) shelfHook(book, button.dataset.bpShelf);
+    if (book) tips.onShelf(book);
     saveAppEntry({ shelf: button.dataset.bpShelf });
   });
   on("click", "#book-popup [data-bp-star]", (event, button) => tapStar(Number(button.dataset.bpStar)));
   on("change", "#book-popup [data-bp-date]", (event, input) => { if (input.value) saveAppEntry({ dateRead: input.value }); });
   on("change", "#book-popup [data-bp-start]", (event, input) => { if (input.value) saveStart(input.value); });
+  on("click", "#book-popup [data-bp-owned]", (event, button) => {
+    settings.owned = withOwned(settings.owned, find(openId), button.dataset.bpOwned);
+    changed();
+  });
+  on("change", "#book-popup [data-bp-source]", (event, input) => {
+    tips.saveSource(find(openId), input.value);
+    input.value = tips.sourceOf(find(openId));   // the full name of a profile
+    renderCurrentPage();
+  });
+  on("click", "#book-popup [data-bp-recommend]", () => tips.openRecommend(find(openId)));
   on("click", "#book-popup [data-bp-undated]", () => saveAppEntry({ shelf: READ, undated: true, dateRead: null }));
   on("click", "#book-popup [data-bp-delete]", () => {
     const book = find(openId);

@@ -23,7 +23,7 @@ import { byAuthorAll, ownCopy } from "../../stats/friends.js";
 import { addOtherBooks, closeBook, openBook, setPopupExtra, setPopupShelfActions } from "../book_popup.js";
 import { rebuild } from "../book_data.js";
 import { cover } from "../covers.js";
-import { el, esc, on, setHtml, setText } from "../dom.js";
+import { el, esc, num, on, setHtml, setText } from "../dom.js";
 import * as engineState from "../engine_state.js";
 import * as toneStore from "../review_tone.js";
 import { register, renderCurrentPage, safely } from "../router.js";
@@ -34,11 +34,13 @@ import { explainSuggestions } from "./explain.js";
 import { drawTaste } from "./recap.js";
 import { ROW_SIZE, openList } from "./lists.js";
 import { LOCALE, DECIMAL } from "../../i18n.js";
+import { sourceHtml } from "../tips.js";
 import { shownTitle } from "../titles.js";
 import { whoAmI } from "../access.js";
 import * as spotify from "../spotify.js";
 import { currentProfile } from "../storage.js";
 import { shelflessBooks, spotifyAlbumOf } from "../../stats/spotify_progress.js";
+import { ownedOf, wantedBooks } from "../../stats/owned.js";
 import { groupsOf } from "../../stats/stack_groups.js";
 import { formulaNumbers } from "../../stats/rec_formulas.js";
 
@@ -235,12 +237,29 @@ function stackBook(b) {
 function stackTile(b) {
   const book = stackBook(b);
   shown.set(book.id, { match_kind: "stack", b });
-  return tile(book, spotifyBadge(b));
+  return tile(book, spotifyBadge(b) + sourceHtml(book));
+}
+
+// The last row of the page behind "Will ich lesen": what you own already, by estimated stars like the others (what the
+// engine has not seen yet at the end), and the button to sort the books you have not answered (pages/formats.js, view "owned")
+function ownedRow(asBook) {
+  const wanted = wantedBooks(state.books);
+  const atHome = new Map(wanted.filter((b) => ownedOf(b, settings.owned) === "yes").map((b) => [b.id, b]));
+  const sorted = [...stackShown, ...stackHidden].filter((b) => atHome.has(stackBook(b).id));
+  const ids = new Set(sorted.map((b) => stackBook(b).id));
+  const rest = [...atHome.values()].filter((b) => !ids.has(b.id));
+  const left = wanted.filter((b) => !ownedOf(b, settings.owned)).length;
+  return {
+    name: "Hast du schon zu Hause", books: [...sorted.map(asBook), ...rest],
+    tiles: [...sorted.map(stackTile), ...rest.map((b) => tile(b, sourceHtml(b)))].slice(0, ROW_SIZE).join(""),
+    foot: left ? `<p class="owned-sort"><button type="button" class="pill" data-page="formats" data-view="owned">Sortieren</button><small>noch ${num(left)} offen</small></p>` : "",
+  };
 }
 
 // Saved list at the very top (sorted, what you will probably like most first; later volumes whose
 // predecessor is long ago at the back), "Lies lieber nicht mehr" as the last section above the grey part
 let stackShown = [];
+let stackHidden = [];    // below, "Lies lieber nicht mehr"
 let stackGroupsShown = [];
 const GROUP_SIZE = 10;   // covers in the row "Will ich lesen", all of them (by reason) behind "Mehr"
 
@@ -252,6 +271,7 @@ function drawStack(data) {
   const top = [...all.filter((b) => !notKeys.has(b.key) && !b.sequel), ...all.filter((b) => !notKeys.has(b.key) && b.sequel)];
   const notAnymore = all.filter((b) => notKeys.has(b.key));
   stackShown = top;
+  stackHidden = notAnymore;
   card.hidden = !top.length;
   setText("recs-stack-count", top.length ? String(top.length) : "");
   stackGroupsShown = groupsOf(top, (st && st.groups) || []);
@@ -616,7 +636,8 @@ export function setup() {
     const asBook = (b) => { const book = stackBook(b); shown.set(book.id, { match_kind: "stack", b }); return { ...book, spotify: spotifyOf(b) }; };
     const row = (name, items) => ({ name, books: items.map(asBook), tiles: items.slice(0, ROW_SIZE).map(stackTile).join("") });
     const groups = stackGroupsShown.length > 1 ? stackGroupsShown : [];
-    const rows = [row("Alle", stackShown), ...groups.map((g) => row(g.name, g.books))];
+    const rows = () => [row("Alle", stackShown), ...groups.map((g) => row(g.name, g.books)), ownedRow(asBook)]
+      .filter((r) => r.books.length || r.foot);
     openList("books", { title: "Will ich lesen", sub: "", rows });
   });
   el("page-recs").addEventListener("toggle", (event) => {

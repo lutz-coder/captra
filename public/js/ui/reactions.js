@@ -46,9 +46,13 @@ export async function load(force = false) {
   return running;
 }
 
-// The dot on the profile picture and the count in the menu: new likes, comments and followers for you
+// More things to count: recommended books (ui/tips.js)
+let alsoUnseen = () => 0;
+export const countToo = (fn) => { alsoUnseen = fn; };
+
+// The dot on the profile picture and the count in the menu: new likes, comments, followers and recommendations for you
 export function renderBadge() {
-  const n = unseenCount(list, viewer(), seenAt()) + followersOf(viewer()).filter((f) => f.at > seenAt()).length;
+  const n = alsoUnseen() + unseenCount(list, viewer(), seenAt()) + followersOf(viewer()).filter((f) => f.at > seenAt()).length;
   const badge = el("news-badge");
   if (badge) {
     badge.hidden = n === 0;

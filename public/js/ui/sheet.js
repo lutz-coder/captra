@@ -14,7 +14,8 @@ let current = null;   // at most one window is ever open
 // Opens an empty window with a title. Returns the areas for the chart and the list.
 //   onClose: called on closing (e.g. to clear the mark in the chart)
 //   page:    as a page of its own instead of a window (for charts)
-export function openSheet(title, onClose = () => {}, { page = false } = {}) {
+//   over:    an open <dialog> (the book window) to lie over: everything outside of it would be hidden behind it
+export function openSheet(title, onClose = () => {}, { page = false, over = null } = {}) {
   const replacing = Boolean(current && current.page && page);   // page replaces page: no new history entry
   closeSheet({ keepHistory: replacing });
   const back = document.createElement("div");
@@ -27,12 +28,16 @@ export function openSheet(title, onClose = () => {}, { page = false } = {}) {
     : `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="sheet-head"><strong>${esc(title)}</strong><button class="sheet-close" aria-label="Schließen">✕</button></div>
     <div class="sheet-chart"></div><div class="sheet-list"></div></div>`;
-  document.body.appendChild(back);
+  (over || document.body).appendChild(back);
   if (page) {
     document.body.classList.add("page-view-open");
     if (!replacing) history.pushState({ pageView: true }, "");
   }
   current = { back, onClose, page, pushed: page };
+  if (over) {   // Escape closes only this window, leaving the book closes both
+    over.addEventListener("cancel", (event) => { if (back.isConnected) { event.preventDefault(); closeSheet(); } }, { once: true });
+    over.addEventListener("close", () => { if (back.isConnected) closeSheet(); }, { once: true });
+  }
   back.addEventListener("click", (event) => {
     if ((!page && event.target === back) || event.target.closest(".sheet-close")) closeSheet();
   });

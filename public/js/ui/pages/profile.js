@@ -9,7 +9,6 @@
 import { READING, TO_READ } from "../../data/books.js";
 import { today } from "../../data/dates.js";
 import { LANG, t } from "../../i18n.js";
-import { setAppBook } from "../../stats/app_books.js";
 import { byAuthorAll, ownCopy } from "../../stats/friends.js";
 import { heardInYear } from "../../stats/formats.js";
 import { personal } from "../../stats/highlights.js";
@@ -33,6 +32,7 @@ import { TAB_OF, backName, goBack, keeps, register, renderCurrentPage, showPage 
 import { allProgress } from "../spotify.js";
 import { saveSettings, settings, state } from "../state.js";
 import { currentProfile } from "../storage.js";
+import { sourceHtml, wantFrom } from "../tips.js";
 import { shownTitle } from "../titles.js";
 import { compareHtml, firstName, offer, titleHtml } from "./compare.js";
 import { openList } from "./lists.js";
@@ -268,7 +268,7 @@ function wantCard(data, name, own) {
   if (!own) offer(books);
   const both = (b) => { const mine = own ? null : ownCopy(b, state.books, ownIndex()); return mine && mine.shelf === TO_READ; };
   const covers = books.slice(0, SHELF).map((b) => `<figure class="shelf-item">${cover(b)}<figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
-    + `${both(b) ? '<span class="pp-both">du auch</span>' : ""}</figcaption></figure>`).join("");
+    + `${own ? sourceHtml(b) : both(b) ? '<span class="pp-both">du auch</span>' : ""}</figcaption></figure>`).join("");
   return card(own ? "Will ich lesen" : "Will lesen", `<div class="shelf">${covers}</div>`,
     books.length > 3 ? `<button type="button" class="count-link" data-pp-all="want">alle ${num(books.length)} ›</button>` : "");
 }
@@ -305,13 +305,11 @@ function openAll(kind) {
     note: kind === "want" ? null : (b) => stars(b.rating) });
 }
 
-// "Will ich lesen" at their recommendation: onto your list, like on the book page
+// "Will ich lesen" at their recommendation: onto your list, with their name
 function wantTip(id) {
   const tip = follow.publicSettings(id).tip || calc.defaultTip((dataOf(id) || { books: [] }).books);
   if (!tip) return;
-  settings.app_books = setAppBook(settings.app_books, tip, { shelf: TO_READ }, today());
-  saveSettings();
-  rebuild();
+  wantFrom(tip, profileOf(id));
   renderCurrentPage();
 }
 

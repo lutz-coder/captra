@@ -171,6 +171,21 @@ li.current[data-progress] { cursor: pointer; }
 .bp-rec-actions { margin: .6rem 0 0; }
 .bp-spotify select { max-width: 100%; }   /* Spotify playlist of the book (ui/spotify_page.js bookSpotifyChoice) */
 
+/* recommended by, at home, "Empfehlen" (ui/tips.js, stats/owned.js) */
+.bp-app .bp-text { font: inherit; font-size: 16px; flex: 0 1 9.5rem; min-width: 0; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); text-align: right; }
+.bp-app .bp-owned { width: auto; background: var(--surface-2); }
+.bp-app .bp-source { margin-top: .8rem; }
+.bp-app .bp-owned button { padding: .3rem .9rem; font-size: .85rem; }
+.bp-hero .bp-recommend { margin-top: .9rem; }
+.tip-people { max-height: 45vh; overflow-y: auto; }
+.tip-people li + li { border-top: 1px solid var(--line); }
+.tip-person { display: flex; gap: .8rem; align-items: center; padding: .55rem 0; cursor: pointer; }
+.tip-person.off { cursor: default; opacity: .6; }
+.tip-person .avatar { flex: none; width: 38px; height: 38px; cursor: inherit; }
+.tip-person .person-text { flex: 1; }
+.tip-person input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.tip-note { width: 100%; box-sizing: border-box; margin-top: .8rem; padding: .65rem .9rem; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
+
 .bp-delete { margin: 1.25rem 0 0; }
 
 /* write your review */

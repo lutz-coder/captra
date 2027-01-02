@@ -3,6 +3,14 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.34 (January 2027)
+- **Added:** "Empfehlen" in the book window: recommend a book to people who follow you, with a sentence. They get a card on the
+  overview and an entry in "Neuigkeiten"; you see there when they have read it.
+- **Added:** "Empfohlen von" in the book window: a profile or anyone else, filled in by itself from a recommendation. Only you see it.
+- **Added:** "Besitze ich" for books on "Will ich lesen", the row "Hast du schon zu Hause" and a sorting game for it.
+- **Changed:** the world map leaves out the far north, so the countries are larger.
+- **Fixed:** two different books of an author for which the AI named the same original title are looked up again.
+
 ## 4.33 (January 2027)
 - **Added:** page "Einladen" in the profile menu: everyone can invite people (at most three open links) and add a device
   to their own profile. No name is typed, new people name their profile themselves. A window tells about it once.

@@ -48,6 +48,7 @@ import * as profilePage from "./ui/pages/profile.js";
 import { knownMe, mayOpen, showRole } from "./ui/access.js";
 import "./ui/pages/news.js";   // page "Neuigkeiten" (registers itself)
 import * as reactions from "./ui/reactions.js";
+import * as tips from "./ui/tips.js";
 import * as listsPage from "./ui/pages/lists.js";
 import * as overviewPage from "./ui/pages/overview.js";
 import * as publishedPage from "./ui/pages/published.js";
@@ -106,6 +107,7 @@ async function openApp() {
   controls.applySettingsToControls();
   profiles.renderAvatar();
   reactions.renderBadge();
+  tips.load(true);        // books recommended to you
   reactions.load(true);   // likes and comments for the dot on the profile picture
   // an empty profile starts on Vorschläge: search and the first suggestions are there
   router.showPage(state.books.length ? "overview" : "recs");
@@ -189,6 +191,7 @@ async function refreshNow() {
     await refreshLive(true);
     await friendData.refresh(() => {}, true);   // the friends' shelves too, without waiting time
     await reactions.load(true);
+    await tips.load(true);
     if (await spotify.refresh()) redraw();   // reads your Spotify playlists now; redraw so the new progress shows
     label.textContent = fromDevice || books ? "Neues geholt" : "Aktuell";
     router.renderCurrentPage();
@@ -252,6 +255,7 @@ async function start() {
     friendData.loadPerson(id, () => router.renderCurrentPage()).catch(() => {});
   });
   reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture
+  tips.setup();           // recommend books to people who follow you
   listsPage.setup();
   profilePage.setup();    // after the lists: both listen to the browser going back
   formatsPage.setup();
@@ -288,6 +292,7 @@ async function start() {
     if (await spotify.load({ again: true })) redraw();   // the engine may have read the playlists meanwhile
     refreshLive(false);
     reactions.load();
+    tips.load();
   });
   window.addEventListener("online", () => pullAndReload());
   // A window that stays visible (Mac) never gets "visibilitychange": fetch when it is clicked again, and

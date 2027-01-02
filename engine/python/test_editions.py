@@ -125,7 +125,7 @@ class WrongBook(unittest.TestCase):
         def corrected(original):
             d1 = database("The Alchemist", 1988)
             run(d1)
-            d1("UPDATE book_editions SET truth = 'The Alchemist', original = ?, judged = ?", [original, editions.RULES - 1])
+            d1("UPDATE book_editions SET truth = 'The Alchemist', original = ?, judged = ?", [original, editions.SINCE_LANGUAGE - 1])
             return d1
         d1 = corrected("")
         report, items, _ = run(d1)
@@ -145,6 +145,39 @@ class WrongBook(unittest.TestCase):
         d1("INSERT INTO book_facts (key, series, n, original, year, born, checked) VALUES (?, '', 0, 'All About Love: New Visions', 2000, 1952, 1)", [other["key"]])
         xml = COMMUNION + marc("9783365000205", "Selbstliebe", "hooks, bell", "salvation")
         self.assertEqual(len(run(d1, xml, books=(BOOK, other))[0]["corrected"]), 2)
+
+    def test_two_books_with_one_original_are_asked_again_once(self):
+        """Real pairs: titles on the shelf and in the DNB, the original the AI named for both"""
+        def pair(one, other, known=""):
+            d1 = database()
+            d1("DELETE FROM book_facts")
+            books = [{**BOOK, "key": f"{i}|x", "dnaKey": f"{i}|x", "title": t, "author": "A B", "isbn": f"978336500019{i}", "year": 0}
+                     for i, (t, _) in enumerate((one, other))]
+            for b in books:
+                d1("INSERT INTO book_facts (key, series, n, original, year, born, checked) VALUES (?, '', 0, 'Same Title', 2000, 1952, 1)", [b["key"]])
+            xml = "".join(marc(b["isbn"], t, "B, A", o, "eng" if o else "") for b, (_, t), o in zip(books, (one, other), (known, "")))
+            first = run(d1, xml, books=books)
+            return d1, first, lambda: run(d1, xml, books=books)
+        for one, other, same in [
+            (("Göttlich verliebt", "Göttlich verliebt"), ("Göttlich verdammt", "Göttlich verdammt"), False),
+            (("Kaputt in Hollywood", "Kaputt in Hollywood"), ("Faktotum", "Faktotum"), False),
+            (("Das Wunder von Narnia", "Das Wunder von Narnia"), ("Der König von Narnia", "Der König von Narnia"), False),
+            (("Strafe", "Strafe"), ("Schuld", "Schuld"), False),
+            (("Bezwungen", "Bezwungen"), ("Gelöscht", "Gelöscht"), False),
+            (("Der Alchimist", "Der Alchimist"), ("Der Alchimist (Jubiläumsausgabe)", "Der Alchimist"), True),
+            (("Der König von Narnia", "Die Chroniken von Narnia"), ("Der König von Narnia", "Der König von Narnia"), True),
+        ]:
+            d1, (report, items, _), again = pair(one, other)
+            self.assertEqual(sorted(report["doubles"]), [] if same else sorted([one[0], other[0]]), one[0])
+            if same:
+                continue
+            self.assertEqual({b["title"]: b["other"] for b in items["book_brief"]}, {one[0]: other[0], other[0]: one[0]})
+            self.assertEqual(d1("SELECT COUNT(*) AS n FROM book_facts")[0]["n"], 0)
+            for i in range(2):   # the AI insists: not asked every night
+                d1("INSERT INTO book_facts (key, series, n, original, year, born, checked) VALUES (?, '', 0, 'Same Title', 2000, 1952, 1)", [f"{i}|x"])
+            self.assertEqual(again()[0]["doubles"], [])
+        # the DNB names the original of one: only the other is in doubt
+        self.assertEqual(pair(("Strafe", "Strafe"), ("Schuld", "Schuld"), "Same Title")[1][0]["doubles"], ["Schuld"])
 
     def test_new_rules_judge_every_edition_once_more(self):
         d1 = database("Communion", 2002)

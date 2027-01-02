@@ -37,6 +37,7 @@ export function renderCard() {
     setHtml("friends-list", rows.length ? rows.map((r) => rowHtml(r, day)).join("") : `<li class="note">${empty}</li>`);
     setHtml("friends-follows", follow.news().slice(0, MAX_FOLLOW_NEWS).map((n) => followHtml(n, day)).join(""));
   }
+  rx.renderBadge();                                 // somebody may have read what you recommended (ui/tips.js)
   friendData.refresh(() => renderCurrentPage());   // in the background, redraws when something new came
   rx.load();                                        // likes and comments (ui/reactions.js)
 }

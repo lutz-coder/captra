@@ -29,7 +29,7 @@ export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", da
 const NAMES = { explore: "Entdecken", friends: "Gefolgt", news: "Neuigkeiten", invite: "Einladen", data: "Einstellungen", recap: "Rückblick", formats: "Bücher sortieren", list: "Liste", profile: "Profil" };
 // "‹" leads to the page opened last (goBack). Only when there is none (e.g. right after a restart) to this one (page, view).
 // "formats:language" = sort languages (pages/formats.js), back to "Sprachen"
-const BACK_TO = { news: ["overview", "main"], invite: ["overview", "main"], data: ["overview", "main"], list: ["overview", "main"], profile: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
+const BACK_TO = { news: ["overview", "main"], invite: ["overview", "main"], data: ["overview", "main"], list: ["overview", "main"], profile: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], "formats:owned": ["recs", "main"], formats: ["timeline", "formats"] };
 
 // Pages that also work without books: settings (import), Vorschläge (search, suggestions for new profiles), other people
 const OPEN_PAGES = new Set(["data", "recs", "friends", "profile", "news", "invite"]);

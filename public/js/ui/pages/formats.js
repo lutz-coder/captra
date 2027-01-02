@@ -6,8 +6,12 @@
 // The same page also sorts the language (view "language", opened via Entdecken → Sprachen).
 // Then: left German, right English, stored in settings.languages. The game shows only books whose language
 // the app does not detect itself (stats/languages.js); in the list you can change any language.
+// And what you own of the books you want to read (view "owned", from the page behind "Will ich lesen"): left no, right yes,
+// stored in settings.owned (stats/owned.js). Only books not answered yet come up.
 
-import { READING, isRead } from "../../data/books.js";
+import { bookAppKey } from "../../stats/app_books.js";
+import { OWNED, ownedOf, wantedBooks } from "../../stats/owned.js";
+import { READING, TO_READ, isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
 import { formatDate, yearOf } from "../../data/dates.js";
 import { FORMATS, OPEN, formatOf, relevantBooks } from "../../stats/formats.js";
@@ -32,6 +36,7 @@ const CHEERS = { 5: "Fünf geschafft, läuft!", 10: "Zehn Bücher sortiert. Weit
 
 // what is being sorted. The page's view decides (state.view "language" = language, otherwise book/audiobook).
 const LANG_ICON = (code) => `<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">${code}</text></svg>`;
+const HOME = '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/>';
 const KINDS = {
   format: {
     values: FORMATS, store: () => settings.formats, icons: ICONS,
@@ -51,8 +56,20 @@ const KINDS = {
     hintDesk: "← Deutsch · → Englisch · ↓ später · Z rückgängig", hintTouch: "Nach links wischen für Deutsch, nach rechts für Englisch",
     done: (c) => `${num(c.de)} auf Deutsch · ${num(c.en)} auf Englisch`,
   },
+  owned: {
+    values: OWNED, store: () => settings.owned, keyOf: bookAppKey, books: () => wantedBooks(state.books),
+    icons: { no: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></svg>', yes: `<svg viewBox="0 0 24 24" aria-hidden="true">${HOME}</svg>` },
+    valueOf: (b) => ownedOf(b, settings.owned) || OPEN,
+    title: "Hast du es schon zu Hause?",
+    lead: "Die Bücher, die du lesen willst.",
+    kpi: ["hab ich nicht", "hab ich"], back: "Will ich lesen",
+    hintDesk: "← Hab ich nicht · → Hab ich · ↓ später · Z rückgängig", hintTouch: "Nach rechts wischen, wenn du es hast, sonst nach links",
+    done: (c) => `${num(c.yes)} zu Hause · ${num(c.no)} nicht`,
+  },
 };
-const kind = () => (state.view === "language" ? KINDS.language : KINDS.format);
+const kind = () => KINDS[state.view] || KINDS.format;
+// under which key the answer of a book is stored
+const keyOf = (b) => (kind().keyOf || ((x) => x.id))(b);
 const keysOf = () => Object.keys(kind().values);
 
 function counts(books) {
@@ -81,14 +98,17 @@ const game = { skipped: [], history: [], done: 0 };
 
 // Read and currently read books, plus newly started ones from the live shelf
 function allBooks() {
+  if (kind().books) return kind().books();
   const live = merged();
   return relevantBooks([...state.books, ...(live ? live.new : [])]);
 }
 
-const visible = () => filtered(allBooks(), settings.books_filter, settings.books_year, view.query);
-// like gameQueue in stats/formats.js: all open books (newest first), skipped ones at the end
+// books you want to read have no year
+const yearNow = () => (kind().books ? "" : settings.books_year);
+const visible = () => filtered(allBooks(), settings.books_filter, yearNow(), view.query);
+// like gameQueue in stats/formats.js: all open books (in the order of allBooks), skipped ones at the end
 function queue() {
-  const open = relevantBooks(allBooks()).filter((b) => kind().valueOf(b) === OPEN);
+  const open = allBooks().filter((b) => kind().valueOf(b) === OPEN);
   const later = new Map(game.skipped.map((id, i) => [id, i]));
   return open.map((b, i) => [later.has(b.id) ? later.get(b.id) : -1, i, b])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , b]) => b);
@@ -101,7 +121,7 @@ function choose(choice) {
     const [id, what] = last;
     if (what === "skip") game.skipped = game.skipped.filter((x) => x !== id);
     else {
-      delete kind().store()[id];
+      delete kind().store()[what];
       game.done = Math.max(0, game.done - 1);
       saveSettings();
     }
@@ -116,9 +136,9 @@ function choose(choice) {
     renderGame();
     return;
   }
-  kind().store()[next.id] = choice === "left" ? keysOf()[0] : keysOf()[1];
+  kind().store()[keyOf(next)] = choice === "left" ? keysOf()[0] : keysOf()[1];
   saveSettings();
-  game.history.push([next.id, "set"]);
+  game.history.push([next.id, keyOf(next)]);
   game.done += 1;
   renderGame(CHEERS[game.done] || "");
 }
@@ -157,10 +177,11 @@ export function setup() {
     const id = button.dataset.book;
     const value = button.dataset.format;
     const store = kind().store();
-    if (store[id] === value) delete store[id];
-    else store[id] = value;
-    saveSettings();
     const book = allBooks().find((x) => x.id === id);
+    const key = book ? keyOf(book) : id;
+    if (store[key] === value) delete store[key];
+    else store[key] = value;
+    saveSettings();
     for (const b of button.closest("li").querySelectorAll("[data-format]")) b.classList.toggle("on", Boolean(book) && kind().valueOf(book) === b.dataset.format);
     renderCounts();
   });
@@ -168,7 +189,7 @@ export function setup() {
     const value = button.dataset.bulk;
     const targets = visible().filter((b) => kind().valueOf(b) === OPEN);
     if (!confirm(t(`${targets.length} Bücher ohne Angabe als „${kind().values[value]}“ festlegen?`))) return;
-    for (const b of targets) kind().store()[b.id] = value;
+    for (const b of targets) kind().store()[keyOf(b)] = value;
     saveSettings();
     render();
   });
@@ -183,7 +204,7 @@ function yearOptions() {
 }
 
 function renderCounts() {
-  const c = counts(filtered(allBooks(), "all", settings.books_year));
+  const c = counts(filtered(allBooks(), "all", yearNow()));
   const [a, b] = keysOf();
   setText("fmt-book", num(c[a]));
   setText("fmt-audio", num(c[b]));
@@ -193,11 +214,11 @@ function renderCounts() {
 // where the edition comes from: the Goodreads export or the Reado file (data/reado.js)
 const sourceOf = (b) => (String(b.id).startsWith(READO_PREFIX) ? "Reado" : "Goodreads");
 
-const whenRead = (b) => (b.dateRead ? formatDate(b.dateRead) : isRead(b) ? "ohne Datum" : "liest du gerade");
+const whenRead = (b) => (b.dateRead ? formatDate(b.dateRead) : isRead(b) ? "ohne Datum" : b.shelf === TO_READ ? (b.pages ? `${num(b.pages)} Seiten` : "") : "liest du gerade");
 
 function row(b) {
   const chosen = kind().valueOf(b);
-  const binding = b.binding ? ` · ${sourceOf(b)}: ${esc(b.binding)}` : "";
+  const binding = b.binding && !kind().books ? ` · ${sourceOf(b)}: ${esc(b.binding)}` : "";
   const buttons = Object.entries(kind().values).map(([key, label]) =>
     `<button class="${chosen === key ? "on" : ""}" data-book="${esc(b.id)}" data-format="${key}" title="${label}">${kind().icons[key]}<span>${label}</span></button>`).join("");
   const rating = b.rating ? ` · <em class="stars">${stars(b.rating)}</em>` : "";
@@ -222,12 +243,12 @@ function renderList() {
 // A card in the stack. Only the top one has content and can be swiped.
 function card(b, top) {
   if (!top) return '<div class="g-card back"></div>';
-  const facts = [b.dateRead ? `gelesen am ${formatDate(b.dateRead)}` : isRead(b) ? "" : "liest du gerade", b.pages ? `${num(b.pages)} Seiten` : ""];
+  const facts = [b.dateRead ? `gelesen am ${formatDate(b.dateRead)}` : isRead(b) || b.shelf === TO_READ ? "" : "liest du gerade", b.pages ? `${num(b.pages)} Seiten` : ""];
   return `<div id="swipe-card" class="g-card" data-book="${esc(b.id)}">`
     + `<b class="stamp stamp-book">${esc(Object.values(kind().values)[0])}</b><b class="stamp stamp-audio">${esc(Object.values(kind().values)[1])}</b>`
     + `${cover(b)}<strong translate="no">${esc(shownTitle(b))}</strong><span>${esc(b.author)}</span>`
     + `<small>${facts.filter(Boolean).join(" · ")}</small>${b.rating ? `<em class="stars">${stars(b.rating)}</em>` : ""}`
-    + `${b.review ? `<q>${esc(b.review)}</q>` : ""}${b.binding ? `<small class="g-binding">${sourceOf(b)}-Ausgabe: ${esc(b.binding)}</small>` : ""}</div>`;
+    + `${b.review ? `<q>${esc(b.review)}</q>` : ""}${b.binding && !kind().books ? `<small class="g-binding">${sourceOf(b)}-Ausgabe: ${esc(b.binding)}</small>` : ""}</div>`;
 }
 
 function renderGame(cheer = "") {
@@ -270,7 +291,7 @@ function renderTexts() {
   page.querySelector(".hint-desk").textContent = k.hintDesk;
   page.querySelector(".hint-touch").textContent = k.hintTouch;
   const filter = el("books-filter");
-  filter.innerHTML = [["all", "alle"], ["open", "noch offen"], [a, `als ${k.values[a]}`], [b, `als ${k.values[b]}`], ["review", "mit Rezension"]]
+  filter.innerHTML = [["all", "alle"], ["open", "noch offen"], [a, k.kpi[0]], [b, k.kpi[1]], ["review", "mit Rezension"]]
     .map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join("");
   if (!["all", "open", a, b, "review"].includes(settings.books_filter)) settings.books_filter = "all";
   const bulk = el("books-bulk").querySelectorAll("[data-bulk]");
@@ -293,9 +314,10 @@ function render() {
     return;
   }
   const options = yearOptions();
-  if (!options.some(([v]) => v === settings.books_year)) settings.books_year = "";
+  el("books-year").closest(".field").hidden = Boolean(kind().books);
+  if (!kind().books && !options.some(([v]) => v === settings.books_year)) settings.books_year = "";
   el("books-year").innerHTML = options.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
-  el("books-year").value = settings.books_year;
+  el("books-year").value = yearNow();
   el("books-filter").value = settings.books_filter;
   el("books-search").value = view.query;
   renderList();

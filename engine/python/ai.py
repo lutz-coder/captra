@@ -49,6 +49,8 @@ def ask(books, axis_list, tags_vocab, max_tags):
         knowledge = []
         if b.get("original"):
             knowledge.append(f"Originaltitel „{b['original']}“")
+        if b.get("other"):   # mixed up before (editions.py)
+            knowledge.append(f"ein anderes Buch als „{b['other']}“, mit anderem Originaltitel")
         if hc.get("series"):
             knowledge.append(f"Reihe „{hc['series']}“" + (f" Band {hc['volume']:g}" if hc.get("volume") else ""))
         if hc.get("year"):

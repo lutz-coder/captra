@@ -15,6 +15,7 @@ import { el, esc, num, on, scroller, setHtml, setText, show, starIcons } from ".
 import { readingNow } from "../forecasts.js";
 import { TAB_OF, backName, goBack, keeps, register, showPage } from "../router.js";
 import { state } from "../state.js";
+import { sourceHtml } from "../tips.js";
 import { readingItem, readingNote, sortedItems, totalBar } from "./overview.js";
 
 const PAGE_SIZE = 60;   // not all covers at once: otherwise the server must search hundreds at the same time
@@ -23,8 +24,9 @@ const ROW_SIZE = 10;     // covers per row on a page of rows, all of them behind
 const view = { kind: "reading", limit: PAGE_SIZE, list: null };
 const below = [];        // lists opened from a list (a row's "Mehr"): back shows the list before again
 
-// list (only for kind "books"): { title, sub, books, note } or { title, sub, rows: [{ name, books, tiles }] }
-// (tiles: the covers of the row as HTML, made by the page that knows the books, e.g. ui/pages/recs.js)
+// list (only for kind "books"): { title, sub, books, note } or { title, sub, rows: () => [{ name, books, tiles, foot }] }
+// (tiles: the covers of the row as HTML, made by the page that knows the books, e.g. ui/pages/recs.js; foot: HTML below
+// them. A function, so the rows are right again after something changed: sorting, the book window)
 export function openList(kind, list = null) {
   const scrollTop = scroller().scrollTop;
   if (state.page === "list") below.push({ ...view, scrollTop });
@@ -40,6 +42,7 @@ export function openList(kind, list = null) {
 
 export { ROW_SIZE };
 
+const rowsOf = ({ list }) => (list && list.rows ? list.rows() : []);
 const titleOf = ({ kind, list }) => (kind === "reading" ? "Gerade lese ich" : kind === "recent" ? "Gelesen" : (list && list.title) || "Liste");
 
 export function setup() {
@@ -58,7 +61,7 @@ export function setup() {
   });
   // a row's arrow or "Mehr" on a page of rows: its full list
   on("click", "[data-list-row]", (event, btn) => {
-    const row = ((view.list && view.list.rows) || [])[Number(btn.dataset.listRow)];
+    const row = rowsOf(view)[Number(btn.dataset.listRow)];
     if (row) openList("books", { title: row.name, sub: "", books: row.books });
   });
   window.addEventListener("popstate", () => {
@@ -98,12 +101,12 @@ function render() {
   show("list-reading", view.kind === "reading");
   show("list-total", false);
   show("list-shelf", view.kind === "recent" || view.kind === "books");
-  const lanes = view.kind === "books" && view.list && view.list.rows ? view.list.rows : null;
+  const lanes = view.kind === "books" && view.list && view.list.rows ? rowsOf(view) : null;
   el("list-rows").hidden = !lanes;
   setHtml("list-rows", lanes ? lanes.map((row, i) => `<section class="genre-row lane"><h2 class="section-title">`
-    + `<button type="button" class="section-link" data-list-row="${i}">${esc(row.name)}<span class="chev"></span></button></h2>`
+    + `${row.books.length ? `<button type="button" class="section-link" data-list-row="${i}">${esc(row.name)}<span class="chev"></span></button>` : esc(row.name)}</h2>`
     + `<ol class="recs-row">${row.tiles}${row.books.length > ROW_SIZE
-      ? `<li class="recs-tile recs-more"><button type="button" data-list-row="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : ""}</ol></section>`).join("") : "");
+      ? `<li class="recs-tile recs-more"><button type="button" data-list-row="${i}"><span>Mehr</span><span class="chev"></span></button></li>` : ""}</ol>${row.foot || ""}</section>`).join("") : "");
   if (lanes) {
     setText("list-title", view.list.title || "");
     setText("list-sub", view.list.sub || "");
@@ -122,7 +125,7 @@ function render() {
     // Spotify mark as in the rows on Vorschläge
     const badge = (b) => (b.spotify && b.spotify.link ? '<span class="recs-tile-badge spotify">Spotify</span>' : "");
     setHtml("list-shelf", shown.map((b) => `<figure class="shelf-item"><div class="shelf-cover">${cover(b)}${badge(b)}</div><figcaption><strong translate="no">${esc(shownTitle(b))}</strong>`
-      + `<span class="muted">${esc(note ? note(b) : b.author || "")}</span></figcaption></figure>`).join(""));
+      + `<span class="muted">${esc(note ? note(b) : b.author || "")}</span>${b.shelf === TO_READ ? sourceHtml(b) : ""}</figcaption></figure>`).join(""));
     return;
   }
   if (view.kind === "reading") {

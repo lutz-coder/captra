@@ -86,6 +86,8 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   book_edits: {},        // your corrections: {Book Id: {key, title, author, pages, year}} (stats/own_books.js)
   following: null,       // profiles you follow: {profile id: since when (ms)}, null = never chosen (stats/follow.js)
   about: "",             // the sentence on your profile page
+  recommended_by: {},    // who recommended a book to you, private: {book key: {id, name}} (stats/tips.js)
+  owned: {},             // books on "Will ich lesen" you have at home or not: {book key: "yes" | "no"} (stats/owned.js)
   tip: null,             // the book you recommend on your profile page (stats/profile_page.js makeTip), null = the best rated one
   estimate_log: {},      // estimate for books you start: {key: [day, percent, title, author, "v2"]} (stats/hit_list.js)
 };

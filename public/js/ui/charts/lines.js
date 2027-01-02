@@ -185,7 +185,7 @@ export function multiLineChart(canvasId, labels, series, yTitle, { pxPerPoint = 
 // Pages per day: pale bars per day, the 7-day average as a line above
 export function dailyChart(canvasId, labels, daily, average, details, color = "--c-pace") {
   const accent = css(color);
-  const options = baseOptions("Seiten pro Tag");
+  const options = baseOptions("Seiten");
   const width = 60 + labels.length * 4;
   options.scales.x.ticks.maxTicksLimit = Math.max(10, Math.floor(width / 90));
   options.plugins.legend = legend(14, 8);

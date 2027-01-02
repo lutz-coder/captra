@@ -17,6 +17,12 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Fixed (4.33.1):** the year forecast was 0 in January for profiles with a short reading history; it now uses the average
   since the first book.
 - **Fixed (4.33.1):** a new profile looked as if everyone followed it; now only those who tapped "Folgen" do.
+- **Added (4.33.2):** the profile page says how many of this year's books were listened to.
+- **Fixed (4.33.2):** corrected books that got a translated title from Hardcover as their original are looked up again.
+- **Fixed (4.33.2):** the engine lost a brief when its book was linked to another spelling afterwards.
+- **Fixed (4.33.2):** the logo on the welcome card, login, invitation and in the header is drawn as designed.
+- **Changed (4.33.2):** the chart "Seiten pro Tag" is now called "Wann du gelesen hast", because it counts differently from the
+  table; the table shows "Seit Januar" from February on.
 
 ## 4.32 (January 2027)
 - **Added:** write your own review on the book page; it wins over the one from Goodreads.

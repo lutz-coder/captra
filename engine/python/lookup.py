@@ -721,7 +721,7 @@ def report_text(b):
             ("Buch-DNA, zweite Runde", t.get("done", 0) + t.get("unknown", 0), t.get("done", 0),
              max(0, t.get("pending", 0) - t.get("done", 0) - t.get("unknown", 0)), f"aus der Inhaltsangabe {t.get('from_description', 0)}, Google {t.get('searched', 0)}")]
     z += ["| Was | gefragt | neu | offen | |", "|---|---|---|---|---|", *(f"| {' | '.join(str(c) for c in r)} |" for r in rows), ""]
-    lists = [("Mit einem anderen Buch verwechselt, neu nachgeschlagen", e.get("corrected")), ("Ohne passende Antwort", s.get("verworfen")), ("Bandnummer von Hardcover statt KI", re_.get("korrigiert")),
+    lists = [("Mit einem anderen Buch verwechselt, neu nachgeschlagen", e.get("corrected")), ("Korrektur unsicher, neu nachgeschlagen", e.get("again")), ("Ohne passende Antwort", s.get("verworfen")), ("Bandnummer von Hardcover statt KI", re_.get("korrigiert")),
              ("Reihe der KI verworfen", re_.get("verworfen")), ("Reihe zugeordnet", re_.get("zugeordnet")), ("DNB kennt den Titel nicht", n.get("missing_titles"))]
     z += [f"- {name}: {_some(items)}" for name, items in lists if items]
     if s.get("ohne_dna"):

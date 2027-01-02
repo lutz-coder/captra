@@ -11,6 +11,7 @@ import { today } from "../../data/dates.js";
 import { LANG, t } from "../../i18n.js";
 import { setAppBook } from "../../stats/app_books.js";
 import { byAuthorAll, ownCopy } from "../../stats/friends.js";
+import { heardInYear } from "../../stats/formats.js";
 import { personal } from "../../stats/highlights.js";
 import * as calc from "../../stats/profile_page.js";
 import { targetOf } from "../../stats/reactions.js";
@@ -135,8 +136,9 @@ function bodyHtml(profile, data, own) {
   const name = firstName(profile);
   const year = today().slice(0, 4);
   const count = data ? calc.readInYear(data.books, year) : 0;
+  const heard = data ? heardInYear(data.books, data.formats || {}, Number(year)) : 0;
   const parts = [`<div class="pp-head"><span class="avatar pp-photo">${avatarHtml(profile)}</span><div><h1 translate="no">${esc(profile.name)}</h1>`
-    + (data ? countHtml(count, calc.goalOf(you, year)) : "")
+    + (data ? countHtml(count, calc.goalOf(you, year), heard) : "")
     + (you.about ? `<p class="pp-quote" translate="no">„${esc(you.about)}“</p>` : "") + "</div></div>"];
   if (!data) parts.push(`<p class="note">${failed.has(profile.id) ? "Gerade nicht erreichbar, versuch es später nochmal." : "Lädt …"}</p>`);
   else {
@@ -152,10 +154,11 @@ function bodyHtml(profile, data, own) {
   return parts.join("");
 }
 
-// "48 von 60 Büchern in diesem Jahr" with a bar, without a goal only the number
-function countHtml(count, goal) {
-  if (!goal) return `<small>${num(count)} ${count === 1 ? "Buch" : "Bücher"} in diesem Jahr</small>`;
-  return `<small>${num(count)} von ${num(goal)} Büchern in diesem Jahr</small>`
+// "48 von 60 Büchern in diesem Jahr · davon 12 gehört" with a bar, without a goal only the number
+function countHtml(count, goal, heard) {
+  const heardHtml = heard ? ` <span class="pp-heard">· davon ${num(heard)} gehört</span>` : "";
+  if (!goal) return `<small>${num(count)} ${count === 1 ? "Buch" : "Bücher"} in diesem Jahr${heardHtml}</small>`;
+  return `<small>${num(count)} von ${num(goal)} Büchern in diesem Jahr${heardHtml}</small>`
     + `<span class="pp-bar"><i style="width:${Math.min(100, Math.round((100 * count) / goal))}%"></i></span>`;
 }
 

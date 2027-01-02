@@ -9,6 +9,7 @@
 .pp-head > div { flex: 1; min-width: 0; }
 .pp-head h1 { margin: 0; padding: 0; overflow-wrap: anywhere; }
 .pp-head small, .pp-body .card small { color: var(--muted); font-size: .85rem; }
+.pp-heard { white-space: nowrap; }
 .pp-photo { flex: none; width: 96px; height: 96px; font-size: 2.2rem; cursor: default; }
 .pp-quote { margin: .4rem 0 0; overflow-wrap: anywhere; }
 .pp-body .card > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 0 0 .8rem; }

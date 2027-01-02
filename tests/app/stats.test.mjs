@@ -319,3 +319,9 @@ test("highlights: other readers get other highlights, only what stands out", asy
   assert.ok(highlights(make((i) => ({ rating: i < 30 ? 3 : 5 })), "2025-12-31").length <= SHOWN + 1);
   assert.ok(names(make((i) => ({ rating: i < 36 ? 3 : 5 }))).includes("Gute Phase"));
 });
+
+test("the pace table leaves out the running year in January", () => {
+  const books = [{ shelf: "read", dateRead: "2026-06-01", pages: 300 }, { shelf: "read", dateRead: "2027-01-01", pages: 400 }];
+  assert.deepEqual(pace.paceWindows(books, "2027-01-02").map((w) => w.label), ["Letzte 30 Tage", "Seit 06/2026"]);
+  assert.deepEqual(pace.paceWindows(books, "2027-02-01").map((w) => w.label), ["Seit Januar 2027", "Seit 06/2026"]);
+});

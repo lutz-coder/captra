@@ -241,7 +241,8 @@ function renderPace() {
   setHtml("pace-table", `<thead><tr><th></th><th>Seiten pro Tag</th><th>Bücher pro Monat</th><th>Tage pro Buch</th></tr></thead><tbody>${rows}</tbody>`);
 }
 
-// Pages per day: every book spread over its reading days, plus the 7-day average
+// When you read: every book spread over its reading days, plus the 7-day average. No average in words: the table
+// "Seiten pro Tag" counts a book on its last day, which needs no start date
 function renderDaily() {
   const [start, end] = currentRange();
   const now = today();
@@ -255,9 +256,7 @@ function renderDaily() {
     : `${r.date.slice(8, 10)}.${r.date.slice(5, 7)}.${r.date.slice(2, 4)}`));
   dailyChart("chart-daily", labels, values.map(Math.round), average.map(Math.round), rows.map((r) => r.titles));
   const best = rows.reduce((a, b) => (b.pages > a.pages ? b : a));
-  const total = values.reduce((a, b) => a + b, 0);
-  const active = values.filter((v) => v > 0).length;
-  setText("daily-facts", `Im Schnitt ${num(total / rows.length)} Seiten pro Tag, an Lesetagen ${num(total / Math.max(1, active))}. Stärkster Tag: ${formatDate(best.date)} mit etwa ${num(best.pages)} Seiten.`);
+  setText("daily-facts", `Stärkster Tag: ${formatDate(best.date)} mit etwa ${num(best.pages)} Seiten.`);
 }
 
 const daysWord = (days) => (Math.round(days) === 1 ? "1 Tag" : `${num(Math.round(days))} Tage`);

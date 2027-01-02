@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeEntries } from "../../server/store.js";
 import { candidateKey } from "../../public/js/stats/recommend.js";
-import { fillByWork, linkSubtitles, linkTitlesWithoutAuthor, workGroups, editDistance, linkSimilarTitles, linkAccents, foldedKey, similarTitles, WorkGroups, linkSameHardcover } from "../../server/work_groups.js";
+import { fillByWork, linkSubtitles, linkTitlesWithoutAuthor, workGroups, editDistance, linkSimilarTitles, linkAccents, foldedKey, similarTitles, WorkBriefs, WorkGroups, linkSameHardcover } from "../../server/work_groups.js";
 import { wake } from "../../wakeup/index.js";
 
 const axes = [3, 2, 4, 4, 2, 1, 1, 4];
@@ -253,4 +253,17 @@ test("friends' books the app counts as yours under another title go to Python as
     { id: "3", title: "Die geheimnisvolle Insel", author: "Jules Verne", shelf: "read" },
   ] };
   assert.deepEqual(knownElsewhere(me, [me, friend]), [candidateKey("In 80 Tagen um die Welt", "Jules Verne")]);
+});
+
+test("a brief is still found after its work merged with another one", () => {
+  const g = new WorkGroups();
+  const briefs = new WorkBriefs(g, (brief) => (brief.known ? 2 : 0));
+  briefs.add({ "ferymont|simmel": { known: false }, "tagebuch|frank": { known: true } });
+  assert.deepEqual(briefs.of("ferymont|simmel"), { known: false });
+  g.sameKeys("ferymont|simmel", "ferymontroman|simmel");   // its group gets another name
+  assert.deepEqual(briefs.of("ferymont|simmel"), { known: false });
+  assert.deepEqual(briefs.of("ferymontroman|simmel"), { known: false });
+  briefs.add({ "ferymontroman|simmel": { known: true } });   // the better one counts
+  assert.equal(briefs.of("ferymont|simmel").known, true);
+  assert.equal(briefs.of("other|x"), null);
 });

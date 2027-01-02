@@ -102,17 +102,42 @@ class WrongBook(unittest.TestCase):
             ("Die Tage in Paris", 0, "", "", "Honeymoon in Paris", 2012, "After You", 2015, "Honeymoon in Paris"),
             ("Atmosphere", 0, "", "", "Atmosphere: A Love Story", 2025, "Maybe Now", 2022, "Atmosphere: A Love Story"),
             ("Strafe", 0, "", "", "Strafe", 2018, "Schuld", 2010, "Strafe"),
-            ("Intermezzo", 2024, "", "", "Intermezzo", 2024, "Beautiful World, Where Are You", 0, "Intermezzo"),
             # Hardcover's title is a translation: it says nothing about the original
             ("Smaragdgrün", 2010, "", "", "Emerald Green", 2010, "Smaragdgrün", 2015, ""),
             ("Der Ursprung der Liebe", 2010, "", "sv", "Les sentiments du prince Charles", 2010, "Kunskapens frukt", 2014, ""),
             ("Mit dir an meiner Seite", 2008, "", "en", "Mit dir an meiner Seite", 2008, "A Walk to Remember", 1999, ""),
             ("Göttlich verliebt", 2012, "", "en", "Dreamless", 1, "Starcrossed", 2011, ""),
             ("Love, Rosie", 2004, "", "", "Love, Rosie", 2004, "Where Rainbows End", 2004, ""),
+            ("Phenomenology of Spirit", 1807, "", "", "The Phenomenology of Spirit", 1807, "Phänomenologie des Geistes", 0, ""),
+            ("Der Alchemist", 1988, "", "", "The Alchemist", 1988, "O Alquimista", 1988, ""),
         ]:
             edition = {"original": original, "language": language, "hc_title": hc, "hc_year": hc_year}
             found = editions.true_original(edition, {"title": title, "year": year}, {"original": named, "year": ai_year})
             self.assertEqual(found, truth, title)
+
+    def test_without_the_year_of_the_ai_its_brief_must_miss_your_title_too(self):
+        edition = {"original": "", "language": "", "hc_title": "Intermezzo", "hc_year": 2024}
+        book, facts = {"title": "Intermezzo", "year": 2024}, {"original": "Beautiful World, Where Are You", "year": 0}
+        self.assertEqual(editions.true_original(edition, book, facts, "Beautiful World, Where Are You"), "Intermezzo")
+        self.assertEqual(editions.true_original(edition, book, facts), "")
+
+    def test_a_correction_from_hardcover_alone_is_asked_again_once(self):
+        def corrected(original):
+            d1 = database("The Alchemist", 1988)
+            run(d1)
+            d1("UPDATE book_editions SET truth = 'The Alchemist', original = ?, judged = ?", [original, editions.RULES - 1])
+            return d1
+        d1 = corrected("")
+        report, items, _ = run(d1)
+        self.assertEqual((report["again"], report["corrected"]), (["Lieben lernen"], []))
+        self.assertEqual(items["hardcover"][0]["original"], "")
+        self.assertNotIn("original", items["book_brief"][0])
+        self.assertEqual(d1("SELECT COUNT(*) AS n FROM book_facts")[0]["n"], 0)
+        self.assertEqual(run(d1)[0]["again"], [])
+        # named by the DNB: stays
+        d1 = corrected("The Alchemist")
+        self.assertEqual(run(d1)[0]["again"], [])
+        self.assertEqual(d1("SELECT truth FROM book_editions")[0]["truth"], "The Alchemist")
 
     def test_one_original_for_two_books_of_an_author_shows_the_mix_up(self):
         d1 = database()

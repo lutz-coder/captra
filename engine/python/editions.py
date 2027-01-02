@@ -30,7 +30,7 @@ MINUTES = 4            # at most this much of the lookup time
 RETRY_DAYS = 90        # an edition neither source knows is asked again after this many days
 FIXES_PER_NIGHT = 60   # wrong books forgotten and asked again per night
 YEARS_APART = 2        # from this difference on two years mean two books (a year apart happens between sources)
-RULES = 2              # version of true_original: raised when the rules change, then every edition is judged again
+RULES = 3              # version of true_original: raised when the rules change, then every edition is judged again
 
 TABLE = ("CREATE TABLE IF NOT EXISTS book_editions (key TEXT PRIMARY KEY, isbn TEXT NOT NULL, dnb INTEGER NOT NULL, original TEXT NOT NULL, "
          "language TEXT NOT NULL, title_de TEXT NOT NULL, author TEXT NOT NULL, hc INTEGER NOT NULL, hc_title TEXT NOT NULL, "
@@ -176,8 +176,21 @@ def true_original(edition, book, facts, english="", twin=False):
         return ""
     agrees = bool(hc_year and own_year) and abs(hc_year - own_year) < YEARS_APART
     if alike(hc_title, book["title"]):   # your title is the original itself ("Intermezzo"), unless it is a translation
-        return hc_title if not language and agrees and (apart or not ai_year) else ""
+        # without the AI's year only the brief can tell: it has an English title, and that is not yours either
+        return hc_title if not language and agrees and (apart or (not ai_year and english)) else ""
     return hc_title if apart and agrees else ""
+
+
+def ask_again(d1, write, books, saved):
+    """Corrections from before the current rules that rest on Hardcover alone (the DNB names no original) lose their truth,
+    and the book is asked again without it: after a correction the AI repeats it, so the new rules could never undo it.
+    → books; they are judged in the next run, when the new answer is there"""
+    doubtful = [b for b in books if (e := saved.get(b["key"])) and e["truth"] and not e["original"] and e["judged"] < RULES]
+    for b in doubtful:
+        saved[b["key"]]["truth"] = ""
+        forget(d1, b)
+    store(d1, write, [saved[b["key"]] for b in doubtful])
+    return doubtful
 
 
 def find_wrong(d1, read, write, books, saved):
@@ -246,6 +259,15 @@ def hints(items, saved):
             b["original"] = truth
 
 
+def _look_up_again(items, book):
+    """Puts a forgotten book on the lists of this run, its Hardcover search without the old original"""
+    if not any(b["key"] == book["key"] for b in items["book_brief"]):
+        items["book_brief"].insert(0, {"key": book["key"], "title": book["title"], "author": book["author"], "year": book.get("year") or 0,
+                                       "dnaKey": book["dnaKey"], "tries": 0})
+    items["hardcover"] = [{"key": book["key"], "title": book["title"], "author": book["author"], "original": ""},
+                          *(h for h in items["hardcover"] if h["key"] != book["key"])]
+
+
 def run(d1, read, write, hc, items, now, clock, end, sleep, get=fetch, can_ask=True):
     """Before all other lookups. Changes items (wrong books are added, titles corrected). → report"""
     d1(TABLE)
@@ -256,18 +278,16 @@ def run(d1, read, write, hc, items, now, clock, end, sleep, get=fetch, can_ask=T
     # an author Goodreads did not name
     nameless = [[b["title"], saved[b["key"]]["author"], now] for b in books if not b.get("author") and (saved.get(b["key"]) or {}).get("author")]
     write(d1, "INSERT OR REPLACE INTO title_authors", ["title", "author", "checked"], nameless)
-    report["corrected"] = []
+    report["corrected"], report["again"] = [], []
     if can_ask:   # without an AI nothing would come back for what is forgotten here
-        wrong = find_wrong(d1, read, write, [b for b in books if b.get("author")], saved)
-        listed = {b["key"] for b in items["book_brief"]}
-        for w in wrong:
-            b = w["book"]
-            forget(d1, b)
-            if b["key"] not in listed:
-                items["book_brief"].insert(0, {"key": b["key"], "title": b["title"], "author": b["author"], "year": b.get("year") or 0,
-                                               "dnaKey": b["dnaKey"], "tries": 0})
-            if not any(h["key"] == b["key"] for h in items["hardcover"]):
-                items["hardcover"].insert(0, {"key": b["key"], "title": b["title"], "author": b["author"], "original": ""})
-            report["corrected"].append(f"{b['title']} (war {w['before']}, ist {w['truth']})")
+        named = [b for b in books if b.get("author")]
+        again = ask_again(d1, write, named, saved)
+        report["again"] = [b["title"] for b in again]
+        for b in again:
+            _look_up_again(items, b)
+        for w in find_wrong(d1, read, write, named, saved):
+            forget(d1, w["book"])
+            _look_up_again(items, w["book"])
+            report["corrected"].append(f"{w['book']['title']} (war {w['before']}, ist {w['truth']})")
     hints(items, saved)
     return report

@@ -21,6 +21,7 @@ const usable = (title) => titleKey(title).length >= 3;   // "Es" or empty titles
 export class WorkGroups {
   constructor() {
     this.parent = new Map();
+    this.merges = 0;   // how often two groups became one
   }
 
   #find(x) {
@@ -34,7 +35,9 @@ export class WorkGroups {
   #join(a, b) {
     const ra = this.#find(a);
     const rb = this.#find(b);
-    if (ra !== rb) this.parent.set(ra, rb);
+    if (ra === rb) return;
+    this.parent.set(ra, rb);
+    this.merges += 1;
   }
 
   // two keys belong to the same work
@@ -58,6 +61,39 @@ export class WorkGroups {
 
   // every key the groups know
   keys() { return [...this.parent.keys()].filter((x) => x.startsWith("k:")).map((x) => x.slice(2)); }
+}
+
+// The best brief per work, whichever spelling it was asked with. Groups still merge after the briefs are read
+// (original titles, Hardcover numbers) and then change their name, so it sorts the briefs anew after every merge.
+// rank: brief → number, the highest one counts
+export class WorkBriefs {
+  #briefs = new Map();
+  #best = new Map();
+  #sortedAt = -1;
+
+  constructor(groups, rank) { this.groups = groups; this.rank = rank; }
+
+  add(briefs) {
+    for (const [key, brief] of Object.entries(briefs)) this.#briefs.set(key, brief);
+    this.#sortedAt = -1;
+  }
+
+  // brief of the work a key belongs to, or null
+  of(key) {
+    const group = this.groups.of(key);
+    if (this.#sortedAt !== this.groups.merges) this.#sort();
+    return this.#best.get(group) || null;
+  }
+
+  #sort() {
+    this.#best.clear();
+    for (const [key, brief] of this.#briefs) {
+      const group = this.groups.of(key);
+      const old = this.#best.get(group);
+      if (!old || this.rank(brief) > this.rank(old)) this.#best.set(group, brief);
+    }
+    this.#sortedAt = this.groups.merges;
+  }
 }
 
 // A key without accents and in one Unicode form: "wutheringheights|brontë" (Goodreads), "…|bronte" (another

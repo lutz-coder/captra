@@ -1,10 +1,10 @@
-// Reading pace: pages per day, books per month, days per book, and "Seiten pro Tag" in Verlauf.
+// Reading pace: pages per day, books per month, days per book, and "Wann du gelesen hast" in Verlauf.
 //
 // Based on books with a read date. For the pace sheet the pages of a book count
 // fully on the day you finished it. Over longer periods that evens out.
 
 import { isRead } from "../data/books.js";
-import { addDays, daysBetween, formatDate, makeDate, yearOf } from "../data/dates.js";
+import { addDays, daysBetween, formatDate, makeDate, monthOf, yearOf } from "../data/dates.js";
 import { mean, round, sum } from "./common.js";
 
 function finishedBetween(books, start, end) {
@@ -33,7 +33,8 @@ export function pace(books, start, end) {
   };
 }
 
-// pace in three windows: last 30 days, this year, since your reading data begins
+// pace in three windows: last 30 days, this year (from February on: in January a single book would distort it),
+// since your reading data begins
 export function paceWindows(books, today) {
   const dated = books.filter((b) => isRead(b) && b.dateRead).map((b) => b.dateRead);
   if (!dated.length) return [];
@@ -43,6 +44,7 @@ export function paceWindows(books, today) {
     [`Seit Januar ${yearOf(today)}`, makeDate(yearOf(today), 1, 1)],
     [`Seit ${first.slice(5, 7)}/${first.slice(0, 4)}`, first],
   ];
+  if (monthOf(today) === 1) windows.splice(1, 1);
   return windows.map(([label, start]) => {
     const numbers = pace(books, start, today);
     return numbers ? { label, ...numbers } : null;

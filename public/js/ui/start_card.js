@@ -22,7 +22,7 @@ const wayHtml = ([way, css, paths, title, text]) => `<li${way === "wish" ? ' cla
   + `<span class="si-icon ${css}"><svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg></span>`
   + `<span class="si-text"><b>${title}</b><small>${text}</small></span><span class="chev" aria-hidden="true"></span></button></li>`;
 
-const CARD = `<div class="start-head"><img src="icons/favicon.svg?v=4.13.1" alt=""><div><h2>Willkommen bei captra</h2><p class="card-sub">Hol zuerst deine Bücher in die App.</p></div></div>`
+const CARD = `<div class="start-head"><img src="icons/icon-192.png" alt=""><div><h2>Willkommen bei captra</h2><p class="card-sub">Hol zuerst deine Bücher in die App.</p></div></div>`
   + `<div class="start-inviter" hidden></div><ul class="start-ways">${WAYS.map(wayHtml).join("")}</ul>`
   + `<p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>`;
 

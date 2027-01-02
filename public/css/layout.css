@@ -52,7 +52,7 @@ body.starting .start-spinner, body.refreshing .start-spinner { display: inline-b
   height: 72px; padding: 0 2rem;
 }
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 700; font-size: .95rem; white-space: nowrap; }
-.brand-icon { width: 26px; height: 26px; display: block; }   /* the app icon with its rounded corners (icons/favicon.svg) */
+.brand-icon { width: 26px; height: 26px; display: block; border-radius: 6px; }   /* the app icon; always the PNG: browsers cut gloss and shadow off an SVG of it */
 
 /* tabs: glass capsule in the middle, the active tab lies on a pill */
 .nav {

@@ -42,7 +42,7 @@ import { missingBriefs, readBriefs, unknownWithBlurb, briefRound, BRIEFS_PER_CAL
 import { readCatalog, readTrending, isTrending, seedCatalog } from "../server/works.js";
 import { fetchWidget, readUpdates, refreshUpdates } from "../server/goodreads_updates.js";
 import { readChecks, readWidget } from "../server/widget_books.js";
-import { fillByWork, linkAccents, linkSameHardcover, linkSimilarTitles, linkSubtitles, linkTitlesWithoutAuthor, readWorks, sharedWorks, workGroups, workTitles } from "../server/work_groups.js";
+import { fillByWork, linkAccents, linkSameHardcover, linkSimilarTitles, linkSubtitles, linkTitlesWithoutAuthor, readWorks, sharedWorks, WorkBriefs, workGroups, workTitles } from "../server/work_groups.js";
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
@@ -177,23 +177,18 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   for (const b of keyed) groups.of(b.key);   // every key of your books and the stock takes part
   const accentsLinked = linkAccents(groups);
   // the best brief per work (valid book DNA before "known" before "unknown to the AI")
-  const briefByGroup = new Map();
-  const rememberBrief = (key, brief) => {
-    const g = groups.of(key);
-    const old = briefByGroup.get(g);
-    if (!old || briefRank(brief) > briefRank(old)) briefByGroup.set(g, brief);
-  };
-  for (const [key, brief] of Object.entries(knownBriefs)) rememberBrief(key, brief);
-  const briefOf = (b) => briefByGroup.get(groups.of(candidateKey(b.title, b.author))) || null;
+  const workBriefs = new WorkBriefs(groups, briefRank);
+  workBriefs.add(knownBriefs);
+  const briefOf = (b) => workBriefs.of(candidateKey(b.title, b.author));
   // works that need not be asked again: brief known AND with valid book DNA
   const listedKeys = new Set(keyed.map((b) => b.key));
-  const briefOk = new Set([...briefByGroup.entries()].filter(([, v]) => briefRank(v) === 2).map(([g]) => g));
+  const briefOk = (key) => briefRank(workBriefs.of(key)) === 2;
   report.work = { dna: 0, dnaFromBrief: 0, facts: 0, hardcover: 0, book_brief: 0, saved_requests: 0, similar: similarLinked, accents: accentsLinked };
 
   // 0b. Book briefs: your books first, then the pool, then the catalog.
   // Not again for another spelling of a work that already has a brief
   const briefTodo = (await missingBriefs(db, keyed, now)).filter((b) => {
-    if (!briefOk.has(groups.of(b.key))) return true;
+    if (!briefOk(b.key)) return true;
     report.work.saved_requests += 1;
     return false;
   });
@@ -323,16 +318,16 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     }
   }
   if (addition.length) {
-    const pending = (await missingBriefs(db, addition, now)).filter((b) => !briefOk.has(groups.of(b.key)));
+    const pending = (await missingBriefs(db, addition, now)).filter((b) => !briefOk(b.key));
     briefTodo.unshift(...pending);   // your books first
     report.work.filled = pending.length;
     // their briefs count too (also "the AI does not know it"); otherwise the report called them never asked
-    for (const [key, brief] of Object.entries(await readBriefs(db, addition.map((b) => b.key)))) rememberBrief(key, brief);
+    workBriefs.add(await readBriefs(db, addition.map((b) => b.key)));
   }
   // your books the AI did not know: once more with their blurb (only the list for Python, which asks the AI)
   if (items) {
     const waiting = new Set(briefTodo.map((b) => b.key));
-    const own = [...keyed.filter((b) => !b.stock), ...addition].filter((b) => !waiting.has(b.key) && !briefOk.has(groups.of(b.key)));
+    const own = [...keyed.filter((b) => !b.stock), ...addition].filter((b) => !waiting.has(b.key) && !briefOk(b.key));
     const again = await unknownWithBlurb(db, own, (title, author) => cachedDetails(db, "", title, author, now, fetchFn), now);
     briefTodo.unshift(...again);
     if (again.length) log(`Unknown books asked again with a blurb: ${again.length}`);

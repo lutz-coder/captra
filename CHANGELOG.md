@@ -10,6 +10,14 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Added:** "Besitze ich" for books on "Will ich lesen", the row "Hast du schon zu Hause" and a sorting game for it.
 - **Changed:** the world map leaves out the far north, so the countries are larger.
 - **Fixed:** two different books of an author for which the AI named the same original title are looked up again.
+- **Fixed (4.34.1):** the book window showed the old shelf of a book started or finished on Goodreads since, and new stars
+  moved it back there.
+- **Changed (4.34.1):** "Schon früher" is now the small link "Datum unbekannt" below the read date.
+- **Changed (4.34.1):** gender and origin of an author come from Wikidata and are corrected there ("neu laden" fetches the
+  correction); only what is missing there can be filled in.
+- **Added (4.34.1):** "Empfohlen von" also takes one of your books, shown with its cover; "dein Tipp" at friends who have a
+  book you recommended.
+- **Fixed (4.34.1):** text typed into "Empfohlen von" was lost when the blurb arrived meanwhile; "Details bearbeiten" closed.
 
 ## 4.33 (January 2027)
 - **Added:** page "Einladen" in the profile menu: everyone can invite people (at most three open links) and add a device

@@ -21,6 +21,11 @@ export function known() {
   return genders;
 }
 
+export function remember(found) {
+  Object.assign(known(), found);
+  saveLocal(CACHE_KEY, JSON.stringify(known()));
+}
+
 // Asks only for authors not known yet. Done when everything is looked up (or the server was not reachable).
 export function load(books, onUpdate) {
   if (running) return running;
@@ -30,8 +35,7 @@ export function load(books, onUpdate) {
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
         const result = await request("POST", "api/genders", { authors: missing });
-        Object.assign(known(), result.genders || {});
-        saveLocal(CACHE_KEY, JSON.stringify(known()));
+        remember(result.genders || {});
         onUpdate();
         if (!result.pending) break;
         missing = missing.filter((name) => !(name in known()));   // the server need not read the found ones again

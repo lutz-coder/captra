@@ -26,7 +26,7 @@
 import { DNF, READ, READING, TO_READ, isRead, titleKey } from "../data/books.js";
 import { shownTitle, translated } from "./titles.js";
 import { daysBetween, formatDate, today } from "../data/dates.js";
-import { SHELVES, bookAppKey, setAppBook } from "../stats/app_books.js";
+import { SHELVES, bookAppKey, entryOf, setAppBook } from "../stats/app_books.js";
 import { TAG_NAMES } from "../stats/dna.js";
 import { formatOf } from "../stats/formats.js";
 import { byAuthorAll, ownCopy, whoReadIt } from "../stats/friends.js";
@@ -47,7 +47,7 @@ import * as dnaData from "./dna.js";
 import { el, esc, num, on, setHtml } from "./dom.js";
 import * as friendData from "./friends.js";
 import * as places from "./places.js";
-import { authorGenderChoice, saveAuthorGender } from "./author_gender_choice.js";
+import { authorFactsHtml, reloadAuthor, saveAuthorGender } from "./author_facts.js";
 import { currentBooks } from "./forecasts.js";
 import { deleteBook } from "./own_books_page.js";
 import { openProgress } from "./progress_sheet.js";
@@ -146,12 +146,23 @@ function back() {
   closeBook();
 }
 
+// Fields you write in. A redraw (the blurb arrived) must not take the text or the cursor away: both save while you type
+const WRITING = ["#bp-review-text", "[data-bp-source]"];
+let drawnId = null;
+
 function draw(book) {
-  const writing = document.activeElement && document.activeElement.id === "bp-review-text" ? document.activeElement.selectionStart : null;
+  const body = el("book-popup-body");
+  const field = WRITING.find((selector) => document.activeElement?.matches(`#book-popup ${selector}`));
+  const { value, selectionStart } = field ? document.activeElement : {};
+  const open = drawnId === book.id && Boolean(body.querySelector(".bp-details[open]"));
   setHtml("book-popup-body", content(book));
-  if (writing === null || !el("bp-review-text")) return;   // redrawn while you write (the blurb arrived): carry on there
-  el("bp-review-text").focus();
-  el("bp-review-text").setSelectionRange(writing, writing);
+  if (open) body.querySelector(".bp-details")?.setAttribute("open", "");
+  const again = field && drawnId === book.id ? body.querySelector(field) : null;
+  drawnId = book.id;
+  if (!again) return;
+  again.value = value;
+  again.focus();
+  again.setSelectionRange(selectionStart, selectionStart);
 }
 
 function content(book) {
@@ -214,8 +225,7 @@ function starButtons(rating) {
 const starText = (rating) => (rating ? `${String(rating).replace(".", DECIMAL)} ★` : "noch keine Sterne");
 
 function appEntryHtml(book) {
-  const key = bookAppKey(book);
-  const entry = (settings.app_books || {})[key];
+  const entry = entryOf(settings.app_books, book);
   const shelf = entry ? entry.shelf : isMine(book) ? book.shelf : "";
   const rating = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
   const dateRead = (entry ? entry.dateRead : isMine(book) ? book.dateRead : "") || "";
@@ -232,9 +242,8 @@ function appEntryHtml(book) {
       + `${rating ? '<button type="button" class="link-button bp-stars-clear" data-bp-star="0" aria-label="Sterne entfernen">×</button>' : ""}</div></div>`
     : "";
   const dateRow = shelf === READ
-    ? '<div class="bp-row"><span>Gelesen am</span><div class="bp-date-row">'
-      + dateField(undated ? "" : dateRead, today(), "data-bp-date", "Gelesen am", "ohne Datum")
-      + `<button type="button" data-bp-undated${undated ? ' class="active"' : ""}>Schon früher</button></div></div>`
+    ? `<div class="bp-row"><span>Gelesen am</span><div class="bp-date-row">${dateField(undated ? "" : dateRead, today(), "data-bp-date", "Gelesen am", "ohne Datum")}`
+      + `${undated ? "" : '<button type="button" class="link-button" data-bp-undated>Datum unbekannt</button>'}</div></div>`
       + (undated ? '<p class="note">Ohne Datum: zählt als gelesen, aber in keinem Jahr der Statistik.</p>' : "")
     : "";
   // the start date: for the pace and the forecast (Goodreads' export has none, only the data copy or the live shelf)
@@ -306,7 +315,7 @@ function saveReview() {
 
 // "Wieder wie Goodreads" deletes the entry. A review written here exists nowhere else, so it asks first
 function resetEntry() {
-  const entry = (settings.app_books || {})[bookAppKey(find(openId))];
+  const entry = entryOf(settings.app_books, find(openId));
   if (entry && entry.review && !confirm(t("Dabei wird auch deine Rezension aus der App gelöscht. Trotzdem?"))) return;
   saveAppEntry(null);
 }
@@ -332,7 +341,7 @@ function saveStart(day) {
 function tapStar(k) {
   const book = find(openId);
   if (!book) return;
-  const entry = (settings.app_books || {})[bookAppKey(book)];
+  const entry = entryOf(settings.app_books, book);
   const now = entry ? entry.rating || 0 : (isMine(book) && book.rating) || 0;
   const next = k === 0 ? null : now === k ? k - 0.5 : k;
   saveAppEntry({ rating: next || null });
@@ -371,8 +380,9 @@ function friendsHtml(book) {
   const rows = list.map(({ profile, book: theirs }) => {
     const when = isRead(theirs) && theirs.dateRead ? ` · ${formatDate(theirs.dateRead)}` : "";
     const stars = isRead(theirs) && theirs.rating ? ` <span class="star-icons">${"★".repeat(Math.round(theirs.rating))}</span>` : "";
+    const tip = tips.recommendedTo(profile.id, book) ? ' · <span class="bp-your-tip">dein Tipp</span>' : "";
     return `<li><span class="avatar">${avatarHtml(profile)}</span><span><strong>${esc(profile.name)}</strong>`
-      + `<small>${esc(SHELF_TEXT[theirs.shelf] || "")}${stars}${esc(when)}</small>${reviewHtml(theirs.review)}</span></li>`;
+      + `<small>${esc(SHELF_TEXT[theirs.shelf] || "")}${stars}${esc(when)}${tip}</small>${reviewHtml(theirs.review)}</span></li>`;
   }).join("");
   return `<section class="bp-section"><h3>Freund:innen</h3><ul class="bp-friends">${rows}</ul></section>`;
 }
@@ -448,14 +458,14 @@ function dnaHtml(book) {
 // ------------------------------------------------------------ folded: book/audiobook, language, author, map
 
 function detailsHtml(book) {
-  const map = isRead(book) ? placesHtml(book) : "";
+  const map = isRead(book) ? countriesFor(book) : null;
   return '<details class="bp-section bp-details"><summary>Details bearbeiten</summary>'
     + `<p class="note">Buch oder Hörbuch, Sprache, Autor:in${map ? " und Länder für die Weltkarte" : ""}. Meist erkennt die App das selbst.</p>`
-    + choicesHtml(book) + map
+    + choicesHtml(book) + authorFactsHtml(book, map) + (map ? settingHtml(book, map) : "")
     + '<p class="bp-delete"><button type="button" class="link-button danger" data-bp-delete>Buch löschen</button></p></details>';
 }
 
-// Switches book/audiobook, German/English and the author's gender
+// Switches book/audiobook, German/English
 function choicesHtml(book) {
   const form = formatOf(book, settings.formats);
   const lang = languageInfo(book, settings.languages, state.books);
@@ -464,50 +474,55 @@ function choicesHtml(book) {
   return '<div class="bp-choices">'
     + `<div class="bp-choice"><span>Buch oder Hörbuch</span><div class="segmented">${button("format", "book", "Buch", form === "book")}${button("format", "audio", "Hörbuch", form === "audio")}</div></div>`
     + `<div class="bp-choice"><span>Sprache <small>${esc(langNote)}</small></span><div class="segmented">${Object.entries(LANGUAGES).map(([key, label]) => button("lang", key, label, lang.lang === key)).join("")}</div></div>`
-    + authorGenderChoice(book)
     + bookSpotifyChoice(book)
     + "</div>";
 }
 
-// Countries for the map (only for read books): found automatically or set yourself.
-// Choice "automatisch" = what the server found, "kein Land" = deliberately empty (does not count as missing).
-function placesHtml(book) {
-  if (!worldLoaded()) {   // country names come with the map; load once, then redraw
-    loadWorld().then(() => { if (openId === book.id) draw(book); }).catch(() => {});
-    return "";
-  }
+// All countries to choose from. The names come with the map: null = being loaded, then the page is drawn again
+function countriesFor(book) {
+  if (worldLoaded()) return allCountries();
+  loadWorld().then(() => { if (openId === book.id) draw(book); }).catch(() => {});
+  return null;
+}
+
+// Setting for the map (only for read books): found automatically or set yourself. The origin: author_facts.js
+// Choice "automatisch" = what the server found, "kein echter Ort" = deliberately empty (does not count as missing).
+function settingHtml(book, all) {
   const found = places.known()[book.id];
-  const place = placeOf(book.id, places.known(), settings.places) || { author: "", setting: [], authorOwn: false, settingOwn: false };
+  const place = placeOf(book.id, places.known(), settings.places) || { setting: [], settingOwn: false };
   const names = (codes) => codes.map(countryName).join(", ");
-  const autoAuthor = found ? (found.author ? countryName(found.author) : "nicht gefunden") : "noch nicht nachgeschlagen";
   const autoSetting = found ? (found.setting && found.setting.length ? names(found.setting) : "kein Land gefunden") : "noch nicht nachgeschlagen";
-  const countries = allCountries().map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("");
+  const countries = all.map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("");
   const select = (id, chosen, first, label) => `<select id="${id}" data-bp-place aria-label="${esc(label)}">${first}${countries}</select>`
     .replace(`value="${chosen}"`, `value="${chosen}" selected`);
-  const author = select("bp-place-author", place.authorOwn ? place.author || "none" : "auto",
-    `<option value="auto">automatisch: ${esc(autoAuthor)}</option><option value="none">kein Land</option>`, "Herkunft");
   const first = select("bp-place-setting", place.settingOwn ? place.setting[0] || "none" : "auto",
     `<option value="auto">automatisch: ${esc(autoSetting)}</option><option value="none">kein echter Ort</option>`, "Handlungsort");
   const second = place.settingOwn && place.setting.length
     ? select("bp-place-setting2", place.setting[1] || "", '<option value="">kein zweites Land</option>', "Zweites Land")
     : "";
-  const source = (own) => `<small>${own ? "von dir festgelegt" : "automatisch"}</small>`;
   return '<div class="bp-places">'
-    + `<label class="bp-place"><span>Herkunft ${source(place.authorOwn)}</span>${author}</label>`
-    + `<label class="bp-place"><span>Handlungsort ${source(place.settingOwn)}</span><span class="bp-place-selects">${first}${second}</span></label>`
+    + `<label class="bp-place"><span>Handlungsort <small>${place.settingOwn ? "von dir festgelegt" : "automatisch"}</small></span><span class="bp-place-selects">${first}${second}</span></label>`
     + "</div>";
 }
 
-// Take the choice into settings.places
-function savePlace() {
+function saveOrigin(value) {
   const own = { ...(settings.places[openId] || {}) };
-  const author = el("bp-place-author").value;
-  if (author === "auto") delete own.author;
-  else own.author = author === "none" ? "" : author;
+  if (value === "auto") delete own.author;
+  else own.author = value === "none" ? "" : value;
+  savePlaces(own);
+}
+
+function saveSetting() {
+  const own = { ...(settings.places[openId] || {}) };
   const first = el("bp-place-setting").value;
   const second = el("bp-place-setting2") ? el("bp-place-setting2").value : "";
   if (first === "auto") delete own.setting;
   else own.setting = first === "none" ? [] : [...new Set([first, second].filter(Boolean))];
+  savePlaces(own);
+}
+
+// Your choices for the open book into settings.places
+function savePlaces(own) {
   const next = { ...settings.places };
   if (Object.keys(own).length) next[openId] = own;
   else delete next[openId];
@@ -517,13 +532,11 @@ function savePlace() {
 
 // After a change: recompute the books, redraw page and book page (the details stay open)
 function changed() {
-  const wasOpen = Boolean(document.querySelector("#book-popup .bp-details[open]"));
   saveSettings();
   rebuild();
   renderCurrentPage();
   const book = openId ? find(openId) : null;
   if (book) draw(book);
-  if (wasOpen) document.querySelector("#book-popup .bp-details")?.setAttribute("open", "");
 }
 
 async function loadBlurb(book) {
@@ -561,8 +574,20 @@ export function setup() {
     closeBook();
     openProgress(button.dataset.bpProgress);
   });
-  on("change", "#book-popup [data-bp-place]", savePlace);
+  on("change", "#book-popup [data-bp-place]", saveSetting);
+  on("change", "#book-popup [data-bp-origin]", (event, select) => saveOrigin(select.value));
   on("change", "#book-popup [data-bp-gender]", (event, select) => { if (saveAuthorGender(find(openId), select.value)) changed(); });
+  on("click", "#book-popup [data-bp-author-reload]", async (event, button) => {
+    button.disabled = true;
+    button.textContent = "lädt …";
+    try {
+      await reloadAuthor(find(openId).author);
+      changed();
+    } catch {
+      button.disabled = false;
+      button.textContent = "nicht erreichbar, nochmal";
+    }
+  });
   on("click", "#book-popup [data-bp-more]", (event, button) => {
     button.previousElementSibling?.classList.remove("folded");
     button.remove();
@@ -581,10 +606,12 @@ export function setup() {
     settings.owned = withOwned(settings.owned, find(openId), button.dataset.bpOwned);
     changed();
   });
+  on("input", "#book-popup [data-bp-source]", (event, input) => tips.saveSource(find(openId), input.value));
   on("change", "#book-popup [data-bp-source]", (event, input) => {
-    tips.saveSource(find(openId), input.value);
-    input.value = tips.sourceOf(find(openId));   // the full name of a profile
+    if (!input.isConnected) return;   // thrown out by a redraw while you type
+    input.blur();
     renderCurrentPage();
+    draw(find(openId));   // the full name of a profile, the book below
   });
   on("click", "#book-popup [data-bp-recommend]", () => tips.openRecommend(find(openId)));
   on("click", "#book-popup [data-bp-undated]", () => saveAppEntry({ shelf: READ, undated: true, dateRead: null }));

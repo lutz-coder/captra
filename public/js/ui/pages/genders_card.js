@@ -5,7 +5,7 @@
 
 import { GENDERS, GENDER_KEYS, genderReport, openAuthors } from "../../stats/genders.js";
 import { esc, num, on, setHtml, show, stars } from "../dom.js";
-import { saveAuthorGender } from "../author_gender_choice.js";
+import { saveAuthorGender } from "../author_facts.js";
 import { renderCurrentPage } from "../router.js";
 import { saveSettings } from "../state.js";
 
@@ -22,7 +22,7 @@ export function renderGenderCard(books, own, known, { loading = false } = {}) {
   show("gs-empty", !report);
   show("gs-content", Boolean(report));
   const openNote = (count) => (loading ? "Die Autor:innen werden gerade bei Wikidata nachgeschlagen …"
-    : count ? `${num(count)} ${count === 1 ? "Buch ist" : "Bücher sind"} noch offen, Wikidata kennt die Person nicht. Was du wählst, gilt für alle ihre Bücher.` : "");
+    : count ? `${num(count)} ${count === 1 ? "Buch ist" : "Bücher sind"} noch offen, Wikidata kennt die Person nicht. Nur eintragen, was die Person selbst so sagt.` : "");
   renderOpen(loading ? [] : openAuthors(books, own, known));
   if (!report) {
     setHtml("gs-open", "");

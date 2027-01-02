@@ -39,6 +39,16 @@ export function overtaken(entry, book) {
   return Boolean(book && entry.shelf && entry.shelf !== READ && book.shelf === READ && book.dateRead && since && book.dateRead >= since);
 }
 
+// The entry that counts for a book as the app shows it: undefined if there is none or Goodreads is newer. Then the book
+// stands on another shelf than the entry: finished there since (overtaken()) or started there since (live_shelf.merge).
+// A reread is no such case, the entry with your read date still counts.
+export function entryOf(appBooks, book) {
+  const entry = (appBooks || {})[bookAppKey(book)];
+  if (!entry) return undefined;
+  const newer = [READ, READING].includes(book.shelf) && entry.shelf && entry.shelf !== READ && entry.shelf !== book.shelf;
+  return newer ? undefined : entry;
+}
+
 // Your own text, if you wrote one in the app
 const ownReview = (entry) => (entry.review === undefined ? {} : { review: entry.review, appReview: true });
 
@@ -89,14 +99,16 @@ export function setAppBook(appBooks, book, fields, day) {
     delete next[key];
     return next;
   }
-  const old = next[key] || {};
+  // of an overtaken entry only the review is left: the rest would put the book back on its old shelf
+  const entered = entryOf(appBooks, book);
+  const old = entered || (next[key] ? { dateAdded: next[key].dateAdded, review: next[key].review } : {});
   const entry = {
     title: book.title, author: book.sourceAuthor ?? (book.author || ""),
     pages: book.pages || old.pages || null, year: book.year || old.year || null, isbn: book.isbn || old.isbn || "",
     image: book.image || old.image || "", dateAdded: old.dateAdded || day,
     shelf: old.shelf || book.shelf || TO_READ, rating: old.rating ?? book.rating ?? null, dateRead: old.dateRead ?? book.dateRead ?? null,
     // a read book without a date stays without one when you change its stars (only "Gelesen" on another shelf is today)
-    undated: next[key] ? !!old.undated : book.shelf === READ && !book.dateRead,
+    undated: entered ? !!entered.undated : book.shelf === READ && !book.dateRead,
     shelfDay: fields.shelf || !old.shelf ? day : old.shelfDay || old.changed || day,
     ...(old.review === undefined ? {} : { review: old.review }),
     ...fields, changed: day,

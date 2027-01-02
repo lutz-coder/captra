@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, existsSync } from "node:fs";
 import { DNF, READ, READING, TO_READ, makeBook } from "../../public/js/data/books.js";
-import { appId, appKey, applyAppBooks, forGoodreads, goodreadsCsv, savedOnShelf, setAppBook } from "../../public/js/stats/app_books.js";
+import { appId, appKey, applyAppBooks, entryOf, forGoodreads, goodreadsCsv, savedOnShelf, setAppBook } from "../../public/js/stats/app_books.js";
+import { merge } from "../../public/js/stats/live_shelf.js";
 import { candidateKey } from "../../public/js/stats/recommend.js";
 import { readYears } from "../../public/js/stats/common.js";
 
@@ -157,6 +158,28 @@ test("a book marked read on Goodreads after the app entry counts as read (Goodre
   assert.equal(applyAppBooks([book], entry({ shelf: "did-not-finish", changed: "2026-12-16" }))[0].shelf, "did-not-finish");
   // your own read date or stars in the app always win
   assert.equal(applyAppBooks([book], entry({ shelf: "read", dateRead: "2026-12-14", rating: 4 }))[0].dateRead, "2026-12-14");
+});
+
+test("an entry Goodreads has overtaken: the window ignores it, new stars or a review leave the book read", () => {
+  const read = book({ shelf: READ, dateRead: "2026-12-28", rating: 4 });
+  const key = appKey(read.title, read.author);
+  const old = { [key]: { title: read.title, author: read.author, shelf: READING, rating: null, dateRead: null, dateAdded: "2026-12-01", changed: "2026-12-21", review: "Gut." } };
+  const shown = applyAppBooks([read], old)[0];
+  assert.equal(entryOf(old, shown), undefined);
+  const after = setAppBook(old, shown, { rating: 4.5 }, "2027-01-02");
+  const now = applyAppBooks([read], after)[0];
+  assert.deepEqual([now.shelf, now.dateRead, now.rating, now.review], [READ, "2026-12-28", 4.5, "Gut."]);
+  assert.ok(entryOf(after, now), "the new entry counts");
+  // started on Goodreads after "Will ich lesen" in the app: the live shelf shows it as being read
+  const wanted = { [key]: { ...old[key], shelf: TO_READ, shelfDay: "2026-12-21" } };
+  const waiting = applyAppBooks([book({ shelf: TO_READ })], wanted);
+  const live = [{ title: read.title, shortTitle: read.title, reviewId: "7" }];
+  const [started] = merge(waiting, live, { 7: "2026-12-25" }, "2027-01-02").reading;
+  assert.equal(entryOf(wanted, started), undefined);
+  assert.equal(setAppBook(wanted, started, { review: "Gut!" }, "2027-01-02")[key].shelf, READING);
+  // not overtaken: as before
+  const open = book({ shelf: READING });
+  assert.equal(entryOf(old, applyAppBooks([open], old)[0]).shelf, READING);
 });
 
 test("a book marked read in the app is not reread because Goodreads still has it on currently-reading", async () => {

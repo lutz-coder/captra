@@ -21,6 +21,16 @@ export function known() {
   return places;
 }
 
+function remember(found) {
+  Object.assign(known(), found);
+  saveLocal(CACHE_KEY, JSON.stringify(known()));
+}
+
+// A new origin for books already looked up (their author was corrected on Wikidata)
+export function rememberOrigin(ids, country) {
+  remember(Object.fromEntries(ids.filter((id) => known()[id]).map((id) => [id, { ...known()[id], author: country }])));
+}
+
 // Only books not known yet are asked about. Returns a promise that is done
 // when everything is looked up (or the server was not reachable).
 export function load(books, onUpdate) {
@@ -32,8 +42,7 @@ export function load(books, onUpdate) {
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
         const result = await request("POST", "api/places", { books: ask });
-        Object.assign(known(), result.places || {});
-        saveLocal(CACHE_KEY, JSON.stringify(known()));
+        remember(result.places || {});
         onUpdate();
         if (!result.pending) break;
       }

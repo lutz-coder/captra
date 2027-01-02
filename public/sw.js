@@ -9,7 +9,7 @@
 //     The app has a copy of the books on the device anyway (js/ui/book_data.js).
 //
 // New version of the app? `npm run bump X.Y.Z` raises VERSION, then the service worker clears the old cache.
-const VERSION = "4.34.0";
+const VERSION = "4.34.1";
 const APP_CACHE = `captra-app-${VERSION}`;
 const VENDOR_CACHE = `captra-vendor-${VERSION}`;
 const COVER_CACHE = "captra-covers-2";   // new name with ui/covers.js COVER_VERSION: the old covers are deleted
@@ -100,7 +100,7 @@ const APP_FILES = [
   "js/stats/tips.js",
   "js/ui/access.js",
   "js/ui/access_page.js",
-  "js/ui/author_gender_choice.js",
+  "js/ui/author_facts.js",
   "js/ui/background.js",
   "js/ui/book_data.js",
   "js/ui/book_popup.js",

@@ -7,7 +7,7 @@ import * as tipsApi from "../../functions/api/tips.js";
 import { TO_READ, makeBook } from "../../public/js/data/books.js";
 import { publicSettingsText } from "../../public/js/stats/public_settings.js";
 import { ownedOf, wantedBooks, withOwned } from "../../public/js/stats/owned.js";
-import { readSince, sourceFrom, sourceName, withSource } from "../../public/js/stats/tips.js";
+import { readSince, sourceBook, sourceFrom, sourceName, withSource } from "../../public/js/stats/tips.js";
 import { clear } from "../../server/books.js";
 import { writeEntries } from "../../server/store.js";
 import { MAX_PER_DAY, checkTip } from "../../server/tips.js";
@@ -90,6 +90,13 @@ test("who recommended a book: a profile or free text, only for yourself", () => 
   const noted = withSource({}, book, { id: "sophie-1", name: "Sophie Alt" });
   assert.equal(sourceName(noted, { ...book, id: "app:x", title: "Dune" }, profiles), "Sophie Muster");   // another id, today's name
   assert.deepEqual(withSource(noted, book, null), {});
+  // a book as the source: your copy of it, by its full title
+  const jar = makeBook({ id: "2", title: "The Bell Jar", author: "Sylvia Plath", shelf: "read" });
+  const from = (name) => sourceBook(withSource({}, book, sourceFrom(name, profiles)), book, [book, jar], () => "Die Glasglocke");
+  assert.equal(from("die glasglocke"), jar);
+  assert.equal(from("The Bell Jar"), jar);
+  assert.equal(from("Mama"), null);
+  assert.equal(sourceBook(noted, book, [book, jar]), null, "a profile");
   const text = publicSettingsText(JSON.stringify({ about: "x", recommended_by: noted, owned: { a: "yes" } }));
   assert.deepEqual(Object.keys(JSON.parse(text)), ["about"]);
 });

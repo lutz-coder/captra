@@ -2,13 +2,13 @@
 // data: settings.recommended_by, ui/tips.js, server/tips.js.
 //
 // settings.recommended_by = { book key (app_books.js bookAppKey): { id, name } }: id of the profile, "" for anyone
-// else ("Mama", "Podcast"). Private: not in stats/public_settings.js, so the server never sends it to others.
+// else ("Mama", "Podcast") or the title of a book that led you there. Private: not in stats/public_settings.js, so the server never sends it to others.
 
-import { isRead } from "../data/books.js";
+import { isRead, titleKey } from "../data/books.js";
 import { bookAppKey } from "./app_books.js";
 import { ownCopy } from "./friends.js";
 
-export const MAX_SOURCE = 60;
+export const MAX_SOURCE = 120;
 const plain = (text) => String(text || "").trim().toLowerCase();
 const firstName = (name) => String(name || "").trim().split(/\s+/)[0];
 
@@ -26,6 +26,16 @@ export function sourceName(recommendedBy, book, profiles) {
   const entry = (recommendedBy || {})[bookAppKey(book)];
   if (!entry) return "";
   return (profiles.find((p) => entry.id && p.id === entry.id) || entry).name || "";
+}
+
+// The book of yours you typed in as the source (its full title, a read one first), otherwise null.
+// shown: the title as the app shows it (German or English)
+export function sourceBook(recommendedBy, book, books, shown = (b) => b.title) {
+  const entry = (recommendedBy || {})[bookAppKey(book)];
+  const key = entry && !entry.id ? titleKey(entry.name) : "";
+  if (!key) return null;
+  const fits = books.filter((b) => b.id !== book.id && (titleKey(b.title) === key || titleKey(shown(b)) === key));
+  return fits.find(isRead) || fits[0] || null;
 }
 
 // → the new settings.recommended_by. source null: forget it

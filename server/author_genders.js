@@ -73,7 +73,7 @@ export function genderFromWikidata(data) {
   return classes.size === 1 ? [...classes][0] : "x";
 }
 
-async function wikidataGender(author, fetchFn) {
+export async function wikidataGender(author, fetchFn) {
   try {
     const response = await fetchFn(`${WIKIDATA}?format=json&query=${encodeURIComponent(genderQuery(author))}`, {
       headers: { Accept: "application/sparql-results+json", "User-Agent": "captra/4 (private reading statistics)" },
@@ -84,6 +84,9 @@ async function wikidataGender(author, fetchFn) {
     return { gender: "", ok: false };
   }
 }
+
+export const rememberGender = (db, key, gender, now) =>
+  db.prepare("INSERT OR REPLACE INTO author_genders (key, gender, checked) VALUES (?, ?, ?)").bind(key, gender, now).run();
 
 // authors: names as in the book list. Returns { genders: { name: "w" | "m" | "d" | "x" | "" }, pending }.
 // Names Wikidata could not be asked about (not reachable) are left out, the app asks again later.
@@ -118,7 +121,7 @@ export async function cachedGenders(env, authors, { now = Date.now(), fetchFn = 
     for (const [k, [key]] of part.entries()) {
       if (!answers[k].ok) continue;
       found.set(key, answers[k].gender);
-      await db.prepare("INSERT OR REPLACE INTO author_genders (key, gender, checked) VALUES (?, ?, ?)").bind(key, answers[k].gender, now).run();
+      await rememberGender(db, key, answers[k].gender, now);
     }
   }
   for (const [name, key] of keys) if (found.has(key)) genders[name] = found.get(key);

@@ -116,7 +116,7 @@
 /* Choices in the book window (book/audiobook, language) and entering the reading progress */
 .bp-choices { display: grid; gap: .6rem; margin: 1.25rem 0 0; }
 /* label left, control right: all controls equally wide, so their edges line up */
-.bp-choice, .bp-place { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem); align-items: center; gap: .75rem; font-size: .92rem; }
+.bp-choice, .bp-place { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(0, 15rem); align-items: center; gap: .75rem; font-size: .92rem; }
 .bp-choice > span, .bp-place > span:first-child { color: var(--muted); }
 .bp-choice small, .bp-place small { display: block; font-size: .78rem; }
 .bp-choice .segmented, .bp-choice select, .bp-place select { width: 100%; box-sizing: border-box; }
@@ -133,7 +133,12 @@
 }
 
 /* correct the countries for the world map */
-.bp-places { display: grid; gap: .6rem; font-size: .92rem; }
+/* facts about the author (ui/author_facts.js): looked up, so they look like text and not like a field */
+.bp-author-head { margin: .4rem 0 0; font-size: .92rem; }
+.bp-fact { text-align: right; }
+.bp-author-source { display: flex; gap: 1rem; }
+.bp-choices .note { margin: 0; }
+.bp-places { margin-top: .6rem; display: grid; gap: .6rem; font-size: .92rem; }
 .bp-place-selects { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
 .bp-place select, .bp-choice select { font: inherit; padding: .3rem .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 
@@ -160,19 +165,24 @@ li.current[data-progress] { cursor: pointer; }
 .bp-app input[type="date"] { font: inherit; padding: .3rem .5rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
 .bp-app .note { margin: 0; }
 
-/* "Schon früher" = read without a date */
-.bp-date-row { display: flex; gap: .4rem; align-items: center; }
+/* the date, below it the quiet link "Datum unbekannt" */
+.bp-date-row { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; }
+.bp-date-row .link-button { font-size: .8rem; }
 /* empty date: a word over the field instead of Safari's grey "today" (ui/book_popup.js dateField) */
 .bp-date-field { position: relative; display: inline-flex; }
 .bp-date-field.empty input, .bp-date-field.empty input::-webkit-datetime-edit { color: transparent; }
 .bp-date-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--muted); font-size: .92rem; }
-.bp-date-row button { font: inherit; font-size: .82rem; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); }
-.bp-date-row button.active { background: var(--orange); border-color: var(--orange); color: #fff; }
 .bp-rec-actions { margin: .6rem 0 0; }
 .bp-spotify select { max-width: 100%; }   /* Spotify playlist of the book (ui/spotify_page.js bookSpotifyChoice) */
 
 /* recommended by, at home, "Empfehlen" (ui/tips.js, stats/owned.js) */
-.bp-app .bp-text { font: inherit; font-size: 16px; flex: 0 1 9.5rem; min-width: 0; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); text-align: right; }
+.bp-app .bp-text { font: inherit; font-size: 16px; flex: 0 1 14rem; min-width: 0; padding: .3rem .6rem; border-radius: 8px; border: 1px solid var(--line, #8883); background: var(--surface-2); color: var(--text); text-align: right; }
+/* the book you typed in as the source, right below */
+.bp-source-book { display: flex; gap: .7rem; align-items: center; justify-content: flex-end; margin-top: .6rem; cursor: pointer; text-align: right; }
+.bp-source-book > span:last-child { display: flex; flex-direction: column; min-width: 0; font-size: .9rem; }
+.bp-source-book small { color: var(--muted); }
+.bp-source-book .cover { --w: 38px; flex: none; }
+.bp-your-tip { color: var(--accent); }
 .bp-app .bp-owned { width: auto; background: var(--surface-2); }
 .bp-app .bp-source { margin-top: .8rem; }
 .bp-app .bp-owned button { padding: .3rem .9rem; font-size: .85rem; }

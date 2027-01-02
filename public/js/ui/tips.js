@@ -2,15 +2,16 @@
 //   "Empfehlen" in the book window: choose one or several people who follow you, a sentence if you like
 //   card "Sophie empfiehlt dir" on the overview and the same in "Neuigkeiten": "Will ich lesen" or "Nein danke"
 //   "Dein Tipp ist gelesen" in "Neuigkeiten": someone has read what you recommended (only for books you can see)
-//   "Empfohlen von" in the book window: settings.recommended_by, only for yourself
+//   "Empfohlen von" in the book window: settings.recommended_by, only for yourself. A person or a book
+//   "dein Tipp" in the book window at the people who have the book from you
 // Calculations: stats/tips.js, server: server/tips.js (/api/tips).
 
-import { DNF, READ, READING, TO_READ } from "../data/books.js";
+import { DNF, READ, READING, TO_READ, isRead } from "../data/books.js";
 import { today } from "../data/dates.js";
-import { appId, setAppBook } from "../stats/app_books.js";
+import { appId, bookAppKey, setAppBook } from "../stats/app_books.js";
 import { byAuthorAll, ownCopy } from "../stats/friends.js";
 import { unhideByKey } from "../stats/own_books.js";
-import { readSince, sourceFrom, sourceName, withSource } from "../stats/tips.js";
+import { readSince, sourceBook, sourceFrom, sourceName, withSource } from "../stats/tips.js";
 import { whoAmI } from "./access.js";
 import { rebuild } from "./book_data.js";
 import { addOtherBooks } from "./book_popup.js";
@@ -63,8 +64,11 @@ export const sourceOf = (book) => sourceName(settings.recommended_by, book, allP
 // Small line under a cover in "Will ich lesen"
 export const sourceHtml = (book) => {
   const name = sourceOf(book);
-  return name ? `<small class="tip-from">Tipp von ${esc(name.split(/\s+/)[0])}</small>` : "";
+  if (!name) return "";
+  const person = (settings.recommended_by[bookAppKey(book)] || {}).id;
+  return `<small class="tip-from">${bookBehind(book) ? `aus „${esc(name)}“` : `Tipp von ${esc(person ? name.split(/\s+/)[0] : name)}`}</small>`;
 };
+const bookBehind = (book) => sourceBook(settings.recommended_by, book, state.books, shownTitle);
 
 const others = () => allProfiles().filter((p) => p.id !== currentProfile());
 
@@ -73,11 +77,15 @@ export function saveSource(book, text) {
   saveSettings();
 }
 
-// A row in "Bei dir": free text, the profiles are suggested while typing
+// A row in "Bei dir": free text, the profiles and your books are suggested while typing. One of your books appears below it
 export function sourceRow(book) {
-  const names = others().map((p) => `<option value="${esc(p.name)}"></option>`).join("");
-  return `<div class="bp-row"><span>Empfohlen von</span><input type="text" class="bp-text" list="bp-people" data-bp-source maxlength="60" autocomplete="off" `
-    + `enterkeyhint="done" value="${esc(sourceOf(book))}" placeholder="niemand" aria-label="Empfohlen von"><datalist id="bp-people" translate="no">${names}</datalist></div>`;
+  const titles = state.books.filter((b) => b.id !== book.id && (isRead(b) || b.shelf === READING)).map((b) => shownTitle(b));
+  const names = [...new Set([...others().map((p) => p.name), ...titles])].map((name) => `<option value="${esc(name)}"></option>`).join("");
+  const behind = bookBehind(book);
+  return `<div class="bp-row"><span>Empfohlen von</span><input type="text" class="bp-text" list="bp-people" data-bp-source maxlength="120" autocomplete="off" `
+    + `enterkeyhint="done" value="${esc(sourceOf(book))}" placeholder="Person oder Buch" aria-label="Empfohlen von"><datalist id="bp-people" translate="no">${names}</datalist></div>`
+    + (behind ? `<div class="bp-source-book" data-book-info="${esc(behind.id)}">${cover(behind)}<span><strong translate="no">${esc(shownTitle(behind))}</strong>`
+      + `<small translate="no">${esc(behind.author)}</small></span></div>` : "");
 }
 
 // "Will ich lesen" at what somebody recommends (profile page, card, "Neuigkeiten"): onto your list with their name
@@ -172,6 +180,9 @@ const followers = () => everyFollower(currentProfile()).map(profileOf).sort((a, 
 export const buttonHtml = () => (!isDemo() && mine() && followers().length
   ? '<button type="button" class="pill bp-recommend" data-bp-recommend>Empfehlen</button>' : "");
 
+// Did you recommend this book to them?
+export const recommendedTo = (id, book) => mine() && sent.some((t) => t.receiver === id && ownCopy(t, [book]));
+
 const KNOWN = { [READ]: "hat es gelesen", [READING]: "liest es gerade", [TO_READ]: "will es schon lesen", [DNF]: "hat es abgebrochen" };
 let sheet = null;   // { book, list, chosen, note } of the open window
 
@@ -192,7 +203,7 @@ function drawRecommend(error = "") {
   const rows = followers().map((p) => {
     const person = friendData.person(p.id);
     const theirs = person && ownCopy(book, person.books, person.index || byAuthorAll(person.books));
-    const already = sent.some((t) => t.receiver === p.id && ownCopy(t, [book]));
+    const already = recommendedTo(p.id, book);
     const text = theirs ? KNOWN[theirs.shelf] || "" : already ? "hast du schon empfohlen" : "";
     const off = already || Boolean(theirs && theirs.shelf !== TO_READ);
     if (off) chosen.delete(p.id);

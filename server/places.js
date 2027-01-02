@@ -51,7 +51,7 @@ export function countryFromWikidata(data) {
   return pick("birth") || pick("citizen") || "";
 }
 
-async function wikidataCountry(author, fetchFn) {
+export async function wikidataCountry(author, fetchFn) {
   try {
     const response = await fetchFn(`${WIKIDATA}?format=json&query=${encodeURIComponent(wikidataQuery(author))}`, {
       headers: { Accept: "application/sparql-results+json", "User-Agent": "Lesestatistik/3.2 (privat)" },
@@ -63,6 +63,9 @@ async function wikidataCountry(author, fetchFn) {
   }
 }
 
+export const rememberCountry = (db, key, country, now) =>
+  db.prepare("INSERT OR REPLACE INTO author_countries (key, country, checked) VALUES (?, ?, ?)").bind(key, country, now).run();
+
 // With memory (table author_countries). Returns the code or "".
 export async function authorCountry(db, author, now = Date.now(), fetchFn = fetch) {
   const key = authorKey(author);
@@ -70,9 +73,7 @@ export async function authorCountry(db, author, now = Date.now(), fetchFn = fetc
   const row = await db.prepare("SELECT country, checked FROM author_countries WHERE key = ?").bind(key).first();
   if (row && now - row.checked < (row.country ? KEEP_MS : RETRY_MS)) return row.country;
   const { country, ok } = await wikidataCountry(author, fetchFn);
-  if (ok) {
-    await db.prepare("INSERT OR REPLACE INTO author_countries (key, country, checked) VALUES (?, ?, ?)").bind(key, country, now).run();
-  }
+  if (ok) await rememberCountry(db, key, country, now);
   return country;
 }
 

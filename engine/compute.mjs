@@ -401,11 +401,13 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
 
   // 1d. Hardcover, with the original title (read books first, then the wish list, then the pool)
   const hcList = [];
+  const editions = [];   // the same books by their ISBN, with the year Goodreads names
   const seenHc = new Set();
   for (const shelf of [READ, DNF, TO_READ]) {
     for (const p of prepared) for (const b of p.books.filter((x) => x.shelf === shelf)) {
       const key = candidateKey(b.title, b.author);
       if (!seenHc.has(key)) { seenHc.add(key); hcList.push({ key, title: shortTitle(b), author: b.author, original: originalOf(b) }); }
+      if (b.isbn && !editions.some((e) => e.key === key)) editions.push({ key, title: shortTitle(b), author: b.author, year: b.year, isbn: b.isbn });
     }
   }
   for (const p of prepared) for (const b of p.nextVolumes) if (!seenHc.has(b.key)) { seenHc.add(b.key); hcList.push({ key: b.key, title: b.title, author: b.author, original: b.title }); }
@@ -415,7 +417,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   if (items) {
     const { mkdir, writeFile } = await import("node:fs/promises");
     await mkdir(items.replace(/\/[^/]*$/, ""), { recursive: true });
-    await writeFile(items, JSON.stringify({ ...lookupList({ now, briefTodo, hcList, noAuthor }), catalog: report.catalog || null, catalogTotal: catalog.length }));
+    await writeFile(items, JSON.stringify({ ...lookupList({ now, briefTodo, hcList, noAuthor, editions }), catalog: report.catalog || null, catalogTotal: catalog.length }));
     log(`List for Python: ${briefTodo.length} briefs, ${hcList.length} books for Hardcover`);
     return { ...report, items: true, briefTodo: briefTodo.length, hcList: hcList.length };
   }

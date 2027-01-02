@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
-import { chooseMethod, forecast, monthForecast, perComingMonth, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
+import { chooseMethod, forecast, finishesPerMonth, monthForecast, monthsAhead, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
 import { conditionalRange, entryRange, openBooks, progressCheckpoints, readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
 import { readPeriods, readingSamples } from "../../engine/python_input.mjs";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
@@ -340,8 +340,20 @@ test("reading now: the engine's factor for the pace after your entry", () => {
 
 test("coming months: all bars of the year add up to the year forecast", () => {
   const counts = [5, 7, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const each = perComingMonth(100, counts, 3, 6);   // March: 2 read so far, about 6 at the end
-  assert.equal(5 + 7 + 6 + 9 * each, 100);
-  assert.equal(perComingMonth(10, counts, 3, 6), 0);   // never below zero
-  assert.equal(perComingMonth(100, counts, 12, 6), 0);
+  const month = { done: 2, forecast: 6 };   // March: 2 read so far, about 6 at the end
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const none = new Array(12).fill(0);
+  const even = monthsAhead(100, 2027, counts, 3, month, none);
+  assert.equal(Math.round(12 + sum(even)), 100);
+  assert.deepEqual(even.slice(0, 3), [0, 0, 6]);
+  // three open books end in April: they raise April, the rest of the year gets less, the sum stays
+  const open = finishesPerMonth(["2027-04-02", "2027-04-11", "2027-04-30", "2028-01-03", null], 2027);
+  assert.equal(open[3], 3);
+  const withOpen = monthsAhead(100, 2027, counts, 3, month, open);
+  assert.equal(Math.round(12 + sum(withOpen)), 100);
+  assert.ok(withOpen[3] > even[3] && withOpen[4] < even[4]);
+  // never fewer this month than are read and nearly finished, never below zero, December has no months ahead
+  assert.equal(monthsAhead(100, 2027, counts, 3, month, finishesPerMonth(new Array(7).fill("2027-03-20"), 2027))[2], 9);
+  assert.equal(monthsAhead(10, 2027, counts, 3, month, none)[5], 0);
+  assert.equal(monthsAhead(100, 2027, counts, 12, month, none)[11], 6);
 });

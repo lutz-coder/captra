@@ -194,13 +194,27 @@ export function monthForecast(books, today, rate) {
   return { done, forecast: Math.round(done + rate * daysLeft), daysLeft };
 }
 
-// Books per coming month, so that all bars of the year add up to the year forecast: what is left of it after the
-// past months and the forecast of the current one, spread evenly. counts: books per month (twelve numbers).
-export function perComingMonth(total, counts, currentMonth, monthTotal) {
-  const left = 12 - currentMonth;
-  if (!left) return 0;
-  const before = counts.slice(0, currentMonth - 1).reduce((a, b) => a + b, 0);
-  return Math.max(0, (total - before - monthTotal) / left);
+// How many of the open books will be finished in each month of the year (twelve numbers). finishes: forecast days
+// (stats/reading_forecast.js, null = unknown)
+export function finishesPerMonth(finishes, year) {
+  const counts = new Array(12).fill(0);
+  for (const day of finishes) if (day && yearOf(day) === year) counts[monthOf(day) - 1] += 1;
+  return counts;
+}
+
+// Books per month, as the bars show it (twelve numbers, 0 for past months): all bars of the year add up to the year
+// forecast. Open books count in the month in which they will probably be finished (open: finishesPerMonth), what is left
+// of the year forecast is spread evenly over the days. counts: books per month, month: monthForecast.
+// The current month keeps your pace: on past months that was closer than an even share of the year forecast.
+export function monthsAhead(total, year, counts, currentMonth, month, open) {
+  const ahead = new Array(12).fill(0);
+  ahead[currentMonth - 1] = Math.max(month.forecast, month.done + open[currentMonth - 1]);
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const opened = open.slice(currentMonth);
+  const days = opened.map((_, i) => daysInMonth(year, currentMonth + 1 + i));
+  const rest = Math.max(0, total - sum(counts.slice(0, currentMonth - 1)) - ahead[currentMonth - 1] - sum(opened));
+  opened.forEach((n, i) => { ahead[currentMonth + i] = n + rest * days[i] / sum(days); });
+  return ahead;
 }
 
 // ── Monte Carlo from the engine (engine/python/forecast.py) ─────────────────────────────────

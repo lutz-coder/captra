@@ -348,6 +348,24 @@ CREATE TABLE IF NOT EXISTS dnb_titles (
 );
 CREATE INDEX IF NOT EXISTS dnb_titles_found ON dnb_titles (found);
 
+-- Your editions, looked up by ISBN (engine/python/editions.py): German National Library first, then Hardcover.
+-- Shows whether the AI took a book for another one.
+CREATE TABLE IF NOT EXISTS book_editions (
+  key      TEXT    PRIMARY KEY,   -- as book_briefs.key
+  isbn     TEXT    NOT NULL,
+  dnb      INTEGER NOT NULL,      -- 1 = the National Library knows the edition
+  original TEXT    NOT NULL,      -- original title there ('' = not named)
+  language TEXT    NOT NULL,      -- of the original, "en"
+  title_de TEXT    NOT NULL,
+  author   TEXT    NOT NULL,
+  hc       INTEGER NOT NULL,      -- Hardcover book id, 0 = not found, -1 = not asked yet
+  hc_title TEXT    NOT NULL,
+  hc_year  INTEGER NOT NULL,
+  truth    TEXT    NOT NULL,      -- the original title that replaced a wrong one
+  judged   INTEGER NOT NULL,
+  checked  INTEGER NOT NULL
+);
+
 -- Where you opened the app, per day (server/day_places.js): the city from Cloudflare, never the IP address.
 -- Coordinates rounded to 0.1°, asn = the network's number (home Wi-Fi vs. mobile data). For engine/python/weather.py.
 CREATE TABLE IF NOT EXISTS day_places (

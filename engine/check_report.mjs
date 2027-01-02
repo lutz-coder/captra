@@ -89,7 +89,7 @@ export function checkReport(input, { briefOf = null, listed = null } = {}) {
 
 // Check report as text (Markdown), sent to Discord.
 // What the Python lookup needs. Book DNA axes and tags come from here, so they are defined in one place (server/dna.js).
-export function lookupList({ now, briefTodo, hcList, noAuthor = [] }) {
+export function lookupList({ now, briefTodo, hcList, noAuthor = [], editions = [] }) {
   return {
     now, axes: AXES.map(([id, left, right]) => ({ id, left, right })), tags: TAGS, maxTags: MAX_TAGS,
     book_brief: briefTodo.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, dnaKey: b.dnaKey || bookKey(b.title, b.author), tries: b.tries || 0, ...(b.blurb ? { blurb: b.blurb } : {}) })),
@@ -98,6 +98,8 @@ export function lookupList({ now, briefTodo, hcList, noAuthor = [] }) {
     dna_more: hcList.map((b) => ({ key: b.key, dnaKey: bookKey(b.title, b.author), title: b.title, author: b.author })),
     // titles without an author: Hardcover by title alone (engine/python/lookup.py authors_by_title)
     no_author: noAuthor.map((b) => ({ title: b.title })),
+    // your own editions: looked up by ISBN first (engine/python/editions.py)
+    editions: editions.map((b) => ({ key: b.key, title: b.title, author: b.author, year: b.year || 0, isbn: b.isbn, dnaKey: bookKey(b.title, b.author) })),
   };
 }
 

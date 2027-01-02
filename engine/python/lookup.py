@@ -4,6 +4,8 @@ At night (.github/workflows/engine.yml):
   1. JavaScript writes the list of books (node engine/compute.mjs --list engine/list.json):
      which need a brief and which books Hardcover should know.
   2. This program:
+     0. Your own editions by ISBN (editions.py): German National Library, then Hardcover. Books the AI mixed up with
+        another one are forgotten and looked up again below with the right original title.
      a. Hardcover search for all books without (fresh) Hardcover data → table hardcover_books
      b. Hardcover details for the books without a brief → description, series, year, author's birth year
      c. AI (ai.py) only for book DNA, original title, titles in other languages, whether a series builds on
@@ -30,6 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ai  # noqa: E402
 import dnb  # noqa: E402
+import editions  # noqa: E402
 import themes  # noqa: E402
 from sources import DETAILS_PER_REQUEST, SEARCH, SERIES_SEARCH, Hardcover, author_by_title, author_of_series, goodreads_series, normal_title, pending as hardcover_pending, work_key  # noqa: E402
 from connection import ReadLimitReached, d1 as d1_real  # noqa: E402
@@ -39,11 +42,13 @@ MINUTES = 25
 MIN_WORDS = 25         # shorter descriptions are no good for the content embedding
 THEMES_SHARE = 0.25    # this share of the time stays for the second DNA round (themes.py)
 
+HC_SERIES = "CREATE TABLE IF NOT EXISTS hc_series (key TEXT PRIMARY KEY, name TEXT NOT NULL, n REAL NOT NULL, checked INTEGER NOT NULL)"
 TABLES = [
     "CREATE TABLE IF NOT EXISTS book_briefs (key TEXT PRIMARY KEY, work TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL, checked INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS works (work TEXT PRIMARY KEY, original TEXT NOT NULL, title_en TEXT NOT NULL, title_de TEXT NOT NULL, "
     "author TEXT NOT NULL, year INTEGER NOT NULL, created INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS title_authors (title TEXT PRIMARY KEY, author TEXT NOT NULL, checked INTEGER NOT NULL)",
+    HC_SERIES,
 ]
 AUTHOR_RETRY_DAYS = 14   # a title Hardcover did not know: ask again after this many days
 # Before 4.24 the title alone gave the author, also for a Goodreads title naming its series ("Himmel und Hölle
@@ -74,8 +79,9 @@ def write(d1, command, columns, rows):
 
 # ------------------------------------------------------------ Merge
 
-def book_brief(answer, hc, details):
-    """AI answer + Hardcover → brief in the format of server/briefs.js (the app and compute.mjs read it like that)."""
+def book_brief(answer, hc, details, original=""):
+    """AI answer + Hardcover → brief in the format of server/briefs.js (the app and compute.mjs read it like that).
+    original: original title known from the edition (editions.py), it wins over the AI's."""
     if not answer.get("known"):
         # asked with a description and still unknown: not asked again because of it (server/briefs.js unknownWithBlurb)
         return {"known": False, **({"sources": {"description": True}} if (details or {}).get("description") else {})}
@@ -88,8 +94,9 @@ def book_brief(answer, hc, details):
     if series and details.get("series") and details.get("volume", 0) > 0 and _similar(series["name"], details["series"]):
         series = {"name": series["name"], "n": details["volume"]}
     text = details.get("description") or ""
+    named = answer.get("original", "")
     return {
-        "known": True, "original": answer.get("original", ""), "en": answer.get("en", ""), "de": answer.get("de", ""),
+        "known": True, "original": original if original and not editions.alike(original, named) else named, "en": answer.get("en", ""), "de": answer.get("de", ""),
         "year": year, "born": born, "series": series, "dna": answer["dna"],
         "authorCountry": answer.get("authorCountry", ""), "setting": answer.get("setting", []),
         "summary": text if len(text.split()) >= MIN_WORDS else "",
@@ -229,7 +236,7 @@ def fetch_series(d1, hc, now, clock, end, at_most=SERIES_PER_RUN):
     → {"gefragt", "neu", "offen", "zugeordnet", "einzeln"}
     """
     result = {"asked": 0, "new": 0}
-    d1("CREATE TABLE IF NOT EXISTS hc_series (key TEXT PRIMARY KEY, name TEXT NOT NULL, n REAL NOT NULL, checked INTEGER NOT NULL)")
+    d1(HC_SERIES)
     saved = {z["key"]: z for z in d1("SELECT key, name, n FROM hc_series") or []}
     # how many main volumes Hardcover counts for a series (primary_books_count): 2 or more = a real series
     d1("CREATE TABLE IF NOT EXISTS hc_series_size (name TEXT PRIMARY KEY, volumes INTEGER NOT NULL, checked INTEGER NOT NULL)")
@@ -487,6 +494,14 @@ never ask it)"""
     hc = hc or Hardcover(sleep=sleep, log=log)
     has_hc = bool(os.environ.get("HARDCOVER_TOKEN")) if hardcover_an is None else hardcover_an
 
+    ki_an = ai.ready() if ask_ai is ai.ask_all else True   # in tests the AI is a stand-in
+    dnb_get = dnb_get or (dnb.fetch if d1 is d1_real else None)
+
+    # 0. your own editions by ISBN, before everything that searches by title
+    if items.get("editions"):
+        report["editions"] = editions.run(d1, read, write, hc if has_hc else None, items, now, clock, end, sleep, dnb_get, can_ask=ki_an)
+        report["book_brief"]["pending"] = len(items["book_brief"])
+
     # a. Hardcover search (your books first, as the list is sorted); at most half the time
     saved = read(d1, "hardcover_books", "key", [b["key"] for b in items["hardcover"]], "key, data, checked")
     todo = hardcover_pending(items["hardcover"], saved, now) if has_hc else []
@@ -557,7 +572,6 @@ never ask it)"""
 
     # c. + d. AI in batches, each batch saved right away
     s = report["book_brief"]
-    ki_an = ai.ready() if ask_ai is ai.ask_all else True   # in tests the AI is a stand-in
     if not ki_an:
         s["probleme"].append("kein KI-Schlüssel")
     provider = "gemini"
@@ -606,7 +620,7 @@ never ask it)"""
             ai.wait(provider, sleep)
             continue
         failures = 0
-        done = [(b, book_brief(answers[i + 1], hc_of.get(b["key"]), details_of[b["key"]]))
+        done = [(b, book_brief(answers[i + 1], hc_of.get(b["key"]), details_of[b["key"]], b.get("original") or ""))
                   for i, b in enumerate(batch) if (i + 1) in answers]
         # books without a matching answer are asked once more one by one at the end of the run, then named in the report
         for i, b in enumerate(batch):
@@ -633,7 +647,6 @@ never ask it)"""
     s["probleme"] = s["probleme"][:5]
 
     # f2. German titles only if the German National Library knows them (dnb.py), a few minutes
-    dnb_get = dnb_get or (dnb.fetch if d1 is d1_real else None)
     if dnb_get and clock() < end:
         report["dnb"] = dnb.run(d1, now, clock=clock, end=end, sleep=sleep, get=dnb_get)
 
@@ -693,9 +706,11 @@ def report_text(b):
     if b.get("error"):
         return "\n".join(z + [f"Abgebrochen: {b['error']}", ""]) + "\n"
     h, s = b["hardcover"], b["book_brief"]
-    a, be, re_, n, t = (b.get(k) or {} for k in ("authors", "beschreibungen", "series_list", "dnb", "themes"))
+    a, be, re_, n, t, e = (b.get(k) or {} for k in ("authors", "beschreibungen", "series_list", "dnb", "themes", "editions"))
     who = ", ".join(f"{PROVIDERS.get(k, k)} {n_}" for k, n_ in s["provider"].items())
-    rows = [("Hardcover", h["asked"], h["found"], max(0, h["pending"]), f"Details für {b['details']}"),
+    rows = [("Deine Ausgaben (ISBN)", e.get("asked", 0), e.get("dnb", 0) + e.get("hardcover", 0), e.get("pending", 0),
+             f"DNB {e.get('dnb', 0)}, davon mit Originaltitel {e.get('originals', 0)}, Hardcover {e.get('hardcover', 0)}"),
+            ("Hardcover", h["asked"], h["found"], max(0, h["pending"]), f"Details für {b['details']}"),
             ("Autor:in nur über den Titel", a.get("asked", 0), a.get("found", 0), 0, _some(a.get("names") or [], 5)),
             ("Steckbriefe", s["asked"], s["stored"], max(0, s["pending"]),
              f"unbekannt {s['unbekannt']}" + (f", {who}" if who else "") + (f", {s['halbiert']}× Paket halbiert" if s.get("halbiert") else "")),
@@ -706,7 +721,7 @@ def report_text(b):
             ("Buch-DNA, zweite Runde", t.get("done", 0) + t.get("unknown", 0), t.get("done", 0),
              max(0, t.get("pending", 0) - t.get("done", 0) - t.get("unknown", 0)), f"aus der Inhaltsangabe {t.get('from_description', 0)}, Google {t.get('searched', 0)}")]
     z += ["| Was | gefragt | neu | offen | |", "|---|---|---|---|---|", *(f"| {' | '.join(str(c) for c in r)} |" for r in rows), ""]
-    lists = [("Ohne passende Antwort", s.get("verworfen")), ("Bandnummer von Hardcover statt KI", re_.get("korrigiert")),
+    lists = [("Mit einem anderen Buch verwechselt, neu nachgeschlagen", e.get("corrected")), ("Ohne passende Antwort", s.get("verworfen")), ("Bandnummer von Hardcover statt KI", re_.get("korrigiert")),
              ("Reihe der KI verworfen", re_.get("verworfen")), ("Reihe zugeordnet", re_.get("zugeordnet")), ("DNB kennt den Titel nicht", n.get("missing_titles"))]
     z += [f"- {name}: {_some(items)}" for name, items in lists if items]
     if s.get("ohne_dna"):
@@ -723,7 +738,7 @@ def facts(b):
     if b.get("error"):
         return {"errors": [f"Nachschlagen: {b['error']}"]}
     s, stock = b["book_brief"], _stock(b.get("catalog") or {})
-    parts = [("Hardcover", b["hardcover"]), ("Autor:in über den Titel", b.get("authors")), ("Beschreibungen", b.get("beschreibungen")), ("Reihen", b.get("series_list")),
+    parts = [("Ausgaben per ISBN", b.get("editions")), ("Hardcover", b["hardcover"]), ("Autor:in über den Titel", b.get("authors")), ("Beschreibungen", b.get("beschreibungen")), ("Reihen", b.get("series_list")),
              ("DNB", b.get("dnb")), ("Buch-DNA, zweite Runde", b.get("themes")), *((f"Vorrat, {name}", r) for name, _, r in stock), ("Vorrat", b.get("catalog"))]
     errors = [f"{name}: {part['error']}" for name, part in parts if part and part.get("error")]
     errors += [f"Hardcover-Details: {b['detailfehler']}"] if b.get("detailfehler") else []

@@ -21,6 +21,8 @@ Actions are free (2,000 minutes a month for private repositories).
      title, titles in other languages, whether a series builds on itself, countries. Gemini with a fixed JSON
      schema, then Groq; answers that do not echo the asked title are dropped and asked again
    - saved in `book_briefs`, `works`, `book_dna`, `book_facts`, `book_places`, `hardcover_books`
+   - `editions.py`: your editions by ISBN, before everything else: DNB (original title, language), then Hardcover;
+     table `book_editions`. A book the AI took for another one is forgotten and looked up again in the same run
    - `dnb.py`: the AI's German titles checked at the German National Library (SRU, ~120 works per night, at most 4
      minutes); table `dnb_titles`. A title the DNB does not know is not shown (`server/work_groups.js workTitles`)
    - time budget `ENGINE_LOOKUP_MINUTES` (default 25); what is left comes the next night

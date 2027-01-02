@@ -119,6 +119,15 @@ export function seriesOf(book, dna = null) {
   return null;
 }
 
+// The AI sometimes takes a book for another one by the same author ("Lieben lernen" for "All About Love"). Its year is
+// then far from the one Goodreads names, and its volume number belongs to the other book.
+const YEARS_APART = 2;
+export function mixedUpByAi(book) {
+  const asked = book && book.author ? seriesLookup(book) : null;
+  const own = Number(book && (book.editionYear || book.year));
+  return Boolean(asked && Number(asked.year) && own && fromGoodreads(book)) && Math.abs(asked.year - own) >= YEARS_APART;
+}
+
 // The volume number from every source: Goodreads title, targeted lookup, book DNA, "Band 3" in the title
 function volumeSources(book, dna = null) {
   const title = String((book && book.title) || "");

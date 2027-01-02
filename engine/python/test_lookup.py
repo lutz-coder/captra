@@ -439,7 +439,7 @@ class Run(unittest.TestCase):
                               {"id": 1, "release_year": 1973, "description": "kurz", "book_series": [], "contributions": []}]}
 
         def ask_ai(prompt, schema):
-            self.assertIn("[Hardcover: Reihe „Harry Potter“ Band 1, erschienen 1997, Inhalt: A boy discovers he is a wizard", prompt)
+            self.assertIn("[Bekannt: Reihe „Harry Potter“ Band 1, erschienen 1997, Inhalt: A boy discovers he is a wizard", prompt)
             self.assertNotIn("50 bis 80 Wörter", prompt)
             axis_list = [2, 3, 4, 2, 3, 2, 5, 3]
             return json.dumps([

@@ -9,8 +9,11 @@ const table = (rows, head = "") => `<div class="table-wrap"><table class="explai
 const formula = ([name, text]) => `<tr><th>${name}</th><td>${text}</td></tr>`;
 const range = (low, high, unit, share) => `<span>${low}–${high}${unit}</span>${share ? ` <span>(trifft in ${percent(share)} der Tests)</span>` : ""}`;
 
-// fc: stats/forecast.js yearForecast, with the engine's simulated year ends in fc.mc
-export function explainYear(fc) {
+// chance as a percent, never "0 %" or "100 %" when it is only very unlikely or very likely
+const chanceText = (p) => (p < 0.01 ? "unter 1 %" : p > 0.99 ? "über 99 %" : `etwa ${Math.round(p * 100)} %`);
+
+// fc: stats/forecast.js yearForecast, with the engine's simulated year ends in fc.mc; goal: year goal (0 = none)
+export function explainYear(fc, goal = 0) {
   const simulated = fc.mc && !fc.mc.keepApp;
   const byPace = simulated ? fc.mc.paceTotal : fc.total;
   const rows = [
@@ -20,6 +23,7 @@ export function explainYear(fc) {
   ];
   if (byPace !== fc.total) rows.push(["Prognose", `<strong>${num(fc.total)}</strong> <span>= Mitte aus 4000 durchgespielten Jahresenden</span>`]);
   if (fc.low !== null) rows.push(["Spanne", range(fc.low, fc.high, "", simulated ? fc.mc.coverage : 0.8)]);
+  if (fc.mc && fc.mc.chance !== null && fc.done < goal) rows.push(["Ziel erreicht", `in <strong>${chanceText(fc.mc.chance)}</strong> der Jahresenden`]);
   return table(rows.map(formula));
 }
 

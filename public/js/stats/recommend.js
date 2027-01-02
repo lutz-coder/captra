@@ -8,7 +8,7 @@
 
 import { DNF, READ, READING, shortTitle, titleKey } from "../data/books.js";
 import { hasTag } from "./dna.js";
-import { originalOf, seriesOf } from "./series.js";
+import { mixedUpByAi, originalOf, seriesOf } from "./series.js";
 
 // Key of a suggestion (the same for wish list and pool): simplified title | last name
 export const candidateKey = (title, author) => `${titleKey(title)}|${lastNameKey(author)}`;
@@ -163,7 +163,8 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
   // the next volume of your series brings its number (engine/next_volumes.mjs): the AI often gives every volume of a
   // series the same book DNA, so without the number volume 3 looked like the volume 2 you read. Your own book often has
   // no number (volume 1 mostly names no series): then the same DNA counts only together with the same year of first
-  // publication ("Communion" = "Lieben lernen", both 2002); titles are compared by findWork
+  // publication ("Communion" = "Lieben lernen", both 2002); titles are compared by findWork. The number also does not
+  // count when the AI took your book for another one (mixedUpByAi: "Lieben lernen" as "All About Love", volume 1)
   const next = candidate.source === "series" && candidate.series_number;
   const sa = next ? { name: candidate.series_name || "", n: candidate.series_number } : seriesOf(candidate, a);
   return mine.find((book) => {
@@ -172,7 +173,7 @@ export function sameWorkByDna(candidate, candidateDna, byAuthor, dnaById) {
     if (candidate.pages && book.pages && (candidate.pages / book.pages < 0.6 || candidate.pages / book.pages > 1.7)) return false;
     const b = dnaById[book.id];
     if (!b || !b.known || !b.axes) return false;
-    const sb = seriesOf(book, b);
+    const sb = next && mixedUpByAi(book) ? null : seriesOf(book, b);
     const sameYear = Boolean(candidate.first_year) && candidate.first_year === book.year;
     if (sa && sb ? sa.n !== sb.n : next && !sameYear) return false;
     const n = Math.min(a.axes.length, b.axes.length);

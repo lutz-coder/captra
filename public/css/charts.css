@@ -6,10 +6,12 @@
 
 .chart-box { position: relative; height: 300px; }
 .chart-box.small { height: 220px; }
+.chart-box.goal-chart { height: 380px; }
 
 
 @media (max-width: 760px) {
   .chart-box { height: 240px; }
+  .chart-box.goal-chart { height: 220px; }
 }
 
 /* books per month (overview): bars in the books colour, the current month stronger */
@@ -19,9 +21,7 @@
 .month-bars .m-now { fill: var(--c-books); }
 .month-bars .m-future { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; opacity: .6; }
 .month-bars .m-forecast { fill: none; stroke: var(--muted); stroke-dasharray: 4 3; opacity: .6; }   /* like the future: everything estimated looks the same */
-.month-bars .m-goal { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 1 5; stroke-linecap: round; }
 .month-bars text { font-size: 11px; text-anchor: middle; fill: var(--muted); font-family: var(--font-body); }
-.month-bars .m-goal-label { text-anchor: end; paint-order: stroke; stroke: var(--surface); stroke-width: 4; }
 .month-bars .m-value { fill: var(--c-books); font-weight: 700; font-size: 12px; }
 
 /* books of a bar: below the chart instead of in the tooltip */

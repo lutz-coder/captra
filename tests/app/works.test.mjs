@@ -222,3 +222,19 @@ test("the next volume with the same DNA and the same first year is the translati
   assert.equal(sameWorkByDna({ ...next, first_year: 2004 }, pool, byAuthor, { ll: mine }), null);
   assert.equal(sameWorkByDna({ ...next, first_year: null }, pool, byAuthor, { ll: mine }), null);
 });
+
+test("a volume number of the AI does not count when its year contradicts Goodreads", () => {
+  // the facts as they were: the AI took "Lieben lernen" (Communion) for "All About Love", volume 1 from 2000
+  const own = makeBook({ id: "101", title: "Lieben lernen - Alles über Verbundenheit", author: "bell hooks", year: 2002, shelf: "read", dateRead: "2026-08-25" });
+  const dna = { known: true, axes: [2, 1, 3, 4, 3, 1, 1, 4], tags: ["sachbuch", "liebe", "nachdenklich", "inspirierend"] };
+  const pool = { known: true, axes: [3, 1, 4, 3, 4, 1, 1, 4], tags: ["feministisch", "sachbuch", "gesellschaft", "liebe", "psychologie", "inspirierend"] };
+  const next = { title: "Communion", author: "bell hooks", source: "series", series_name: "Love Song to the Nation", series_number: 2, first_year: 2002 };
+  const check = (year) => {
+    setSeriesLookup((b) => (b.id === "101" ? { name: "Love Song to the Nation", n: 1, original: "All About Love: New Visions", year } : null));
+    return sameWorkByDna(next, pool, readByAuthor([own]), { 101: dna });
+  };
+  try {
+    assert.ok(check(2000));
+    assert.equal(check(2002), null);   // two volumes of one year stay two books
+  } finally { setSeriesLookup(null); }
+});

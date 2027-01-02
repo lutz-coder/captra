@@ -29,7 +29,8 @@ def memory_d1():
 class Records(unittest.TestCase):
     def test_marc_record(self):
         r = dnb.records(ANSWER)[0]
-        self.assertEqual(r, {"title": "Der Steppenwolf", "authors": ["Hermann Hesse"], "isbn": "9783518468204", "publisher": "Suhrkamp", "year": 2017})
+        self.assertEqual(r, {"title": "Der Steppenwolf", "authors": ["Hermann Hesse"], "isbn": "9783518468204", "isbns": ["9783518468204"],
+                             "publisher": "Suhrkamp", "year": 2017, "original": "", "language": ""})
 
     def test_match_needs_title_and_author(self):
         found = dnb.records(ANSWER)

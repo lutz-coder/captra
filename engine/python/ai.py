@@ -47,6 +47,8 @@ def ask(books, axis_list, tags_vocab, max_tags):
     for i, b in enumerate(books, 1):
         hc = b.get("hc") or {}
         knowledge = []
+        if b.get("original"):
+            knowledge.append(f"Originaltitel „{b['original']}“")
         if hc.get("series"):
             knowledge.append(f"Reihe „{hc['series']}“" + (f" Band {hc['volume']:g}" if hc.get("volume") else ""))
         if hc.get("year"):
@@ -55,7 +57,7 @@ def ask(books, axis_list, tags_vocab, max_tags):
         text = " ".join(str(hc.get("description") or "").split())
         if text:
             knowledge.append(f"Inhalt: {text[:DESCRIPTION_CHARS]}")
-        extra = f" [Hardcover: {', '.join(knowledge)}]" if knowledge else ""
+        extra = f" [Bekannt: {', '.join(knowledge)}]" if knowledge else ""
         year = f" ({b['year']})" if b.get("year") else ""
         rows.append(f"{i}. \"{b['title']}\" – {b.get('author') or 'unbekannt'}{year}{extra}")
     axes_text = "\n".join(f"{i}. {a['left']} (1) bis {a['right']} (5)" for i, a in enumerate(axis_list, 1))
@@ -67,7 +69,7 @@ Felder:
 "k": 1, wenn du das Buch sicher kennst, sonst 0
 "o": Originaltitel (Erstausgabe in der Originalsprache), "en": Titel der englischen Ausgabe, "de": Titel der deutschen Ausgabe ("" wenn es keine gibt)
 "r", "b": Nur wenn die Bände aufeinander aufbauen (Fortsetzungen): "r" = Name der Reihe in der Originalsprache, "b" = Band.
-Lose Reihen (viele Krimis, Scheibenwelt) und Einzelbände: "r": "", "b": 0. Was Hardcover dazu weiß, steht in [eckigen Klammern]; steht dort eine Inhaltsangabe, nutze sie für "a" und "s".
+Lose Reihen (viele Krimis, Scheibenwelt) und Einzelbände: "r": "", "b": 0. Was schon bekannt ist, steht in [eckigen Klammern] und stimmt; steht dort eine Inhaltsangabe, nutze sie für "a" und "s".
 "j": Jahr der Erstveröffentlichung, "g": Geburtsjahr der Autor:in (unbekannt: 0)
 "a": {len(axis_list)} Zahlen von 1 bis 5, wie sich das Buch liest:
 {axes_text}

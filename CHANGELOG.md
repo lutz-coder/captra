@@ -25,6 +25,12 @@ each version is one commit with a matching tag. Patch versions are folded into t
   at least three agree; the sorting page asks about the rest.
 - **Fixed (4.32.2):** a read book in translation was suggested as the next volume of its series.
 - **Fixed (4.32.2):** report: no year forecast without a test, the right reason for dropped next volumes.
+- **Added (4.32.3):** your editions are looked up by ISBN first (German National Library, then Hardcover); a book the AI
+  took for another one is looked up again with its real original title. The report counts the hits per source.
+- **Changed (4.32.3):** "Bücher pro Monat": books you are reading count in the month they will be finished; no goal line.
+- **Changed (4.32.3):** goal page: less text, a higher chart on wide screens, the chance stands in "Wie wird das berechnet?".
+- **Fixed (4.32.3):** "Wiedergelesene Bücher ohne Datum" disappears once all are checked.
+- **Fixed (4.32.3):** a wrong volume number from the AI kept a read book among the next volumes.
 
 ## 4.31 (December 2026)
 - **Changed:** the server gives members only their own data; of others only what profile pages and friends need.

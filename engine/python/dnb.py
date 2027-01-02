@@ -33,6 +33,11 @@ TABLE = ("CREATE TABLE IF NOT EXISTS dnb_titles (work TEXT PRIMARY KEY, title_de
 
 INDEX = "CREATE INDEX IF NOT EXISTS dnb_titles_found ON dnb_titles (found)"   # the engine reads only the ones not found
 
+# original language as in the book DNA (MARC 041 $h has three letters)
+LANGUAGES = {"eng": "en", "ger": "de", "fre": "fr", "spa": "es", "ita": "it", "por": "pt", "dut": "nl", "swe": "sv", "nor": "no",
+             "dan": "da", "fin": "fi", "ice": "is", "rus": "ru", "ukr": "uk", "pol": "pl", "cze": "cs", "hun": "hu", "rum": "ro",
+             "tur": "tr", "gre": "el", "grc": "el", "lat": "la", "ara": "ar", "heb": "he", "per": "fa", "jpn": "ja", "kor": "ko", "chi": "zh"}
+
 MARC = "{http://www.loc.gov/MARC21/slim}"
 
 
@@ -55,12 +60,13 @@ def search_url(title, author):
 
 
 def _subfields(record, tag, code):
-    return [(sf.text or "").strip() for df in record.iter(f"{MARC}datafield") if df.get("tag") == tag
+    # the DNB puts control characters around an article left out when sorting ("\x98Die\x9c Gilde …")
+    return [re.sub(r"[\x80-\x9f]", "", sf.text or "").strip() for df in record.iter(f"{MARC}datafield") if df.get("tag") == tag
             for sf in df.iter(f"{MARC}subfield") if sf.get("code") == code]
 
 
 def records(xml_text):
-    """SRU answer → [{title, authors, isbn, publisher, year}]"""
+    """SRU answer → [{title, authors, isbn, isbns, publisher, year, original, language}] (original: uniform title, often missing)"""
     root = ET.fromstring(xml_text)
     out = []
     for record in root.iter(f"{MARC}record"):
@@ -69,10 +75,13 @@ def records(xml_text):
         authors = _subfields(record, "100", "a") + _subfields(record, "700", "a")
         # "Hesse, Hermann" → "Hermann Hesse" (same_book compares the last name)
         authors = [" ".join(reversed([p.strip() for p in a.split(",", 1)])) for a in authors]
-        isbn = next((re.sub(r"[^0-9X]", "", i.split()[0]) for i in _subfields(record, "020", "a") if i.strip()), "")
+        isbns = [re.sub(r"[^0-9X]", "", i.split()[0]) for i in _subfields(record, "020", "a") if i.strip()]
         publisher = next(iter(_subfields(record, "264", "b") + _subfields(record, "260", "b")), "")
         years = [int(y) for y in re.findall(r"\b(1[5-9]\d\d|20\d\d)\b", " ".join(_subfields(record, "264", "c") + _subfields(record, "260", "c")))]
-        out.append({"title": title, "authors": authors, "isbn": isbn, "publisher": publisher.strip(" ,:;"), "year": min(years) if years else 0})
+        out.append({"title": title, "authors": authors, "isbn": isbns[0] if isbns else "", "isbns": isbns,
+                    "publisher": publisher.strip(" ,:;"), "year": min(years) if years else 0,
+                    "original": next(iter(_subfields(record, "240", "a")), ""),
+                    "language": LANGUAGES.get(next(iter(_subfields(record, "041", "h")), ""), "")})
     return out
 
 

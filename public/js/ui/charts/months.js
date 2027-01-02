@@ -4,8 +4,7 @@
 //   past months      light blue (class m-past)
 //   chosen month     dark blue, with the number above (m-now, m-value)
 //   current month    also dashed: where you will probably be at the end of the month (m-forecast)
-//   coming months    dashed at the height of the year forecast, spread over them (m-future)
-//   monthly goal     fine dotted line with its number (m-goal)
+//   coming months    dashed: books you will finish then and the rest of the year forecast (m-future)
 //
 // Colours and dash style are in css/charts.css (section "Bücher pro Monat").
 
@@ -24,14 +23,13 @@ const MONTH_LETTERS = "JFMAMJJASOND";
 const f = (n) => n.toFixed(1);
 
 // months: twelve lists with the books of each month. currentMonth: the current month (1–12).
-// chosen: the clicked month (1–12). goal: year goal (0 = none). forecast: forecast for the current month.
-// coming: forecast per coming month (0 = none, then no boxes). ratio: height ÷ width of the box to fill (0 = the usual flat one). Result: the SVG as text.
-export function monthBars(months, { currentMonth, chosen, goal, forecast, coming, year, ratio = 0 }) {
+// chosen: the clicked month (1–12). ahead: forecast for each month from the current one on (twelve numbers,
+// 0 = none, then no box). ratio: height ÷ width of the box to fill (0 = the usual flat one). Result: the SVG as text.
+export function monthBars(months, { currentMonth, chosen, ahead, year, ratio = 0 }) {
   const height = Math.max(HEIGHT, Math.round(WIDTH * ratio));
   const BASELINE = height - BELOW;
   const counts = months.map((m) => m.length);
-  const monthGoal = goal / 12;
-  const top = Math.max(...counts, monthGoal, forecast, coming, 1);
+  const top = Math.max(...counts, ...ahead, 1);
   const step = WIDTH / 12;
   const scale = (BASELINE - TOP_SPACE) / top;
   const parts = [];
@@ -39,13 +37,13 @@ export function monthBars(months, { currentMonth, chosen, goal, forecast, coming
     const month = i + 1;
     const x = i * step + (step - BAR_WIDTH) / 2;
     if (month > currentMonth) {   // future: dashed box at the height of the forecast
-      const h = coming * scale;
-      if (coming) parts.push(`<rect class="m-future" x="${f(x)}" y="${f(BASELINE - h)}" width="${BAR_WIDTH}" height="${f(h)}" rx="4"><title>Prognose: etwa ${Math.round(coming)}</title></rect>`);
+      const h = ahead[i] * scale;
+      if (h) parts.push(`<rect class="m-future" x="${f(x)}" y="${f(BASELINE - h)}" width="${BAR_WIDTH}" height="${f(h)}" rx="4"><title>Prognose: etwa ${Math.round(ahead[i])}</title></rect>`);
     } else {
       const h = counts[i] * scale;
-      if (month === currentMonth && forecast > counts[i]) {
-        const fh = forecast * scale;
-        parts.push(`<rect class="m-forecast" x="${f(x)}" y="${f(BASELINE - fh)}" width="${BAR_WIDTH}" height="${f(fh)}" rx="4"><title>Prognose bis Monatsende: etwa ${forecast}</title></rect>`);
+      if (month === currentMonth && ahead[i] > counts[i]) {
+        const fh = ahead[i] * scale;
+        parts.push(`<rect class="m-forecast" x="${f(x)}" y="${f(BASELINE - fh)}" width="${BAR_WIDTH}" height="${f(fh)}" rx="4"><title>Prognose bis Monatsende: etwa ${ahead[i]}</title></rect>`);
       }
       const title = esc(`${MONTHS[i]}: ${counts[i]} Bücher\n${monthBooks.slice(0, 15).map((b) => shownTitle(b)).join("\n")}`);
       const cls = month === chosen ? "m-now" : "m-past";
@@ -57,9 +55,5 @@ export function monthBars(months, { currentMonth, chosen, goal, forecast, coming
     }
     parts.push(`<text class="m-label" x="${f(x + BAR_WIDTH / 2)}" y="${BASELINE + 18}">${MONTH_LETTERS[i]}</text>`);
   });
-  if (goal) {
-    const y = f(BASELINE - monthGoal * scale);
-    parts.push(`<line class="m-goal" x1="0" x2="${WIDTH}" y1="${y}" y2="${y}"/><text class="m-goal-label" x="${WIDTH}" y="${f(y - 5)}">Ziel ${Math.round(monthGoal)}</text>`);
-  }
   return `<svg viewBox="0 0 ${WIDTH} ${height}" class="month-bars" role="img" aria-label="Bücher pro Monat ${year}">${parts.join("")}</svg>`;
 }

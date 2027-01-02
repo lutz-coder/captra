@@ -6,10 +6,10 @@
 
 import { isRead } from "../../data/books.js";
 import { shownTitle } from "../titles.js";
-import { MONTHS, addDays, dayNumber, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
+import { MONTHS, addDays, dayNumber, daysInMonth, formatDate, monthOf, today, yearOf } from "../../data/dates.js";
 import { LANG } from "../../i18n.js";
 import { NOT_READ_AGAIN, estimateRereadDates, undatedRereads } from "../../stats/corrections.js";
-import { monthForecast, perComingMonth } from "../../stats/forecast.js";
+import { finishesPerMonth, monthForecast, monthsAhead } from "../../stats/forecast.js";
 import { heardInYear } from "../../stats/formats.js";
 import { goalChartSeries, goalProgress } from "../../stats/goal.js";
 import { booksPerMonth, libraryFacts, newestEntry, recentlyRead, shelfCounts, yearNumbers } from "../../stats/overview.js";
@@ -173,13 +173,13 @@ function renderKpis(day) {
   }
 }
 
-// What the month bars show beside the books: goal and forecast (without a forecast the coming months follow the goal)
-function barValues(months, day, month, chosen) {
-  const goal = currentGoal(day);
+// The forecast for each month from the current one on, with the books you are reading in the month they will be finished
+// (without a year forecast only these)
+function forecastPerMonth(months, day) {
+  const year = yearOf(day);
   const fc = yearForecast();
-  const currentMonth = monthOf(day);
-  const coming = fc ? perComingMonth(fc.total, months.map((m) => m.length), currentMonth, month.forecast) : goal / 12;
-  return { currentMonth, chosen, goal, forecast: month.forecast, coming, year: yearOf(day) };
+  const open = finishesPerMonth(readingNow().items.map((i) => i.finish), year);
+  return monthsAhead(fc ? fc.total : 0, year, months.map((m) => m.length), monthOf(day), monthForecast(state.books, day, fc ? fc.rate : 0), open);
 }
 
 // The sheet for the month bars: the same bars big, the books of the chosen month below
@@ -187,8 +187,6 @@ function monthSheet(day) {
   const year = yearOf(day);
   const thisMonth = monthOf(day);
   const months = booksPerMonth(state.books, year);
-  const fc = yearForecast();
-  const month = monthForecast(state.books, day, fc ? fc.rate : 0);
   const chosen = chosenMonth >= 1 && chosenMonth <= thisMonth ? chosenMonth : thisMonth;
   let sheet = document.getElementById("month-sheet");
   const list = sheet ? sheet.closest(".sheet").querySelector(".sheet-list") : null;
@@ -198,7 +196,7 @@ function monthSheet(day) {
     target.chart.id = "month-sheet";
     target.chart.classList.add("month-chart");
   }
-  target.chart.innerHTML = monthBars(months, barValues(months, day, month, chosen));
+  target.chart.innerHTML = monthBars(months, { currentMonth: thisMonth, chosen, ahead: forecastPerMonth(months, day), year });
   const picked = [...months[chosen - 1]].sort((a, b) => (a.dateRead < b.dateRead ? 1 : -1));
   sheetList(target.list, `${MONTHS[chosen - 1]} ${year}`, picked.map((b) => ({ text: shownTitle(b), id: b.id })));
 }
@@ -221,13 +219,13 @@ function renderMonths(day) {
   const year = yearOf(day);
   const thisMonth = monthOf(day);
   const months = booksPerMonth(state.books, year);
-  const fc = yearForecast();
-  const month = monthForecast(state.books, day, fc ? fc.rate : 0);
+  const ahead = forecastPerMonth(months, day);
+  const daysLeft = daysInMonth(year, thisMonth) - Number(day.slice(8));
   const chosen = chosenMonth >= 1 && chosenMonth <= thisMonth ? chosenMonth : thisMonth;
-  setHtml("chart-overview-months-box", monthBars(months, { ...barValues(months, day, month, chosen), ratio: boxRatio(el("chart-overview-months-box")) }));
+  setHtml("chart-overview-months-box", monthBars(months, { currentMonth: thisMonth, chosen, ahead, year, ratio: boxRatio(el("chart-overview-months-box")) }));
   let note = "";
-  if (chosen === thisMonth && month.daysLeft > 0) {
-    note = `<p class="muted month-forecast">Bis Monatsende etwa ${month.forecast} · noch ${month.daysLeft} ${word(month.daysLeft, "Tag", "Tage")}</p>`;
+  if (chosen === thisMonth && daysLeft > 0) {
+    note = `<p class="muted month-forecast">Bis Monatsende etwa ${ahead[thisMonth - 1]} · noch ${daysLeft} ${word(daysLeft, "Tag", "Tage")}</p>`;
   }
   // only the forecast is here; the sheet shows the books (monthSheet)
   setHtml("ov-month-books", note);
@@ -301,7 +299,7 @@ function renderGoal(day) {
   show("goal-empty", !goal);
   // The forecast exists without a goal too: then only the sentence and the explanation (with a goal it stands in the facts)
   setHtml("goal-forecast-line", fc && !goal ? forecastSentence(fc) : "");
-  setHtml("goal-explain-body", fc ? explainYear(fc) : "<p>Noch zu wenige Bücher mit Lesedatum.</p>");
+  setHtml("goal-explain-body", fc ? explainYear(fc, goal) : "<p>Noch zu wenige Bücher mit Lesedatum.</p>");
   show("goal-explain", Boolean(fc));
   if (!goal) return;
 
@@ -316,26 +314,16 @@ function renderGoal(day) {
   else status = "Du liegst genau im Plan.";
   const lines = [`<li><strong>${status}</strong></li>`];
   if (fc) {
-    lines.push(`<li>Prognose: etwa <strong>${fc.total} Bücher</strong> bis Silvester (${g.forecastPercent} % deines Ziels)${rangeText(fc)}.</li>`);
-  }
-  if (!g.reached && fc && fc.mc && fc.mc.chance !== null) {
-    lines.push(`<li>Ziel erreicht in <strong>${chanceText(fc.mc.chance)}</strong> der durchgespielten Jahresenden.</li>`);
+    lines.push(`<li>Prognose: etwa <strong>${fc.total} Bücher</strong>${rangeText(fc)}.</li>`);
   }
   if (!g.reached && g.perWeekNeeded !== null && fc) {
-    lines.push(`<li>Für dein Ziel brauchst du noch ${num(g.perWeekNeeded, 1)} Bücher pro Woche.</li>`);
-    // the simulated year ends also draw from quieter times: without this note both numbers seem to contradict each other
-    const calmer = fc.mc && !fc.mc.keepApp && fc.mc.paceTotal > fc.total;
-    lines.push(calmer ? `<li>Gerade liest du etwa ${num(fc.perWeek, 1)} pro Woche, die Prognose rechnet auch ruhigere Phasen ein.</li>`
-      : `<li>Gerade liest du etwa ${num(fc.perWeek, 1)} pro Woche.</li>`);
+    lines.push(`<li>Nötig sind ${num(g.perWeekNeeded, 1)} pro Woche, gerade liest du ${num(fc.perWeek, 1)}.</li>`);
   }
   setHtml("goal-facts", lines.join(""));
   goalChart("chart-goal", goalChartSeries(state.books, goal, day, fc));
 }
 
-// chance as a percent, never "0 %" or "100 %" when it is only very unlikely or very likely
-const chanceText = (p) => (p < 0.01 ? "unter 1 %" : p > 0.99 ? "über 99 %" : `etwa ${Math.round(p * 100)} %`);
-
-const rangeText = (fc) => (fc.low !== null && fc.high !== null && fc.low !== fc.high ? `, wahrscheinlich zwischen ${fc.low} und ${fc.high}` : "");
+const rangeText = (fc) => (fc.low !== null && fc.high !== null && fc.low !== fc.high ? `, wahrscheinlich ${fc.low} bis ${fc.high}` : "");
 
 function forecastSentence(fc) {
   if (fc.daysLeft <= 0) return "";
@@ -349,16 +337,14 @@ function forecastSentence(fc) {
 function renderRereads(day) {
   const exportBooks = applyGdpr(state.exportBooks, state.gdpr);   // with a data copy: rereads have their real date there
   const rows = undatedRereads(exportBooks);
-  show("reread-box", rows.length > 0);
-  if (!rows.length) return;
   const estimates = estimateRereadDates(exportBooks);
   // Ticked off ones ("stimmt so") disappear from the list. Their month (chosen or estimated) still counts.
   const done = settings.reread_done || {};
   const open = rows.filter((b) => !done[b.id]);
   const checked = rows.length - open.length;
-  setText("reread-summary", open.length
-    ? `Wiedergelesene Bücher ohne Datum: ${open.length} noch zu prüfen`
-    : `Wiedergelesene Bücher ohne Datum: alle ${rows.length} geprüft`);
+  show("reread-box", open.length > 0);   // all checked: nothing left to do here
+  if (!open.length) return;
+  setText("reread-summary", `Wiedergelesene Bücher ohne Datum: ${open.length} noch zu prüfen`);
   setHtml("reread-done-note", checked
     ? `${checked} ${word(checked, "Buch", "Bücher")} abgehakt. <button type="button" class="link-button" id="reread-reset">Wieder alle zeigen</button>`
     : "Monat stimmt? Abhaken.");

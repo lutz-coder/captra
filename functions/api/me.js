@@ -6,10 +6,11 @@
 // for the engine's weather and travel measurement. Not for the demo.
 import { recordPlace } from "../../server/day_places.js";
 import { json } from "../../server/http.js";
+import { accountName } from "../../server/permissions.js";
 
 export async function onRequestGet({ data, env, request }) {
   const user = data.user || {};
   if (user.profile && user.role !== "demo") await recordPlace(env.DB, user.profile, request && request.cf).catch(() => false);
-  return json(200, { email: user.email || "", name: user.name || "", role: user.role || "", profile: user.profile || "",
+  return json(200, { email: user.email || "", name: await accountName(env.DB, user).catch(() => user.name || ""), role: user.role || "", profile: user.profile || "",
     credit: String((env && env.APP_CREDIT) || "").trim() });
 }

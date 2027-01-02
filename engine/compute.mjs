@@ -47,6 +47,8 @@ import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
 import { spotifyStep } from "./spotify.mjs";
+import { deviceLines } from "./devices.mjs";
+import { profileLabel } from "./overview.mjs";
 import { seriesPlan } from "./next_volumes.mjs";
 import { addSeriesVolumes } from "../server/series_stock.js";
 import { addGoodbooksStock, ownBooks, readersOf } from "../server/goodbooks.js";
@@ -244,6 +246,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   // 2a. Audiobook progress from Spotify playlists (engine/spotify.mjs): added to the entered progress of this run
   report.spotify = await spotifyStep(db, prepared, { clientId: env.SPOTIFY_CLIENT_ID || "", today, fetchFn, log, now })
     .catch((error) => ({ error: error.message }));
+  report.devices = await deviceLines(db, profileLabel, now).catch(() => []);   // for the report (engine/devices.mjs)
   // 2b. The next volume of your series (engine/next_volumes.mjs), from the volume lists asked earlier (only read here,
   // step 1e asks for new series). Before the lookups, so they get a brief, book DNA and Hardcover like your books.
   // With the book DNA known so far (only read): series that only the book DNA names (no "#2" in the Goodreads title)
@@ -403,8 +406,11 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const hcList = [];
   const editions = [];   // the same books by their ISBN, with the year Goodreads names
   const seenHc = new Set();
+  // the admin's books first: each night asks and corrects only so many editions
+  const admins = new Set(((await db.prepare(`SELECT profile FROM "user" WHERE role = 'admin'`).all().catch(() => ({}))).results || []).map((r) => r.profile));
+  const ownerFirst = [...prepared].sort((a, b) => admins.has(b.profile) - admins.has(a.profile));
   for (const shelf of [READ, DNF, TO_READ]) {
-    for (const p of prepared) for (const b of p.books.filter((x) => x.shelf === shelf)) {
+    for (const p of ownerFirst) for (const b of p.books.filter((x) => x.shelf === shelf)) {
       const key = candidateKey(b.title, b.author);
       if (!seenHc.has(key)) { seenHc.add(key); hcList.push({ key, title: shortTitle(b), author: b.author, original: originalOf(b) }); }
       if (b.isbn && !editions.some((e) => e.key === key)) editions.push({ key, title: shortTitle(b), author: b.author, year: b.year, isbn: b.isbn });
@@ -542,7 +548,6 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
     series_name: seriesOf(b.from, dna[b.from.id])?.name || b.series_name, series_number: b.series_number }));
 
   // the admin's lanes are written out in the check report, the others' only counted
-  const admins = new Set(((await db.prepare(`SELECT profile FROM "user" WHERE role = 'admin'`).all().catch(() => ({}))).results || []).map((r) => r.profile));
   // 3. + 4. learn and save per profile
   for (const p of prepared) {
     const started = Date.now();

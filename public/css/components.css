@@ -15,16 +15,31 @@
 body:not(.has-data) .needs-data { display: none !important; }
 body.has-data .empty-hint { display: none; }
 .empty-hint { color: var(--muted); }
-/* "Willkommen bei captra" while a profile has no books (ui/start_card.js); .empty-hint hides it once there are books */
+/* "Willkommen bei captra" while a profile has no books (ui/start_card.js); .empty-hint hides it once there are books.
+   Phone: one row per way; wide screens: tiles side by side */
 .start-card { color: var(--text); margin: 1rem 0; }
-.start-card h2 { margin-top: 0; }
-.start-ways { list-style: none; margin: .8rem 0; padding: 0; border-radius: 16px; overflow: hidden; background: var(--surface-2); }
-.start-ways li + li > button { border-top: 1px solid var(--line); }
+.start-head { display: flex; align-items: center; gap: .9rem; }
+.start-head img { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.start-head h2 { margin: 0; }
+.start-head p { margin: .15rem 0 0; }
+.start-ways { list-style: none; margin: 1.1rem 0; padding: 0; display: grid; gap: .6rem; }
 .start-ways button {
-  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; width: 100%; padding: .75rem 1rem;
-  border: 0; border-radius: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .15rem .9rem; width: 100%; height: 100%;
+  padding: .85rem 1rem; border: 0; border-radius: 18px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
-.start-ways button small { color: var(--muted); }
+.start-ways button:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface-2)); }
+.start-ways .si-icon { width: 40px; height: 40px; border-radius: 11px; }
+.start-ways .si-icon svg { width: 22px; height: 22px; }
+.start-ways .si-text b { font-weight: 600; }
+.start-ways .si-text small { white-space: normal; }
+.start-ways .chev { position: relative; top: auto; right: auto; background: none; }
+@media (min-width: 900px) {
+  .start-ways { grid-auto-flow: column; grid-auto-columns: 1fr; gap: .8rem; }
+  .start-ways button { grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; align-items: start; gap: .9rem; padding: 1.1rem; }
+  .start-ways .si-text { grid-column: 1 / -1; grid-row: 2; gap: .2rem; }
+  .start-ways .chev { grid-column: 2; grid-row: 1; }
+}
+.start-inviter { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 1rem 0 0; }
 .link-button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .help { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
 .help summary { cursor: pointer; }

@@ -1,6 +1,8 @@
 // Invites: the only way to get an account. There is no open sign-up.
 //
-// The admin creates an invite (in the app under Settings → Access, or with the "Invite" workflow on GitHub).
+// Everyone with an account can invite (page "Einladen", functions/api/invites.js), always as a member and with at most
+// OPEN_INVITES open links. The admin has no limit and can also invite to an existing profile or as admin (Settings → Access).
+// No name is asked for: the new person names their profile when setting it up.
 // The invite link carries a random token; only its SHA-256 hash is stored, so a copy of the database
 // cannot be used to log in. A link works once and expires after INVITE_DAYS.
 // Opening it lets the person create a passkey (Face ID, Touch ID …), see server/auth.js.
@@ -8,8 +10,11 @@
 // An invite either creates a new user (user_id empty) or adds a passkey to an existing one
 // (a new device, or a lost passkey): then user_id names that user.
 
+import { makeId } from "../public/js/data/profiles.js";
+
 export const INVITE_DAYS = 7;
 export const DEVICE_MINUTES = 15;   // a link you make for your own new device (functions/api/device.js)
+export const OPEN_INVITES = 3;      // open links per person, so the number of profiles (engine time, database reads) grows slowly
 export const ROLES = ["admin", "member"];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -57,27 +62,41 @@ export async function useInvite(db, token, now = Date.now()) {
   return Number(((result || {}).meta || {}).changes || 0) === 1;
 }
 
-// Someone joined with a new-account invite: other open invites for the same name are leftovers (the link was
-// made again on another device) and would each create a second account. They are withdrawn. → how many
-export async function withdrawOthers(db, invite) {
-  const name = cleanText(invite && invite.name, 80).toLowerCase();
-  if (!name || invite.user_id) return 0;
-  const { results } = await db.prepare("SELECT token_hash, name FROM invites WHERE used_at = 0 AND user_id = '' AND token_hash != ?1")
-    .bind(invite.token_hash).all();
-  const others = (results || []).filter((r) => cleanText(r.name, 80).toLowerCase() === name);
-  for (const r of others) await db.prepare("DELETE FROM invites WHERE token_hash = ?1 AND used_at = 0").bind(r.token_hash).run();
-  return others.length;
-}
-
 // Open invites for the admin page (no tokens: they are not stored)
 export async function openInvites(db, now = Date.now()) {
-  const { results } = await db.prepare(`SELECT token_hash AS id, user_id, name, email, profile, role, created_at, expires_at
+  const { results } = await db.prepare(`SELECT token_hash AS id, user_id, name, email, profile, role, created_by, created_at, expires_at
                                         FROM invites WHERE used_at = 0 AND expires_at > ?1 ORDER BY created_at DESC`).bind(now).all();
   return (results || []).map((r) => ({ ...r, id: r.id.slice(0, 16) }));
 }
 
-export async function cancelInvite(db, idPrefix) {
+// createdBy: only an invite of this person ('' = any, for the admin)
+export async function cancelInvite(db, idPrefix, createdBy = "") {
   if (!/^[0-9a-f]{16}$/.test(String(idPrefix))) return false;
-  const result = await db.prepare("DELETE FROM invites WHERE substr(token_hash, 1, 16) = ?1 AND used_at = 0").bind(idPrefix).run();
+  const result = await db.prepare(`DELETE FROM invites WHERE substr(token_hash, 1, 16) = ?1 AND used_at = 0 AND (?2 = '' OR created_by = ?2)`)
+    .bind(idPrefix, createdBy).run();
   return Number(((result || {}).meta || {}).changes || 0) > 0;
+}
+
+// The open invites someone made for new people (not the links for their own devices), newest first
+export async function ownInvites(db, userId, now = Date.now()) {
+  const { results } = await db.prepare(`SELECT token_hash, created_at, expires_at FROM invites
+                                        WHERE created_by = ?1 AND user_id = '' AND used_at = 0 AND expires_at > ?2 ORDER BY created_at DESC`)
+    .bind(userId, now).all();
+  return (results || []).map((r) => ({ id: r.token_hash.slice(0, 16), created_at: r.created_at, expires_at: r.expires_at }));
+}
+
+// Who invited the account with this profile → { id, name, profile } or null (the first account, or the inviter is gone)
+export async function inviterOf(db, profile) {
+  if (!profile) return null;
+  return db.prepare(`SELECT u.id, u.name, u.profile FROM invites i JOIN "user" u ON u.id = i.created_by
+                     WHERE i.profile = ?1 AND i.user_id = '' AND i.used_at > 0 ORDER BY i.used_at DESC LIMIT 1`).bind(profile).first();
+}
+
+// A new person gets a profile id of their own with the invite; name and books follow when they set it up
+export function newProfileId() {
+  return makeId("", [], toHex(crypto.getRandomValues(new Uint8Array(4))));
+}
+
+export function inviteLink(env, request, token) {
+  return `${String(env.APP_URL || new URL(request.url).origin).replace(/\/$/, "")}/invite.html#${token}`;
 }

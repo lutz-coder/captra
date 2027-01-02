@@ -17,6 +17,7 @@ import { VERSION } from "../version.js";
 
 const MAX_TEXT = 2000;
 let draft = "";         // kept when the window is closed without sending
+let asked = "";        // the question above the field, "" = the usual one
 let box = null;         // content of the open window
 let list = null;        // wishes from the server, null = not loaded yet
 let listError = "";
@@ -30,7 +31,9 @@ function pageName() {
   return [title && title.textContent.trim(), section && section.textContent.trim()].filter(Boolean).join(" › ") || state.page || "";
 }
 
-export function openWish() {
+// question: a question of its own above the field (welcome card: in which app are your books?)
+export function openWish(question = "") {
+  asked = question;
   const sheet = openSheet("Wunsch senden", () => { box = null; });
   sheet.chart.remove();
   box = sheet.list;
@@ -42,9 +45,9 @@ export function openWish() {
 
 function drawForm(error = "") {
   if (!box) return;
-  box.innerHTML = `<p class="wish-intro">Was fehlt dir, was stört dich, was wäre schön? Dein Wunsch wird gesammelt und geht direkt an die Entwicklung.</p>`
+  box.innerHTML = `<p class="wish-intro">${esc(asked || "Was fehlt dir, was stört dich, was wäre schön? Dein Wunsch wird gesammelt und geht direkt an die Entwicklung.")}</p>`
     + `<form id="wish-form" class="wish-form">`
-    + `<textarea id="wish-text" maxlength="${MAX_TEXT}" rows="6" placeholder="Ich wünsche mir …" aria-label="Dein Wunsch">${esc(draft)}</textarea>`
+    + `<textarea id="wish-text" maxlength="${MAX_TEXT}" rows="6" placeholder="${asked ? "" : "Ich wünsche mir …"}" aria-label="Dein Wunsch">${esc(draft)}</textarea>`
     + `<div class="wish-row"><span id="wish-count" class="wish-count"></span><button type="submit" class="pill primary"${sending ? " disabled" : ""}>${sending ? "Wird gesendet …" : "Senden"}</button></div>`
     + `<p class="wish-error"${error ? "" : " hidden"}>${esc(error)}</p></form>`;
   countChars();

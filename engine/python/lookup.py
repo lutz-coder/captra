@@ -708,7 +708,7 @@ def report_text(b):
     h, s = b["hardcover"], b["book_brief"]
     a, be, re_, n, t, e = (b.get(k) or {} for k in ("authors", "beschreibungen", "series_list", "dnb", "themes", "editions"))
     who = ", ".join(f"{PROVIDERS.get(k, k)} {n_}" for k, n_ in s["provider"].items())
-    rows = [("Deine Ausgaben (ISBN)", e.get("asked", 0), e.get("dnb", 0) + e.get("hardcover", 0), e.get("pending", 0),
+    rows = [("Deine Ausgaben (ISBN)", e.get("asked", 0), e.get("found", 0), e.get("pending", 0),
              f"DNB {e.get('dnb', 0)}, davon mit Originaltitel {e.get('originals', 0)}, Hardcover {e.get('hardcover', 0)}"),
             ("Hardcover", h["asked"], h["found"], max(0, h["pending"]), f"Details für {b['details']}"),
             ("Autor:in nur über den Titel", a.get("asked", 0), a.get("found", 0), 0, _some(a.get("names") or [], 5)),

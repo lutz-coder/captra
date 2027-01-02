@@ -37,6 +37,7 @@ export const DEFAULTS = {   // exported (the engine needs the same defaults)
   goal: 0,               // reading goal for the current year, 0 = not set
   goal_year: 0,          // for which year the goal applies
   goal_skipped: 0,       // year for which you chose "Ohne Ziel" (ui/goal_question.js)
+  invite_news: false,    // the window about inviting people was shown (ui/invite_news.js)
   author_sort: "books",  // Autor:innen: "books", "pages", "rating"
   series_tab: "open",    // series: "open" (continue) or "done" (finished)
   recap_period: "",      // e.g. "month-2026-10" or "year-2025"

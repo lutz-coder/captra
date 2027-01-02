@@ -189,6 +189,7 @@ export function summary(report) {
     const lead = (sp.lines || []).filter((l) => !l.endsWith(", 0 %"));
     lines.push(`**Spotify:** ${sp.accounts} Konten, ${sp.books} Bücher, davon ${(sp.lines || []).length - lead.length} bei 0 %`, "", ...lead.map((l) => `- ${l}`), "");
   }
+  if ((report.devices || []).length) lines.push("**Geräte** (wo angemeldet, wo der Passkey liegt)", "", ...report.devices.map((l) => `- ${l}`), "");
   const profiles = Object.entries(report.profiles || {});
   lines.push(...typeLines(report.profiles || {}));
   const odd = profiles.flatMap(([id, p]) => [

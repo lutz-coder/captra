@@ -14,7 +14,7 @@ test("passkey list: the last passkey cannot be removed, dates and kinds in words
 });
 
 test("new device: the link becomes a scalable QR code, with nothing loaded from the network", async () => {
-  const { qrSvg } = await import("../../public/js/ui/passkeys_page.js");
+  const { qrSvg } = await import("../../public/js/ui/link_box.js");
   const { default: qrcode } = await import("../../public/vendor/qrcode.js");
   const svg = qrSvg(qrcode, `https://captra.example/invite.html#${"a".repeat(64)}`);
   assert.match(svg, /^<svg[^>]*viewBox/);

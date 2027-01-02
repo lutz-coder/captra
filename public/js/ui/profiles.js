@@ -252,9 +252,20 @@ function createProfile(name) {
   useProfile(id);
   loadSettings();
   settings.following = {};   // someone new chooses whom to follow
+  settings.invite_news = true;   // no news for someone new (ui/invite_news.js)
   saveSettings();
   setupState.profileId = id;
   log.info(`Profil angelegt: ${name}`);
+}
+
+// A profile with everything in it: the books on the server, its synced entries, the copy on this device, its row in the list.
+// Throws (and keeps the profile) when the books could not be deleted. Also for the admin (ui/access_page.js).
+export async function removeProfile(id) {
+  await bookData.clear("all", id);
+  removeFor(id, ...PROFILE_KEYS);
+  removeGlobal(`lesestatistik_cache:${id}`);
+  deviceDb.remove(`lesestatistik_cache:${id}`);
+  saveProfiles(allProfiles().filter((p) => p.id !== id));
 }
 
 // ============================================================
@@ -324,15 +335,11 @@ export function setup() {
     if (!profile) return;
     if (!confirm(t(`Profil „${profile.name}“ mit allen Daten löschen, auch die Bücher in der Datenbank? Das lässt sich nicht rückgängig machen. Lade vorher am besten eine Sicherung herunter.`))) return;
     try {
-      await bookData.clear("all", profile.id);
+      await removeProfile(profile.id);
     } catch (error) {
       setText("profile-status", `Die Bücher in der Datenbank konnten nicht gelöscht werden (${error.message}). Das Profil bleibt deshalb erst einmal.`);
       return;
     }
-    removeFor(profile.id, ...PROFILE_KEYS);
-    removeGlobal(`lesestatistik_cache:${profile.id}`);
-    deviceDb.remove(`lesestatistik_cache:${profile.id}`);
-    saveProfiles(allProfiles().filter((p) => p.id !== profile.id));
     log.info(`Profil gelöscht: ${profile.name}`);
     useProfile("");
     showChoose();

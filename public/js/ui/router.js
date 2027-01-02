@@ -24,15 +24,15 @@ export const VIEWS = {
 };
 // Which tab at the bottom lights up: pages reached via "Entdecken" belong to "Entdecken".
 // Changeable: the list page belongs to "Vorschläge" when it was opened from there (pages/lists.js)
-export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", data: "", news: "" };
+export const TAB_OF = { overview: "overview", recs: "recs", list: "overview", data: "", news: "", invite: "" };
 // Names of the other pages on the back button (a page can name itself, keeps() below)
-const NAMES = { explore: "Entdecken", friends: "Gefolgt", news: "Neuigkeiten", data: "Einstellungen", recap: "Rückblick", formats: "Bücher sortieren", list: "Liste", profile: "Profil" };
+const NAMES = { explore: "Entdecken", friends: "Gefolgt", news: "Neuigkeiten", invite: "Einladen", data: "Einstellungen", recap: "Rückblick", formats: "Bücher sortieren", list: "Liste", profile: "Profil" };
 // "‹" leads to the page opened last (goBack). Only when there is none (e.g. right after a restart) to this one (page, view).
 // "formats:language" = sort languages (pages/formats.js), back to "Sprachen"
-const BACK_TO = { news: ["overview", "main"], data: ["overview", "main"], list: ["overview", "main"], profile: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
+const BACK_TO = { news: ["overview", "main"], invite: ["overview", "main"], data: ["overview", "main"], list: ["overview", "main"], profile: ["overview", "main"], "overview:goal": ["overview", "main"], "recs:profile": ["explore", "main"], "formats:language": ["timeline", "language"], formats: ["timeline", "formats"] };
 
 // Pages that also work without books: settings (import), Vorschläge (search, suggestions for new profiles), other people
-const OPEN_PAGES = new Set(["data", "recs", "friends", "profile", "news"]);
+const OPEN_PAGES = new Set(["data", "recs", "friends", "profile", "news", "invite"]);
 
 export function register(name, render) {
   renderers.set(name, render);

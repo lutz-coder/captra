@@ -3,6 +3,18 @@
 All notable changes to captra (called "Lesestatistik" before 4.0). Versions follow `MAJOR.MINOR.PATCH`;
 each version is one commit with a matching tag. Patch versions are folded into their minor version here.
 
+## 4.33 (January 2027)
+- **Added:** page "Einladen" in the profile menu: everyone can invite people (at most three open links) and add a device
+  to their own profile. No name is typed, new people name their profile themselves. A window tells about it once.
+- **Added:** "Zugänge": who invited whom, and one button that deletes access and profile.
+- **Added:** new people are offered to follow whoever invited them, and can tell where their books are ("Deine Bücher sind woanders?").
+- **Added:** report: the devices everyone is logged in on, and where the passkey is kept.
+- **Changed:** the welcome card has icons and tiles.
+- **Fixed:** the arrow in the round buttons sits in the middle.
+- **Fixed:** books the AI mixed up: titles are compared more strictly, a missing year or language is no longer a reason to
+  skip, all editions are judged once more, the admin's books first.
+- **Fixed:** report: editions found by both sources were counted twice.
+
 ## 4.32 (January 2027)
 - **Added:** write your own review on the book page; it wins over the one from Goodreads.
 - **Added:** reviews of the people you follow on the book page and in the card "Freund:innen", long ones with "mehr".

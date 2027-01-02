@@ -57,8 +57,9 @@
   position: absolute; right: 16px; top: 16px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2);
 }
 .chev::after {
-  content: ""; position: absolute; left: 7px; top: 7.5px; width: 6px; height: 6px;
-  border-right: 2.2px solid var(--muted); border-top: 2.2px solid var(--muted); transform: rotate(45deg);
+  content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; box-sizing: content-box;
+  border-right: 2.2px solid var(--muted); border-top: 2.2px solid var(--muted);
+  transform: translateX(-26%) rotate(45deg);   /* only two sides are drawn, so the middle of the arrow is right of the middle of the box */
 }
 /* the big book count is now in the ring; the other three metrics stay tiles */
 .kpis .kpi-main { display: none; }
@@ -186,7 +187,6 @@ body:not(.has-data) .dropdown .menu-refresh { display: none; }
 /* ---------- metric tiles with mini bars and › ---------- */
 .kpi-link { position: relative; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .kpi-link .chev { top: 12px; right: 12px; width: 20px; height: 20px; }
-.kpi-link .chev::after { left: 6px; top: 7px; }
 /* title at the top (room for ›, always two lines high so the numbers line up), number, bars at the bottom */
 #page-overview .kpi-link { flex-direction: column; justify-content: flex-start; }
 #page-overview .kpi-link > span:first-child { padding-right: 20px; min-height: 2.5em; line-height: 1.25; }
@@ -281,9 +281,8 @@ body:not(.has-data) .dropdown .menu-refresh { display: none; }
   color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .genre-row .section-title .section-link .chev { position: relative; top: auto; right: auto; flex: none; width: 20px; height: 20px; }
-.genre-row .section-title .section-link .chev::after { left: 6px; top: 7px; }
 .recs-more button .chev { position: relative; top: auto; right: auto; width: 18px; height: 18px; }
-.recs-more button .chev::after { left: 5px; top: 6px; width: 5px; height: 5px; }
+.recs-more button .chev::after { width: 5px; height: 5px; }
 
 /* Spotify mark on the page "Mehr" too (list of suggestions) */
 .shelf-cover { position: relative; }

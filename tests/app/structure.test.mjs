@@ -98,6 +98,9 @@ const GONE_4_1_1 = new Set("dm-covers retry-covers covers-status ov-goal ov-goal
 // 4.9: the scatter chart became the time line (pub-timeline), its median line the chips (pub-chips)
 const GONE_4_9 = new Set(["chart-pub-vs-read", "age-summary"]);
 
+// 4.33: links for a new device and for new people share one box (ui/link_box.js), nobody types a name any more
+const GONE_4_33 = new Set("invite-copy invite-link invite-name invite-result invite-share".split(" "));
+
 const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 
 // Read VIEWS from ui/router.js (without loading the file, it needs a browser)
@@ -169,7 +172,7 @@ test("no leftovers: no empty folders, no _old files, Python only in the engine",
 });
 
 test("no card, chart or setting got lost", () => {
-  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id) && !GONE_4_9.has(id));
+  const missing = IDS_3_10_4.filter((id) => !ids.has(id) && !GONE_3_21.has(id) && !GONE_4_0.has(id) && !GONE_4_1_1.has(id) && !GONE_4_9.has(id) && !GONE_4_33.has(id));
   assert.deepEqual(missing, [], `fehlt in index.html: ${missing.join(", ")}`);
 });
 

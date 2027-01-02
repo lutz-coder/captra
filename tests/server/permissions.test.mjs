@@ -15,17 +15,19 @@ import * as sync from "../../functions/api/sync.js";
 import * as me from "../../functions/api/me.js";
 import * as ai from "../../functions/api/ai.js";
 import * as adminInvites from "../../functions/api/admin/invites.js";
+import * as invites from "../../functions/api/invites.js";
 import * as adminUsers from "../../functions/api/admin/users.js";
 import { canEditProfile, checkRoute, devNoLogin, filterSyncChanges, mergeOwnProfileRow } from "../../server/permissions.js";
 import { prepareBooks, profileSettings } from "../../public/js/stats/profile_books.js";
 import { writeEntries } from "../../server/store.js";
-import { account, browser, ORIGIN, setup } from "./login_helpers.mjs";
+import { fakeAuthenticator } from "./fake_authenticator.mjs";
+import { account, browser, ORIGIN, register, setup } from "./login_helpers.mjs";
 
 const ROUTES = {
   "/api/books/import": booksImport, "/api/books/clear": booksClear, "/api/books": books,
   "/api/books/exports": booksExports, "/api/books/updated": booksUpdated, "/api/engine_state": engineState, "/api/spotify/playlists": playlists,
   "/api/sync": sync, "/api/me": me,
-  "/api/ai": ai, "/api/admin/invites": adminInvites, "/api/admin/users": adminUsers,
+  "/api/ai": ai, "/api/admin/invites": adminInvites, "/api/invites": invites, "/api/admin/users": adminUsers,
 };
 
 // Like Cloudflare Pages: the middleware first, then the handler for the path and method
@@ -179,13 +181,58 @@ test("only the admin sees accounts and creates invites", async () => {
   const users = await api(env, person1, "GET", "/api/admin/users");
   assert.equal(users.status, 200);
   assert.deepEqual(users.json.users.map((u) => u.profile).sort(), ["person-1", "person-2"]);
+  assert.deepEqual(users.json.users.filter((u) => u.own).map((u) => u.profile), ["person-1"]);
   const invite = await api(env, person1, "POST", "/api/admin/invites", { name: "Person 3", profile: "person-3" });
   assert.match(invite.json.link, /^https:\/\/captra\.example\/invite\.html#[0-9a-f]{64}$/);
   // a person without a profile yet gets a new profile id with the invite
-  const fresh = await api(env, person1, "POST", "/api/admin/invites", { name: "Jürgen", profile: "", role: "member" });
+  const fresh = await api(env, person1, "POST", "/api/admin/invites", { profile: "", role: "member" });
   assert.equal(fresh.status, 200);
   const open = (await api(env, person1, "GET", "/api/admin/invites")).json.invites;
-  assert.ok(open.some((i) => /^jurgen-[0-9a-f]{6}$/.test(i.profile) && i.role === "member"), JSON.stringify(open));
+  assert.ok(open.some((i) => /^profil-[0-9a-f]{8}$/.test(i.profile) && i.role === "member"), JSON.stringify(open));
+});
+
+test("everyone invites as a member, at most three at once, and sees and cancels only their own", async () => {
+  const { env, person1, person2, demo } = await world();
+  const own = async (who) => (await api(env, who, "GET", "/api/invites")).json;
+  for (let i = 0; i < 3; i++) {
+    const made = await api(env, person2, "POST", "/api/invites", { role: "admin", profile: "person-1" });   // both ignored
+    assert.match(made.json.link, /^https:\/\/captra\.example\/invite\.html#[0-9a-f]{64}$/);
+  }
+  assert.equal((await api(env, person2, "POST", "/api/invites", {})).status, 409);
+  const mine = await own(person2);
+  assert.equal(mine.most, 3);
+  assert.deepEqual(Object.keys(mine.invites[0]).sort(), ["created_at", "expires_at", "id"]);
+  // the admin has no limit and sees all of them, with who made them, but on the own page only the own ones
+  for (let i = 0; i < 4; i++) assert.equal((await api(env, person1, "POST", "/api/invites", {})).status, 200);
+  assert.equal((await own(person1)).invites.length, 4);
+  const all = (await api(env, person1, "GET", "/api/admin/invites")).json.invites;
+  assert.equal(all.length, 7);
+  const person2Id = (await person2.user()).id;
+  const theirs = all.filter((i) => i.created_by === person2Id);
+  assert.equal(theirs.length, 3);
+  assert.ok(theirs.every((i) => i.role === "member" && /^profil-[0-9a-f]{8}$/.test(i.profile)));
+  // someone else's cannot be cancelled, the own one can
+  const foreign = (await own(person1)).invites[0].id;
+  assert.equal((await api(env, person2, "DELETE", `/api/invites?id=${foreign}`)).json.ok, false);
+  assert.equal((await api(env, person2, "DELETE", `/api/invites?id=${mine.invites[0].id}`)).json.ok, true);
+  assert.deepEqual([(await own(person1)).invites.length, (await own(person2)).invites.length], [4, 2]);
+  assert.equal((await api(env, null, "POST", "/api/invites", {})).status, 401);
+  assert.equal((await api(env, demo, "POST", "/api/invites", {})).status, 403);
+});
+
+test("who invited whom, and removing an account withdraws its open invites", async () => {
+  const { env, person1, person2 } = await world();
+  const { json } = await api(env, person2, "POST", "/api/invites", {});
+  const friend = browser(env);
+  assert.equal((await register(env, friend, fakeAuthenticator(ORIGIN), json.link.split("#")[1])).status, 200);
+  assert.equal((await api(env, friend, "GET", "/api/invites")).json.invitedBy, "person-2");
+  await api(env, person2, "POST", "/api/invites", {});
+  const person2Id = (await person2.user()).id;
+  const friendId = (await friend.user()).id;
+  const users = (await api(env, person1, "GET", "/api/admin/users")).json.users;
+  assert.equal(users.find((u) => u.id === friendId).invitedBy, person2Id);
+  assert.deepEqual((await api(env, person1, "DELETE", `/api/admin/users?id=${person2Id}`)).json, { ok: true, shared: false });
+  assert.equal((await api(env, person1, "GET", "/api/admin/invites")).json.invites.length, 0);
 });
 
 test("the demo works in its own database and cannot use the AI", async () => {

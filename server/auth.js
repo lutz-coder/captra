@@ -20,7 +20,7 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { passkey } from "@better-auth/passkey";
-import { findInvite, useInvite, withdrawOthers } from "./invites.js";
+import { findInvite, useInvite } from "./invites.js";
 
 export const DEMO_EMAIL = "demo@captra.invalid";
 export const DEMO_PROFILE = "demo";
@@ -92,7 +92,7 @@ function inviteRegistration(env) {
     async resolveUser({ context }) {
       const invite = await findInvite(env.DB, context);
       if (!invite) throw new APIError("BAD_REQUEST", { message: "This invite link is not valid (any more)." });
-      const name = invite.name || invite.profile || "captra";
+      const name = invite.name || "captra";   // what the passkey is called on the device
       return { id: invite.user_id || `invite-${invite.token_hash.slice(0, 16)}`, name, displayName: name };
     },
     async afterVerification({ ctx, context }) {
@@ -110,7 +110,6 @@ function inviteRegistration(env) {
       const user = await ctx.context.internalAdapter.createUser({
         email, name: invite.name || invite.profile, emailVerified: false, role: invite.role, profile: invite.profile,
       });
-      await withdrawOthers(env.DB, invite);
       return { userId: user.id };
     },
   };

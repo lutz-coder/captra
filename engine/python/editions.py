@@ -11,11 +11,13 @@ Each book is asked once. Then find_wrong compares this with what the AI said. A 
 
 Table book_editions: key (as in book_briefs), isbn, dnb 1/0, original, language (of the original, "en"), title_de, author,
 hc (Hardcover id, 0 = not found, -1 = not asked), hc_title, hc_year, truth (original title that replaced a wrong one),
-judged 1/0, checked.
+judged (version of the rules it was judged with, 0 = not yet), checked.
 """
 
 import json
 import urllib.parse
+from collections import Counter
+from difflib import SequenceMatcher
 
 import dnb
 from dnb import PAUSE, SRU, fetch, records
@@ -26,8 +28,9 @@ DNB_BATCH = 10         # ISBNs per DNB request
 HC_BATCH = 25          # ISBNs per Hardcover request
 MINUTES = 4            # at most this much of the lookup time
 RETRY_DAYS = 90        # an edition neither source knows is asked again after this many days
-FIXES_PER_NIGHT = 30   # wrong books forgotten and asked again per night
+FIXES_PER_NIGHT = 60   # wrong books forgotten and asked again per night
 YEARS_APART = 2        # from this difference on two years mean two books (a year apart happens between sources)
+RULES = 2              # version of true_original: raised when the rules change, then every edition is judged again
 
 TABLE = ("CREATE TABLE IF NOT EXISTS book_editions (key TEXT PRIMARY KEY, isbn TEXT NOT NULL, dnb INTEGER NOT NULL, original TEXT NOT NULL, "
          "language TEXT NOT NULL, title_de TEXT NOT NULL, author TEXT NOT NULL, hc INTEGER NOT NULL, hc_title TEXT NOT NULL, "
@@ -53,15 +56,16 @@ def is_german(isbn):
 
 
 def alike(a, b):
-    """The same title, roughly: one contains the other, or at least half of the longer words of the shorter one agree"""
+    """The same title, roughly: one contains the other, or nearly all longer words of the shorter one are in the other
+    ("Kingdom of the Cursed" and "Kingdom of the Feared" share half of them and are two books)"""
     a, b = normal_title(a), normal_title(b)
     if not a or not b:
         return False
     if f" {a} " in f" {b} " or f" {b} " in f" {a} ":
         return True
-    wa, wb = ({w for w in t.split() if len(w) >= 4} for t in (a, b))
-    small = min(len(wa), len(wb))
-    return bool(small) and len(wa & wb) * 2 >= small
+    few, many = sorted(({w for w in t.split() if len(w) >= 4} for t in (a, b)), key=len)
+    shared = sum(any(SequenceMatcher(None, w, v).ratio() >= 0.8 for v in many) for w in few)   # spelling differs a little
+    return bool(few) and shared * 4 >= len(few) * 3
 
 
 def _original(record):
@@ -88,7 +92,7 @@ def _todo(books, saved, now):
 
 def look_up(d1, write, hc, books, saved, now, clock, end, sleep, get=fetch):
     """Asks DNB and Hardcover for editions not asked yet, adds them to saved. → report"""
-    report = {"asked": 0, "dnb": 0, "originals": 0, "hardcover": 0}
+    report = {"asked": 0, "dnb": 0, "originals": 0, "hardcover": 0, "found": 0}
     todo = _todo(books, saved, now)
     report["pending"] = max(0, len(todo) - PER_NIGHT)
     rows = {b["key"]: dict(saved[b["key"]]) if (saved.get(b["key"]) or {}).get("isbn") == b["isbn"] else _empty(b, now) for b in todo[:PER_NIGHT]}
@@ -141,6 +145,7 @@ def look_up(d1, write, hc, books, saved, now, clock, end, sleep, get=fetch):
         r["checked"] = now
         saved[r["key"]] = r
     report["asked"] = len(done)
+    report["found"] = sum(bool(r["dnb"] or r["hc"] > 0) for r in done)   # by at least one of the two
     store(d1, write, done)
     return report
 
@@ -149,31 +154,39 @@ def store(d1, write, rows):
     write(d1, "INSERT OR REPLACE INTO book_editions", COLUMNS, [[r[c] for c in COLUMNS] for r in rows])
 
 
-def true_original(edition, book, facts, english=""):
+def true_original(edition, book, facts, english="", twin=False):
     """The original title when the one the AI named belongs to another book, else ''.
-    facts: row of book_facts (original, year), english: the English title of the brief, book["year"]: from Goodreads"""
+    facts: row of book_facts (original, year), english: the English title of the brief, book["year"]: from Goodreads,
+    twin: the AI named the same original for another book of this author"""
     named = [t for t in ((facts or {}).get("original"), english) if t]
     if not named:
         return ""
-    ai_year, own_year = int((facts or {}).get("year") or 0), int(book.get("year") or 0)
+    hc_year = edition["hc_year"] if edition["hc_year"] > 1000 else 0
+    ai_year, own_year = int((facts or {}).get("year") or 0), int(book.get("year") or 0) or hc_year
     apart = bool(ai_year and own_year) and abs(ai_year - own_year) >= YEARS_APART
-    if edition["original"]:
-        # other languages and alphabets spell one title in many ways: there the years must disagree too
-        certain = edition["language"] == "en" or apart
-        return edition["original"] if certain and not any(alike(edition["original"], t) for t in named) else ""
-    # Hardcover by ISBN: only when Goodreads names its year and the AI another one
-    agrees = bool(edition["hc_year"] and own_year) and abs(edition["hc_year"] - own_year) < YEARS_APART
-    if apart and agrees and edition["hc_title"] and not any(alike(edition["hc_title"], t) for t in [*named, book["title"]]):
-        return edition["hc_title"]
-    return ""
+    original, language, hc_title = edition["original"], edition["language"], edition["hc_title"]
+    if original:
+        # other languages and alphabets spell one title in many ways: there the years must disagree too.
+        # Language not recorded: a second sign is needed
+        certain = language == "en" or apart or (not language and (twin or alike(original, hc_title)))
+        return original if certain and not any(alike(original, t) for t in named) else ""
+    # Hardcover by ISBN. It may list a translation under its English or French title, so that counts only for English
+    # books or when no language is recorded, and never when the AI named the title on your own cover
+    if not hc_title or language not in ("", "en") or any(alike(t, hc_title) or alike(t, book["title"]) for t in named):
+        return ""
+    agrees = bool(hc_year and own_year) and abs(hc_year - own_year) < YEARS_APART
+    if alike(hc_title, book["title"]):   # your title is the original itself ("Intermezzo"), unless it is a translation
+        return hc_title if not language and agrees and (apart or not ai_year) else ""
+    return hc_title if apart and agrees else ""
 
 
 def find_wrong(d1, read, write, books, saved):
-    """Judges every new edition once. → [{book, truth, before}]: books the AI mixed up, at most FIXES_PER_NIGHT"""
-    fresh = [b for b in books if (saved.get(b["key"]) or {"judged": 1})["judged"] == 0]
-    keys = [b["key"] for b in fresh]
-    facts = read(d1, "book_facts", "key", keys, "key, original, year")
-    briefs = read(d1, "book_briefs", "key", keys, "key, work, data")
+    """Judges every edition once per version of the rules. → [{book, truth, before}]: books the AI mixed up, at most FIXES_PER_NIGHT"""
+    fresh = [b for b in books if (saved.get(b["key"]) or {"judged": RULES})["judged"] < RULES]
+    authors = {normal_title(b["author"]) for b in fresh}
+    facts = read(d1, "book_facts", "key", [b["key"] for b in books if normal_title(b["author"]) in authors], "key, original, year")
+    briefs = read(d1, "book_briefs", "key", [b["key"] for b in fresh], "key, work, data")
+    named = Counter((normal_title(b["author"]), normal_title(facts[b["key"]]["original"])) for b in books if b["key"] in facts)
     wrong, judged = [], []
     for b in fresh:
         edition = saved[b["key"]]
@@ -181,10 +194,11 @@ def find_wrong(d1, read, write, books, saved):
             continue
         brief = briefs.get(b["key"])
         english = _json(brief).get("en") or ""
-        truth = true_original(edition, b, facts[b["key"]], english)
+        twin = named[(normal_title(b["author"]), normal_title(facts[b["key"]]["original"]))] > 1
+        truth = true_original(edition, b, facts[b["key"]], english, twin)
         if truth and len(wrong) >= FIXES_PER_NIGHT:
             continue
-        edition["judged"] = 1
+        edition["judged"] = RULES
         judged.append(edition)
         if truth:
             edition["truth"] = truth

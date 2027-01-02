@@ -1,10 +1,13 @@
 // Who may do what. Checked on the server for every request (functions/api/_middleware.js and the write
 // endpoints), so hiding a button in the app is never the only protection.
 //
-//   admin   reads and changes everything, invites people (Settings → Access)
-//   member  reads their own profile and what the others show (server/public_view.js), changes only their own (user.profile)
+//   admin   reads and changes everything, opens other accounts (Settings → Access)
+//   member  reads their own profile and what the others show (server/public_view.js), changes only their own (user.profile),
+//           invites new members and sees only their own invites (functions/api/invites.js)
 //   demo    works in a separate database (DEMO_DB, reset every night) and changes only the demo profile there.
 //           No AI and no engine runs from the demo: those cost money or quota.
+
+import { readEntry } from "./store.js";
 
 // Paths only the admin may use
 const ADMIN_PATHS = [/^\/api\/admin(\/|$)/];
@@ -13,7 +16,7 @@ const ADMIN_PATHS = [/^\/api\/admin(\/|$)/];
 const NO_DEMO_POSTS = [
   "/api/ai", "/api/dna", "/api/places", "/api/review_tone", "/api/series", "/api/series_sizes",
   "/api/recs/pool", "/api/recs/people", "/api/recs/hardcover", "/api/engine", "/api/spotify", "/api/goodreads",
-  "/api/wishes", "/api/device", "/api/usage",   // device: the demo has no passkeys; wishes: strangers in the demo would fill the Discord channel
+  "/api/wishes", "/api/device", "/api/invites", "/api/usage",   // device, invites: the demo has no passkeys; wishes: strangers in the demo would fill the Discord channel
 ];
 
 export const PROFILES_KEY = "lesestatistik_profiles";
@@ -29,6 +32,13 @@ export function checkRoute(user, method, path) {
 // The preview without login (scripts/preview.mjs, PREVIEW_NO_LOGIN=1) only on this computer: should DEV_NO_LOGIN ever
 // reach Cloudflare by mistake, it does nothing there (functions/api/_middleware.js)
 export const devNoLogin = (env, url) => env.DEV_NO_LOGIN === "1" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+
+// The name of an account: the one of its profile (people name their profile themselves, the account only has its id)
+export async function accountName(db, user) {
+  if (!user || !user.profile || (user.name && user.name !== user.profile)) return (user && user.name) || "";
+  const row = parseRows(await readEntry(db, PROFILES_KEY)).find((r) => r.id === user.profile);
+  return (row && String(row.name || "")) || "";
+}
 
 export function canEditProfile(user, profile) {
   if (!user || typeof profile !== "string" || !profile) return false;

@@ -31,6 +31,8 @@ import { loadSettings, state } from "./ui/state.js";
 import * as sync from "./ui/sync.js";
 import { accountOf } from "./data/sync_account.js";
 import * as accessPage from "./ui/access_page.js";
+import * as inviteNews from "./ui/invite_news.js";
+import * as invitePage from "./ui/pages/invite.js";
 import * as passkeysPage from "./ui/passkeys_page.js";
 import * as grUpdates from "./ui/goodreads_updates.js";
 import * as spotify from "./ui/spotify.js";
@@ -114,6 +116,8 @@ async function openApp() {
   } else if (state.booksError) {
     router.renderCurrentPage();   // show the hint "Server nicht erreichbar"
   }
+  startCard.renderInviter();
+  inviteNews.showInviteNews();
   // First fetch what the engine computed at night (series, original titles, book DNA …).
   // If that is fresh, the app does not look anything up itself.
   await engineState.load();
@@ -234,6 +238,8 @@ async function start() {
   profiles.setup();
   accessPage.setup();     // Settings → Access, sign-out
   passkeysPage.setup();   // Settings → Profil → Deine Passkeys (another passkey for this account)
+  invitePage.setup();     // page "Einladen": a new device, new people
+  inviteNews.setup();     // … and the window that tells about it once
   spotifyPage.setup();    // Settings → Spotify-Hörbücher (audiobook progress from playlists)
   overviewPage.setup();
   goalQuestion.setup();   // "Was ist dein Leseziel für 2027?" in January
@@ -242,6 +248,7 @@ async function start() {
   profileEdit.setup();    // your sentence and recommendation
   follow.setup((id) => {  // "Folgen": their books belong to the friends card from now on
     router.renderCurrentPage();
+    startCard.renderInviter();
     friendData.loadPerson(id, () => router.renderCurrentPage()).catch(() => {});
   });
   reactions.setup(() => router.renderCurrentPage());   // likes and comments, dot on the profile picture

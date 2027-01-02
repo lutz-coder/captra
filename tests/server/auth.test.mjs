@@ -34,17 +34,6 @@ test("an invite link works only once", async () => {
   assert.equal(users.n, 1);
 });
 
-test("joining withdraws the other open invites for the same name, not those for others or new devices", async () => {
-  const env = setup();
-  const first = await createInvite(env.DB, { name: "Person 2", profile: "person-2-a" });
-  await createInvite(env.DB, { name: "person 2 ", profile: "person-2-b" });
-  const other = await createInvite(env.DB, { name: "Person 3", profile: "person-3-a" });
-  assert.equal((await register(env, browser(env), fakeAuthenticator(ORIGIN), first.token)).status, 200);
-  const { results } = await env.DB.prepare("SELECT name FROM invites WHERE used_at = 0").all();
-  assert.deepEqual(results.map((r) => r.name), ["Person 3"]);
-  assert.equal((await register(env, browser(env), fakeAuthenticator(ORIGIN), other.token)).status, 200);
-});
-
 test("without an invite there is no way to create an account", async () => {
   const env = setup();
   const stranger = browser(env);
@@ -136,7 +125,7 @@ test("the secret must have at least 32 characters", () => {
 });
 
 test("invites: checked role, profile and token, used once, cancelled by its short id", async () => {
-  const { findInvite, useInvite, cancelInvite, openInvites, withdrawOthers, INVITE_DAYS } = await import("../../server/invites.js");
+  const { findInvite, useInvite, cancelInvite, openInvites, INVITE_DAYS } = await import("../../server/invites.js");
   const db = fakeD1();
   await assert.rejects(createInvite(db, { role: "demo" }), /Unknown role/);
   await assert.rejects(createInvite(db, { profile: "Person 2" }), /Invalid profile/);
@@ -157,9 +146,6 @@ test("invites: checked role, profile and token, used once, cancelled by its shor
   assert.equal(await useInvite(db, token, now), true);
   assert.equal(await useInvite(db, token, now), false, "only once");
   assert.equal(await cancelInvite(db, open.id), false, "a used invite is not cancelled");
-  // an invite for a new device withdraws nothing, an unnamed one neither
-  assert.equal(await withdrawOthers(db, { name: "Ben", user_id: "u1", token_hash: "h" }), 0);
-  assert.equal(await withdrawOthers(db, { name: "", user_id: "", token_hash: "h" }), 0);
   const second = await createInvite(db, { name: "Clara", now });
   const [openSecond] = await openInvites(db, now);
   assert.equal(await cancelInvite(db, openSecond.id), true);

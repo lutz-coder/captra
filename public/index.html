@@ -145,6 +145,7 @@
             <button id="open-my-profile">Mein Profil</button>
             <button data-page="news">Neuigkeiten <span id="news-count" class="news-count"></span></button>
             <button id="switch-profile" class="admin-only">Profil wechseln</button>
+            <button data-page="invite" class="no-demo">Einladen</button>
             <button id="wish-open" class="no-demo">Wunsch senden</button>
             <button data-page="data">Einstellungen</button>
           </div>
@@ -168,16 +169,7 @@
           </details>
         </div>
         <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
-        <div class="card start-card empty-hint">
-          <h2>Willkommen bei captra</h2>
-          <p class="card-sub">So kommen deine Bücher in die App:</p>
-          <ul class="start-ways">
-            <li><button type="button" data-start="search"><b>Buch suchen und eintragen</b><small>Gelesen, lese ich gerade oder will ich lesen, mit Sternen</small></button></li>
-            <li><button type="button" data-start="import"><b>Goodreads-Export importieren</b><small>Die CSV-Datei mit allen deinen Büchern</small></button></li>
-            <li><button type="button" data-start="reado"><b>Reado-Datei importieren</b><small>Aus der anderen Lese-App</small></button></li>
-          </ul>
-          <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
-        </div>
+        <div class="card empty-hint start-card"></div>
 
         <!-- in January: the goal for the new year (js/ui/goal_question.js) -->
         <form id="goal-question" class="card goal-question needs-data" data-views="main" hidden>
@@ -398,6 +390,30 @@
         <ul id="news-list" class="news-list"></ul>
       </section>
 
+      <!-- ===================== Einladen (ui/pages/invite.js) ===================== -->
+      <section id="page-invite" class="page no-demo">
+        <button class="view-back" type="button" hidden>‹ <span>Übersicht</span></button>
+        <h1>Einladen</h1>
+        <div class="card downloads">
+          <h2>Jemanden einladen</h2>
+          <p class="card-sub">Mit dem Link legt die Person ihr eigenes Profil an.</p>
+          <button id="invite-new" type="button" class="pill primary">Einladung erstellen</button>
+          <div id="invite-box" class="link-box" hidden></div>
+          <p id="invite-status" class="note"></p>
+          <div id="invite-open-box" hidden>
+            <h3 class="sub-head">Deine offenen Einladungen</h3>
+            <ul id="invite-open" class="access-list"></ul>
+          </div>
+        </div>
+        <div class="card downloads">
+          <h2>Weiteres Gerät für dein Profil hinzufügen</h2>
+          <p class="card-sub">Scan den QR-Code mit dem neuen Gerät oder schick dir den Link.</p>
+          <button id="device-link" type="button" class="pill primary">QR-Code erstellen</button>
+          <div id="device-box" class="link-box" hidden></div>
+          <p id="device-status" class="note"></p>
+        </div>
+      </section>
+
       <!-- ===================== list ("alle anzeigen") ===================== -->
       <section id="page-list" class="page">
         <button id="list-back" class="back-button">‹ Übersicht</button>
@@ -600,16 +616,7 @@
           <ol id="book-search-results" class="recs-row" hidden></ol>
         </div>
         <!-- profile without books: the ways to the first books (data-start, ui/start_card.js) -->
-        <div class="card start-card empty-hint">
-          <h2>Willkommen bei captra</h2>
-          <p class="card-sub">So kommen deine Bücher in die App:</p>
-          <ul class="start-ways">
-            <li><button type="button" data-start="search"><b>Buch suchen und eintragen</b><small>Gelesen, lese ich gerade oder will ich lesen, mit Sternen</small></button></li>
-            <li><button type="button" data-start="import"><b>Goodreads-Export importieren</b><small>Die CSV-Datei mit allen deinen Büchern</small></button></li>
-            <li><button type="button" data-start="reado"><b>Reado-Datei importieren</b><small>Aus der anderen Lese-App</small></button></li>
-          </ul>
-          <p class="note">Bis dahin zeigt dir captra, was gerade beliebt ist und was andere hier mögen.</p>
-        </div>
+        <div class="card empty-hint start-card"></div>
 
         <!-- at the very top "Will ich lesen" (wish list and saved suggestions, one list since 4.5), sorted by the engine -->
         <section id="recs-stack-card" class="genre-row weg merk" data-views="main" hidden>
@@ -852,7 +859,7 @@
           <ul class="settings-list">
             <li><button data-section="profile"><span class="si-icon si-profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="si-text"><b>Profil</b><small id="dm-profile"></small></span></button></li>
             <li class="no-demo"><button data-section="spotify"><span class="si-icon si-spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></span><span class="si-text"><b>Spotify-Hörbücher</b><small id="dm-spotify">Fortschritt aus deinen Playlists</small></span></button></li>
-            <li class="admin-only"><button data-section="access"><span class="si-icon si-access"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></span><span class="si-text"><b>Zugänge</b><small>Einladen, Geräte, Konten</small></span></button></li>
+            <li class="admin-only"><button data-section="access"><span class="si-icon si-access"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></span><span class="si-text"><b>Zugänge</b><small>Konten, Geräte, Einladungen</small></span></button></li>
           </ul>
           <ul class="settings-list">
             <li><button data-section="sync"><span class="si-icon si-sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></span><span class="si-text"><b>Abgleich mit deinen Geräten</b><small id="dm-sync"></small></span></button></li>
@@ -1020,20 +1027,7 @@
           <div class="card downloads no-demo">
             <h2>Deine Passkeys</h2>
             <ul id="passkey-list" class="access-list"></ul>
-            <h3>Neues Gerät hinzufügen</h3>
-            <p class="card-sub">Für ein weiteres Handy, Tablet oder einen Computer: Hier entsteht ein QR-Code. Scan ihn mit dem neuen Gerät (oder schick dir den Link), dort einen Passkey anlegen, fertig. Der Link gilt einmal und 15 Minuten.</p>
-            <div class="profile-actions">
-              <button id="device-link" class="pill primary">QR-Code für neues Gerät</button>
-            </div>
-            <div id="device-result" class="device-result" hidden>
-              <div id="device-qr" class="device-qr" role="img" aria-label="QR-Code"></div>
-              <div class="invite-result">
-                <input id="device-url" class="text-input" type="text" readonly>
-                <button id="device-copy" class="pill">Kopieren</button>
-                <button id="device-share" class="pill" hidden>Teilen</button>
-              </div>
-              <p id="device-expires" class="note"></p>
-            </div>
+            <p><button type="button" class="link-button" data-page="invite">Weiteres Gerät hinzufügen</button></p>
             <details class="explain">
               <summary>Auf diesem Gerät einen weiteren Passkey anlegen</summary>
               <p class="card-sub">Etwa für einen Sicherheitsschlüssel oder einen zweiten Passwort-Manager auf diesem Gerät.</p>
@@ -1046,31 +1040,24 @@
           </div>
         </div>
 
-        <!-- Access (admin only, ui/access_page.js): invite people, see accounts, a new device for someone -->
+        <!-- Access (admin only, ui/access_page.js): see accounts and all open invites, a new device for someone, remove someone -->
         <div class="data-section" data-section="access" hidden>
           <button class="back-link" data-section-back>‹ Einstellungen</button>
           <div class="card downloads">
-            <h2>Jemanden einladen</h2>
-            <p class="card-sub">Link gilt einmal, 7 Tage. Damit legt die Person einen Passkey an.</p>
-            <form id="invite-form" class="profile-actions">
-              <label class="field"><span>Name</span><input id="invite-name" type="text" maxlength="60" required></label>
-              <label class="field"><span>Profil</span><select id="invite-profile"></select></label>
-              <label class="field"><span>Rolle</span><select id="invite-role"><option value="member">Mitglied: ändert nur das eigene Profil</option><option value="admin">Admin: ändert alles</option></select></label>
-              <button class="pill primary" type="submit">Link erstellen</button>
-            </form>
-            <div id="invite-result" class="invite-result" hidden>
-              <input id="invite-link" class="text-input" type="text" readonly>
-              <button id="invite-copy" class="pill">Kopieren</button>
-              <button id="invite-share" class="pill" hidden>Teilen</button>
-            </div>
-            <p id="access-status" class="note"></p>
-          </div>
-          <div class="card downloads">
             <h2>Konten</h2>
-            <p class="card-sub">„Neues Gerät“: Link für einen weiteren Passkey.</p>
             <ul id="access-users" class="access-list"></ul>
             <h3 class="sub-head">Offene Einladungen</h3>
             <ul id="access-invites" class="access-list"></ul>
+            <details class="explain">
+              <summary>Für ein vorhandenes Profil oder als Admin einladen</summary>
+              <form id="invite-form" class="profile-actions">
+                <label class="field"><span>Profil</span><select id="invite-profile"></select></label>
+                <label class="field"><span>Rolle</span><select id="invite-role"><option value="member">Mitglied: ändert nur das eigene Profil</option><option value="admin">Admin: ändert alles</option></select></label>
+                <button class="pill primary" type="submit">Link erstellen</button>
+              </form>
+            </details>
+            <div id="access-link" class="link-box" hidden></div>
+            <p id="access-status" class="note"></p>
           </div>
           <div class="card downloads">
             <h2>Spotify</h2>

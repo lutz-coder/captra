@@ -87,6 +87,49 @@ class WrongBook(unittest.TestCase):
         hc = HC({BOOK["isbn"]: {"id": 7, "title": "Communion", "release_year": 2011, "users_count": 9}})
         self.assertEqual(run(database(), "", hc)[0]["corrected"], [])
 
+    def test_real_mix_ups_and_real_matches(self):
+        """title, year at Goodreads, original + language of the DNB, title + year at Hardcover, what the AI named → the right original or '' """
+        for title, year, original, language, hc, hc_year, named, ai_year, truth in [
+            ("Die Königin der Hölle", 2021, "Kingdom of the cursed", "en", "Kingdom of the Cursed", 2021, "Kingdom of the Feared", 2022, "Kingdom of the cursed"),
+            ("Der Klang des Herzens", 2008, "Night music", "en", "", 0, "The Music Shop", 2017, "Night music"),
+            ("Das Buch der tausend Türen", 0, "The book of doors", "en", "", 0, "The Thousand Doors of January", 2019, "The book of doors"),
+            ("Die Legenden der besonderen Kinder", 2016, "Tales of the peculiar", "en", "", 0, "Miss Peregrine's Home for Peculiar Children", 2011, "Tales of the peculiar"),
+            ("Herrscherin über Asche und Zorn", 2018, "Kingdom of ash", "", "Kingdom of Ash", 2018, "Throne of Glass", 2012, "Kingdom of ash"),
+            ("Die Bibliothek der besonderen Kinder", 2015, "Library of souls", "en", "Library of Souls", 2015, "The Library of Souls", 2015, ""),
+            ("Die Spionin", 2016, "A Espiã", "pt", "The Spy", 2016, "The Spy", 2016, ""),
+            # Goodreads names no year: Hardcover's counts
+            ("Die Ungeduldigen", 0, "Les évasions particulières", "fr", "Die Ungeduldigen", 2020, "Les Impatients", 2011, "Les évasions particulières"),
+            ("Die Tage in Paris", 0, "", "", "Honeymoon in Paris", 2012, "After You", 2015, "Honeymoon in Paris"),
+            ("Atmosphere", 0, "", "", "Atmosphere: A Love Story", 2025, "Maybe Now", 2022, "Atmosphere: A Love Story"),
+            ("Strafe", 0, "", "", "Strafe", 2018, "Schuld", 2010, "Strafe"),
+            ("Intermezzo", 2024, "", "", "Intermezzo", 2024, "Beautiful World, Where Are You", 0, "Intermezzo"),
+            # Hardcover's title is a translation: it says nothing about the original
+            ("Smaragdgrün", 2010, "", "", "Emerald Green", 2010, "Smaragdgrün", 2015, ""),
+            ("Der Ursprung der Liebe", 2010, "", "sv", "Les sentiments du prince Charles", 2010, "Kunskapens frukt", 2014, ""),
+            ("Mit dir an meiner Seite", 2008, "", "en", "Mit dir an meiner Seite", 2008, "A Walk to Remember", 1999, ""),
+            ("Göttlich verliebt", 2012, "", "en", "Dreamless", 1, "Starcrossed", 2011, ""),
+            ("Love, Rosie", 2004, "", "", "Love, Rosie", 2004, "Where Rainbows End", 2004, ""),
+        ]:
+            edition = {"original": original, "language": language, "hc_title": hc, "hc_year": hc_year}
+            found = editions.true_original(edition, {"title": title, "year": year}, {"original": named, "year": ai_year})
+            self.assertEqual(found, truth, title)
+
+    def test_one_original_for_two_books_of_an_author_shows_the_mix_up(self):
+        d1 = database()
+        other = {**BOOK, "key": "selbstliebe|hooks", "title": "Selbstliebe", "year": 2001, "isbn": "9783365000205", "dnaKey": "selbstliebe|hooks"}
+        d1("INSERT INTO book_facts (key, series, n, original, year, born, checked) VALUES (?, '', 0, 'All About Love: New Visions', 2000, 1952, 1)", [other["key"]])
+        xml = COMMUNION + marc("9783365000205", "Selbstliebe", "hooks, bell", "salvation")
+        self.assertEqual(len(run(d1, xml, books=(BOOK, other))[0]["corrected"]), 2)
+
+    def test_new_rules_judge_every_edition_once_more(self):
+        d1 = database("Communion", 2002)
+        run(d1, COMMUNION)
+        d1("UPDATE book_facts SET original = 'All About Love', year = 2000")
+        d1("UPDATE book_briefs SET data = '{}'")
+        self.assertEqual(run(d1, COMMUNION)[0]["corrected"], [])
+        d1("UPDATE book_editions SET judged = ?", [editions.RULES - 1])
+        self.assertEqual(len(run(d1, COMMUNION)[0]["corrected"]), 1)
+
     def test_nothing_is_forgotten_without_an_ai(self):
         d1 = database()
         self.assertEqual(run(d1, COMMUNION, can_ask=False)[0]["corrected"], [])
@@ -124,7 +167,9 @@ class Asking(unittest.TestCase):
         self.assertEqual(d1("SELECT author FROM title_authors")[0]["author"], "bell hooks")
 
     def test_titles_alike(self):
-        for a, b, same in [("Communion", "All About Love: New Visions", False), ("Hello beautiful", "Hello Beautiful: A Novel", True), ("Salvation", "Communion", False)]:
+        for a, b, same in [("Communion", "All About Love: New Visions", False), ("Hello beautiful", "Hello Beautiful: A Novel", True), ("Salvation", "Communion", False),
+                           ("The Talented Mr Ripley", "The talented Mr. Ripley", True), ("The Magicians' Guild", "The Magician's Apprentice", False),
+                           ("Ein unmoralisches Sonderangebot", "Eine unmoralische Vereinbarung", False)]:
             self.assertEqual(editions.alike(a, b), same, (a, b))
 
 

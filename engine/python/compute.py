@@ -75,7 +75,7 @@ def rated_books(e):
 
 
 def friends_of(inp, inputs):
-    """The profiles this one follows, with enough ratings (never chosen: all the others)."""
+    """The profiles this one follows, with enough ratings (an input without the list: all the others)."""
     follows = inp.get("following")
     return [f for f in inputs if f is not inp and rated_books(f) >= 20 and (follows is None or f["profile"] in follows)]
 

@@ -17,7 +17,7 @@ export function explainYear(fc, goal = 0) {
   const simulated = fc.mc && !fc.mc.keepApp;
   const byPace = simulated ? fc.mc.paceTotal : fc.total;
   const rows = [
-    ["Tempo", fc.fallback ? `${num(fc.yearBooks)} Bücher ÷ ${num(fc.yearDays)} Tage = ${num(fc.rate, 2)} Bücher/Tag`
+    ["Tempo", fc.fallback ? `${num(fc.historyBooks)} ${fc.historyBooks === 1 ? "Buch" : "Bücher"} ÷ ${num(fc.historyDays)} Tage = ${num(fc.rate, 2)} Bücher/Tag`
       : `<span>${num(fc.rate, 2)} Bücher/Tag</span> <span>(neuere Tage zählen mehr)</span>`],
     [byPace === fc.total ? "Prognose" : "Nur mit dem Tempo", `${num(fc.done)} + ${num(fc.daysLeft)} × ${num(fc.rate, 2)} ≈ <strong>${num(byPace)}</strong>`],
   ];

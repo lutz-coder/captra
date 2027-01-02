@@ -14,6 +14,9 @@ each version is one commit with a matching tag. Patch versions are folded into t
 - **Fixed:** books the AI mixed up: titles are compared more strictly, a missing year or language is no longer a reason to
   skip, all editions are judged once more, the admin's books first.
 - **Fixed:** report: editions found by both sources were counted twice.
+- **Fixed (4.33.1):** the year forecast was 0 in January for profiles with a short reading history; it now uses the average
+  since the first book.
+- **Fixed (4.33.1):** a new profile looked as if everyone followed it; now only those who tapped "Folgen" do.
 
 ## 4.32 (January 2027)
 - **Added:** write your own review on the book page; it wins over the one from Goodreads.

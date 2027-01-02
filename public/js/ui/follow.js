@@ -1,7 +1,7 @@
 // Following: whom the open profile follows, who follows you, the "Folgen" button. Calculations: stats/follow.js.
 // Everything is in the synced settings of each profile (settings.following), so there is no table of its own.
 
-import { everyone, followNews, followedIds, newFollowers, toggled } from "../stats/follow.js";
+import { everyone, followNews, followedIds, newFollowers, thereBefore, toggled } from "../stats/follow.js";
 import { canEdit, knownMe, whoAmI } from "./access.js";
 import { today } from "../data/dates.js";
 import { esc, on } from "./dom.js";
@@ -25,18 +25,19 @@ export function publicSettings(id) {
   return value;
 }
 
-export const followedBy = (id) => followedIds(publicSettings(id).following, ids(), id);
+const everybody = () => allProfiles().map((p) => ({ id: p.id, following: publicSettings(p.id).following }));
+const before = () => thereBefore(everybody());
+export const followedBy = (id) => followedIds(publicSettings(id).following, ids(), id, before());
 export const isFollowed = (id) => followedBy(currentProfile()).includes(id);
 
 // Your own profile the first time with this version: from now on "everyone" is a list you can change
 export function init() {
   const me = currentProfile();
   if (!me || settings.following !== null || knownMe().profile !== me || !canEdit(me) || !whoAmI().role) return;
-  settings.following = everyone(ids(), me);
+  settings.following = everyone(before(), me);
   saveSettings();
 }
 
-const everybody = () => allProfiles().map((p) => ({ id: p.id, following: publicSettings(p.id).following }));
 export const followersOf = (id) => newFollowers(everybody(), id);
 // On the overview: whom the people you follow started to follow
 export function news() {
@@ -54,7 +55,7 @@ export function buttonHtml(id) {
 export function setup(redraw) {
   on("click", "[data-follow]", (event, button) => {
     event.stopPropagation();
-    settings.following = toggled(settings.following, ids(), currentProfile(), button.dataset.follow, Date.now());
+    settings.following = toggled(settings.following, before(), currentProfile(), button.dataset.follow, Date.now());
     saveSettings();
     redraw(button.dataset.follow);
   });

@@ -35,16 +35,18 @@ import { mean, quantile } from "./common.js";
 // ── Stellschrauben ──────────────────────────────────────────────────────────────────────────
 export const HALF_LIVES = [7, 14, 30, 60, 90, 180, 365];   // getestete Halbwertszeiten in Tagen
 export const YEAR_AVERAGE = "year";                         // the simple calculation (average since 1 January)
+export const SHORT_HISTORY = "history";                     // too little data for tests: see historyAverage
 export const STEP_DAYS = 7;          // one test point every this many days
 export const MAX_TESTS = 104;        // at most this many test points (104 weeks = 2 years)
 export const MIN_HISTORY = 60;       // a test point needs at least this many days of reading history
-export const MIN_TESTS = 8;          // fewer tests: too little data, then the simple calculation
+export const MIN_TESTS = 8;          // fewer tests: too little data, then SHORT_HISTORY
 export const KEEP_MARGIN = 1.10;     // the previous choice stays as long as it is at most 10 % worse
 export const MIN_HORIZON = 14;       // tested at least 14 …
 export const MAX_HORIZON = 180;      // … and at most 180 days ahead
 export const RANGE = [0.1, 0.9];     // range: 10 % to 90 % value of the tests
 
 export function methodLabel(method) {
+  if (method === SHORT_HISTORY) return "Schnitt seit deinem ersten Buch";
   if (method === YEAR_AVERAGE) return "Schnitt seit 1. Januar (bis 2.4)";
   return `Halbwertszeit ${method} Tage`;
 }
@@ -84,6 +86,16 @@ export function rateAt(series, t, method) {
     if (w < 1e-6) break;
   }
   return weights ? weighted / weights : 0;
+}
+
+// Without tests (less than about ten months of history): books per day since your first book, over at most a year, also
+// across New Year's Eve. At least MIN_HISTORY days count, or the first books would promise far too much. Measured on
+// real histories: closer than the average since 1 January, most of all in January.
+function historyAverage({ counts }) {
+  const recent = counts.slice(-365);
+  const books = recent.reduce((a, b) => a + b, 0);
+  const days = Math.max(MIN_HISTORY, recent.length);
+  return { books, days, rate: books / days };
 }
 
 function fromNumber(n) {
@@ -148,9 +160,10 @@ export function forecast(books, today, previous = null) {
     chosen = chooseMethod(test.results, previous);
   } else {
     fallback = true;
-    chosen = { method: YEAR_AVERAGE, label: methodLabel(YEAR_AVERAGE), error: null, misses: [] };
+    chosen = { method: SHORT_HISTORY, label: methodLabel(SHORT_HISTORY), error: null, misses: [] };
   }
-  const rate = rateAt(series, t, chosen.method);
+  const history = historyAverage(series);
+  const rate = fallback ? history.rate : rateAt(series, t, chosen.method);
   const remaining = rate * daysLeft;
   // Deviations of the tests, converted from the test length (horizon) to the days until New Year's Eve
   const scale = horizon ? daysLeft / horizon : 0;
@@ -163,7 +176,7 @@ export function forecast(books, today, previous = null) {
     daysLeft,
     method: chosen.method,
     label: chosen.label,
-    halfLife: chosen.method === YEAR_AVERAGE ? null : chosen.method,
+    halfLife: typeof chosen.method === "number" ? chosen.method : null,
     rate,                                  // books per day
     perWeek: rate * 7,
     remaining,                             // books until New Year's Eve (fraction)
@@ -179,8 +192,8 @@ export function forecast(books, today, previous = null) {
     error: chosen.error,
     results: test ? test.results.map(({ method, label, error }) => ({ method, label, error }))
       .sort((a, b) => a.error - b.error) : [],
-    yearBooks: done,                       // for the calculation "average since 1 January"
-    yearDays: t - dayNumber(makeDate(year, 1, 1)) + 1,
+    historyBooks: history.books,           // for the calculation without tests
+    historyDays: history.days,
   };
 }
 

@@ -3,17 +3,29 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeBook } from "../../public/js/data/books.js";
 import { personal } from "../../public/js/stats/highlights.js";
-import { everyone, findPeople, followNews, followedIds, newFollowers, toggled } from "../../public/js/stats/follow.js";
+import { everyone, findPeople, followNews, followedIds, newFollowers, thereBefore, toggled } from "../../public/js/stats/follow.js";
 import { cleanAbout, defaultTip, goalOf, makeTip, progressFrom, progressOf, readInYear, readerType, times, topGenres } from "../../public/js/stats/profile_page.js";
 
 const ids = ["anna", "ben", "clara", "david"];
 const at = (day) => new Date(`${day}T12:00:00`).getTime();
 
-test("following: never chosen = everyone, a list of your own counts from then on", () => {
-  assert.deepEqual(followedIds(null, ids, "anna"), ["ben", "clara", "david"]);
-  assert.deepEqual(followedIds({}, ids, "anna"), []);
-  assert.deepEqual(followedIds({ ben: 0, gone: 5 }, ids, "anna"), ["ben"]);
+test("following: never chosen = everyone from before, a list of your own counts from then on", () => {
+  assert.deepEqual(followedIds(null, ids, "anna", ids), ["ben", "clara", "david"]);
+  assert.deepEqual(followedIds({}, ids, "anna", ids), []);
+  assert.deepEqual(followedIds({ ben: 0, gone: 5 }, ids, "anna", ids), ["ben"]);
   assert.deepEqual(everyone(ids, "anna"), { ben: 0, clara: 0, david: 0 });
+});
+
+test("someone new is followed only by those who chose to", () => {
+  // Anna opened the app since, Ben and Clara never did, David is new and Anna follows him
+  const people = [{ id: "anna", following: { ben: 0, clara: 0, david: 7 } }, { id: "ben", following: null }, { id: "clara", following: null }, { id: "david", following: {} }];
+  const before = thereBefore(people);
+  assert.deepEqual(before, ["anna", "ben", "clara"]);
+  assert.deepEqual(followedIds(null, ids, "clara", before), ["anna", "ben"]);
+  assert.deepEqual(followedIds(people[0].following, ids, "anna", before), ["ben", "clara", "david"]);
+  assert.deepEqual(everyone(before, "clara"), { anna: 0, ben: 0 });
+  // Ben unfollowed everyone since: Anna's undated entry still tells that he was there
+  assert.deepEqual(thereBefore(people.map((p) => (p.id === "ben" ? { ...p, following: {} } : p))), ["anna", "ben", "clara"]);
 });
 
 test("follow and unfollow leave the old list alone", () => {

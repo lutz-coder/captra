@@ -1,7 +1,8 @@
 // Following other profiles (since 4.30). Pure calculations; ui/follow.js reads and writes the settings.
 //
 // settings.following = { profile id: when (ms) }, 0 = since before there was following (no news about that).
-// null = never chosen (a profile from before 4.30 that has not opened the app since): follows everyone, as it was then.
+// null = never chosen (a profile from before 4.30 that has not opened the app since): follows everyone who was there
+// then (thereBefore), not those who came later.
 // Only followed profiles are "Freund:innen": card on the overview, book page, lane "Freund:innen lieben"
 // (engine/python/compute.py friends_of).
 
@@ -11,17 +12,26 @@ export const FOLLOW_DAYS = 14;   // "Ben folgt jetzt Anna" stays on the card thi
 
 const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-// The ids (of `ids`, without yourself) that this profile follows
-export function followedIds(following, ids, me) {
-  return ids.filter((id) => id !== me && (!isMap(following) || id in following));
+// people: [{ id, following }] → the ids from before there was following: they never chose, have an undated
+// entry in their list or stand undated in another one. Everyone newer starts with an empty list and only gets dated
+// entries (ui/profiles.js createProfile).
+export function thereBefore(people) {
+  const undatedOf = (p) => (isMap(p.following) ? Object.keys(p.following).filter((id) => !p.following[id]) : []);
+  const listed = new Set(people.flatMap(undatedOf));
+  return people.filter((p) => !isMap(p.following) || undatedOf(p).length || listed.has(p.id)).map((p) => p.id);
 }
 
-// The start for a profile that never chose: everyone who is there now, without a date
-export const everyone = (ids, me) => Object.fromEntries(ids.filter((id) => id !== me).map((id) => [id, 0]));
+// The ids (of `ids`, without yourself) that this profile follows. before: thereBefore(people)
+export function followedIds(following, ids, me, before) {
+  return ids.filter((id) => id !== me && (isMap(following) ? id in following : before.includes(id)));
+}
+
+// The start for a profile that never chose: everyone from before, without a date
+export const everyone = (before, me) => Object.fromEntries(before.filter((id) => id !== me).map((id) => [id, 0]));
 
 // Follow or unfollow → the new settings.following (the old one stays)
-export function toggled(following, ids, me, id, now) {
-  const next = isMap(following) ? { ...following } : everyone(ids, me);
+export function toggled(following, before, me, id, now) {
+  const next = isMap(following) ? { ...following } : everyone(before, me);
   if (id in next) delete next[id];
   else if (id !== me) next[id] = now;
   return next;

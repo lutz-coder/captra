@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays } from "../../public/js/data/dates.js";
 import { makeBook } from "../../public/js/data/books.js";
-import { chooseMethod, forecast, finishesPerMonth, monthForecast, monthsAhead, rateAt, dailyCounts, withMonteCarlo, YEAR_AVERAGE } from "../../public/js/stats/forecast.js";
+import { chooseMethod, forecast, finishesPerMonth, monthForecast, monthsAhead, rateAt, dailyCounts, SHORT_HISTORY, withMonteCarlo } from "../../public/js/stats/forecast.js";
 import { conditionalRange, entryRange, openBooks, progressCheckpoints, readingForecast, simulate, withPaceRange } from "../../public/js/stats/reading_forecast.js";
 import { readPeriods, readingSamples } from "../../engine/python_input.mjs";
 import { goalChartSeries, goalProgress } from "../../public/js/stats/goal.js";
@@ -51,12 +51,17 @@ test("the previous choice stays as long as it is at most 10 % worse", () => {
   assert.equal(chooseMethod(results, null).method, 30);
 });
 
-test("too little reading history: old method (average since 1 January)", () => {
-  const books = steadyBooks("2026-11-20", 40, 2);
-  const fc = forecast(books, "2026-11-23");
+test("too little reading history: average since the first book, also across New Year's Eve", () => {
+  // 4 books since the end of August, none in the new year yet: not 0
+  const books = ["2026-08-30", "2026-09-10", "2026-10-06", "2026-11-08"].map((day, i) => makeBook({ id: `k${i}`, title: `Buch ${i}`, shelf: "read", dateRead: day, pages: 200 }));
+  const fc = forecast(books, "2027-01-02");
   assert.equal(fc.fallback, true);
-  assert.equal(fc.method, YEAR_AVERAGE);
+  assert.equal(fc.method, SHORT_HISTORY);
   assert.equal(fc.low, null);
+  assert.deepEqual([fc.historyBooks, fc.historyDays, fc.total], [4, 126, 12]);
+  // one book yesterday does not promise 180 more
+  const start = forecast(books.slice(0, 1).map((b) => ({ ...b, dateRead: "2027-01-01" })), "2027-01-02");
+  assert.deepEqual([start.historyDays, start.total], [60, 7]);
 });
 
 test("month forecast and goal", () => {

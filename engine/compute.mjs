@@ -46,6 +46,7 @@ import { fillByWork, linkAccents, linkSameHardcover, linkSimilarTitles, linkSubt
 import { bookKey } from "../server/places.js";
 import { migrate } from "../server/migrations.js";
 import { remoteD1 } from "./d1.mjs";
+import { followedIds, thereBefore } from "../public/js/stats/follow.js";
 import { spotifyStep } from "./spotify.mjs";
 import { deviceLines } from "./devices.mjs";
 import { profileLabel } from "./overview.mjs";
@@ -407,6 +408,9 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
   const editions = [];   // the same books by their ISBN, with the year Goodreads names
   const seenHc = new Set();
   // the admin's books first: each night asks and corrects only so many editions
+  // who follows whom (stats/follow.js): the friends of each profile
+  const followable = prepared.map((p) => p.profile);
+  const before = thereBefore(prepared.map((p) => ({ id: p.profile, following: p.settings.following })));
   const admins = new Set(((await db.prepare(`SELECT profile FROM "user" WHERE role = 'admin'`).all().catch(() => ({}))).results || []).map((r) => r.profile));
   const ownerFirst = [...prepared].sort((a, b) => admins.has(b.profile) - admins.has(a.profile));
   for (const shelf of [READ, DNF, TO_READ]) {
@@ -585,7 +589,7 @@ export async function run(env, { now = Date.now(), today = localToday(), lookups
         const { mkdir, writeFile } = await import("node:fs/promises");
         await mkdir(outputDir, { recursive: true });
         await writeFile(`${outputDir}/${p.profile}.json`, JSON.stringify(pythonInput(p.profile, input, { extra: [...spotifyCandidates(p), ...nextVolumeCandidates(p), ...catalogCandidates], briefs, groups, seriesOnly, titlesOf, trending,
-          fullReport: admins.has(p.profile), seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, knownElsewhere: knownElsewhere(p, prepared), seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
+          following: followedIds(p.settings.following, followable, p.profile, before), fullReport: admins.has(p.profile), seriesSkipped: p.seriesSkipped || [], goodbooks: p.goodbooks.books, knownElsewhere: knownElsewhere(p, prepared), seriesConfirmed: seriesPlan(p.books, dna, today, (name, author) => sizes[sizeKey(name, author)] || sizeOfKnown(name, author)).confirmed })));
       }
       const saved = await saveData(db, p.profile, { computed, data: appData(p, { pool, dna, facts, tone, notes, sizes, titlesOf, works: shared.works }) });
       profileReport.data = true;

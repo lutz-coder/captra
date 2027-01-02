@@ -1525,6 +1525,7 @@ export const EN = {
   "Weg": "Lane",
   "Regel": "Rule",
   "Faktor": "Factor",
+  "{n1} Buch ÷ {n2} Tage = {n3} Bücher/Tag": "{n1} book ÷ {n2} days = {n3} books/day",
   "{n1} Bücher ÷ {n2} Tage = {n3} Bücher/Tag": "{n1} books ÷ {n2} days = {n3} books/day",
   "{n1} Bücher/Tag": "{n1} books/day",
   "(neuere Tage zählen mehr)": "(recent days count more)",
